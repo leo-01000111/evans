@@ -624,20 +624,6 @@ the cheap items are done; the large types are not.
       own; it becomes a closure defined at the top of the parent, and the variables
       both use are `nonlocal`. Files where every function runs to the next
       `function` are unchanged.*
-- [x] Integer and single types: `int8`…`uint64`, `single`, `logical()`, `double()`,
-      with saturation. Images and hardware data depend on them. **M** *Done
-      2026-11-09 (`console/numtypes.py`, `lib_types.py`). Values are numpy
-      integer and float32 scalars and arrays; arithmetic runs in double and is
-      cast back, rounding half away from zero and saturating, so `int64` and
-      `uint64` beyond 2^53 are not exact. An integer meets a double (or single)
-      and stays an integer; two integer classes are an error. Also `cast`,
-      `intmax`/`intmin`/`flintmax`/`realmax`/`realmin`, `isinteger`/`isfloat`,
-      `idivide`, `bitand`/`bitor`/`bitxor`/`bitshift`/`bitcmp`, `zeros(…,'int8')`
-      and `'like'`, and `imshow` of `uint8` spans 0–255. Library functions
-      keep an integer input's class only when MATLAB's do (`sum`, `max`,
-      `abs`, `sort`, `reshape` …); the rest hand back doubles. Display is
-      the classic form (`x = 5`, no `int8` banner). Not done: `typecast`,
-      integer-valued `containers.Map` keys (still stored as doubles), N-D.*
 - [x] `containers.Map`. **S–M** *Done 2026-11-09. A handle; text or double keys
       (other key types are stored as doubles until integer types exist);
       `copy` and `Map` arrays are not done. The translator turns
@@ -881,21 +867,23 @@ Professional users need this before Evans can be used for paid work.
             keeps a list of known differences by probe id that may only shrink.
             A probe that starts matching fails the test until it leaves the
             list. **M**
-      - [ ] **Silent wrong answers (32).** The worst kind; fix these before 1.0. **M**
             - Char matrices: `['ab'; 'cd']` and `lower(['A';'B'])` give a cell,
-              not a 2×2 / 2×1 char (176, 228).
-            - `x = 5; x(2) = 7` makes the array `int64` (319).
-            - `double("3.5")` gives the character codes, not 3.5 (252).
-            - `sum`/`prod` of integers saturate in the integer class; R2023a
-              gave the true value as a `double` (51, 52, 405). This contradicts
-              the Phase 4 note on `sum` keeping an integer class: check `which
-              sum` first (above).
+              not a 2×2 / 2×1 char (176, 228). (fixed 2026-11-18: a
+              `CharMatrix` value for char arrays of more than one row; it
+              indexes, converts with `double`, shows as `2×2 char array`, and
+              rows of different lengths are an error. Not yet: `char(a, b)`,
+              `strvcat`, and char matrices inside other functions.)
+            - `x = 5; x(2) = 7` makes the array `int64` (319). (fixed
+              2026-11-18)
+            - `double("3.5")` gives the character codes, not 3.5 (252). (fixed
+              2026-11-18)
             - Edge cases: `1/-0` is `+Inf` (34); `rem(5,0)` is not NaN (6);
               `size(1:0)` is `[0 0]`, not `[1 0]` (69); `sum`/`mean` of
               `zeros(0,3)` give one value, not 1×3 (110, 114); `sum(x, [1 2])`
               adds over the wrong dimensions (151); `eps(single(1))` is a
               `double` (30); after `for k = 1:0`, `k` should exist as `[]` (318);
               `s(5) = 'e'` on a 3-char string should pad with char 0 (158).
+              (all fixed 2026-11-18; `eps` is now a function, `eps(x)` works)
             - Text: `num2str` of a matrix gives one row (185); `int2str(2.5)`
               rounds to 2, not 3 (189); `mat2str` of logicals should say
               `true`/`false` (188); `sprintf('%s', 65)` gives `'65'`, not `'A'`
