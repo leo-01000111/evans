@@ -52,7 +52,9 @@ them (grep, go-to-definition), don't read them whole.**
   Python errors that reach the user.
 - **A MATLAB language feature** (indexing, `end`, cells, errors): `matlab.py` translates it,
   `matlab_runtime.py` runs it; tests in `tests/golden/test_matlab*.py` and
-  `test_confident_liars.py`.
+  `test_confident_liars.py`. `test_matlab_reference.py` replays MATLAB R2023a's
+  recorded answers (needs the git-ignored `evans_reference.mat`, or
+  `EVANS_REFERENCE_MAT`); fixing a listed difference means taking it off `KNOWN`.
 - **A Simulink block**: `sim/blocks/<category>.py`; the contract is `sim/block.py`; how
   the canvas draws it is `ui/sim/items.py`.
 - **A menu action**: `ui/mainwindow.py` `_build_menus` (File · Edit · View · Help; the
