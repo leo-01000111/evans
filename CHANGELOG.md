@@ -7,7 +7,7 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 0.31.0 - 2026-11-29
 
 ### Added
 
@@ -19,6 +19,31 @@ is on `main` but not released yet goes under Unreleased.
   `models/name.evx`; the Console's new Files tab shows the folder; reopening a
   project brings back its scripts, model, workspace and panes. The installer
   and the macOS bundle open `.evproj` files. Without a project nothing changes.
+- New functions: `xor`, `rot90`, `typecast`, `complex`, `ismatrix`, `strtok`,
+  `union`, `intersect`, `setdiff`, `normest` and `covar`, each with a help page.
+- `[r, c, v] = find(...)` and `[C, ia, ic] = unique(...)`; `unique` takes
+  `'stable'`, `'first'`, `'last'` and `'rows'`.
+- Calling forms MATLAB accepts: `ss2tf(A, B, C, D, iu)`, `tf2ss(num, den)`,
+  `lqr(A, B, Q, R)`, `weekday` of a `datenum` or date text, `zeros` and `ones`
+  with `'logical'`, and the `'omitnan'` and `'includenan'` flags of `sum`,
+  `mean`, `median` and `std`. `allmargin` also returns MATLAB's field names
+  (`GainMargin`, `PhaseMargin`, `DMFrequency`, `Stable`).
+- A test that replays 496 answers recorded in MATLAB and fails on any new
+  difference. It runs only where the recording is present, since the
+  recording is not distributed.
+
+### Changed
+
+- Opening or closing a project first settles unsaved work, then closes the
+  open scripts and model, so the next project starts with only its own files.
+
+### Fixed
+
+- `unique` of a column or a matrix gave a row (MATLAB gives a column), kept
+  only one `NaN` (MATLAB keeps each), and failed on text and cell arrays of
+  text.
+- `s(2).x = 1` on a struct array now adds `x` to every element, as in MATLAB.
+- `rot90` and the set functions keep an integer input's class.
 
 ## 0.30.9 - 2026-11-28
 
