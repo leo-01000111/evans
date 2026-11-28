@@ -12,6 +12,13 @@ text, cells, complex, NaN, integer and single classes, odd ``dim`` values)
 and lists every call where some other Python exception escaped, grouped by
 function and exception, with the MATLAB line that reproduces it.
 
+A call that fails with the generic "invalid input type" error
+(``Evans:invalidInputType`` / ``Evans:invalidInputValue``, which
+``friendly`` gives a conversion error inside a library function) is not
+counted as raw, but it is listed in its own "generic" section: MATLAB
+accepts some of those inputs (text as its character codes, say), so each
+one still wants a look.
+
 It finds crashes, not wrong answers: a call that returns any value passes.
 It runs in a temporary folder, skips functions with side effects outside
 the process (files, the system, dialogs, sound, waiting), and reports calls
@@ -42,6 +49,7 @@ import numpy as np  # noqa: E402
 from evans.console import Interpreter, set_figure_sink  # noqa: E402
 from evans.console.figures import recording_sink  # noqa: E402
 from evans.console.matlab_runtime import (  # noqa: E402
+    GENERIC_IDENTIFIERS,
     Cell,
     MatlabError,
     Str,
@@ -101,12 +109,19 @@ def is_raw(exc: BaseException) -> bool:
     return identifier == type(exc).__name__
 
 
+def is_generic(exc: BaseException) -> bool:
+    """A conversion error that reaches the user as the generic message."""
+    return (not isinstance(exc, MatlabError)
+            and friendly(exc)[1] in GENERIC_IDENTIFIERS)
+
+
 def probe(names: list[str] | None, slow: float):
     previous = set_figure_sink(recording_sink())
     it = Interpreter()
     rt = it._matlab_runtime()
     chosen = sorted(names or rt.lib.names)
     found: dict[tuple, list[str]] = defaultdict(list)
+    generic: dict[tuple, list[str]] = defaultdict(list)
     slow_calls: list[tuple[float, str]] = []
     calls = 0
     for name in chosen:
@@ -133,29 +148,51 @@ def probe(names: list[str] | None, slow: float):
                 if is_raw(exc):
                     first = (str(exc).splitlines() or [""])[0][:120]
                     found[(name, type(exc).__name__, first)].append(line)
+                elif is_generic(exc):
+                    first = (str(exc).splitlines() or [""])[0][:120]
+                    generic[(name, type(exc).__name__, first)].append(line)
             took = time.perf_counter() - start
             if took > slow:
                 slow_calls.append((took, line))
     set_figure_sink(previous)
-    return chosen, calls, found, slow_calls
+    return chosen, calls, found, generic, slow_calls
 
 
-def report(chosen, calls, found, slow_calls) -> str:
+def _by_name(found) -> dict[str, list]:
     by_name: dict[str, list] = defaultdict(list)
     for (name, kind, message), lines in found.items():
         by_name[name].append((kind, message, lines))
-    out = [f"# Edge probe: {len(by_name)} functions leak Python errors",
-           "",
-           f"{len(chosen)} functions, {calls} calls, "
-           f"{sum(len(v) for v in found.values())} raw errors "
-           f"({len(found)} distinct).", ""]
+    return by_name
+
+
+def _entries(by_name, heading: str) -> list[str]:
+    out = []
     for name in sorted(by_name):
-        out.append(f"## {name}")
+        out.append(f"{heading} {name}")
         for kind, message, lines in sorted(by_name[name]):
             shown = ", ".join(f"`{s}`" for s in lines[:4])
             more = f" and {len(lines) - 4} more" if len(lines) > 4 else ""
             out.append(f"- {kind}: {message} ({shown}{more})")
         out.append("")
+    return out
+
+
+def report(chosen, calls, found, generic, slow_calls) -> str:
+    by_name, by_generic = _by_name(found), _by_name(generic)
+    out = [f"# Edge probe: {len(by_name)} functions leak Python errors",
+           "",
+           f"{len(chosen)} functions, {calls} calls, "
+           f"{sum(len(v) for v in found.values())} raw errors "
+           f"({len(found)} distinct); "
+           f"{sum(len(v) for v in generic.values())} generic "
+           f"({len(generic)} distinct, in {len(by_generic)} functions).",
+           ""]
+    out += _entries(by_name, "##")
+    if by_generic:
+        out += ["## Generic: invalid input type", "",
+                "Conversion errors shown as the generic message. MATLAB "
+                "accepts some of these inputs: check each.", ""]
+        out += _entries(by_generic, "###")
     if slow_calls:
         out.append("## Slow calls")
         for took, line in sorted(slow_calls, reverse=True):

@@ -17,6 +17,8 @@ The usual uses are a zero initial state (`x0 = zeros(2, 1)`), a zero feedthrough
 
 Three or more sizes make an N-D array: `zeros(2, 2, 2)` is two 2-by-2 pages. A trailing size of 1, as in `zeros(2, 3, 1)`, is dropped and gives a matrix. A class name such as `'int32'` or `'like', x` is accepted and ignored, so the result is always double.
 
+The sizes follow MATLAB's rules: `zeros([])` is an empty 0-by-0 matrix, a column such as `zeros([1;2;3])` reads as `[1 2 3]`, and a negative size counts as 0. A size that is not a whole number stops with "Size inputs must be integers.", a struct, cell or other non-numeric size with "Size inputs must be numeric.", and a vector among several sizes, as in `zeros([1 2], 3)`, with "Size inputs must be scalar." The same rules hold for `ones`, `zeros`, `nan`, `inf`, `true`, `false`, `rand`, `randn`, `eye`, `cell` and `repmat`.
+
 ## Example
 
 ```matlab
