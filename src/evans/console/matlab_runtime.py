@@ -5454,8 +5454,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             values, index = values.reshape(-1), index.reshape(-1)
         return (values, index) if nargout >= 2 else values
 
-    def f_unique(self, x):
-        return np.unique(np.asarray(x))
+    @_nargout
+    def f_unique(self, x, *options, nargout=1):
+        if isinstance(x, StrArray):
+            return np.unique(np.asarray(x))
+        from .lib_cells import unique_values
+        return unique_values(x, options, nargout)
 
     @_nargout
     def f_find(self, x, n=None, nargout=1):
@@ -5463,7 +5467,16 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         idx = np.nonzero(a.reshape(-1, order="F"))[0] + 1.0
         if n is not None:
             idx = idx[:int(n)]
-        if a.ndim > 2 or (a.ndim == 2 and a.shape[0] > 1):
+        column = a.ndim > 2 or (a.ndim == 2 and a.shape[0] > 1)
+        if nargout >= 2:                 # [row, col, v] = find(A)
+            rows = a.shape[0] if a.ndim >= 2 else 1
+            k = idx.astype(int) - 1
+            v = a.reshape(-1, order="F")[k]
+            out = [(k % rows + 1.0), (k // rows + 1.0), v]
+            if column:
+                out = [o.reshape(-1, 1) for o in out]
+            return tuple(_normalise(o) for o in out[:nargout])
+        if column:
             idx = idx.reshape(-1, 1)
         return idx
 
