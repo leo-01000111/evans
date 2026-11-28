@@ -21,7 +21,7 @@ Transfer function model from numerator and denominator polynomials, or the Lapla
 
 `G = tf(sys)` converts a state-space model to a transfer function, as [ss2tf](ss2tf) does. Round-off from the conversion can leave a tiny coefficient such as `8.9e-16 s` in the numerator.
 
-Evans does not support `tf(K)` for a static gain (write `tf(K, 1)`). It has no exact time delays, so `tf(num, den, 'InputDelay', T)` (or `'OutputDelay'`, `'IODelay'`) stops with an error rather than drop the delay; multiply by a Padé approximation instead, `G*pade(T, 3)`, see [pade](pade). Naming properties such as `'Name'` are accepted and change nothing; an unknown property is an error.
+`tf(K)` is the static gain `K`, as in MATLAB; a matrix `K` gives one gain per input and output. Evans has no empty model, so `tf()` with no inputs is an error. Evans has no exact time delays, so `tf(num, den, 'InputDelay', T)` (or `'OutputDelay'`, `'IODelay'`) stops with an error rather than drop the delay; multiply by a Padé approximation instead, `G*pade(T, 3)`, see [pade](pade). Naming properties such as `'Name'` are accepted and change nothing; an unknown property is an error.
 
 To read the coefficients back as vectors, use [tfdata](tfdata).
 

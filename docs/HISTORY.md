@@ -2001,6 +2001,39 @@ Professional users need this before Evans can be used for paid work.
       functions leaking, 1,931 raw errors (1,148 distinct); **after**, 153 functions
       leaking, 880 raw (330 distinct), and 948 generic (748 distinct, in 230
       functions). Tests: `tests/golden/test_edge_probe.py`.
+- [x] **The edge probe, step 3, 2026-11-28** (the roadmap item keeps step 4, the
+      generic list). The shared causes were fixed once. *Data arguments:* a table
+      in `Runtime.call` (`_DATA_ARGS`, `_DATA_NO_TEXT`) reads a char argument of
+      `sum`, `mean`, `max`, `cumsum`, `diff`, `trapz`, `kron`, `polyval`… as its
+      character codes (`sum('abc')` is 294), and gives MATLAB's "Undefined
+      function 'f' for input arguments of type 'cell'." for a string, cell,
+      struct or handle; the linear algebra and signal functions refuse char too.
+      *`friendly()`:* an `AttributeError` on one of the call's own arguments is
+      that "Undefined function" error (`pole(3)`, `damp('abc')`); numpy's
+      broadcast error is "Arrays have incompatible sizes for this operation.";
+      non-square input "Matrix must be square."; NaN in an SVD or `eig` is
+      MATLAB's "Input to SVD/EIG must not contain NaN or Inf."; `contour` of
+      less than 2×2 is "Z must be at least a 2x2 matrix.". *Values MATLAB gives
+      that crashed:* `flip`, `sort`, `fftshift` of a scalar; `diff(5)` is `[]`;
+      `fft([])` and `fft(x, 0)`; `norm(3)`, `norm([])`, a column's p-norm;
+      `rank([])`, `poly([])`; `inv` of a singular matrix (warns, `Inf`);
+      `det(2+1i)`; `sign(true)`; `deg2rad` of complex; `jet(-1)` and the other
+      colour maps (0×3), `peaks(-1)`, `NaT(-1)`; `mat2str(A, n)` and of text;
+      `sort('cab')`; `stepinfo` of a scalar or a matrix (one struct per column);
+      `lu`, `qr`, `sqrtm`, `logm` of NaN; `fzero('sin', 3)` and `spfun` by name;
+      `tf(K)` and `ss(D)` as static gains. *Wrong answers found* (in
+      `tests/golden/test_confident_liars.py`): `ss(3)` was the number 3;
+      `norm(x, 'abc')` was the 2-norm; `struct('a')` built an empty struct;
+      `v({1})`, `'abc' + {1}` and `~{1}` read the cell as its contents. Also
+      fixed in the runtime: `-{1}`, `1:{2}`, `v(struct(...))`. The rest are
+      MATLAB's or Evans's own messages for wrong arguments (too many inputs to
+      `kron`, `interp1`, `butter`; no inputs to `title`, `nyquist`, `tf`; a
+      non-text file name; `pade`, `fitlm`, `sortrows`, `reshape`, `struct`).
+      Probe, same 719 functions and 18,648 calls: **before**, 153 functions
+      leaking, 880 raw errors (330 distinct), 948 generic (748 distinct, in 230
+      functions); **after**, **no raw errors**, 848 generic (673 distinct, in 208
+      functions). Tests: section 3 of `tests/golden/test_edge_probe.py`, which
+      also probes thirteen of the fixed functions again.
 
 ---
 

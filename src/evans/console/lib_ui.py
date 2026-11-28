@@ -293,6 +293,9 @@ class UiLibrary:
             value = args.pop(0)
             if key == "name":
                 title = _as_text(value)
+        if np.size(fraction) != 1:
+            raise MatlabError("The waitbar fraction must be a number "
+                              "between 0 and 1.")
         x = float(np.asarray(fraction, float).reshape(-1)[0])
         if not 0 <= x <= 1:
             raise MatlabError("The waitbar fraction must be between 0 and "

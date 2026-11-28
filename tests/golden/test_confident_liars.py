@@ -975,3 +975,42 @@ def test_flipping_a_cell_keeps_it_a_cell(it):
     assert val(it, "k") == "cell"
     assert val(it, "f") == "x"
     assert val(it, "g") == 2
+
+
+# ──────────────────────────────────────────────────────────────
+#  Found by the edge probe, step 3: answers where MATLAB has an error
+#  or a different value
+# ──────────────────────────────────────────────────────────────
+
+def test_ss_of_a_matrix_is_a_static_gain_model(it):
+    """``ss(3)`` gave the number 3 back, so ``class(ss(3))`` was 'double'."""
+    run(it, "k = class(ss(3)); G = ss([1 2;3 4]); s = size(G); "
+            "c = class(G); h = class(tf(2));")
+    assert val(it, "k") == "ss"
+    assert val(it, "c") == "ss"
+    assert _numbers(val(it, "s")).tolist() == [2, 2]
+    assert val(it, "h") == "tf"
+
+
+def test_an_unknown_norm_type_is_refused(it):
+    """``norm(x, 'abc')`` quietly gave the 2-norm."""
+    assert "norm type" in error_of(it, "norm([3 4], 'abc')")
+
+
+def test_struct_wants_names_and_values_in_pairs(it):
+    """``struct('a')`` quietly made a struct with no fields."""
+    assert "must come in pairs" in error_of(it, "s = struct('a');")
+
+
+@pytest.mark.parametrize("code, words", [
+    ("v = [5 6]; x = v({1});", "Unable to use a value of type cell as an "
+                               "index."),
+    ("x = 'abc' + {1};", "Operator is not supported for operands of type "
+                         "'cell'."),
+    ("x = ~{1};", "Operator '~' is not supported for operands of type "
+                  "'cell'."),
+])
+def test_a_cell_is_not_read_as_its_contents(it, code, words):
+    """``v({1})`` indexed with 1, ``'abc' + {1}`` added 1 and ``~{1}`` was
+    0: numpy read the cell as the array of its contents."""
+    assert words in error_of(it, code)
