@@ -1052,15 +1052,17 @@ class SimTab(QWidget, GuardedPanel):
 
     @guard("Open model")
     def open_model(self) -> None:
+        from ..project_files import dialog_folder
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open model", "",
+            self, "Open model", dialog_folder("models", self._path),
             "Evans models (*.evx *.fmdl);;All files (*)")
         if path and self.settle_unsaved():
             self.load_model(path)
 
-    def new_model(self) -> None:
-        """An empty, untitled model, once the current one is settled."""
-        if not self.settle_unsaved():
+    def new_model(self, settle: bool = True) -> None:
+        """An empty, untitled model, once the current one is settled
+        (``settle=False``: the caller has settled it already)."""
+        if settle and not self.settle_unsaved():
             return
         self._canvas.set_model(SimModel("untitled"))
         self._scope.clear()
@@ -1248,9 +1250,11 @@ class SimTab(QWidget, GuardedPanel):
     def export_diagram(self, path: str | Path | None = None) -> None:
         """The diagram on screen as SVG, PDF or PNG."""
         if path is None:
+            from ..project_files import dialog_start
             path, _ = QFileDialog.getSaveFileName(
                 self, "Export diagram",
-                f"{self._canvas.root_model().name}.svg",
+                dialog_start("figures",
+                             f"{self._canvas.root_model().name}.svg"),
                 "SVG (*.svg);;PDF (*.pdf);;PNG (*.png)")
             if not path:
                 return
@@ -1268,9 +1272,10 @@ class SimTab(QWidget, GuardedPanel):
             raise SimulationError("Run the model first: there is no data "
                                   "to export yet.")
         if path is None:
+            from ..project_files import dialog_start
             path, _ = QFileDialog.getSaveFileName(
                 self, "Export signals",
-                f"{self._canvas.root_model().name}.csv",
+                dialog_start("data", f"{self._canvas.root_model().name}.csv"),
                 "CSV (*.csv);;MATLAB data (*.mat)")
             if not path:
                 return
@@ -1315,9 +1320,10 @@ class SimTab(QWidget, GuardedPanel):
         """Save to a file the user picks: ``.evx``, or ``.fmdl`` for an
         older Evans."""
         if not isinstance(start, Path):            # a toolbar click's bool
-            folder = self._path.parent if self._path is not None else None
+            from ..project_files import dialog_folder
+            folder = dialog_folder("models", self._path)
             name = f"{self._canvas.root_model().name}{SUFFIX}"
-            start = folder / name if folder is not None else Path(name)
+            start = Path(folder) / name if folder else Path(name)
         new_filter = f"Evans model (*{SUFFIX})"
         old_filter = f"Older Evans model (*{LEGACY_SUFFIX})"
         path, chosen = QFileDialog.getSaveFileName(

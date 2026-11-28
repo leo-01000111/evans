@@ -167,6 +167,7 @@ def main() -> None:
     win.start_recovery()
 
     # `Evans.exe model.evx`: the file association, or a drop on the exe.
+    # A project's .evproj, or its folder, opens the project (open_recent).
     for path in _file_arguments(app.arguments()[1:]):
         win.open_recent(path)
     # The same on a Mac, where Finder sends an event instead.

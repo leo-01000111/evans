@@ -503,8 +503,9 @@ def test_the_history_is_a_tab_beside_the_workspace(app, win):
 
     panel = win._console
     side = win.side_panel_of(Workspace.CONSOLE)
+    # R7 put the project's Files tab first.
     assert [side.title(key) for key in side.keys] == [
-        "Workspace", "History", "Cedric"]
+        "Files", "Workspace", "History", "Cedric"]
     assert side.holder("workspace").isAncestorOf(panel.workspace)
     assert side.holder("history").isAncestorOf(panel.history)
     side.set_open(False)

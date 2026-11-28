@@ -575,13 +575,21 @@ class SimulinkLibrary:
             return bridge.model()
         if head in self.rt.models:
             return self.rt.models[head]
-        for folder in [self.rt.folder, *self.rt.path]:
+        folders = [self.rt.folder, *self.rt.path]
+        project = getattr(self.rt, "project_root", None)
+        if project:
+            # A project keeps its block diagrams in models/ (Phase 8, R7).
+            folders.append(os.path.join(project, "models"))
+        for folder in folders:
             path = find_model_file(folder, head)
             if path is not None:
                 return self._load(str(path))
+        where = ("the current folder, on the path or in the project's "
+                 "models folder" if project else
+                 "the current folder or on the path")
         raise MatlabError(
             f"'{head}' is not loaded, and there is no {head}{SUFFIX} "
-            f"(or {head}{LEGACY_SUFFIX}) in the current folder or on the path.")
+            f"(or {head}{LEGACY_SUFFIX}) in {where}.")
 
     def _load(self, path: str):
         from ..sim.model import ModelError, SimModel

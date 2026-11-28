@@ -199,6 +199,13 @@ out, and *Dock* or closing that window brings it back. *Save…* or a right-clic
 PNG, SVG or the data as CSV. The History tab beside the workspace keeps commands between
 sessions, and File ▸ Open recent lists the last scripts and models.
 
+A project (File ▸ New ▸ Project…) is a folder of ordinary files: `models/`, `scripts/`,
+`figures/` and `data/`, the loop in `loop.json`, and a small `<name>.evproj` that names
+it. Save on Analyse then writes the loop in place, the console starts in the project's
+folder with its scripts on the path, the Console's Files tab shows the folder, and
+reopening the project brings back its scripts, model and layout. Working without a
+project is unchanged.
+
 ### Simulator
 
 Seventy-nine block types, hierarchical and conditional subsystems, a drag-and-drop canvas with undo, MATLAB's
@@ -303,7 +310,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-6139 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+6200 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
