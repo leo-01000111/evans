@@ -584,3 +584,25 @@ def test_complex_stays_complex_until_arithmetic(it):
     assert val(it, "a") is False and val(it, "b") is True
     assert val(it, "c") is True and val(it, "d") is False
     assert val(it, "z") == 3 + 4j
+
+
+# ── zeros(..., 'logical') and the NaN flags ───────────────────
+
+def test_zeros_and_ones_take_logical(it):
+    run(it, "a = zeros(2, 'logical'); b = class(a); c = ones(1, 3, 'logical');")
+    assert np.asarray(val(it, "a")).dtype == bool and val(it, "b") == "logical"
+    assert np.asarray(val(it, "c")).all()
+    assert "double" in error_of(it, "nan(2, 'logical')")
+
+
+def test_reductions_take_the_nan_flags(it):
+    run(it, "a = mean([1 NaN 3], 'omitnan'); b = sum([1 NaN; 3 4], 'omitnan'); "
+            "c = sum([1 NaN; 3 4], 2, 'omitnan'); d = median([NaN 2 4 9], 'omitnan'); "
+            "e = std([1 NaN 3], 0, 2, 'omitnan'); f = std([NaN 5], 'omitnan'); "
+            "g = mean([NaN NaN], 'omitnan'); h = sum([1 NaN], 'includenan'); "
+            "k = mean([1 NaN; 3 4], 'all', 'omitnan');")
+    assert val(it, "a") == 2 and list(np.asarray(val(it, "b"))) == [4, 4]
+    assert np.asarray(val(it, "c")).reshape(-1).tolist() == [1, 7]
+    assert val(it, "d") == 4 and val(it, "e") == pytest.approx(math.sqrt(2))
+    assert val(it, "f") == 0 and math.isnan(val(it, "g"))
+    assert math.isnan(val(it, "h")) and val(it, "k") == pytest.approx(8 / 3)

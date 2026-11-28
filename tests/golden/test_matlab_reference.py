@@ -52,33 +52,25 @@ RTOL, ATOL = 1e-6, 1e-10
 
 #: MATLAB's own answer is approximate here (0.01–1.2 %): ``ode45`` (378),
 #: ``margin`` (418, 419: Evans's gain margin is the exact 8, MATLAB's
-#: 8.0011) and ``stepinfo`` (422, read off a sampled response; its peak time
-#: is 1.1 % off).
-LOOSE = {378: 2e-2, 418: 2e-2, 419: 2e-2, 422: 2e-2}
+#: 8.0011; ``allmargin``'s too, 451) and ``stepinfo`` (422, read off a
+#: sampled response; its peak time is 1.1 % off).
+LOOSE = {378: 2e-2, 418: 2e-2, 419: 2e-2, 422: 2e-2, 451: 2e-2}
 
 _MISSING = "MATLAB answers, Evans errors: missing function"
-_SIGNATURE = "MATLAB answers, Evans errors: a signature MATLAB accepts"
 _RERECORD = ("waiting to be re-recorded: MOSEK on that computer's path "
              "answered instead of MATLAB's own solver")
 
 #: The probes that still differ, with why (2026-11-28). Only ever remove
 #: entries: each is open in docs/ROADMAP.md, Phase 6.
 KNOWN: dict[int, str] = {
-    285: f"{_SIGNATURE}: s(2).x = 1 on struct()",
-    333: f"{_SIGNATURE}: zeros(2, 'logical')",
     420: "SILENT WRONG ANSWER: bode's mag/phase are 1×N, not 1×1×N, so "
          "squeeze(mag)' is N×1 instead of 1×N",
     421: "SILENT WRONG ANSWER: bode's mag/phase shape, as 420",
-    428: f"{_SIGNATURE}: ss2tf(A, B, C, D)",
-    429: f"{_SIGNATURE}: tf2ss(num, den)",
-    430: f"{_SIGNATURE}: lqr(A, B, Q, R)",
     445: "MATLAB answers, Evans errors: time delays ('InputDelay')",
-    451: f"{_SIGNATURE}: allmargin's field names (GainMargin, ...)",
     453: "MATLAB answers, Evans errors: time delays ('OutputDelay')",
     472: f"{_RERECORD} (linprog)",
     476: f"{_RERECORD} (quadprog errored there)",
     477: f"{_RERECORD} (intlinprog errored there)",
-    490: f"{_SIGNATURE}: weekday of a datenum",
     496: f"{_MISSING} categorical",
 }
 

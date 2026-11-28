@@ -397,7 +397,7 @@ Phase 6.
 - [ ] `nargin(fn)` is not reachable inside a function, where `nargin` is the call's own
       count. **S**
 - [ ] `run('file.m')`, including scripts named with dots (`C.3.2.m`). **S**
-- [ ] Integer types: `typecast` (also in the corpus list, Phase 6), integer-valued `containers.Map` keys (still stored as
+- [ ] Integer types: integer-valued `containers.Map` keys (still stored as
       doubles), integer N-D arrays. **S–M**
 - [ ] `containers.Map`: `copy`, `Map` arrays, key types other than text and double. **S**
 - [ ] Tables and dates: time zones, `categorical` (also in the corpus list), `stack`/`unstack`,
@@ -569,24 +569,14 @@ that still differ, and fixing one means taking it off that list.
       *Decided 2026-11-20:* `evans_reference.mat` and the whole `verif/` folder stay
       local and out of git (recordings from an academic MATLAB licence); both are in
       `.gitignore`. Back them up yourself, since git no longer holds them.
-- [ ] **MATLAB answers, Evans raises an error (23 probes).** **M** *(Of the 68
-      differences of 2026-11-14, 32 were silent wrong answers (fixed 2026-11-18),
-      3 became tolerances in the checker and `single(1) + int8(1)` errors as in
-      MATLAB since 2026-11-28. The checker's run of 2026-11-28 left these 23 of
-      the 32 errors; the others had been fixed with the Python errors.)*
-      - Missing functions: `xor`, `rot90`, `typecast`, `complex`,
-        `ismatrix`, `strtok`, `setdiff`, `intersect`, `union`, `normest`,
-        `covar`, `categorical`.
-      - Missing outputs: `[r, c] = find(...)`, `[u, i, j] = unique(...)`.
-      - The Python errors reaching the user were fixed 2026-11-28 (history,
-        Phase 6).
-      - Signatures MATLAB accepts: `ss2tf(A, B, C, D)`, `tf2ss(num, den)`,
-        `lqr(A, B, Q, R)`, `weekday` of a `datenum`, `zeros(2, 'logical')`,
-        `allmargin`'s field names (`GainMargin`, …), `s(2).x = 1` on
-        `struct()`, and the NaN flags of `sum`/`mean`/`median`/`std`
-        (`mean(x, 'omitnan')` says the option is not supported yet; found
-        2026-11-28).
-      - Time delays (`'InputDelay'`, `'OutputDelay'`): a known gap.
+- [ ] **MATLAB answers, Evans raises an error: 3 probes left of 23.** **M**
+      *(21 were fixed 2026-11-28: the missing functions, outputs and calling
+      forms; see history, Phase 6.)* Left on the checker's list on purpose:
+      - `categorical` (496): part of the tables work in Phase 4.
+      - Time delays, `'InputDelay'` (445) and `'OutputDelay'` (453): a feature
+        of its own.
+      - Found on the way: `ss(A, B, C, 0)` with a scalar `0` for a `D` of
+        several outputs is refused ("cannot reshape array"); MATLAB expands it.
 - [ ] **Comparing two integer classes is refused** (found 2026-11-28):
       `int16(2) > int8(1)` stops with "Binary operator '+' not supported for integer
       classes …", naming `+` for a comparison. MATLAB's relational operators accept
@@ -600,8 +590,7 @@ that still differ, and fixing one means taking it off that list.
       ordinary MATLAB, and Evans could not run it: **M**
       - Missing: `mfilename`, `tempdir`, `filesep`, `setappdata`/`getappdata`,
         `onCleanup`, `evalc`, `assignin`, `lastwarn`, `getReport`, `path`/`pathsep`,
-        `matlabroot`, `zip`, `findall`, `allchild`, `version`, `ver` (and `setdiff`,
-        above).
+        `matlabroot`, `zip`, `findall`, `allchild`, `version`, `ver`.
       - `evalin` beyond `'base'` and `eval` assigning inside a function (Phase 4).
       - `fread(fid, Inf, '*uint8')` is refused.
       - (`save` inside a function, `toc(t0)`, `[c{:}]` of structs and

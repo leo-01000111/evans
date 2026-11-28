@@ -2063,6 +2063,28 @@ Professional users need this before Evans can be used for paid work.
       keeps a list of known differences by probe id that may only shrink.
       A probe that starts matching fails the test until it leaves the
       list. **M**
+- [x] **MATLAB answers, Evans raised an error: 21 of the 23 probes, 2026-11-28.**
+      Missing functions, each with a help page and off the "Not in Evans" list:
+      `xor`, `rot90`, `typecast`, `complex` (`complex(a, 0)` stays complex for
+      `isreal` until arithmetic, as in MATLAB), `ismatrix`, `strtok`, `union`,
+      `intersect`, `setdiff` (sorted or `'stable'`, numbers, text or cellstr,
+      with their index outputs; not `'rows'`), `normest` (MATLAB's power
+      iteration) and `covar` (the Lyapunov equation; `Inf` when unstable or a
+      continuous `D`). Missing outputs: `[r, c, v] = find(...)` and
+      `[C, ia, ic] = unique(...)`; `unique` was rewritten on the way and also fixes
+      three silent wrong answers: a column or matrix input gave a row, every
+      NaN but one was dropped, and text or a cellstr raised a Python error.
+      It takes `'stable'`, `'first'`, `'last'` and `'rows'`. Calling forms:
+      `[num, den] = ss2tf(A, B, C, D, iu)`, `[A, B, C, D] = tf2ss(num, den)`,
+      `lqr(A, B, Q, R)`, `weekday` of a date number or text, `zeros`/`ones`
+      with `'logical'`, `allmargin`'s MATLAB fields (`GainMargin` as a factor,
+      `PhaseMargin`, `DMFrequency`, `Stable`, beside Evans's own; 451 compared
+      to 2 % like `margin`), a new field set through one element of a struct
+      array (`s(2).x = 1`) reaching every element, and the `'omitnan'` /
+      `'includenan'` flags of `sum`, `mean`, `median` and `std`. `rot90` and the
+      set functions keep an integer class. Tests in `tests/golden/test_lib_*.py`
+      and `test_console.py`. Left open in Phase 6: `categorical` (496) and the
+      time delays (445, 453). **M**
 
 ---
 

@@ -445,3 +445,11 @@ def test_special_functions_refuse(it):
     assert "real" in error_of(it, "erf(1i)")
     assert "nonnegative" in error_of(it, "gammaln(-1)")
     assert "odd integer" in error_of(it, "nthroot(-8, 2)")
+
+
+def test_weekday_of_a_date_number_and_of_text(it):
+    run(it, "a = weekday(datenum(2026, 11, 11)); [b, s] = weekday('11-Nov-2026'); "
+            "c = weekday([739932 739933]);")
+    assert it.namespace["a"] == 4 and it.namespace["b"] == 4
+    assert it.namespace["s"] == "Wed"
+    assert list(np.asarray(it.namespace["c"])) == [3, 4]

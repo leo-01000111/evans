@@ -453,3 +453,45 @@ def test_escape_drops_an_unfinished_block(app, sink):
     widget._submit("z = 5;")
     assert widget.interpreter.namespace["z"] == 5
     widget.deleteLater()
+
+
+# ──────────────────────────────────────────────────────────────
+#  MATLAB's matrix forms of the control commands
+# ──────────────────────────────────────────────────────────────
+
+def _matlab(it, source: str):
+    failed = [r for r in it.run_script(source, "matlab") if r.error]
+    assert not failed, f"{failed[0].source!r} → {failed[0].error}"
+
+
+def test_ss2tf_takes_the_matrices(it):
+    _matlab(it, "[n, d] = ss2tf([0 1; -2 -3], [0; 1], [1 0], 0); "
+                "[n2, d2] = ss2tf([0 1; -2 -3], [0 0; 1 1], [1 0], [0 1], 2);")
+    assert np.allclose(it.namespace["n"], [0, 0, 1])
+    assert np.allclose(it.namespace["d"], [1, 3, 2])
+    # input 2 has a feedthrough of 1: (s^2 + 3s + 3)/(s^2 + 3s + 2)
+    assert np.allclose(it.namespace["n2"], [1, 3, 3])
+
+
+def test_tf2ss_takes_the_coefficients(it):
+    _matlab(it, "[A, B, C, D] = tf2ss([1 2 3], [1 3 2]);")
+    assert np.allclose(it.namespace["A"], [[-3, -2], [1, 0]])
+    assert np.allclose(np.asarray(it.namespace["B"]).reshape(-1), [1, 0])
+    assert np.allclose(np.asarray(it.namespace["C"]).reshape(-1), [-1, 1])
+    assert np.allclose(it.namespace["D"], 1)
+
+
+def test_lqr_takes_the_matrices(it):
+    _matlab(it, "K = lqr([0 1; 0 0], [0; 1], eye(2), 1); "
+                "K2 = lqr(ss([0 1; 0 0], [0; 1], eye(2), [0; 0]), eye(2), 1);")
+    assert np.allclose(it.namespace["K"], [1, np.sqrt(3)])
+    assert np.allclose(it.namespace["K"], it.namespace["K2"])
+
+
+def test_allmargin_has_matlabs_fields(it):
+    _matlab(it, "m = allmargin(tf(4, [1 3 3 1]));")
+    m = it.namespace["m"]
+    assert m["GainMargin"] == pytest.approx(2.0, rel=1e-6)
+    assert m["PhaseMargin"] == m["PhaseMargin_deg"]
+    assert m["DMFrequency"] == m["PMFrequency"] > 0
+    assert m["Stable"] is True
