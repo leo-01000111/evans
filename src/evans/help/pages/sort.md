@@ -14,7 +14,7 @@ Sort the elements of a vector, or each column of a matrix, in ascending or desce
 
 `sort(A)` returns the elements of a vector in ascending order, with the same orientation as `A`. For a matrix it sorts each column on its own.
 
-`sort(A, 'descend')` sorts from largest to smallest. `'ascend'` is the default and can be given explicitly. Any other text stops with "Sorting direction must be 'ascend' or 'descend'."
+`sort(A, 'descend')` sorts from largest to smallest. `'ascend'` is the default and can be given explicitly. Any other text stops with "Sorting direction must be 'ascend' or 'descend'." A char vector is sorted by character code and stays text: `sort('cab')` is `'abc'`.
 
 `[B, I] = sort(A)` also returns the index vector, so that `B` equals `A(I)` for a vector. Equal elements keep their original order.
 

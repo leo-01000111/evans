@@ -982,8 +982,7 @@ class DateLibrary:
         return out
 
     def f_NaT(self, *dims):
-        n = int(dims[0]) if dims else 1
-        m = int(dims[1]) if len(dims) > 1 else n
+        n, m = (self._sizes(dims) if dims else [1, 1])[:2]
         return Datetime(np.full((n, m), _NAT))
 
     f_seconds = _unit_fn("s", 1.0)
@@ -998,6 +997,8 @@ class DateLibrary:
         return Duration(_numbers(x, "milliseconds") / 1000.0, "s")
 
     def f_duration(self, *args):
+        if not args:
+            raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
         fmt = None
         pos = list(args)
         if len(pos) >= 2 and isinstance(pos[-2], str) and pos[-2].lower() \
@@ -1008,6 +1009,9 @@ class DateLibrary:
             items = [pos[0]] if isinstance(pos[0], str) else list(pos[0])
             secs = []
             for s in items:
+                if not isinstance(s, str):
+                    raise MatlabError("duration: a cell of durations must "
+                                      "hold only text.")
                 text = s.strip()
                 sign = -1 if text.startswith("-") else 1
                 bits = text.lstrip("-").split(":")

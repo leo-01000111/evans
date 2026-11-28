@@ -22,7 +22,7 @@ Rise time, settling time, overshoot and the other numbers that describe a step r
 
 The simulation runs long enough for the response to settle: if the default time span ends before it has, Evans doubles the span and tries again.
 
-`S = stepinfo(y, t)` computes the same fields from a response you already have, such as the outputs of [step](step) or [lsim](lsim). `y` and `t` are vectors of equal length. `stepinfo(y)` uses the sample index `0, 1, 2, ...` as the time.
+`S = stepinfo(y, t)` computes the same fields from a response you already have, such as the outputs of [step](step) or [lsim](lsim). `y` is a vector with one sample per time in `t`; a matrix `y` holds one response per column and gives one struct for each. `stepinfo(y)` uses the sample index `0, 1, 2, ...` as the time.
 
 Evans uses fixed thresholds (10 to 90 % rise, 2 % settling). After a system, MATLAB's `'SettlingTimeThreshold'` and `'RiseTimeLimits'` options are accepted but ignored; after a data vector they cause an error. A third `yfinal` argument in `stepinfo(y, t, yfinal)` is ignored, and the final value is taken from the data.
 

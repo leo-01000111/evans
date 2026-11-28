@@ -225,3 +225,191 @@ def test_size_shapes(it, call, shape):  # noqa: F811
 ])
 def test_bad_size_is_matlabs_error(it, call, words):  # noqa: F811
     assert message_of(it, call) == words
+
+
+# ──────────────────────────────────────────────────────────────
+#  3. Step 3: the rest of the probe's raw errors
+# ──────────────────────────────────────────────────────────────
+
+UNDEFINED = "MATLAB:UndefinedFunction"
+
+
+@pytest.mark.parametrize("call, value", [
+    ("sum('abc')", [294]),
+    ("mean('abc')", [98]),
+    ("max('abc')", [99]),
+    ("cumsum('ab')", [97, 195]),
+    ("max(3, 'abc')", [97, 98, 99]),
+    ("prod('')", [1]),
+    ("diff('ace')", [2, 2]),
+])
+def test_numeric_functions_read_char_as_codes(it, call, value):  # noqa: F811
+    run(it, f"x = {call};")
+    assert np.atleast_1d(np.asarray(val(it, "x"), float)).tolist() == value
+
+
+@pytest.mark.parametrize("call, words", [
+    ("sum({1})", "Undefined function 'sum' for input arguments of type "
+                 "'cell'."),
+    ("mean(struct('a',1))", "Undefined function 'mean' for input arguments "
+                            "of type 'struct'."),
+    ('sum("abc")', "Undefined function 'sum' for input arguments of type "
+                   "'string'."),
+    ("bitand('a', 1)", "Undefined function 'bitand' for input arguments of "
+                       "type 'char'."),
+    ("pole(3)", "Undefined function 'pole' for input arguments of type "
+                "'double'."),
+    ("damp('abc')", "Undefined function 'damp' for input arguments of type "
+                    "'char'."),
+    ("isstable(struct('a',1))", "Undefined function 'isstable' for input "
+                                "arguments of type 'struct'."),
+    ("tfdata(3)", "Undefined function 'tfdata' for input arguments of type "
+                  "'double'."),
+    ("evalfr([1 2;3 4], 2)", "Undefined function 'evalfr' for input "
+                             "arguments of type 'double'."),
+    ("x = 1:{2}", "Undefined function 'colon' for input arguments of type "
+                  "'cell'."),
+])
+def test_wrong_type_is_an_undefined_function(it, call, words):  # noqa: F811
+    assert message_of(it, call) == words
+    assert identifier_of(it, call) == UNDEFINED
+
+
+@pytest.mark.parametrize("call, words", [
+    ("atan2([1 2 3], [1 2])", "Arrays have incompatible sizes for this "
+                              "operation."),
+    ("mod([1 2;3 4], 'all')", "Arrays have incompatible sizes for this "
+                              "operation."),
+    ("det([1 2 3])", "Matrix must be square."),
+    ("eig([1 2 3])", "Matrix must be square."),
+    ("svd(NaN)", "Input to SVD must not contain NaN or Inf."),
+    ("rank(NaN)", "Input to SVD must not contain NaN or Inf."),
+    ("eig(NaN)", "Input to EIG must not contain NaN or Inf."),
+    ("mrdivide([1 2 3], [1 2])", "Matrix dimensions must agree."),
+    ("contour(3)", "Z must be at least a 2x2 matrix."),
+    ("norm([1 2;3 4], 1.5)", "The only matrix norms available are 1, 2, "
+                             "inf, and 'fro'."),
+    ("reshape('abc', 3)", "Size vector must have at least two elements."),
+    ("fieldnames(3)", "Invalid input argument of type 'double'. Input must "
+                      "be a structure or a Java or COM object."),
+    ("logical('abc')", "Conversion to logical from char is not possible."),
+    ("v = [5 6]; v(struct('a',1))", "Unable to use a value of type struct "
+                                    "as an index."),
+    ("x = -{1}", "Operator '-' is not supported for operands of type "
+                 "'cell'."),
+    ("sortrows([1 2;3 4], 3)", "Column sorting vector must contain integers "
+                               "with absolute value between 1 and the "
+                               "number of columns in the first argument."),
+    ("struct([1 2], 2)", "Field names must be character vectors or string "
+                         "scalars."),
+    ("fileread(0)", "A file name must be a character vector or string "
+                    "scalar."),
+])
+def test_matlabs_words_for_library_errors(it, call, words):  # noqa: F811
+    assert message_of(it, call) == words
+
+
+@pytest.mark.parametrize("call", [
+    "title()", "xlabel()", "sgtitle()", "bar()", "nyquist()", "pzmap()",
+    "dirac()", "duration()",
+])
+def test_no_inputs_is_not_enough(it, call):  # noqa: F811
+    assert message_of(it, call) == "Not enough input arguments."
+
+
+@pytest.mark.parametrize("call", [
+    "kron(1, 1, 1)", "angle(1i, 2)", "interp1(1, 2, 3, 'linear', 0, 1)",
+    "butter(2, 0.5, 'low', 's', 1)", "sortrows([1 2], 1, 'ascend', 1)",
+])
+def test_too_many_inputs(it, call):  # noqa: F811
+    assert message_of(it, call) == "Too many input arguments."
+
+
+@pytest.mark.parametrize("call, words", [
+    ("tf()", "tf() with no inputs would be an empty model"),
+    ("ss([1 2 3], [1 2 3])", "A must be square"),
+    ("nyquist(3)", "nyquist needs a system."),
+    ("std([1 2 3], [1 2 3])", "Evans does not support a weight vector"),
+    ("pade(-1)", "pade: The time delay T must be"),
+    ("imshow([1 2;3 4], 2)", "two-element vector"),
+    ("isa(1, 2)", "class name must be"),
+    ("fitlm(3)", "fitlm needs the responses"),
+])
+def test_evans_words_where_matlab_has_none(it, call, words):  # noqa: F811
+    assert words in message_of(it, call)
+    assert identifier_of(it, call) not in ("StateSpaceError", "ValueError",
+                                           "TypeError", "AttributeError")
+
+
+@pytest.mark.parametrize("code, value", [
+    ("x = flip(3);", [3]),
+    ("x = fliplr(3);", [3]),
+    ("x = sort(3);", [3]),
+    ("[~, x] = sort(5);", [1]),
+    ("x = fftshift(4);", [4]),
+    ("x = norm(3);", [3]),
+    ("x = norm(-4);", [4]),
+    ("x = norm([]);", [0]),
+    ("x = round(norm([1;2;3], 3) ^ 3);", [36]),   # a column is a vector
+    ("x = rank([]);", [0]),
+    ("x = poly([]);", [1]),
+    ("x = sign(true);", [1]),
+    ("x = inv(0);", [np.inf]),
+    ("x = size(diff(5));", [0, 0]),
+    ("x = size(fft([]));", [0, 0]),
+    ("x = size(fft([1 2;3 4], 0));", [0, 2]),
+    ("x = size(jet(-1));", [0, 3]),
+    ("x = size(peaks(-1));", [0, 0]),
+    ("x = size(NaT(-1));", [0, 0]),
+    ("x = size(cumtrapz([]));", [0, 0]),
+    ("x = size(logm([]));", [0, 0]),
+    ("x = sqrtm(NaN);", [np.nan]),
+    ("[~, x] = lu(NaN);", [np.nan]),
+    ("x = numel(stepinfo([0 0; 1 2; 1 2]));", [2]),
+])
+def test_values_matlab_gives(it, code, value):  # noqa: F811
+    run(it, code)
+    got = np.atleast_1d(np.asarray(val(it, "x"), float)).tolist()
+    np.testing.assert_array_equal(got, value)
+
+
+def test_values_matlab_gives_for_text_and_complex(it):  # noqa: F811
+    run(it, "a = sort('cab'); [b, i] = sort('cab', 'descend'); "
+            "c = mat2str([1.23456 2], 3); d = mat2str('it''s'); "
+            "e = deg2rad(180i); f = det(2+1i); g = fzero('sin', 3); "
+            "[n, m] = tfdata(tf(3), 'v'); h = size(tf([1 2;3 4]));")
+    assert val(it, "a") == "abc"
+    assert val(it, "b") == "cba"
+    assert np.asarray(val(it, "i")).reshape(-1).tolist() == [1, 3, 2]
+    assert val(it, "c") == "[1.23 2]"
+    assert val(it, "d") == "'it''s'"
+    assert val(it, "e") == pytest.approx(np.pi * 1j)
+    assert val(it, "f") == 2 + 1j
+    assert val(it, "g") == pytest.approx(np.pi)
+    assert np.atleast_1d(val(it, "n")).tolist() == [3]
+    assert np.atleast_1d(val(it, "m")).tolist() == [1]
+    assert np.asarray(val(it, "h")).tolist() == [2, 2]
+
+
+def test_singular_inverse_warns_and_is_inf(it):  # noqa: F811
+    out = run(it, "x = inv([1 2;2 4]);")
+    assert "Matrix is singular to working precision." in out
+    assert np.all(np.isinf(val(it, "x")))
+
+
+def test_bar_of_nothing_draws_no_bars(it):  # noqa: F811
+    run(it, "bar([]); barh([]);")
+
+
+def test_the_probe_finds_no_raw_errors_in_the_fixed_functions():
+    """The functions step 3 fixed, probed again: no raw Python error."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "tools" / "probe_edges.py"
+    spec = importlib.util.spec_from_file_location("probe_edges", path)
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    names = ["sum", "pole", "tfdata", "flip", "sort", "norm", "mat2str",
+             "contour", "fieldnames", "stepinfo", "fft", "pade", "jet"]
+    _chosen, _calls, found, _generic, _slow = probe.probe(names, 60.0)
+    assert not found, sorted(found)[:5]

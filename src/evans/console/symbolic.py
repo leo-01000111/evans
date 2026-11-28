@@ -1030,6 +1030,10 @@ def heaviside(rt, x):
 
 def dirac(rt, *args):
     """``dirac(x)`` or ``dirac(n, x)``: Inf at 0, else 0, for numbers."""
+    if not args:
+        raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+    if len(args) > 2:
+        raise MatlabError("Too many input arguments.", "MATLAB:TooManyInputs")
     n, x = (args[0], args[1]) if len(args) == 2 else (0, args[0])
     if isinstance(x, Sym) or isinstance(n, Sym):
         k = int(to_double(n))
@@ -1102,6 +1106,10 @@ def fplot(rt, f, *args):
     symbolic expression of one variable, or a function handle, over an
     interval — by default ``[-5 5]``, as in MATLAB.
     """
+    if isinstance(f, dict) or (isinstance(f, list) and not isinstance(
+            f, str)):
+        raise MatlabError("fplot: The first input must be a function handle "
+                          "or a symbolic expression.")
     rest = list(args)
     lo, hi = -5.0, 5.0
     if rest and not isinstance(rest[0], str):

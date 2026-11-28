@@ -698,6 +698,7 @@ class SparseLibrary:
         return _col(vals.astype(complex if np.iscomplexobj(vals) else float))
 
     def f_spfun(self, fn, a):
+        fn = _mr._function_arg(self.rt, fn)
         m = _csc(a, "spfun").tocoo()
         data = np.asarray(self.rt.call(fn, (m.data,), nargout=1)).reshape(-1)
         return Sparse(sp.coo_matrix((data, (m.row, m.col)), shape=m.shape))
@@ -1093,9 +1094,12 @@ def install() -> None:
     if orig_kron is not None:
         @functools.wraps(orig_kron)
         def kron(self, a, b, *rest):
+            if rest:
+                raise MatlabError("Too many input arguments.",
+                                  "MATLAB:TooManyInputs")
             if isinstance(a, Sparse) or isinstance(b, Sparse):
                 return _s_kron(self, a, b)
-            return orig_kron(self, a, b, *rest)
+            return orig_kron(self, a, b)
         lib.f_kron = _ok(kron)
     for name, handler in (
             ("plus", _plus),

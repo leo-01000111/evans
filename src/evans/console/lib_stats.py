@@ -67,6 +67,16 @@ def _square(x, name: str) -> np.ndarray:
     return A
 
 
+def _matrix_function(fn, A: np.ndarray) -> np.ndarray:
+    """``logm`` or ``sqrtm``: ``[]`` for ``[]``, NaN for a matrix holding
+    NaN or Inf, as MATLAB's give."""
+    if A.size == 0:
+        return np.zeros(A.shape)
+    if not np.all(np.isfinite(A)):
+        return np.full(A.shape, np.nan)
+    return _quietly(fn, A)
+
+
 def _quietly(fn, A: np.ndarray) -> np.ndarray:
     """
     ``scipy.linalg.logm`` or ``sqrtm`` without its accuracy chatter.
@@ -817,14 +827,14 @@ class StatsLibrary:
             as_vector = False
         mode = "economic" if econ else "full"
         if nargout <= 1:
-            R = linalg.qr(A, mode="r")[0]
+            R = linalg.qr(A, mode="r", check_finite=False)[0]
             if econ:
                 R = R[:min(A.shape), :]
             return _out(R)
         if nargout == 2:
-            Q, R = linalg.qr(A, mode=mode)
+            Q, R = linalg.qr(A, mode=mode, check_finite=False)
             return _out(Q), _out(R)
-        Q, R, piv = linalg.qr(A, mode=mode, pivoting=True)
+        Q, R, piv = linalg.qr(A, mode=mode, pivoting=True, check_finite=False)
         P = (piv + 1.0) if as_vector else np.eye(A.shape[1])[:, piv]
         return _out(Q), _out(R), _out(P)
 
@@ -843,7 +853,7 @@ class StatsLibrary:
         if A.size == 0:
             e = np.zeros(A.shape)
             return (e,) * max(nargout, 1) if nargout > 1 else e
-        Pm, L, U = linalg.lu(A)          # A = Pm L U, so P = Pm' in P*A = L*U
+        Pm, L, U = linalg.lu(A, check_finite=False)          # A = Pm L U, so P = Pm' in P*A = L*U
         if nargout <= 1:
             m, n = A.shape
             Y = np.zeros((m, n), dtype=np.result_type(L, U))
@@ -929,11 +939,11 @@ class StatsLibrary:
 
     def f_logm(self, a):
         from scipy import linalg
-        return _out(_quietly(linalg.logm, _square(a, "logm")))
+        return _out(_matrix_function(linalg.logm, _square(a, "logm")))
 
     def f_sqrtm(self, a):
         from scipy import linalg
-        return _out(_quietly(linalg.sqrtm, _square(a, "sqrtm")))
+        return _out(_matrix_function(linalg.sqrtm, _square(a, "sqrtm")))
 
     def f_cond(self, a, p=2):
         A = _matrix(a)
@@ -1115,6 +1125,8 @@ class StatsLibrary:
         return _out(out)
 
     def f_randperm(self, n, k=None):
+        if _numel(n) != 1:
+            raise MatlabError("N must be a nonnegative integer.")
         n = float(np.asarray(n).reshape(-1)[0])
         if n < 0 or n != int(n):
             raise MatlabError("N must be a nonnegative integer.")

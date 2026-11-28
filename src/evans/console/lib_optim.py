@@ -841,6 +841,12 @@ class OptimLibrary:
         """
         from scipy.optimize import minimize
         self._op_refuse_problem(fun, "fmincon")
+        if not (_is_function(fun) or isinstance(fun, str)):
+            raise MatlabError("fmincon: FUN must be a function handle.")
+        if not (nonlcon is None or _is_function(nonlcon)
+                or isinstance(nonlcon, str) or _numel(nonlcon) == 0):
+            raise MatlabError("fmincon: NONLCON must be a function handle "
+                              "or [].")
         if nargout > 4:
             raise MatlabError("Evans's fmincon returns at most four outputs "
                               "[x, fval, exitflag, output]; lambda, grad and "
@@ -978,6 +984,9 @@ class OptimLibrary:
         o = self._op_opts(options, "linprog")
         c, Ai, bi, Ae, be, lo, hi = self._op_lp_parts(f, A, b, Aeq, beq, lb, ub,
                                                    "linprog")
+        if not np.all(np.isfinite(c)):
+            raise MatlabError("linprog: The objective f must not contain NaN "
+                              "or Inf.")
         algo = o["algorithm"]
         method = "highs"
         if isinstance(algo, str):
