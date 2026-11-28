@@ -9,6 +9,25 @@ is on `main` but not released yet goes under Unreleased.
 
 ## Unreleased
 
+## 0.30.9 - 2026-11-28
+
+### Fixed
+
+- No console function lets a Python error reach the user any more, for the
+  awkward inputs `tools/probe_edges.py` tries (0 of 18,648 calls, from 1,148
+  distinct errors before 0.30.8).
+- Text is read as its character codes where MATLAB does: `sum('abc')` is 294.
+  A string, cell, struct or function handle where a number is needed gives
+  MATLAB's "Undefined function ... for input arguments of type" error.
+- Inputs MATLAB accepts that crashed now give MATLAB's answer: a scalar to
+  `flip`, `sort`, `fftshift` and `diff`; an empty `fft`, `norm` and `rank`;
+  a singular `inv` (warns, `Inf`); `jet(-1)`; `mat2str(A, n)`; `sort` of
+  text; `stepinfo` of a matrix; `NaN` to `lu`, `qr`, `sqrtm` and `logm`;
+  `fzero` by function name; `tf(K)` and `ss(D)` as static gains.
+- Wrong answers: `ss(3)` was a number, `norm(x, 'abc')` quietly gave the
+  2-norm, `struct('a')` was an empty struct, and `v({1})`, `'abc' + {1}` and
+  `~{1}` read a cell as its contents.
+
 ## 0.30.8 - 2026-11-28
 
 ### Fixed
