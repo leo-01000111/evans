@@ -1,0 +1,6 @@
+{
+  "format": "evans-project",
+  "version": 1,
+  "name": "Pendulum",
+  "loop": "loop.json"
+}
