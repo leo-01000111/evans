@@ -717,9 +717,10 @@ def _is_matlab_error(exc: BaseException) -> bool:
 
 
 def _matlab_message(exc: BaseException) -> str:
-    from .matlab_runtime import friendly
+    from .matlab_runtime import GENERIC_IDENTIFIERS, friendly
     message, identifier = friendly(exc)
-    if _is_matlab_error(exc) or identifier.startswith("MATLAB:"):
+    if (_is_matlab_error(exc) or identifier.startswith("MATLAB:")
+            or identifier in GENERIC_IDENTIFIERS):
         return message
     return _format_exception(exc)
 

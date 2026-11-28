@@ -1921,6 +1921,30 @@ Professional users need this before Evans can be used for paid work.
       The stability policy was decided 2026-11-11 (part 5) and stated in the README's
       and the site's "Stability" sections; its text is in the roadmap's 1.0 section.
 - [x] Fix the `pyproject.toml` comment that still says "432 tests". **S**
+- [x] **The edge probe, steps 1 and 2, 2026-11-28** (the open roadmap item "Fix what
+      the edge probe finds" keeps step 3). *Step 1:* `friendly()` turns a conversion
+      error raised inside a library function (`float()`/`int()`/`complex()` of a
+      struct, cell, text or complex value, NaN or Inf to an integer, `chr()` out of
+      range, "only length-1 arrays") into "`name`: Invalid data type. Argument must
+      be numeric, char, or logical." and its kin, with the identifier
+      `Evans:invalidInputType` or `Evans:invalidInputValue`. It finds the function
+      from the innermost library frame of `Runtime.call` on the traceback, and
+      leaves the error alone when the user's own translated code ran after that
+      frame (a function handle given to `arrayfun`). `tools/probe_edges.py` lists
+      these calls in their own "generic" section instead of counting them as raw.
+      *Step 2:* `dim_arg()` (a positive whole number; `'all'` and a vector of
+      dimensions where MATLAB allows them) behind `sum`, `prod`, `mean`, `median`,
+      `std`, `any`, `all`, `max`/`min` (which gained `'all'`), `cumsum`, `cumprod`,
+      `flip`, `sort`, `size`, `cat`, `fft`, `fftshift`, `trapz` and `lib_stats`'
+      `_axis_of`; `sort(A, 'all')` sorted nothing and now names the bad direction.
+      `_size_values()` behind `_sizes` (`zeros`, `ones`, `nan`, `inf`, `true`,
+      `false`, `rand`, `randn`, `eye`, `cell`, `repmat`, `randi`): `zeros([])` is
+      0×0, `zeros([1;2;3])` is 1×2×3, a negative size is 0, and MATLAB's "Size inputs
+      must be numeric/integers/scalar." (a non-whole size such as 1.5 used to be
+      truncated). Probe, same 719 functions and 18,648 calls: **before**, 320
+      functions leaking, 1,931 raw errors (1,148 distinct); **after**, 153 functions
+      leaking, 880 raw (330 distinct), and 948 generic (748 distinct, in 230
+      functions). Tests: `tests/golden/test_edge_probe.py`.
 
 ---
 
