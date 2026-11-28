@@ -64,9 +64,6 @@ _RERECORD = ("waiting to be re-recorded: MOSEK on that computer's path "
 #: The probes that still differ, with why (2026-11-28). Only ever remove
 #: entries: each is open in docs/ROADMAP.md, Phase 6.
 KNOWN: dict[int, str] = {
-    95: "MATLAB answers, Evans errors: [r, c] = find(...) (missing output)",
-    125: "MATLAB answers, Evans errors: [u, i, j] = unique(...) "
-         "(missing outputs)",
     285: f"{_SIGNATURE}: s(2).x = 1 on struct()",
     333: f"{_SIGNATURE}: zeros(2, 'logical')",
     420: "SILENT WRONG ANSWER: bode's mag/phase are 1×N, not 1×1×N, so "

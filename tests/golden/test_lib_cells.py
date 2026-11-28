@@ -428,3 +428,40 @@ def test_set_functions_take_cellstr(it):
     assert list(it.namespace["u"]) == ["a", "b", "c"]
     assert list(it.namespace["d"]) == ["b"]
     assert "rows" in error_of(it, "union([1 2], [3 4], 'rows')")
+
+
+# ── unique and find, every output ─────────────────────────────
+
+def test_unique_gives_both_index_vectors(it):
+    run(it, "[u, i, j] = unique([3 1 2 3 1]); "
+            "[s, si, sj] = unique([3 1 3], 'stable'); "
+            "[~, l] = unique([3 1 3], 'last');")
+    assert list(np.asarray(it.namespace["u"])) == [1, 2, 3]
+    assert np.asarray(it.namespace["i"]).reshape(-1).tolist() == [2, 3, 1]
+    assert np.asarray(it.namespace["j"]).reshape(-1).tolist() == [3, 1, 2, 3, 1]
+    assert np.asarray(it.namespace["j"]).shape == (5, 1)
+    assert list(np.asarray(it.namespace["s"])) == [3, 1]
+    assert np.asarray(it.namespace["sj"]).reshape(-1).tolist() == [1, 2, 1]
+    assert np.asarray(it.namespace["l"]).reshape(-1).tolist() == [2, 3]
+
+
+def test_unique_shapes_text_and_nan_follow_matlab(it):
+    run(it, "c = unique([3; 1; 3]); m = unique([1 2; 2 1]); "
+            "n = unique([3 1 NaN NaN]); t = unique('hello'); "
+            "k = unique({'b', 'a', 'b'}); r = unique([1 2; 2 1; 1 2], 'rows');")
+    assert np.asarray(it.namespace["c"]).shape == (2, 1)
+    assert np.asarray(it.namespace["m"]).shape == (2, 1)
+    n = np.asarray(it.namespace["n"])
+    assert n.size == 4 and np.isnan(n[2:]).all()
+    assert it.namespace["t"] == "ehlo"
+    assert list(it.namespace["k"]) == ["a", "b"]
+    assert np.asarray(it.namespace["r"]).tolist() == [[1, 2], [2, 1]]
+
+
+def test_find_gives_rows_columns_and_values(it):
+    run(it, "[r, c] = find([0 1; 1 0]); [r2, c2, v] = find([0 5; 7 0]); "
+            "[rr, cc] = find([0 1 1]);")
+    assert np.asarray(it.namespace["r"]).reshape(-1).tolist() == [2, 1]
+    assert np.asarray(it.namespace["c"]).reshape(-1).tolist() == [1, 2]
+    assert np.asarray(it.namespace["v"]).reshape(-1).tolist() == [7, 5]
+    assert list(np.asarray(it.namespace["cc"])) == [2, 3]

@@ -281,6 +281,102 @@ def _set_operation(fname: str, a, b, options, nargout: int):
     return (c, where(1), where(2))[:max(nargout, 1)]
 
 
+def _sort_key(text: bool):
+    def key(v):
+        if text:
+            return (False, v)
+        if isinstance(v, complex):
+            return (False, abs(v), np.angle(v))
+        return (v != v, v)                          # NaN last
+    return key
+
+
+def _index_column(values) -> np.ndarray:
+    return _normalise(np.array(values, dtype=float).reshape(-1, 1)) \
+        if len(values) else np.zeros((0, 1))
+
+
+def unique_values(x, options, nargout: int):
+    """
+    MATLAB's ``[C, ia, ic] = unique(A, ...)``: sorted (or ``'stable'``)
+    distinct values, ``C = A(ia)`` and ``A(:) = C(ic)``. Each NaN is
+    distinct. ``C`` is a row for a row input, otherwise a column.
+    """
+    order, occurrence, rows = "sorted", "first", False
+    for opt in options:
+        o = opt.lower() if isinstance(opt, str) else None
+        if o in ("sorted", "stable"):
+            order = o
+        elif o in ("first", "last"):
+            occurrence = o
+        elif o == "rows":
+            rows = True
+        else:
+            raise MatlabError(f"unique: option '{opt}' is not supported in "
+                              f"Evans; it takes 'sorted', 'stable', "
+                              f"'first', 'last' and 'rows'.")
+    text = isinstance(x, Cell)
+    if text:
+        if not all(isinstance(v, str) for v in x):
+            raise MatlabError("Cell array input must be a cell array of "
+                              "character vectors.")
+        values = list(x)
+    else:
+        a = _codes(x)
+        if a is None:
+            raise MatlabError("unique: the input must be numeric, logical, "
+                              "char or a cell array of character vectors.")
+        if rows and a.ndim == 2:
+            values = [tuple(r) for r in a.tolist()]
+        else:
+            rows = False
+            values = a.reshape(-1, order="F").tolist()
+
+    entries: list = []                  # [value, [1-based positions]]
+    seen: dict = {}
+    for k, v in enumerate(values, 1):
+        if v != v:                       # NaN (or a row holding one)
+            entries.append([v, [k]])
+        elif v in seen:
+            seen[v][1].append(k)
+        else:
+            seen[v] = [v, [k]]
+            entries.append(seen[v])
+    if order == "sorted":
+        if rows:
+            entries.sort(key=lambda e: tuple(_sort_key(False)(c)
+                                             for c in e[0]))
+        else:
+            entries.sort(key=lambda e: _sort_key(text)(e[0]))
+
+    dims = _dims_of(x)
+    row = len(dims) == 2 and dims[0] == 1
+    kept = [e[0] for e in entries]
+    if text:
+        c = Cell(kept, rows=1 if row else len(kept))
+    elif isinstance(x, str):
+        c = "".join(chr(int(v)) for v in kept)
+    elif rows:
+        c = np.array(kept, dtype=a.dtype).reshape(len(kept), a.shape[1])
+    elif not values and dims == (0, 0):
+        c = np.zeros((0, 0))
+    else:
+        c = np.array(kept, dtype=a.dtype).reshape((1, -1) if row else (-1, 1))
+    if not text and not isinstance(x, str):
+        if np.asarray(x).dtype == bool:
+            c = c.astype(bool)
+        c = _normalise(c) if c.size else c
+    if nargout <= 1:
+        return c
+    pick = 0 if occurrence == "first" else -1
+    first = [e[1][pick] for e in entries]
+    inverse = [0] * len(values)
+    for n, e in enumerate(entries, 1):
+        for k in e[1]:
+            inverse[k - 1] = n
+    return (c, _index_column(first), _index_column(inverse))[:nargout]
+
+
 class CellLibrary:
     """cellfun, cell2mat, rmfield and the rest."""
 
