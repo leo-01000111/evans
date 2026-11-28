@@ -106,10 +106,17 @@ TEMPLATE = """<!DOCTYPE html>
         <div class="hp-lang" role="group" aria-label="Theme" data-theme-toggle hidden><button type="button" data-set-theme="light" aria-pressed="false">Day</button><button type="button" data-set-theme="dark" aria-pressed="false">Night</button></div>
         <a class="hp-btn hp-btn--ghost hp-btn--sm hp-btn--issue" href="issues.html#report" aria-label="Report an issue" title="Report an issue"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 9h8v6a4 4 0 0 1-8 0z"></path><path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9"></path><path d="M12 11v7"></path><path d="M8 12H4"></path><path d="M20 12h-4"></path><path d="M8.5 16.5L5 19"></path><path d="M15.5 16.5L19 19"></path><path d="M8.5 9.5L5 7"></path><path d="M15.5 9.5L19 7"></path></g></svg><span>Report an issue</span></a>
         <a class="hp-btn hp-btn--secondary hp-btn--sm" href="install.html" data-download data-download-short><span>Download</span></a>
+        <button type="button" class="hp-btn hp-btn--ghost hp-btn--sm nav-toggle" aria-controls="docs-nav" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></g></svg><span>Menu</span></button>
       </div>
     </div>
-    <nav class="docs-nav" aria-label="Documentation"><div class="hp-signarray">{nav}</div></nav>
+    <nav class="docs-nav" id="docs-nav" aria-label="Documentation"><div class="hp-signarray">{nav}</div></nav>
   </header>
+  <script>
+(function(){{var h=document.querySelector(".site-header"),b=h&&h.querySelector(".nav-toggle");if(!b)return;
+h.classList.add("js-nav");b.hidden=false;
+b.addEventListener("click",function(){{var o=h.classList.toggle("nav-open");b.setAttribute("aria-expanded",o?"true":"false")}});
+document.addEventListener("keydown",function(e){{if(e.key==="Escape"&&h.classList.contains("nav-open")){{h.classList.remove("nav-open");b.setAttribute("aria-expanded","false");b.focus()}}}});}})();
+  </script>
 
   <main id="main" class="wrap">
 {body}

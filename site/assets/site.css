@@ -136,7 +136,17 @@ td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; whit
   .wrap, body > .site-header, body > .site-footer { padding-left: var(--space-4); padding-right: var(--space-4); }
   .card { padding: var(--space-4); }
   .ref-index { grid-template-columns: 1fr; }
+  /* On a phone the header took most of the first screen: eight signs on
+     four rows. They fold behind a Menu button instead. Without JavaScript
+     the button stays hidden and the signs show as before. */
+  .site-header { padding-top: var(--space-4); padding-bottom: var(--space-3); }
+  .js-nav .docs-nav { display: none; }
+  .js-nav.nav-open .docs-nav { display: block; }
+  .nav-toggle:not([hidden]) { display: inline-flex; }
 }
+.nav-toggle { display: none; }
+.nav-toggle svg { width: 16px; height: 16px; }
+.nav-toggle[aria-expanded="true"] { background: var(--signal); color: var(--on-signal); }
 .small { font-size: 14px; }
 
 /* What to do after pressing Download: filled in by download.js for the
