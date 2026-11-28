@@ -9,6 +9,29 @@ is on `main` but not released yet goes under Unreleased.
 
 ## Unreleased
 
+## 0.30.8 - 2026-11-28
+
+### Fixed
+
+- A function given an argument of the wrong type (a struct, a cell, text
+  where a number is needed) stops with an error that names the function,
+  instead of a Python message such as "float() argument must be a string or
+  a real number". This covers about 230 functions.
+- Size arguments work as in MATLAB: `zeros([])` is `[]`, `zeros([1;2;3])` is
+  1-by-2-by-3, a negative size counts as 0, and a size that is not a number
+  gives "Size inputs must be numeric." The same holds for `ones`, `nan`,
+  `inf`, `true`, `false`, `rand`, `randn`, `cell` and the like.
+- A `dim` argument must be a positive whole number, or `'all'` where MATLAB
+  allows it, for the reductions, `max`, `min` (which now take `'all'`),
+  `cumsum`, `flip`, `sort`, `size`, `cat`, `fft` and `trapz`.
+- `sort(A, 'all')` returned `A` unsorted without an error.
+
+### Added
+
+- `tools/probe_edges.py` calls every console function with awkward inputs
+  and lists each Python error that would reach the user. Its first run found
+  320 functions with such errors; this release fixes about half.
+
 ## 0.30.7 - 2026-11-28
 
 ### Fixed

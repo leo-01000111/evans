@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _scratch_persistence():
+def _scratch_persistence(tmp_path_factory):
     """
     Keep the command history and recent files out of the user's own.
 
@@ -29,13 +29,19 @@ def _scratch_persistence():
     except ImportError:                      # no Qt: nothing to redirect
         yield
         return
+    # Every QSettings in Evans is built with the default format, so an INI
+    # store in this run's own temporary folder isolates all of them: two
+    # test runs at once (two sessions, or CI and a local run) no longer
+    # share the registry keys and clear each other's saved layout.
+    from PySide6.QtCore import QSettings
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
+                      str(tmp_path_factory.mktemp("qsettings")))
     persist.ORG, persist.APP = "EvansTest", "PersistTest"
     persist.settings().clear()
     # The window layout and the Model tab's palette state live in their own
     # QSettings store; without this, tests read (and some clear) the user's
     # real layout, so a palette folded in the app failed a test.
-    from PySide6.QtCore import QSettings
-
     from evans.ui.mainwindow import MainWindow
     from evans.ui.sim.sim_tab import SimTab
     for holder in (MainWindow, SimTab):
