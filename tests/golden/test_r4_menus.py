@@ -102,12 +102,17 @@ def test_the_menu_bar_is_file_edit_view_help(win):
 
 
 def test_the_file_menu(win):
+    # R7 made New a submenu and added the project items.
     assert _texts(_menu(win, "File")) == [
-        "New", "Open…", "Open recent", "Examples", "Save", "Save as…",
-        "Export", "Quit"]
+        "New", "Open…", "Open project…", "Open recent", "Examples",
+        "Close project", "Save", "Save as…", "Export", "Quit"]
+    assert _texts(_submenu(_menu(win, "File"), "New")) == [
+        "Project…", "Script", "Model", "Loop"]
     shortcuts = {a.text().replace("&", ""): a.shortcut().toString()
                  for a in _menu(win, "File").actions()}
-    assert shortcuts["New"] == "Ctrl+N"          # not a submenu yet (R7)
+    # Ctrl+N stays: it lives on the window and makes the workspace's kind.
+    assert win._act_file_new.shortcut().toString() == "Ctrl+N"
+    assert win._act_file_new in win.actions()
     assert win._act_file_new.menuRole() == QAction.TextHeuristicRole
     assert shortcuts["Open…"] == "Ctrl+O"
     assert shortcuts["Save"] == "Ctrl+S"

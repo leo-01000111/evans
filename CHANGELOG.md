@@ -9,6 +9,17 @@ is on `main` but not released yet goes under Unreleased.
 
 ## Unreleased
 
+### Added
+
+- Projects: a folder of ordinary files (`models/`, `scripts/`, `figures/`,
+  `data/`, the loop in `loop.json`) with a small `<name>.evproj`. File ▸ New ▸
+  Project…, Open project… and Close project; Save on Analyse writes the loop in
+  place and the title marks it unsaved with ●; the console starts in the
+  project folder with its scripts on the path, and `open_system('name')` finds
+  `models/name.evx`; the Console's new Files tab shows the folder; reopening a
+  project brings back its scripts, model, workspace and panes. The installer
+  and the macOS bundle open `.evproj` files. Without a project nothing changes.
+
 ## 0.30.9 - 2026-11-28
 
 ### Fixed

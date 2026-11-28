@@ -528,7 +528,36 @@ class Interpreter:
             self._matlab.tracer = self.tracer
             self._matlab.host = self
             self.namespace["__ml__"] = self._matlab
+            if self.project is not None:
+                self._apply_project(self._matlab)
         return self._matlab
+
+    # ── the open project ────────────────────────────────────────
+
+    #: The open project's folder and the folders it puts on the path, or
+    #: None. Kept here, not only on the runtime, which a ``clear`` can
+    #: replace: a new runtime starts in the project as the old one did.
+    project: tuple[str, list[str]] | None = None
+
+    def set_project(self, root: str | None, path: list[str] = ()) -> None:
+        """Make ``root`` the folder each run starts in (where Evans's own
+        folder was) and put ``path`` first on the search path (a project's
+        scripts folder); ``None`` undoes both."""
+        runtime = self._matlab_runtime()
+        if self.project is not None:
+            _old_root, old_path = self.project
+            runtime.path[:] = [p for p in runtime.path if p not in old_path]
+            runtime.project_root = None
+        self.project = None
+        if root is None:
+            return
+        self.project = (str(root), [str(p) for p in path])
+        self._apply_project(runtime)
+
+    def _apply_project(self, runtime) -> None:
+        root, path = self.project
+        runtime.project_root = root
+        runtime.path[:] = [*path, *(p for p in runtime.path if p not in path)]
 
     # ── namespace ───────────────────────────────────────────────
 

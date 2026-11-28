@@ -44,6 +44,7 @@
 ; taskbar button rather than two.
 #define AppUserModelID "LeonGorecki.Evans"
 #define ProgId "Evans.Model"
+#define ProjectProgId "Evans.Project"
 
 [Setup]
 ; Never change this: it is how a newer installer recognises an older install
@@ -84,7 +85,7 @@ Compression=lzma2/max
 SolidCompression=yes
 
 ; Close a running Evans before replacing its files, and the shell is told
-; about the .evx and .fmdl associations so Explorer picks up the icon
+; about the .evx, .fmdl and .evproj associations so Explorer picks up the icon
 ; straight away.
 CloseApplications=yes
 RestartApplications=no
@@ -93,7 +94,7 @@ ChangesAssociations=yes
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; \
     GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: modelassoc; Description: "Open Evans models (.evx, .fmdl) with Evans"; \
+Name: modelassoc; Description: "Open Evans models and projects (.evx, .fmdl, .evproj) with Evans"; \
     GroupDescription: "File associations:"
 
 [InstallDelete]
@@ -114,8 +115,8 @@ Name: "{autodesktop}\Evans"; Filename: "{app}\Evans.exe"; \
     AppUserModelID: "{#AppUserModelID}"; Tasks: desktopicon
 
 [Registry]
-; .evx is Evans' own format (.fmdl its older name), so Evans may be their
-; default program. Not .m or .mlx: those belong to MATLAB, and an installer
+; .evx is Evans' own format (.fmdl its older name), and .evproj its project
+; file, so Evans may be their default program. Not .m or .mlx: those belong to MATLAB, and an installer
 ; that took them over would be rude to anybody who has both.
 ;
 ; HKA is HKCU in a per-user install. Uninstall removes exactly these keys
@@ -136,13 +137,28 @@ Root: HKA; Subkey: "Software\Classes\{#ProgId}\DefaultIcon"; ValueType: string; 
     ValueName: ""; ValueData: "{app}\Evans.exe,0"; Tasks: modelassoc
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell\open\command"; ValueType: string; \
     ValueName: ""; ValueData: """{app}\Evans.exe"" ""%1"""; Tasks: modelassoc
-; Lists Evans under "Open with" for .evx and .fmdl, with its proper name.
+; A project file (Phase 8, R7): its own type, so Explorer says "Evans project".
+Root: HKA; Subkey: "Software\Classes\.evproj"; ValueType: string; ValueName: ""; \
+    ValueData: "{#ProjectProgId}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: modelassoc
+Root: HKA; Subkey: "Software\Classes\.evproj\OpenWithProgids"; ValueType: string; \
+    ValueName: "{#ProjectProgId}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: modelassoc
+Root: HKA; Subkey: "Software\Classes\{#ProjectProgId}"; ValueType: string; ValueName: ""; \
+    ValueData: "Evans project"; Flags: uninsdeletekey; Tasks: modelassoc
+Root: HKA; Subkey: "Software\Classes\{#ProjectProgId}"; ValueType: string; \
+    ValueName: "AppUserModelID"; ValueData: "{#AppUserModelID}"; Tasks: modelassoc
+Root: HKA; Subkey: "Software\Classes\{#ProjectProgId}\DefaultIcon"; ValueType: string; \
+    ValueName: ""; ValueData: "{app}\Evans.exe,0"; Tasks: modelassoc
+Root: HKA; Subkey: "Software\Classes\{#ProjectProgId}\shell\open\command"; ValueType: string; \
+    ValueName: ""; ValueData: """{app}\Evans.exe"" ""%1"""; Tasks: modelassoc
+; Lists Evans under "Open with" for .evx, .fmdl and .evproj, with its proper name.
 Root: HKA; Subkey: "Software\Classes\Applications\Evans.exe"; ValueType: string; \
     ValueName: "FriendlyAppName"; ValueData: "Evans"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\Evans.exe\SupportedTypes"; \
     ValueType: string; ValueName: ".evx"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\Evans.exe\SupportedTypes"; \
     ValueType: string; ValueName: ".fmdl"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\Evans.exe\SupportedTypes"; \
+    ValueType: string; ValueName: ".evproj"; ValueData: ""
 
 [Run]
 Filename: "{app}\Evans.exe"; Description: "{cm:LaunchProgram,Evans}"; \

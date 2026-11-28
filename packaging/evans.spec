@@ -215,12 +215,25 @@ if MAC:
                 "UTTypeConformsTo": ["public.data", "public.content"],
                 "UTTypeTagSpecification": {
                     "public.filename-extension": ["evx", "fmdl"]},
+            }, {
+                # A project's file (Phase 8, R7); the folder around it is
+                # the project, and opening either opens it.
+                "UTTypeIdentifier": "eu.leongorecki.evans.project",
+                "UTTypeDescription": "Evans project",
+                "UTTypeConformsTo": ["public.data", "public.content"],
+                "UTTypeTagSpecification": {
+                    "public.filename-extension": ["evproj"]},
             }],
             "CFBundleDocumentTypes": [{
                 "CFBundleTypeName": "Evans model",
                 "CFBundleTypeRole": "Editor",
                 "LSHandlerRank": "Owner",
                 "LSItemContentTypes": ["eu.leongorecki.evans.model"],
+            }, {
+                "CFBundleTypeName": "Evans project",
+                "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Owner",
+                "LSItemContentTypes": ["eu.leongorecki.evans.project"],
             }],
         },
     )

@@ -62,6 +62,12 @@ them (grep, go-to-definition), don't read them whole.**
   lamp and margins in `LoopStatus`, `ui/context_bar.py`, shown in the status bar).
 - **Something saved between sessions**: `ui/persist.py` (QSettings keys); window layout,
   side panels included (`side/<workspace>/open|tab|width`), in `MainWindow.save_layout`.
+- **Projects** (a folder with one `<name>.evproj` and ordinary files): the Qt-free core is
+  `evans/project.py` (`create`, `load`, `save`, `find`, `files`, the loop's `loop.json`);
+  tests `tests/test_project.py`, the frozen fixture `tests/fixtures/projects/v1/`. The
+  window's side: `MainWindow.open_project` / `close_project` / `save_project_loop`, the
+  Console's Files tab and where file dialogs start in `ui/project_files.py`, what a
+  project had open in `persist.project_state`; tests `tests/golden/test_project_ui.py`.
 - **A workspace's side panel** (Loop, Properties, Workspace, Cedric…): `ui/side_panel.py`;
   the main window builds them and moves Cedric between them (`_place_cedric`).
 - **Design and compare** (`sisotool`, `pidtuner`, `ltiview`): `ui/design_panel.py` writes K₂

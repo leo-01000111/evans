@@ -3,8 +3,8 @@ Autosave for crash recovery.
 
 Every running Evans keeps a folder of its own under the user's app data
 (``recovery/session-<pid>-<start>``). Every minute or so it writes a copy of
-each document with unsaved changes there: editor scripts, the live script
-and the Model tab's diagram. A copy is never written over the real file, and
+each document with unsaved changes there: editor scripts, the live script,
+the Model tab's diagram and, with a project open, its loop. A copy is never written over the real file, and
 each write goes to a temporary name first and is then renamed into place, so
 a crash in the middle of a write leaves the previous copy whole.
 
@@ -34,6 +34,8 @@ from pathlib import Path
 
 #: The kinds of document a copy can be of.
 SCRIPT, LIVE, MODEL = "script", "live", "model"
+#: A project's Analyse loop (Phase 8, R7); without a project it is scratch.
+LOOP = "loop"
 
 #: How many earlier copies of the model are kept beside the newest.
 MODEL_VERSIONS = 3
@@ -226,7 +228,7 @@ def process_alive(pid: int) -> bool:
 # ── helpers ─────────────────────────────────────────────────────
 
 
-_SUFFIX = {SCRIPT: ".txt", LIVE: ".m", MODEL: ".json"}
+_SUFFIX = {SCRIPT: ".txt", LIVE: ".m", MODEL: ".json", LOOP: ".json"}
 
 
 def _file_name(item: Item) -> str:
