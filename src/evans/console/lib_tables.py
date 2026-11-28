@@ -543,6 +543,13 @@ class TableLibrary:
 
     @_nargout
     def f_sortrows(self, A, *args, nargout=1):
+        if len(args) > 2:
+            raise MatlabError("Too many input arguments.",
+                              "MATLAB:TooManyInputs")
+        if isinstance(A, (Struct, StructArray)):
+            raise MatlabError("Undefined function 'sortrows' for input "
+                              "arguments of type 'struct'.",
+                              "MATLAB:UndefinedFunction")
         cols = direction = None
         if args:
             cols = args[0]
@@ -561,6 +568,11 @@ class TableLibrary:
             ks = list(range(1, a.shape[1] + 1))
         else:
             ks = [int(x) for x in _as_array(cols).reshape(-1)]
+            if any(k == 0 or abs(k) > a.shape[1] for k in ks):
+                raise MatlabError("Column sorting vector must contain "
+                                  "integers with absolute value between 1 "
+                                  "and the number of columns in the first "
+                                  "argument.")
         desc = [k < 0 for k in ks]
         if direction is not None:
             desc = _directions(direction, len(ks))
@@ -1128,10 +1140,16 @@ def _fit(X, y, args) -> LinearModel:
                                 for p in preds]).astype(float)
         return _fit_cols(cols, X._data[X.column_index(resp)].astype(float),
                          list(preds), resp, formula, True)
+    if y is None:
+        raise MatlabError("fitlm needs the responses: fitlm(X, y), or a "
+                          "table.")
     A = _as2d(_as_array(X)).astype(float)
     yy = _as_array(y).astype(float).reshape(-1)
     if A.shape[0] != yy.size and A.shape[1] == yy.size:
         A = A.T
+    if A.shape[0] != yy.size:
+        raise MatlabError("fitlm: X and y must have the same number of "
+                          "observations.")
     names = [f"x{i + 1}" for i in range(A.shape[1])]
     return _fit_cols(A, yy, names, "y",
                      "y ~ 1 + " + " + ".join(names), True)

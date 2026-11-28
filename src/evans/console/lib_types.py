@@ -87,6 +87,10 @@ class TypesLibrary:
         return _normalise(out) if isinstance(out, np.ndarray) else out
 
     def f_logical(self, x=0):
+        if isinstance(x, str):
+            kind = "string" if type(x) is not str else "char"
+            raise MatlabError(f"Conversion to logical from {kind} is not "
+                              f"possible.")
         a = np.asarray(x)
         if a.dtype.kind == "f" and np.any(np.isnan(a)):
             raise MatlabError("Conversion to logical from NaN is not "

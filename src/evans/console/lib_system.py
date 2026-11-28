@@ -562,6 +562,9 @@ class SystemLibrary:
             else float(out)
 
     def f_datevec(self, d, fmt=None):
+        if fmt is not None and not isinstance(fmt, str):
+            raise MatlabError("datevec: Evans does not support a pivot year; "
+                              "the second input is the date format.")
         if isinstance(d, (str, Cell)):
             texts = [d] if isinstance(d, str) else list(d)
             rows = [_datevec(_datenum_of(*_parse_date(_as_text(t), fmt,
