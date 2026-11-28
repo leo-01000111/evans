@@ -31,7 +31,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
 | Phase 4, other people's MATLAB code | 14 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
-| Phase 6, platform and trust | 15 | the corpus checker (blocks 1.0) |
+| Phase 6, platform and trust | 18 | the corpus checker (blocks 1.0); the edge probe's findings |
 | Phase 7, scope decisions | 7 | nothing decided yet |
 | Phase 8, interface rework | 5 | R7 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
@@ -427,7 +427,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 15 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 18 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -441,6 +441,46 @@ work.
       relaunches. Needs notarisation first (with CI's ad hoc signature Gatekeeper
       quarantines a downloaded replacement). Order: notarisation, then the helper, then
       the `.dmg` checksum check. **M**
+
+**Finding bugs without a sweep** (decided with Leon 2026-11-28). Every bug found
+on 2026-11-24 to 2026-11-28 came from running something against an expected
+answer, none from reading code. So bug-finding runs: a script that costs no
+tokens, tests that keep the docs honest, and help-page batches that compare
+with MATLAB. *Decided:* no scheduled LLM agents that read code or docs looking
+for bugs.
+
+- [ ] **Fix what the edge probe finds** (`tools/probe_edges.py`, written
+      2026-11-28). It calls every console function with awkward inputs (none, too
+      many, empty, text, cells, complex, NaN, integer and single, odd `dim`) and
+      lists each raw Python error that reaches the user. Fix its findings in
+      batches by area, then make a clean run part of the release checks: a slow
+      test, or a step before tagging. **M**
+      *First run, 2026-11-28 (0.30.7):* 719 functions, 18,648 calls; **320
+      functions leak, 1,148 distinct errors.** About 60% are one cause: a
+      `float()`/`int()` conversion of an argument of the wrong type (a struct, a
+      cell, text, `NaN`, complex) inside the library function, which reaches the
+      user as "float() argument must be…" or "could not convert string to
+      float". The inputs that trip most functions are `struct('a',1)` (175),
+      `{1,'a'}` (163), `2+1i` (120), `NaN` (114), `'all'` as `dim` (100) and text
+      (98). Suggested order:
+      1. One general layer in `friendly()`: a conversion error inside a library
+         call becomes a MATLAB-style "invalid input type" error naming the
+         function, with its own identifier. The probe lists these apart as
+         "generic", so the cases where MATLAB would *accept* the input stay
+         visible (`zeros([])` is `[]` in MATLAB; text is often its codes).
+      2. Shared argument handling: a `dim` helper (positive whole number or
+         `'all'`) and a size-argument helper (`zeros([])`, `zeros([1;2;3])`),
+         used by every function that takes them.
+      3. The rest by area (signal, control, linear algebra, text), as batches.
+- [ ] **Docs kept current by tests.** Close the gaps the tests leave: every
+      callable name has a help page or is on a shrinking allowed list
+      (`docs/HELP_GAPS.md` ranks the 191 without one); every module under
+      `src/evans/` is named in `docs/CODEMAP.md`. At each release, compare that
+      release's diff with the docs it touches. **S**
+- [ ] **Help-page batches, one a week.** Write the next pages from
+      `docs/HELP_GAPS.md` with Sonnet, running each example and edge case and
+      checking it against MATLAB's documentation; each batch's bugs go into this
+      roadmap. This found the 0.30.5 to 0.30.7 bugs. **S each**
 
 **Autosave leftovers** (`ui/recovery.py`)
 
