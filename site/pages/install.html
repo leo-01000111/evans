@@ -97,7 +97,7 @@
           <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Linux (from source)</th></tr></thead>
           <tbody>
             <tr><th scope="row">System</th><td>Windows 10 or 11, 64-bit</td><td>macOS 13 Ventura or newer</td><td>glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35 or later</td></tr>
-            <tr><th scope="row">Processor</th><td>64-bit Intel or AMD</td><td>Apple Silicon (M1 or later). Intel Macs: from source</td><td>x86-64; ARM64 with glibc 2.39 (Ubuntu 24.04)</td></tr>
+            <tr><th scope="row">Processor</th><td>64-bit Intel or AMD</td><td>Apple Silicon (M1 or later). Intel Macs: from source</td><td>x86-64; ARM64 needs glibc 2.39 (Ubuntu 24.04)</td></tr>
             <tr><th scope="row">Disk space</th><td>About 300 MB</td><td>About 300 MB</td><td>About 1 GB with Python’s packages, most of it Qt</td></tr>
             <tr><th scope="row">Screen</th><td colspan="3">1280 × 720 or larger; comfortable at 1920 × 1080</td></tr>
             <tr><th scope="row">Python</th><td colspan="2">Not needed: the app brings its own</td><td>3.12 or newer</td></tr>
@@ -118,7 +118,7 @@
     <section class="proj-section" id="stability">
       <div class="card prose">
         <h2>Will my files keep opening?</h2>
-        <p>Yes. From 1.0, model files, the console's MATLAB-compatible results and saved settings keep working through every 1.x release. <a href="index.html#stability">The stability promise</a> has the details.</p>
+        <p>Yes, from 1.0 on: model files, the console's MATLAB-compatible results and saved settings keep working through every 1.x release. <a href="index.html#stability">The stability promise</a> has the details.</p>
       </div>
     </section>
 
@@ -134,7 +134,7 @@
             <tr><td>macOS (Terminal)</td><td><code>shasum -a 256 Evans-@@version@@-macos-arm64.dmg</code></td></tr>
           </tbody>
         </table></div>
-        <p>A checksum proves the file is the one on the release page. It does not prove who built it; that is what the code signing the builds do not have yet would add.</p>
+        <p>A checksum proves the file is the one on the release page. It does not prove who built it; code signing, which the builds do not have yet, would add that.</p>
       </div>
     </section>
 
