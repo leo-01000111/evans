@@ -28,12 +28,19 @@
         <h2>What it looks like</h2>
         <p>Three workspaces sit on a rail down the left: <strong>Analyse</strong> for the current control system, <strong>Model</strong> for the block-diagram simulator and <strong>Console</strong> for the command window, scripts and figures. Edit ▸ Preferences picks Day, Night or the system setting.</p>
         <figure class="shot">
-          <video autoplay loop muted playsinline controls width="1920" height="1080"
+          <video loop muted playsinline controls preload="none" width="1920" height="1080"
                  poster="assets/video/evans.webp" aria-label="Evans: 20-second overview of the Analyse, Model and Console workspaces.">
             <source src="assets/video/evans.mp4" type="video/mp4" />
           </video>
           <figcaption class="label">VIDEO: 20-second overview of Analyse, Model and Console.</figcaption>
         </figure>
+        <script>
+/* The 1.6 MB video plays by itself only on a wide screen, without reduced
+   motion or data saver; on a phone it waits for a tap on its poster. */
+(function(){var v=document.currentScript.previousElementSibling.querySelector("video"),c=navigator.connection;
+if(!v||!matchMedia("(min-width: 641px) and (prefers-reduced-motion: no-preference)").matches||(c&&c.saveData))return;
+v.preload="auto";var p=v.play();if(p&&p.catch)p.catch(function(){});})();
+        </script>
         <div class="shot-pair">
           <figure class="shot">
             <img src="assets/shots/theme-day.png" width="1800" height="1075" loading="lazy" alt="Evans in the Day theme: the Analyse workspace showing the closed-loop step response of G(s) = 4/(s² + 2s + 4), marked with rise time 0.495 s, 31% overshoot, settling time 3.87 s and final value 0.5. The context bar reads stable, phase margin 90°." />
