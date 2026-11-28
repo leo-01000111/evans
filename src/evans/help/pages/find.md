@@ -6,6 +6,8 @@ Linear indices of the nonzero (true) elements of an array.
 
     k = find(X)
     k = find(X, n)
+    [r, c] = find(...)
+    [r, c, v] = find(...)
 
 ## Description
 
@@ -13,7 +15,9 @@ Linear indices of the nonzero (true) elements of an array.
 
 `find(X, n)` returns only the first `n` indices. `find(X, 1)` is the usual way to get the first sample where a condition holds.
 
-When nothing matches, the result is empty, `[]`. Evans does not support the row and column outputs `[r, c] = find(X)` or the `'last'` direction.
+`[r, c] = find(X)` gives the row and column of each element instead, and `[r, c, v] = find(X)` its value too.
+
+When nothing matches, the result is empty, `[]`. Evans does not support the `'last'` direction.
 
 ## Example
 

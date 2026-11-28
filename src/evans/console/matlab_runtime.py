@@ -2765,6 +2765,13 @@ class Runtime:
             element = array[k]
             array[k] = (self.assign(element, rest, value, owned) if rest
                         else Struct(value))
+            if rest and len(array) > 1:
+                # s(2).x = 1 with a new field x: every element gets it, [].
+                for i, other in enumerate(array):
+                    missing = [f for f in array[k] if f not in other]
+                    if missing:
+                        array[i] = Struct({**other, **{
+                            f: np.zeros((0, 0)) for f in missing}})
             return array
         if isinstance(obj, Cell):
             k = self._cell_slot(obj, key)
@@ -4273,7 +4280,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     # set the class.
     def _float_filled(self, name: str, value: float, dims):
         dims, cls = self._class_argument(dims)
-        if cls in _nt.INTS:
+        if cls in _nt.INTS or cls == "logical":
             raise MatlabError(f"{name} accepts only 'double' or 'single', "
                               f"not '{cls}'.")
         if not dims:
@@ -4902,7 +4909,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         else:
             for d in dims:
                 if isinstance(d, str):
-                    if d in _nt.INTS or d in ("single", "double"):
+                    if d in _nt.INTS or d in ("single", "double",
+                                              "logical"):
                         cls = d
                     elif d != "like":
                         raise MatlabError(f"Invalid data type '{d}': use "
@@ -4914,14 +4922,19 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_zeros(self, *dims):
         dims, cls = self._class_argument(dims)
         out = self._filled(np.zeros, dims)
+        return self._of_class(out, cls)
+
+    @staticmethod
+    def _of_class(out, cls):
+        """``zeros``/``ones``'s array in the class its arguments named."""
+        if cls == "logical":
+            return bool(out[0]) if np.size(out) == 1 else out.astype(bool)
         out = _scalar(out[0]) if np.size(out) == 1 else out
         return _nt.cast(out, cls) if cls and cls != "double" else out
 
     def f_ones(self, *dims):
         dims, cls = self._class_argument(dims)
-        out = self._filled(np.ones, dims)
-        out = _scalar(out[0]) if np.size(out) == 1 else out
-        return _nt.cast(out, cls) if cls and cls != "double" else out
+        return self._of_class(self._filled(np.ones, dims), cls)
 
     def f_eye(self, *dims):
         r, c = self._dims(dims)
@@ -5190,6 +5203,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return _scalar(out) if out.ndim == 0 else out
 
     def f_isreal(self, x):
+        if getattr(x, "_ml_complex", False):     # complex(a, 0)
+            return False
         return not np.iscomplexobj(x) or bool(np.all(np.imag(x) == 0))
 
     # ── reductions ──────────────────────────────────────────────
@@ -5272,25 +5287,72 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return fn(A[..., None], axis=2)
         return np.expand_dims(fn(A, axis=axis), axis)
 
-    def f_sum(self, x, dim=None):
-        return self._reduce(np.sum, x, dim)
+    @staticmethod
+    def _nan_flag(name: str, args: tuple, most: int) -> tuple[list, bool]:
+        """
+        A reduction's arguments without its NaN flag, and whether the flag
+        says to omit NaN: ``mean(x, 2, 'omitnan')``. The default includes it.
+        """
+        rest, omit = [], False
+        for a in args:
+            flag = a.lower() if isinstance(a, str) else None
+            if flag in ("omitnan", "omitmissing"):
+                omit = True
+            elif flag in ("includenan", "includemissing"):
+                omit = False
+            else:
+                rest.append(a)
+        if len(rest) > most:
+            raise MatlabError(f"Too many input arguments to {name}.")
+        return rest, omit
+
+    @staticmethod
+    def _quiet(fn):
+        """``fn`` without numpy's warnings for an all-NaN slice."""
+        import warnings
+
+        def run(a, axis=None):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                return fn(a, axis=axis)
+        return run
+
+    def f_sum(self, x, *args):
+        rest, omit = self._nan_flag("sum", args, 1)
+        return self._reduce(np.nansum if omit else np.sum, x, *rest)
 
     def f_prod(self, x, dim=None):
         return self._reduce(np.prod, x, dim)
 
-    def f_mean(self, x, dim=None):
-        return self._reduce(np.mean, x, dim)
+    def f_mean(self, x, *args):
+        rest, omit = self._nan_flag("mean", args, 1)
+        return self._reduce(self._quiet(np.nanmean) if omit else np.mean,
+                            x, *rest)
 
-    def f_median(self, x, dim=None):
-        return self._reduce(np.median, x, dim)
+    def f_median(self, x, *args):
+        rest, omit = self._nan_flag("median", args, 1)
+        return self._reduce(self._quiet(np.nanmedian) if omit else np.median,
+                            x, *rest)
 
-    def f_std(self, x, w=0, dim=None):
+    def f_std(self, x, *args):
+        rest, omit = self._nan_flag("std", args, 2)
+        w = rest[0] if rest else 0
+        dim = rest[1] if len(rest) > 1 else None
         if _numel(w) > 1:
             raise MatlabError("std: Evans does not support a weight vector; "
                               "use 0 or 1.")
-        return self._reduce(lambda a, axis=None: np.std(a, axis=axis,
-                                                        ddof=0 if w else 1),
-                            x, dim)
+        ddof = 0 if w else 1
+        if not omit:
+            return self._reduce(lambda a, axis=None: np.std(a, axis=axis,
+                                                            ddof=ddof),
+                                x, dim)
+
+        def nanstd(a, axis=None):
+            # One value has a deviation of 0, as std(5) does.
+            n = np.sum(~np.isnan(a), axis=axis)
+            var = np.nanvar(a, axis=axis) * n / np.maximum(n - ddof, 1)
+            return np.sqrt(var)
+        return self._reduce(self._quiet(nanstd), x, dim)
 
     def _cumulative_nd(self, fn, a: np.ndarray, dim):
         axis = self._nd_axis(a, dim)
@@ -5457,8 +5519,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             values, index = values.reshape(-1), index.reshape(-1)
         return (values, index) if nargout >= 2 else values
 
-    def f_unique(self, x):
-        return np.unique(np.asarray(x))
+    @_nargout
+    def f_unique(self, x, *options, nargout=1):
+        if isinstance(x, StrArray):
+            return np.unique(np.asarray(x))
+        from .lib_cells import unique_values
+        return unique_values(x, options, nargout)
 
     @_nargout
     def f_find(self, x, n=None, nargout=1):
@@ -5466,7 +5532,16 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         idx = np.nonzero(a.reshape(-1, order="F"))[0] + 1.0
         if n is not None:
             idx = idx[:int(n)]
-        if a.ndim > 2 or (a.ndim == 2 and a.shape[0] > 1):
+        column = a.ndim > 2 or (a.ndim == 2 and a.shape[0] > 1)
+        if nargout >= 2:                 # [row, col, v] = find(A)
+            rows = a.shape[0] if a.ndim >= 2 else 1
+            k = idx.astype(int) - 1
+            v = a.reshape(-1, order="F")[k]
+            out = [(k % rows + 1.0), (k // rows + 1.0), v]
+            if column:
+                out = [o.reshape(-1, 1) for o in out]
+            return tuple(_normalise(o) for o in out[:nargout])
+        if column:
             idx = idx.reshape(-1, 1)
         return idx
 

@@ -398,3 +398,78 @@ def test_iscellstr(it):
             "c = iscellstr('a'); d = iscellstr({});")
     assert (val(it, "a"), val(it, "b"), val(it, "c"), val(it, "d")) == \
         (True, False, False, True)
+
+
+# ── union, intersect, setdiff ─────────────────────────────────
+
+def test_set_functions_sort_and_dedupe(it):
+    run(it, "u = union([3 1], [2 1]); i = intersect([1 2 3], [2 3 4]); "
+            "d = setdiff([5 1 3 5], 1);")
+    assert list(np.asarray(it.namespace["u"])) == [1, 2, 3]
+    assert list(np.asarray(it.namespace["i"])) == [2, 3]
+    assert list(np.asarray(it.namespace["d"])) == [3, 5]
+
+
+def test_set_functions_give_indices_and_shapes(it):
+    run(it, "[c, ia, ib] = union([5 7 1], [3 1 1]); "
+            "[k, ja, jb] = intersect([5 1 3], [3 5 7], 'stable'); "
+            "col = union([1; 2], [2 3]); s = setdiff('hello', 'l');")
+    assert list(np.asarray(it.namespace["c"])) == [1, 3, 5, 7]
+    assert np.asarray(it.namespace["ia"]).reshape(-1).tolist() == [3, 1, 2]
+    assert np.asarray(it.namespace["ib"]).reshape(-1).tolist() == [1]
+    assert list(np.asarray(it.namespace["k"])) == [5, 3]
+    assert np.asarray(it.namespace["jb"]).reshape(-1).tolist() == [2, 1]
+    assert np.asarray(it.namespace["col"]).shape == (3, 1)
+    assert it.namespace["s"] == "eho"
+
+
+def test_set_functions_take_cellstr(it):
+    run(it, "u = union({'b', 'a'}, {'c', 'a'}); d = setdiff({'a', 'b'}, 'a');")
+    assert list(it.namespace["u"]) == ["a", "b", "c"]
+    assert list(it.namespace["d"]) == ["b"]
+    assert "rows" in error_of(it, "union([1 2], [3 4], 'rows')")
+
+
+# ── unique and find, every output ─────────────────────────────
+
+def test_unique_gives_both_index_vectors(it):
+    run(it, "[u, i, j] = unique([3 1 2 3 1]); "
+            "[s, si, sj] = unique([3 1 3], 'stable'); "
+            "[~, l] = unique([3 1 3], 'last');")
+    assert list(np.asarray(it.namespace["u"])) == [1, 2, 3]
+    assert np.asarray(it.namespace["i"]).reshape(-1).tolist() == [2, 3, 1]
+    assert np.asarray(it.namespace["j"]).reshape(-1).tolist() == [3, 1, 2, 3, 1]
+    assert np.asarray(it.namespace["j"]).shape == (5, 1)
+    assert list(np.asarray(it.namespace["s"])) == [3, 1]
+    assert np.asarray(it.namespace["sj"]).reshape(-1).tolist() == [1, 2, 1]
+    assert np.asarray(it.namespace["l"]).reshape(-1).tolist() == [2, 3]
+
+
+def test_unique_shapes_text_and_nan_follow_matlab(it):
+    run(it, "c = unique([3; 1; 3]); m = unique([1 2; 2 1]); "
+            "n = unique([3 1 NaN NaN]); t = unique('hello'); "
+            "k = unique({'b', 'a', 'b'}); r = unique([1 2; 2 1; 1 2], 'rows');")
+    assert np.asarray(it.namespace["c"]).shape == (2, 1)
+    assert np.asarray(it.namespace["m"]).shape == (2, 1)
+    n = np.asarray(it.namespace["n"])
+    assert n.size == 4 and np.isnan(n[2:]).all()
+    assert it.namespace["t"] == "ehlo"
+    assert list(it.namespace["k"]) == ["a", "b"]
+    assert np.asarray(it.namespace["r"]).tolist() == [[1, 2], [2, 1]]
+
+
+def test_find_gives_rows_columns_and_values(it):
+    run(it, "[r, c] = find([0 1; 1 0]); [r2, c2, v] = find([0 5; 7 0]); "
+            "[rr, cc] = find([0 1 1]);")
+    assert np.asarray(it.namespace["r"]).reshape(-1).tolist() == [2, 1]
+    assert np.asarray(it.namespace["c"]).reshape(-1).tolist() == [1, 2]
+    assert np.asarray(it.namespace["v"]).reshape(-1).tolist() == [7, 5]
+    assert list(np.asarray(it.namespace["cc"])) == [2, 3]
+
+
+def test_a_new_field_on_one_element_reaches_every_element(it):
+    run(it, "s = struct(); s(2).x = 1; n = size(s); e = isempty(s(1).x); "
+            "t = struct('a', 1); u = t; t(2).b = 5;")
+    assert np.asarray(it.namespace["n"]).reshape(-1).tolist() == [1, 2]
+    assert it.namespace["e"] is True
+    assert "b" in it.namespace["t"][0] and "b" not in it.namespace["u"]

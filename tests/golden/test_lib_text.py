@@ -369,3 +369,14 @@ def test_sprintf_refuses_a_cell(it):
 def test_num2str_refuses_a_cell(it):
     """MATLAB: "Input to num2str must be numeric." """
     assert "must be numeric" in error_of(it, "num2str({1})")
+
+
+# ── strtok ─────────────────────────────────────────────────────
+
+def test_strtok_splits_off_the_first_token(it):
+    run(it, "[t, r] = strtok('  hello world'); u = strtok('a,b', ','); "
+            "[tc, rc] = strtok({'x y', 'z'});")
+    assert it.namespace["t"] == "hello" and it.namespace["r"] == " world"
+    assert it.namespace["u"] == "a"
+    assert list(it.namespace["tc"]) == ["x", "z"]
+    assert list(it.namespace["rc"]) == [" y", ""]

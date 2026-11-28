@@ -87,14 +87,56 @@ def zpk(zeros, poles, gain, dt=None):
     return ctl.tf(num, den, _sample_time(dt)) if dt else ctl.tf(num, den)
 
 
-def tf2ss(sys):
-    """State-space realisation of a transfer function."""
-    return ctl.tf2ss(sys)
+def tf2ss(sys, den=None):
+    """
+    State-space realisation of a transfer function.
+
+    ``tf2ss(num, den)`` is MATLAB's matrix form: ``(A, B, C, D)`` in
+    controller canonical form, the first row of ``A`` being ``-den(2:end)``.
+    """
+    if den is None:
+        return ctl.tf2ss(sys)
+    num = np.atleast_2d(np.asarray(sys, dtype=float))
+    den = np.trim_zeros(np.asarray(den, dtype=float).reshape(-1), "f")
+    if not den.size:
+        raise ValueError("The denominator must not be all zeros.")
+    n = den.size - 1
+    if num.shape[1] > den.size:
+        raise ValueError("The order of the denominator must be at least "
+                         "the order of the numerator.")
+    num = np.hstack([np.zeros((num.shape[0], den.size - num.shape[1])), num])
+    num, den = num / den[0], den / den[0]
+    D = num[:, :1]
+    C = num[:, 1:] - D * den[1:]
+    A = np.vstack([-den[1:].reshape(1, -1), np.eye(max(n - 1, 0), n)])         if n else np.zeros((0, 0))
+    B = np.eye(n, 1)
+    return A, B, C, D
 
 
-def ss2tf(sys):
-    """Transfer function of a state-space model."""
-    return ctl.ss2tf(sys)
+def ss2tf(sys, B=None, C=None, D=None, iu=1):
+    """
+    Transfer function of a state-space model.
+
+    ``ss2tf(A, B, C, D, iu)`` is MATLAB's matrix form: ``(num, den)`` for
+    input ``iu``, one row of ``num`` per output.
+    """
+    if B is None:
+        return ctl.ss2tf(sys)
+    A = np.atleast_2d(np.asarray(sys, dtype=float))
+    B, C, D = (np.atleast_2d(np.asarray(v, dtype=float)) for v in (B, C, D))
+    if A.size == 0:
+        A = np.zeros((0, 0))
+    k = int(iu) - 1
+    if not 0 <= k < B.shape[1]:
+        raise ValueError(f"The input index must be between 1 and "
+                         f"{B.shape[1]}.")
+    den = np.real(np.poly(A)) if A.size else np.array([1.0])
+    b = B[:, k:k + 1]
+    num = np.vstack([
+        np.real(np.poly(A - b @ C[i:i + 1, :])) + (D[i, k] - 1) * den
+        if A.size else D[i, k:k + 1]
+        for i in range(C.shape[0])])
+    return num, den
 
 
 # ──────────────────────────────────────────────────────────────
@@ -318,14 +360,24 @@ def allmargin(sys) -> dict[str, float]:
     MATLAB gives it.
     """
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
+    delay = _freq.delay_margin(pm, wc) / _samples(sys)
+    closed = ctl.feedback(sys, 1).poles()
+    stable = bool(np.all(np.abs(closed) < 1) if ctl.isdtime(sys, strict=True)
+                  else np.all(np.real(closed) < 0))
     return {
+        # MATLAB's fields (one value each, the smallest margin) ...
+        "GainMargin": 10 ** (gm_dB / 20) if np.isfinite(gm_dB) else gm_dB,
+        "GMFrequency": w180,
+        "PhaseMargin": pm,
+        "PMFrequency": wc,
+        "DelayMargin": delay,
+        "DMFrequency": wc,
+        "Stable": stable,
+        # ... and Evans's, with the units in their names.
         "GainMargin_dB": gm_dB,
         "PhaseMargin_deg": pm,
-        "GMFrequency": w180,
-        "PMFrequency": wc,
         "ModulusMargin": sm,
         "MMFrequency": wms,
-        "DelayMargin": _freq.delay_margin(pm, wc) / _samples(sys),
     }
 
 
@@ -702,8 +754,22 @@ def acker(A, B, poles):
         A, B, np.eye(np.atleast_2d(A).shape[0])), poles).K
 
 
-def lqr(sys, Q=None, R=None):
-    """``(K, P, eigenvalues)`` — MATLAB's ``[K, S, e]``."""
+def lqr(sys, Q=None, R=None, *more):
+    """
+    ``(K, P, eigenvalues)`` — MATLAB's ``[K, S, e]``. ``lqr(A, B, Q, R)``
+    is the continuous-time model ``x' = Ax + Bu`` given as matrices.
+    """
+    if not isinstance(sys, ctl.LTI):
+        if len(more) > 1:
+            raise ValueError("Evans's lqr does not take the cross term N.")
+        if len(more) != 1:
+            raise ValueError("lqr takes a model, lqr(sys, Q, R), or "
+                             "matrices, lqr(A, B, Q, R).")
+        A = np.atleast_2d(np.asarray(sys, dtype=float))
+        sys = ctl.ss(A, Q, np.eye(A.shape[0]), 0)
+        Q, R = R, more[0]
+    elif more:
+        raise ValueError("Evans's lqr does not take the cross term N.")
     design = _fbk.lqr(sys, Q, R)
     return design.K, design.riccati, design.eigenvalues
 
