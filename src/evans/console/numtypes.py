@@ -32,7 +32,7 @@ KEEP = frozenset("""
 abs sum prod cumsum cumprod max min sort unique flip fliplr flipud reshape
 repmat diag mod rem floor ceil round fix sign real imag conj diff circshift
 triu tril horzcat vertcat cat transpose ctranspose fftshift ifftshift
-idivide bitand bitor bitxor bitshift bitcmp
+idivide bitand bitor bitxor bitshift bitcmp rot90 union intersect setdiff
 """.split())
 
 #: Functions whose result is ``single`` for a ``single`` input (and double

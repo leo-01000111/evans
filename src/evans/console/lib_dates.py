@@ -1117,10 +1117,18 @@ class DateLibrary:
 
     @_nargout
     def f_weekday(self, t, form=None, nargout=1):
-        _need_dt(t, "weekday")
-        days = t.a.astype("datetime64[D]").astype(int)
-        num = ((days + 4) % 7 + 1).astype(float)      # 1970-01-01: Thursday
-        num[np.isnat(t.a)] = np.nan
+        if isinstance(t, (str, Cell)):
+            t = self.f_datetime(t)
+        if isinstance(t, Datetime):
+            days = t.a.astype("datetime64[D]").astype(int)
+            num = ((days + 4) % 7 + 1).astype(float)  # 1970-01-01: Thursday
+            num[np.isnat(t.a)] = np.nan
+        else:                         # a serial date number: day 1 is a Saturday
+            serial = np.asarray(t, dtype=float)
+            if serial.dtype.kind not in "f" or isinstance(t, (bool, np.bool_)):
+                raise MatlabError("weekday needs a datetime, a date number "
+                                  "or date text.")
+            num = np.mod(np.floor(serial) - 2, 7) + 1
         long_names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday",
                       "Friday", "Saturday"]
         short = str(form or "short").lower() != "long"

@@ -5,6 +5,8 @@ Transfer function of a state-space model.
 ## Syntax
 
     G = ss2tf(sys)
+    [num, den] = ss2tf(A, B, C, D)
+    [num, den] = ss2tf(A, B, C, D, iu)
 
 ## Description
 
@@ -12,7 +14,7 @@ Transfer function of a state-space model.
 
 Round-off in the conversion can leave a tiny leading coefficient, such as `8.9e-16 s` in the numerator. It has no visible effect on the response, and [minreal](minreal) removes it.
 
-Evans does not support MATLAB's `[num, den] = ss2tf(A, B, C, D)`. Build the model with [ss](ss), convert it, and take the coefficients out with [tfdata](tfdata), as in the example. `tf(sys)` gives the same transfer function.
+`[num, den] = ss2tf(A, B, C, D)` works on the matrices, as in MATLAB: `den` is the characteristic polynomial of `A` and `num` has one row of coefficients per output, padded to the length of `den`. With several inputs, `ss2tf(A, B, C, D, iu)` gives the transfer function from input `iu` (the first by default). `tf(sys)` gives the same transfer function as a model.
 
 ## Example
 

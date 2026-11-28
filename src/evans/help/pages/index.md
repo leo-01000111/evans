@@ -52,7 +52,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Model data
 
-[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable)
+[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable) · [covar](covar)
 
 ## Plot options
 
@@ -60,11 +60,11 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Arrays
 
-[zeros](zeros) · [ones](ones) · [eye](eye) · [rand](rand) · [linspace](linspace) · [logspace](logspace) · [size](size) · [length](length) · [numel](numel) · [reshape](reshape) · [repmat](repmat) · [magic](magic)
+[zeros](zeros) · [ones](ones) · [eye](eye) · [rand](rand) · [linspace](linspace) · [logspace](logspace) · [size](size) · [length](length) · [numel](numel) · [reshape](reshape) · [repmat](repmat) · [magic](magic) · [rot90](rot90) · [ismatrix](ismatrix)
 
 ## Maths
 
-[abs](abs) · [sqrt](sqrt) · [exp](exp) · [sum](sum) · [mean](mean) · [max](max) · [min](min) · [sort](sort) · [find](find) · [cumsum](cumsum) · [diff](diff) · [roots](roots) · [poly](poly) · [polyval](polyval) · [conv](conv) · [inv](inv) · [det](det) · [eig](eig) · [all](all) · [ceil](ceil) · [log10](log10) · [log2](log2) · [gt](gt) · [nan](nan)
+[abs](abs) · [sqrt](sqrt) · [exp](exp) · [sum](sum) · [mean](mean) · [max](max) · [min](min) · [sort](sort) · [find](find) · [cumsum](cumsum) · [diff](diff) · [roots](roots) · [poly](poly) · [polyval](polyval) · [conv](conv) · [inv](inv) · [det](det) · [eig](eig) · [all](all) · [ceil](ceil) · [log10](log10) · [log2](log2) · [gt](gt) · [nan](nan) · [xor](xor) · [complex](complex) · [typecast](typecast)
 
 ## Plotting
 
@@ -88,15 +88,15 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Linear algebra
 
-[svd](svd) · [qr](qr) · [lu](lu) · [chol](chol) · [pinv](pinv) · [null](null) · [orth](orth) · [expm](expm) · [logm](logm) · [sqrtm](sqrtm) · [cross](cross) · [dot](dot) · [cond](cond) · [triu](triu) · [tril](tril) · [circshift](circshift) · [sub2ind](sub2ind) · [ind2sub](ind2sub)
+[svd](svd) · [qr](qr) · [lu](lu) · [chol](chol) · [pinv](pinv) · [null](null) · [orth](orth) · [expm](expm) · [logm](logm) · [sqrtm](sqrtm) · [cross](cross) · [dot](dot) · [cond](cond) · [triu](triu) · [tril](tril) · [circshift](circshift) · [sub2ind](sub2ind) · [ind2sub](ind2sub) · [normest](normest)
 
 ## Strings
 
-[strsplit](strsplit) · [strjoin](strjoin) · [strtrim](strtrim) · [strrep](strrep) · [regexp](regexp) · [regexpi](regexpi) · [regexprep](regexprep) · [contains](contains) · [startsWith](startsWith) · [endsWith](endsWith) · [split](split) · [join](join) · [upper](upper) · [lower](lower) · [pad](pad) · [strfind](strfind) · [strncmp](strncmp) · [strncmpi](strncmpi) · [blanks](blanks) · [deblank](deblank) · [isspace](isspace) · [isletter](isletter) · [isstrprop](isstrprop)
+[strsplit](strsplit) · [strjoin](strjoin) · [strtrim](strtrim) · [strrep](strrep) · [regexp](regexp) · [regexpi](regexpi) · [regexprep](regexprep) · [contains](contains) · [startsWith](startsWith) · [endsWith](endsWith) · [split](split) · [join](join) · [upper](upper) · [lower](lower) · [pad](pad) · [strfind](strfind) · [strncmp](strncmp) · [strncmpi](strncmpi) · [blanks](blanks) · [deblank](deblank) · [isspace](isspace) · [isletter](isletter) · [isstrprop](isstrprop) · [strtok](strtok)
 
 ## Cells and structs
 
-[cellfun](cellfun) · [arrayfun](arrayfun) · [cell2mat](cell2mat) · [struct2cell](struct2cell) · [cell2struct](cell2struct) · [isfield](isfield) · [rmfield](rmfield) · [orderfields](orderfields) · [getfield](getfield) · [setfield](setfield) · [iscellstr](iscellstr) · [deal](deal) · [isequal](isequal) · [isequaln](isequaln) · [ismember](ismember) · [struct2table](struct2table)
+[cellfun](cellfun) · [arrayfun](arrayfun) · [cell2mat](cell2mat) · [struct2cell](struct2cell) · [cell2struct](cell2struct) · [isfield](isfield) · [rmfield](rmfield) · [orderfields](orderfields) · [getfield](getfield) · [setfield](setfield) · [iscellstr](iscellstr) · [deal](deal) · [isequal](isequal) · [isequaln](isequaln) · [ismember](ismember) · [struct2table](struct2table) · [union](union) · [intersect](intersect) · [setdiff](setdiff)
 
 ## Data files
 

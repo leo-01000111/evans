@@ -7,6 +7,7 @@ Linear-quadratic regulator: the state-feedback gain that minimises a quadratic c
     K = lqr(sys, Q, R)
     K = lqr(sys)
     [K, S, e] = lqr(sys, Q, R)
+    K = lqr(A, B, Q, R)
 
 ## Description
 
@@ -18,7 +19,7 @@ Linear-quadratic regulator: the state-feedback gain that minimises a quadratic c
 
 The model must be stabilisable: unstable modes that the input cannot reach make `lqr` stop with an error. For a discrete-time model the discrete Riccati equation is solved, and `K` is the discrete-time gain.
 
-Evans takes a model, not matrices: the MATLAB form `lqr(A, B, Q, R)` is not supported, so write `lqr(ss(A, B, eye(n), 0), Q, R)`. The cross term `N` is not supported either. Assign at least `K`, since with no output the three results print together unformatted.
+`lqr(A, B, Q, R)` takes the continuous-time model `x' = A*x + B*u` as matrices, as in MATLAB. The cross term `N` is not supported. Assign at least `K`, since with no output the three results print together unformatted.
 
 ## Example
 
