@@ -31,6 +31,7 @@ from .matlab_runtime import (
     _normalise,
     _numel,
     _shape,
+    dim_arg,
 )
 
 # ──────────────────────────────────────────────────────────────
@@ -86,11 +87,7 @@ def _quietly(fn, A: np.ndarray) -> np.ndarray:
 def _axis_of(x, dim) -> int:
     """MATLAB's working dimension as a numpy axis of ``_as2d(x)``."""
     if dim is not None and not (isinstance(dim, np.ndarray) and dim.size == 0):
-        d = float(np.asarray(dim).reshape(-1)[0])
-        if d < 1 or d != int(d):
-            raise MatlabError("Dimension argument must be a positive "
-                              "integer scalar.")
-        return int(d) - 1
+        return dim_arg(dim) - 1
     r, _ = _shape(x)
     return 1 if r == 1 else 0
 
