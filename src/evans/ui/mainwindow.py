@@ -62,18 +62,32 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import project as projects
 from ..console.apps import AppRequest, set_app_sink
 from ..core.architecture import CourseArchitecture
 from ..core.collection import SnapshotStore, SystemCollection
 from ..core.report import text_report
-from ..core.session import load_session_dict, session_dict
+from ..core.session import (
+    architecture_from_session,
+    load_session_dict,
+    session_dict,
+)
 from ..core.tf_utils import (
     first_order,
     second_order,
     unity,
 )
 from ..sim.model import is_model_file, preferred_file
-from . import help, iconset, keys, persist, recovery, theme, winframe
+from . import (
+    help,
+    iconset,
+    keys,
+    persist,
+    project_files,
+    recovery,
+    theme,
+    winframe,
+)
 from .apps import SnapshotBar
 from .assistant import AssistantPanel, LoopSource, ModelSource
 from .block_editor import BlockEditor
@@ -85,6 +99,7 @@ from .diagram.fixed_diagram import FixedDiagramView
 from .loop_undo import ReplaceLoop
 from .panes import DEFAULT_LAYOUT, LAYOUTS, PANE_KINDS, PaneGrid, Source
 from .persist import RecentFiles
+from .project_files import ProjectFilesPanel
 from .search_field import SearchField
 from .side_panel import SidePanel, page_with_panel
 from .sim.sim_tab import SimTab
@@ -120,6 +135,11 @@ class MainWindow(QMainWindow):
         self._loop_undo.setUndoLimit(200)
         self._loop_baseline = session_dict(self._arch)
         self._undo_seen: dict = {}
+        #: The open project (`open_project`), and the loop as written to its
+        #: loop.json at the last save or load: the loop is unsaved while it
+        #: differs. Without a project the loop is scratch, as it always was.
+        self._project: projects.Project | None = None
+        self._loop_saved: dict | None = None
         #: Autosave for crash recovery; Preferences changes it (`set_autosave`).
         self._autosave_enabled = recovery.saved_enabled()
         self._autosave_interval = recovery.saved_interval()
@@ -454,6 +474,14 @@ class MainWindow(QMainWindow):
         # The workspace and history beside every Console tab, not only the
         # first: the side panel is outside the console's own tabs.
         side = SidePanel("console")
+        # The open project's folder, first (R7); an empty state without one.
+        self._files = ProjectFilesPanel()
+        self._files.open_requested.connect(lambda p: self.open_recent(p))
+        self._files.created.connect(lambda p: self.open_recent(p))
+        self._files.new_project_requested.connect(lambda: self.new_project())
+        self._files.open_project_requested.connect(
+            lambda: self.open_project_dialog())
+        side.add_tab("files", "Files", self._files)
         side.add_tab("workspace", "Workspace", self._console.workspace)
         side.add_tab("history", "History", self._console.history)
         self._console.side_requested.connect(self._show_console_side)
@@ -800,11 +828,35 @@ class MainWindow(QMainWindow):
         does not ask again as the window closes.
         """
         if not self._quit_confirmed:
-            self._quit_confirmed = (
-                self._console.editor.confirm_close_all()
-                and self._settle_live()
-                and self._settle_model())
+            self._quit_confirmed = self._settle_all()
         return self._quit_confirmed
+
+    def _settle_all(self) -> bool:
+        """Every unsaved document, then the project's loop: saved,
+        discarded or cancelled (False)."""
+        return (self._console.editor.confirm_close_all()
+                and self._settle_live()
+                and self._settle_model()
+                and self._settle_loop())
+
+    def _settle_loop(self) -> bool:
+        """A project's loop with changes not in loop.json. Without a
+        project the loop is scratch and is never asked about."""
+        if not self.loop_unsaved():
+            return True
+        self._stack.set_current(Workspace.ANALYSE)
+        answer = self._ask_save_loop()
+        if answer == "save":
+            return self.save_project_loop()
+        return answer == "discard"
+
+    def _ask_save_loop(self) -> str:
+        """'save', 'discard' or 'cancel'. A method so tests can answer it."""
+        from .unsaved import ask_to_save
+        return ask_to_save(
+            self, "Save loop?",
+            f"The loop of {self._project.name} has changes that are not "
+            "saved.")
 
     def _settle_live(self) -> bool:
         """The live script's unsaved changes, with its tab in view."""
@@ -832,7 +884,18 @@ class MainWindow(QMainWindow):
         """Every document with changes not on disk."""
         return [*self._console.editor.recovery_items(),
                 *self._console.live.recovery_items(),
-                *self._sim_tab.recovery_items()]
+                *self._sim_tab.recovery_items(),
+                *self._loop_recovery_items()]
+
+    def _loop_recovery_items(self) -> list:
+        """A project's loop, when it differs from its loop.json."""
+        if not self.loop_unsaved():
+            return []
+        return [recovery.Item(
+            recovery.LOOP, "loop", f"{self._project.name} loop",
+            json.dumps(session_dict(self._arch), indent=2),
+            str(self._project.loop_path),
+            {"project": str(self._project.file)})]
 
     def start_recovery(self, root=None) -> None:
         """
@@ -868,7 +931,9 @@ class MainWindow(QMainWindow):
         items = [item for orphan in left for item in orphan.items]
         choice = self._ask_recovery(items)
         if choice == "restore":
-            for item in items:
+            # A project's loop first: restoring it opens its project, which
+            # replaces the open documents, so the others come back after.
+            for item in sorted(items, key=lambda i: i.kind != recovery.LOOP):
                 self._restore_item(item)
             for orphan in left:
                 recovery.discard(orphan)
@@ -891,6 +956,8 @@ class MainWindow(QMainWindow):
             self._console.live.restore_text(item.text, item.path)
         elif item.kind == recovery.MODEL:
             self._sim_tab.restore_model_text(item.text)
+        elif item.kind == recovery.LOOP:
+            self._restore_loop(item)
 
     def _ask_recovery(self, items) -> str:
         """'restore', 'discard' or 'later'. A method so tests can answer it."""
@@ -919,6 +986,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_recovery", None) is not None:
             self._recovery.stop()
         self._console.editor.remember_open()
+        self._save_project_state()
         self.save_layout()
         # The help window has no parent, so it would keep Evans running.
         if (helper := help.window()) is not None:
@@ -1120,10 +1188,12 @@ class MainWindow(QMainWindow):
 
         # File menu
         file_menu = mb.addMenu("&File")
-        # One New, as before: a default loop on Analyse, an untitled model on
-        # Model, a script on Console. R7 turns it into a submenu.
+        # Ctrl+N still makes what the workspace in view holds: a default loop
+        # on Analyse, an untitled model on Model, a script on Console. The
+        # menu names each (R7), so the key lives on the window.
         act_new  = QAction("&New",            self); act_new.setShortcut("Ctrl+N")
         self._act_file_new = act_new
+        self.addAction(act_new)
         act_open = QAction("&Open…",          self); act_open.setShortcut("Ctrl+O")
         act_save = QAction("&Save",           self); act_save.setShortcut("Ctrl+S")
         act_save_as = QAction("Save &as…",    self)
@@ -1138,8 +1208,36 @@ class MainWindow(QMainWindow):
         act_save.triggered.connect(self.file_save)
         act_save_as.triggered.connect(self.file_save_as)
         act_quit.triggered.connect(self.close)
-        file_menu.addAction(act_new)
+        new_menu = file_menu.addMenu("&New")
+        self._new_menu = new_menu
+        act_new_project = QAction("&Project…", self)
+        act_new_project.setObjectName("file.new_project")
+        act_new_project.setStatusTip(
+            "A folder for a loop, its models, scripts, figures and data")
+        act_new_project.triggered.connect(lambda: self.new_project())
+        new_menu.addAction(act_new_project)
+        new_menu.addSeparator()
+        for text, name, tip, workspace in (
+                ("&Script", "file.new_script", "A new script on the Console",
+                 Workspace.CONSOLE),
+                ("&Model", "file.new_model", "A new, untitled model",
+                 Workspace.MODEL),
+                ("&Loop", "file.new_loop", "Start again from the default loop",
+                 Workspace.ANALYSE)):
+            action = QAction(text, self)
+            action.setObjectName(name)
+            action.setStatusTip(tip)
+            action.triggered.connect(
+                lambda _checked=False, w=workspace: self.new_in(w))
+            new_menu.addAction(action)
+        self._act_new_project = act_new_project
         file_menu.addAction(act_open)
+        act_open_project = QAction("Open p&roject…", self)
+        act_open_project.setObjectName("file.open_project")
+        act_open_project.setStatusTip("Open a project folder (its .evproj)")
+        act_open_project.triggered.connect(lambda: self.open_project_dialog())
+        self._act_open_project = act_open_project
+        file_menu.addAction(act_open_project)
         self._recent_menu = file_menu.addMenu("Open &recent")
         self._recent_menu.setToolTipsVisible(True)
         # The palette lists the files and the models itself.
@@ -1150,6 +1248,14 @@ class MainWindow(QMainWindow):
         self._examples_menu.setToolTipsVisible(True)
         self._examples_menu.setProperty("searchSkip", True)
         self._fill_examples_menu()
+        act_close_project = QAction("&Close project", self)
+        act_close_project.setObjectName("file.close_project")
+        act_close_project.setStatusTip(
+            "Save what the project has open and leave it")
+        act_close_project.triggered.connect(lambda: self.close_project())
+        act_close_project.setEnabled(False)
+        self._act_close_project = act_close_project
+        file_menu.addAction(act_close_project)
         file_menu.addSeparator()
         file_menu.addAction(act_save)
         file_menu.addAction(act_save_as)
@@ -1599,6 +1705,7 @@ class MainWindow(QMainWindow):
         self._update_all_tabs()
         self._refresh_status()
         self._design.loop_changed()
+        self._sync_title()
 
     def _on_console_executed(self, _result=None) -> None:
         """A console command may have changed ``arch`` behind our back."""
@@ -1722,8 +1829,19 @@ class MainWindow(QMainWindow):
                          lambda: load_session_dict(self._arch, fresh))
 
     def _save_session(self) -> None:
+        """Save on Analyse: a project's loop.json in place, without asking;
+        without a project, a loop file the user picks."""
+        if self._project is not None:
+            self.save_project_loop()
+            return
+        self._export_session()
+
+    def _export_session(self) -> None:
+        """A copy of the loop, anywhere (Save as… on Analyse)."""
+        start = (str(self._project.root / "loop copy.json")
+                 if self._project is not None else "")
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save loop", "", "Loop files (*.json)")
+            self, "Save loop", start, "Loop files (*.json)")
         if not path:
             return
         Path(path).write_text(
@@ -1732,7 +1850,9 @@ class MainWindow(QMainWindow):
 
     def _open_session(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open loop", "", "Loop files (*.json)")
+            self, "Open loop",
+            str(self._project.root) if self._project is not None else "",
+            "Loop files (*.json)")
         if not path:
             return
         try:
@@ -1747,18 +1867,25 @@ class MainWindow(QMainWindow):
     # targets open (QFileDialog), never these dispatchers.
 
     def file_new(self) -> None:
-        """File ▸ New: a default loop, an untitled model, or a new script
+        """Ctrl+N: a default loop, an untitled model, or a new script
         (a live script when the Live tab is showing)."""
         workspace = self._stack.current
+        if workspace is Workspace.CONSOLE and self._console.live_active:
+            self._console.live.new_document()
+        else:
+            self.new_in(workspace)
+
+    def new_in(self, workspace) -> None:
+        """File ▸ New ▸ Script, Model or Loop, in its workspace."""
         if workspace is Workspace.MODEL:
+            self._stack.set_current(Workspace.MODEL)
             self._sim_tab.new_model()
         elif workspace is Workspace.CONSOLE:
-            if self._console.live_active:
-                self._console.live.new_document()
-            else:
-                self._console.show_script()
-                self._console.editor.new_document()
+            self._stack.set_current(Workspace.CONSOLE)
+            self._console.show_script()
+            self._console.editor.new_document()
         else:
+            self._stack.set_current(Workspace.ANALYSE)
             self._new_session()
 
     def file_open(self) -> None:
@@ -1789,7 +1916,7 @@ class MainWindow(QMainWindow):
         elif workspace is Workspace.CONSOLE:
             self._console.editor.save_as()
         else:
-            self._save_session()        # a session is always saved by name
+            self._export_session()      # a copy, anywhere, project or not
 
     _FILE_TIPS = {
         Workspace.ANALYSE: ("Open a saved loop", "Save the loop"),
@@ -1896,6 +2023,10 @@ class MainWindow(QMainWindow):
         Open a recent file where it belongs: a model on the Model canvas, a
         script in the Console's Script tab. Returns whether it opened.
         """
+        path = Path(path)
+        # A project: its .evproj, or the folder holding one (R7).
+        if path.suffix.lower() == projects.EXTENSION or path.is_dir():
+            return self.open_project(path)
         # A .fmdl since saved as .evx opens as the .evx.
         path = preferred_file(path)
         if not path.is_file():
@@ -1916,6 +2047,215 @@ class MainWindow(QMainWindow):
             self._stack.set_current(Workspace.CONSOLE)
             self._console.show_script()
         return True
+
+    # ── Projects (Phase 8, R7) ────────────────────────────────
+
+    @property
+    def project(self) -> projects.Project | None:
+        """The open project, or None: working without one, as before."""
+        return self._project
+
+    def loop_unsaved(self) -> bool:
+        """Whether a project's loop differs from its loop.json."""
+        return (self._project is not None and self._loop_saved is not None
+                and session_dict(self._arch) != self._loop_saved)
+
+    def _sync_title(self) -> None:
+        if self._project is None:
+            self.setWindowTitle(self.APP_TITLE)
+            return
+        mark = " ●" if self.loop_unsaved() else ""
+        self.setWindowTitle(f"{self._project.name}{mark} — Evans")
+
+    def _inform_project(self, title: str, text: str) -> None:
+        """A project that could not be opened or made. A method so tests
+        can answer it."""
+        QMessageBox.warning(self, title, text)
+
+    def _ask_new_project_path(self) -> Path | None:
+        """Where the new project goes: ``<folder>/<name>``, its name the
+        last part. A method so tests can answer it."""
+        path, _ = QFileDialog.getSaveFileName(
+            self, "New project", str(Path.home() / "MyProject"),
+            f"Evans projects (*{projects.EXTENSION})")
+        if not path:
+            return None
+        path = Path(path)
+        if path.suffix.lower() == projects.EXTENSION:
+            path = path.with_suffix("")
+        return path
+
+    def _ask_project_file(self) -> Path | None:
+        """The .evproj to open. A method so tests can answer it."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open project", "",
+            f"Evans projects (*{projects.EXTENSION});;All files (*)")
+        return Path(path) if path else None
+
+    def new_project(self, folder: str | Path | None = None) -> bool:
+        """
+        File ▸ New ▸ Project…: settle unsaved work, make the folder (the
+        project file, the subfolders, a default loop) and open it.
+        """
+        if folder is None:
+            folder = self._ask_new_project_path()
+        if folder is None or not self._settle_all():
+            return False
+        folder = Path(folder)
+        try:
+            made = projects.create(folder, folder.name)
+        except projects.ProjectError as exc:
+            self._inform_project("New project", str(exc))
+            return False
+        return self.open_project(made.root, settled=True)
+
+    def open_project_dialog(self) -> bool:
+        path = self._ask_project_file()
+        return self.open_project(path) if path is not None else False
+
+    def open_project(self, path: str | Path, *, settled: bool = False
+                     ) -> bool:
+        """
+        Open the project at ``path`` (its folder or its .evproj): settle
+        unsaved work, load its loop (a fresh undo history), make its folder
+        the console's current folder with scripts/ on the path, and reopen
+        what it had open last time. Returns whether it opened.
+        """
+        try:
+            opened = projects.load(path)
+            loop = projects.load_loop(opened)
+            architecture_from_session(loop)     # refuse a broken loop first
+        except (projects.ProjectError, ValueError, KeyError) as exc:
+            self._inform_project("Open project", str(exc))
+            return False
+        if (self._project is not None
+                and persist._key(self._project.root.resolve())
+                == persist._key(opened.root.resolve())):
+            self._status.showMessage(f"{opened.name} is open already", 4000)
+            return True
+        if not settled and not self._settle_all():
+            return False
+        self._leave_documents()
+
+        self._project = opened
+        project_files.set_project(opened)
+        self._files.set_project(opened)
+        fresh = projects.default_loop()
+
+        def load() -> None:
+            # The defaults first: a loop.json naming only some blocks
+            # leaves the others at the default, not at the last project's.
+            load_session_dict(self._arch, fresh)
+            load_session_dict(self._arch, loop)
+        self.change_loop("Open project", load)
+        self._loop_undo.clear()
+        self._loop_saved = session_dict(self._arch)
+        scripts = opened.root / "scripts"
+        self._console.interpreter.set_project(
+            str(opened.root), [str(scripts)] if scripts.is_dir() else [])
+        self._restore_project_state(opened)
+        self.recent_files.add(opened.file)
+        self._act_close_project.setEnabled(True)
+        self._sync_title()
+        self._status.showMessage(f"Opened the project {opened.name}", 4000)
+        return True
+
+    def close_project(self) -> bool:
+        """File ▸ Close project: settle unsaved work, remember what was
+        open, and go back to working without a project."""
+        if self._project is None:
+            return True
+        if not self._settle_all():
+            return False
+        self._leave_documents()
+        name = self._project.name
+        self._project = None
+        self._loop_saved = None
+        project_files.set_project(None)
+        self._files.set_project(None)
+        self._console.interpreter.set_project(None)
+        self._act_close_project.setEnabled(False)
+        self._sync_title()
+        self._status.showMessage(f"Closed the project {name}", 4000)
+        return True
+
+    def _leave_documents(self) -> None:
+        """
+        After `_settle_all`: remember what the project had open, then
+        clear the scripts, the live script and the model, which are
+        saved or were discarded, so the next project starts with its own.
+        Nothing here asks again.
+        """
+        self._save_project_state()
+        self._console.editor.close_all_settled()
+        live = self._console.live
+        if live.is_unsaved() or live.path is not None:
+            live.new_document(settle=False)
+        if self._sim_tab.is_unsaved() or self._sim_tab.model_path is not None:
+            self._sim_tab.new_model(settle=False)
+
+    def save_project_loop(self) -> bool:
+        """The loop to the project's loop.json, in place."""
+        if self._project is None:
+            return False
+        data = session_dict(self._arch)
+        try:
+            projects.save_loop(self._project, data)
+        except OSError as exc:
+            self._inform_project("Save loop", str(exc))
+            return False
+        self._loop_saved = data
+        self._sync_title()
+        self._status.showMessage(
+            f"Saved the loop to {self._project.loop_path}", 4000)
+        return True
+
+    def _save_project_state(self) -> None:
+        """What the project has open, for when it is opened again."""
+        if self._project is None:
+            return
+        model = self._sim_tab.model_path
+        persist.set_project_state(self._project.root, {
+            "scripts": self._console.editor.open_state(),
+            "model": str(model) if model is not None else "",
+            "workspace": self._stack.current.value,
+            "paneKeys": list(self._grid.keys),
+            "paneSources": [source.name for source in self._grid.sources],
+        })
+
+    def _restore_project_state(self, opened: projects.Project) -> None:
+        state = persist.project_state(opened.root)
+        if not state:
+            return
+        scripts = state.get("scripts")
+        if isinstance(scripts, dict):
+            self._console.editor.reopen(scripts)
+        model = state.get("model")
+        if isinstance(model, str) and model and Path(model).is_file():
+            self._sim_tab.load_model(model)
+        if state.get("paneKeys"):
+            self._restore_panes(state.get("paneKeys"),
+                                state.get("paneSources"))
+        try:
+            self._stack.set_current(Workspace(state.get("workspace")))
+        except ValueError:
+            pass
+
+    def _restore_loop(self, item) -> None:
+        """A project's loop left by a crash: its project opened, the loop
+        loaded over it and left unsaved."""
+        try:
+            data = json.loads(item.text)
+        except ValueError:
+            return
+        project_file = item.extra.get("project")
+        if project_file and Path(project_file).is_file() and (
+                self._project is None
+                or self._project.file != Path(project_file)):
+            self.open_project(project_file, settled=True)
+        self.change_loop("Recovered loop",
+                         lambda: load_session_dict(self._arch, data))
+        self._stack.set_current(Workspace.ANALYSE)
 
     # ── Export ────────────────────────────────────────────────
 
@@ -1939,7 +2279,8 @@ class MainWindow(QMainWindow):
         """Export the analysis pane grid as a PNG."""
         widget = self._grid
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export analysis as PNG", "evans-analysis.png",
+            self, "Export analysis as PNG",
+            project_files.dialog_start("figures", "evans-analysis.png"),
             "PNG images (*.png)")
         if not path:
             return

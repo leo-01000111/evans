@@ -1129,8 +1129,9 @@ class LiveScriptEditor(QWidget):
     # ── files ───────────────────────────────────────────────────
 
     def _ask_open_path(self) -> str:
+        from ..project_files import dialog_folder
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open live script", str(self.folder or ""),
+            self, "Open live script", dialog_folder("scripts", self.folder),
             "Live scripts (*.mlx *.m);;MATLAB live scripts (*.mlx);;"
             "Plain-text live scripts (*.m);;All files (*)")
         return path
@@ -1145,12 +1146,16 @@ class LiveScriptEditor(QWidget):
             self, title, text)
 
     def _default_path(self, suffix: str) -> str:
-        base = self.path or Path.cwd() / "live_script.m"
+        from ..project_files import current
+        project = current()
+        folder = project.subfolder("scripts") if project else Path.cwd()
+        base = self.path or folder / "live_script.m"
         return str(base.with_suffix(suffix))
 
-    def new_document(self) -> bool:
-        """An empty, untitled live script, once the current one is settled."""
-        if not self.settle_unsaved():
+    def new_document(self, settle: bool = True) -> bool:
+        """An empty, untitled live script, once the current one is settled
+        (``settle=False``: the caller has settled it already)."""
+        if settle and not self.settle_unsaved():
             return False
         self.set_document(LiveDocument([Cell.code("")]))
         return True

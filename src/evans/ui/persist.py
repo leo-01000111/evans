@@ -125,7 +125,7 @@ class RecentFiles:
 
     KEY = "recentFiles"
     #: What counts: MATLAB and Python scripts, and Simulink-style models.
-    SUFFIXES = (".m", ".py", ".evx", ".fmdl")
+    SUFFIXES = (".m", ".py", ".evx", ".fmdl", ".evproj")
 
     def __init__(self, limit: int = 10) -> None:
         self.limit = limit
@@ -159,6 +159,36 @@ class RecentFiles:
 def _key(path: Path) -> str:
     """The same file however its case was spelled, where the OS ignores it."""
     return os.path.normcase(str(path))
+
+
+#: What a project had open (scripts, the model, the workspace in view, the
+#: panes), under ``projects/<key>/state``. Kept here, not in the project
+#: file, which would otherwise change every session (and be dirty in git).
+PROJECTS_GROUP = "projects"
+
+
+def _project_key(root: str | Path) -> str:
+    """``_key`` of the project's folder, flattened to one settings key:
+    a slash or backslash would otherwise open a group per folder."""
+    key = _key(Path(root).resolve())
+    return key.replace("\\", "|").replace("/", "|")
+
+
+def project_state(root: str | Path) -> dict:
+    """What the project at ``root`` had open last time; ``{}`` if nothing."""
+    import json
+    raw = settings().value(f"{PROJECTS_GROUP}/{_project_key(root)}/state")
+    try:
+        value = json.loads(raw) if isinstance(raw, str) and raw else {}
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def set_project_state(root: str | Path, state: dict) -> None:
+    import json
+    settings().setValue(f"{PROJECTS_GROUP}/{_project_key(root)}/state",
+                        json.dumps(state))
 
 
 #: Whether the menus and window buttons share one strip (Windows only).
