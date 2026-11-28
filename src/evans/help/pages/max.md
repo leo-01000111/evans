@@ -20,7 +20,7 @@ Largest element of a vector, the largest of each column of a matrix, or the larg
 
 `max(A, [], dim)` works along dimension `dim`: `1` down the columns, `2` along each row (the result is then a column vector).
 
-`NaN` elements are ignored. Complex elements are compared by magnitude. Evans does not support `max(A, [], 'all')`; use `max(A(:))`.
+`NaN` elements are ignored. Complex elements are compared by magnitude. `max(A, [], 'all')` looks at every element; its second output is then a linear index.
 
 ## Example
 

@@ -86,7 +86,91 @@ def friendly(exc: BaseException) -> tuple[str, str]:
         if name is not None:
             return (f"Unrecognized function or variable '{name}'.",
                     "MATLAB:UndefinedFunction")
+    if isinstance(exc, (TypeError, ValueError, OverflowError)):
+        generic = _conversion_error(exc)
+        if generic is not None:
+            return generic
     return str(exc), type(exc).__name__
+
+
+#: The identifiers of :func:`_conversion_error`: a library function was
+#: given an argument of a type (or value) it cannot use, and no more
+#: precise message has been written for it yet.
+INVALID_TYPE = "Evans:invalidInputType"
+INVALID_VALUE = "Evans:invalidInputValue"
+GENERIC_IDENTIFIERS = frozenset({INVALID_TYPE, INVALID_VALUE})
+
+_NOT_NUMBER = re.compile(
+    r"^(?:float|int|complex)\(\) (?:first )?argument must be .*, "
+    r"not '(\w+)'$")
+_NOT_INDEX = re.compile(r"^'(\w+)' object cannot be interpreted as an "
+                        r"integer$")
+
+
+def _conversion_kind(exc: BaseException) -> tuple[str, str] | None:
+    """``(sentence, identifier)`` if ``exc`` is a failed conversion of an
+    argument to a Python number, character or scalar."""
+    text = str(exc)
+    if isinstance(exc, TypeError):
+        m = _NOT_NUMBER.match(text) or _NOT_INDEX.match(text)
+        if m:
+            kind = m.group(1)
+            if kind == "complex":
+                return ("Invalid data type. Argument must be real.",
+                        INVALID_TYPE)
+            if kind in ("float", "float64", "float32"):
+                return ("Invalid value. Argument must be a whole number.",
+                        INVALID_VALUE)
+            if kind in ("str", "str_", "Str"):
+                return ("Invalid data type. Argument must be numeric or "
+                        "logical.", INVALID_TYPE)
+            return ("Invalid data type. Argument must be numeric, char, "
+                    "or logical.", INVALID_TYPE)
+        if text.startswith(("only length-1 arrays can be converted",
+                            "only 0-dimensional arrays can be converted")):
+            return "Invalid size. Argument must be a scalar.", INVALID_VALUE
+        return None
+    if text.startswith(("could not convert string to float",
+                        "invalid literal for int()")):
+        return ("Invalid data type. Argument must be numeric or logical.",
+                INVALID_TYPE)
+    if text.startswith(("cannot convert float NaN to integer",
+                        "cannot convert float infinity to integer")):
+        return ("Invalid value. Argument must be a finite whole number.",
+                INVALID_VALUE)
+    if text.startswith("chr() arg not in range"):
+        return ("Invalid value. Character codes must be whole numbers "
+                "from 0 to 1114111.", INVALID_VALUE)
+    return None
+
+
+def _conversion_error(exc: BaseException) -> tuple[str, str] | None:
+    """
+    A conversion error raised inside a library function, in words that
+    name it: ``zeros: Invalid data type. ...``. Only the library's own
+    errors: if the user's translated code ran after the innermost library
+    call (a function handle given to ``arrayfun``, say), the error is theirs
+    and stays as it is.
+    """
+    kind = _conversion_kind(exc)
+    if kind is None:
+        return None
+    here = os.path.normcase(os.path.abspath(__file__))
+    name = None
+    tb = exc.__traceback__
+    while tb is not None:
+        code = tb.tb_frame.f_code
+        if code.co_name == "call" and os.path.normcase(
+                code.co_filename) == here:
+            local = tb.tb_frame.f_locals
+            if local.get("library") and isinstance(local.get("name"), str):
+                name = local["name"]
+        elif code.co_filename.startswith("<"):
+            name = None                  # the user's own code ran later
+        tb = tb.tb_next
+    if name is None:
+        return None
+    return f"{name}: {kind[0]}", kind[1]
 
 
 _TOO_FEW = re.compile(r"\(\) missing \d+ required positional argument")
@@ -3662,6 +3746,78 @@ def _scalar_of(x):
     return x
 
 
+def _size_values(x) -> list[int]:
+    """
+    One size argument of ``zeros`` and the like as whole numbers: a number,
+    or a row or column of them (``zeros([1;2;3])`` is 1×2×3). An empty
+    argument gives no sizes. MATLAB's messages for anything else.
+    """
+    if isinstance(x, (bool, int, float, complex, np.number, np.bool_)):
+        a = np.array([x])
+    elif isinstance(x, np.ndarray):
+        a = x
+    else:
+        raise MatlabError("Size inputs must be numeric.",
+                          "MATLAB:NonNumericInput")
+    if a.dtype.kind not in "biufc":
+        raise MatlabError("Size inputs must be numeric.",
+                          "MATLAB:NonNumericInput")
+    if a.size == 0:
+        return []
+    if a.ndim > 1 and sum(n != 1 for n in a.shape) > 1:
+        raise MatlabError("Size vector should be a row vector with real "
+                          "elements.", "MATLAB:checkDimCommon:nonRowVector")
+    a = a.reshape(-1)
+    if a.dtype.kind == "c":
+        if np.any(a.imag):
+            raise MatlabError("Size inputs must be integers.",
+                              "MATLAB:NonIntegerInput")
+        a = a.real
+    if a.dtype.kind == "f" and not np.all(np.isfinite(a) & (a == np.round(a))):
+        raise MatlabError("Size inputs must be integers.",
+                          "MATLAB:NonIntegerInput")
+    return [int(v) for v in a]
+
+
+_DIM_ERROR = "Dimension argument must be a positive integer scalar within " \
+             "indexing range."
+_DIMS_ERROR = "Dimension argument must be a positive integer scalar, a " \
+              "vector of unique positive integers, or 'all'."
+
+
+def dim_arg(dim, *, all_ok: bool = False, vector_ok: bool = False):
+    """
+    MATLAB's ``dim`` argument: a positive whole number, given back as an
+    ``int`` (1-based). Where the function allows them, ``'all'`` (given
+    back as ``"all"``) and a vector of distinct dimensions (a sorted tuple).
+    Anything else is MATLAB's error.
+    """
+    many = all_ok or vector_ok
+    message = _DIMS_ERROR if many else _DIM_ERROR
+    ident = "MATLAB:getdimarg:dimensionMustBePositiveInteger"
+    if isinstance(dim, str):
+        if all_ok and dim.lower() == "all":
+            return "all"
+        raise MatlabError(message, ident)
+    if isinstance(dim, (bool, int, float, np.number, np.bool_)):
+        a = np.array([dim])
+    elif isinstance(dim, np.ndarray):
+        a = dim.reshape(-1)
+    else:
+        raise MatlabError(message, ident)
+    if (a.dtype.kind not in "biuf" or a.size == 0
+            or (a.size > 1 and not vector_ok)):
+        raise MatlabError(message, ident)
+    a = a.astype(float)
+    if not np.all(np.isfinite(a) & (a >= 1) & (a == np.round(a))):
+        raise MatlabError(message, ident)
+    if a.size > 1:
+        if len(set(a.tolist())) != a.size:
+            raise MatlabError(message, ident)
+        return tuple(sorted(int(v) for v in a))
+    return int(a[0])
+
+
 def _coerce(a, b):
     """A one-element array meeting a system becomes a plain number."""
     def unbox(x):
@@ -4457,8 +4613,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_size(self, x, dim=None, nargout=1):
         dims = _dims_of(x)
         if dim is not None:
-            picked = [dims[int(d) - 1] if int(d) <= len(dims) else 1
-                      for d in np.atleast_1d(dim)]
+            if isinstance(dim, np.ndarray) and dim.size > 1:
+                d = np.asarray(dim, float).reshape(-1)
+                if np.all(np.isfinite(d) & (d >= 1) & (d == np.round(d))):
+                    wanted = [int(v) for v in d]     # [2 1] keeps its order
+                else:
+                    wanted = list(dim_arg(dim, vector_ok=True))
+            else:
+                wanted = [dim_arg(dim)]
+            picked = [dims[d - 1] if d <= len(dims) else 1 for d in wanted]
             return picked[0] if len(picked) == 1 else np.array(
                 picked, dtype=float)
         if nargout >= 2:
@@ -4507,11 +4670,21 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         dims = [d for d in dims if not isinstance(d, str)]
         if not dims:
             return [1, 1]
-        sizes = (np.atleast_1d(dims[0]).astype(int).tolist()
-                 if len(dims) == 1 else [int(_scalar_of(d)) for d in dims])
+        if len(dims) == 1:
+            sizes = _size_values(dims[0])
+            if not sizes:
+                return [0, 0]                 # zeros([]) is 0×0
+        else:
+            sizes = []
+            for d in dims:
+                values = _size_values(d)
+                if len(values) > 1:
+                    raise MatlabError("Size inputs must be scalar.",
+                                      "MATLAB:NonScalarInput")
+                sizes.append(values[0] if values else 0)
         if len(sizes) == 1:
             sizes = sizes * 2
-        sizes = [max(d, 0) for d in sizes]
+        sizes = [max(d, 0) for d in sizes]     # a negative size is 0
         while len(sizes) > 2 and sizes[-1] == 1:
             sizes.pop()
         return sizes
@@ -4641,10 +4814,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return _normalise_row(out, True)
 
     def f_cat(self, dim, *xs):
-        d = int(_scalar_of(dim))
-        if d < 1:
-            raise MatlabError("Dimension argument must be a positive "
-                              "integer scalar.")
+        d = dim_arg(dim)
         if d == 1:
             return self.rt.concat([[x] for x in xs])
         if d == 2:
@@ -4833,7 +5003,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @staticmethod
     def _axis(a: np.ndarray, dim):
         if dim is not None:
-            return int(dim) - 1
+            return dim_arg(dim) - 1
         if a.ndim == 1 or a.shape[0] == 1:
             return None
         return 0
@@ -4843,11 +5013,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """The axis an N-D reduction runs along: ``dim``, else the first
         dimension of size other than 1."""
         if dim is not None:
-            axis = int(_scalar_of(dim)) - 1
-            if axis < 0:
-                raise MatlabError("Dimension argument must be a positive "
-                                  "integer scalar.")
-            return axis
+            return dim_arg(dim) - 1
         return next((i for i, n in enumerate(a.shape) if n != 1), 0)
 
     def _reduce_nd(self, fn, a: np.ndarray, dim):
@@ -4860,24 +5026,19 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         a = np.asarray(x)
         if a.ndim == 0:
             a = a.reshape(1)
-        if isinstance(dim, str):
-            if dim.lower() != "all":
-                if dim.lower() in ("omitnan", "includenan", "omitmissing",
-                                   "includemissing", "double", "native",
-                                   "default"):
-                    raise MatlabError(f"The '{dim}' option is not "
-                                      f"supported in Evans yet.")
-                raise MatlabError("Dimension argument must be a positive "
-                                  "integer scalar, a vector of unique "
-                                  "positive integers, or 'all'.")
+        if isinstance(dim, str) and dim.lower() in (
+                "omitnan", "includenan", "omitmissing", "includemissing",
+                "double", "native", "default"):
+            raise MatlabError(f"The '{dim}' option is not supported in "
+                              f"Evans yet.")
+        if dim is not None:
+            dim = dim_arg(dim, all_ok=True, vector_ok=True)
+        if dim == "all":
             # sum(A, 'all'): every element, whatever the shape.
             return self._reduce(fn, a.reshape(-1, order="F"))
-        if isinstance(dim, np.ndarray) and dim.size > 1:
+        if isinstance(dim, tuple):
             # sum(A, [1 2]): reduce over several dimensions at once
-            axes = tuple(sorted({int(d) - 1 for d in dim.reshape(-1)}))
-            if axes[0] < 0:
-                raise MatlabError("Dimension argument must be a positive "
-                                  "integer scalar.")
+            axes = tuple(d - 1 for d in dim)
             if a.ndim <= axes[-1]:
                 a = a.reshape(a.shape + (1,) * (axes[-1] + 1 - a.ndim))
             if a.ndim == 1:
@@ -4912,10 +5073,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         has size 1, so reducing along it leaves ``a`` as it is.
         """
         A = _as2d(a)
-        axis = int(dim) - 1
-        if axis < 0:
-            raise MatlabError("Dimension argument must be a positive "
-                              "integer scalar.")
+        axis = dim_arg(dim) - 1
         if axis >= 2:
             return fn(A[..., None], axis=2)
         return np.expand_dims(fn(A, axis=axis), axis)
@@ -4963,7 +5121,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def _cumulative(fn, a: np.ndarray, dim) -> np.ndarray:
         """``cumsum(x, dim)`` on ``x`` as a matrix; past dim 2, ``x`` itself."""
         A = _as2d(a)
-        axis = int(dim) - 1
+        axis = dim_arg(dim) - 1
         return A.copy() if axis >= 2 else fn(A, axis=axis)
 
     def f_diff(self, x, n=1):
@@ -4981,16 +5139,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, str):
             x = (np.array([[ord(c) for c in x]], float) if x
                  else np.zeros((0, 0)))
-        if isinstance(dim, str) and dim.lower() == "all":
-            return bool(fn(np.asarray(x)))
         if dim is not None:
-            d = np.asarray(dim, dtype=object if isinstance(dim, str)
-                           else None)
-            if d.dtype.kind not in "biuf" or d.size < 1 or np.any(
-                    np.asarray(d, float) < 1) or np.any(
-                    np.asarray(d, float) % 1):
-                raise MatlabError("Dimension argument must be a positive "
-                                  "integer scalar within indexing range.")
+            dim = dim_arg(dim, all_ok=True, vector_ok=True)
+        if dim == "all":
+            return bool(fn(np.asarray(x)))
+        if isinstance(dim, tuple):
+            dim = np.array(dim, float) if len(dim) > 1 else dim[0]
         out = self._reduce(fn, x, dim)
         if isinstance(out, np.generic):
             return bool(out)
@@ -5001,6 +5155,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             out = pick(np.asarray(x), np.asarray(other))
             return _scalar(out) if np.ndim(out) == 0 else out
         a = np.asarray(x)
+        if dim is not None:
+            dim = dim_arg(dim, all_ok=True)
+            if dim == "all":             # max(A, [], 'all'): every element
+                return self._extreme(pick, arg, a.reshape(-1, order="F"),
+                                     None, None, nargout)
         if a.size == 0:
             return np.zeros((0, 0))
         if np.iscomplexobj(a):
@@ -5016,7 +5175,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return (values, _nd(idx + 1.0)) if nargout >= 2 else values
         if dim is not None:
             a, key = _as2d(a), _as2d(key)
-            if int(dim) > 2:                       # size 1 there: a itself
+            if dim > 2:                            # size 1 there: a itself
                 out = _normalise(a)
                 return (out, _normalise(np.ones(a.shape))) if nargout >= 2 \
                     else out
@@ -5052,13 +5211,18 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         a = np.asarray(x)
         dims = [d for d in args if not isinstance(d, str)]
         modes = [m for m in args if isinstance(m, str)]
+        for m in modes:
+            if m.lower() not in ("ascend", "descend"):
+                raise MatlabError("Sorting direction must be 'ascend' or "
+                                  "'descend'.", "MATLAB:sort:sortDirection")
         was_row = False
         if dims:
-            if int(_scalar_of(dims[0])) > max(2, a.ndim):
+            d = dim_arg(dims[0])
+            if d > max(2, a.ndim):
                 return (a, np.ones(a.shape)) if nargout >= 2 else a
             was_row = a.ndim == 1
             a = _as2d(a) if a.ndim <= 2 else a
-            axis = int(_scalar_of(dims[0])) - 1
+            axis = d - 1
         elif a.ndim > 2:
             axis = self._nd_axis(a, None)
         else:
@@ -5104,7 +5268,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             Y = Y.reshape(1)
         if Y.ndim == 2 and dim is None and Y.shape[0] == 1:
             Y = Y.reshape(-1)
-        axis = (int(dim) - 1) if dim is not None and Y.ndim == 2 else (
+        axis = (dim_arg(dim) - 1) if dim is not None and Y.ndim == 2 else (
             0 if Y.ndim == 2 and Y.shape[0] > 1 else -1)
         if x is None:
             return Y, {"dx": 1.0}, axis
@@ -5325,7 +5489,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         A = _as2d(np.asarray(x))
         if dim is not None and _numel(dim):
-            return A, int(_scalar_of(dim)) - 1
+            return A, dim_arg(dim) - 1
         return A, (0 if A.shape[0] != 1 or A.shape[1] == 1 else 1)
 
     @staticmethod
@@ -5370,8 +5534,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def _shift(self, fn, x, dim):
         a = np.asarray(x)
         if dim is not None:
-            A = _as2d(a)
-            return _normalise(fn(A, axes=int(_scalar_of(dim)) - 1))
+            axis = dim_arg(dim) - 1
+            if axis > 1:                      # size 1 there: x itself
+                return x
+            return _normalise(fn(_as2d(a), axes=axis))
         return fn(a)
 
     def f_fftshift(self, x, dim=None):
