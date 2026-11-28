@@ -201,8 +201,8 @@ sessions, and File ▸ Open recent lists the last scripts and models.
 
 ### Simulator
 
-Seventy-nine block types, hierarchical and conditional subsystems, a drag-and-drop canvas with undo, RK4, RK45
-and Euler solvers, scopes, a properties inspector that leaves the diagram visible, and
+Seventy-nine block types, hierarchical and conditional subsystems, a drag-and-drop canvas with undo, MATLAB's
+solvers (ode45, ode23, ode15s, fixed-step ode1 to ode5 and more), scopes, a properties inspector that leaves the diagram visible, and
 `linearize()` to pull a state-space model out of a nonlinear diagram. Wire two blocks by
 dragging between ports, or by clicking one and then the other. Drag with the middle mouse
 button to pan. A dragged block snaps into line with its neighbours' centres and edges
@@ -219,7 +219,7 @@ one undoable step.
 
 ### Design and compare
 
-The Analyse side panel's Design tab has three views, opened from the tab or the prompt:
+The Analyse side panel's Design tab has three views, Gain, Compensator and PID, opened from the tab or the prompt:
 
 - Gain and Compensator (`sisotool`): drag a closed-loop pole along the root locus, type
   the compensator's zeros and poles, or ask for the gain that gives ζ = 0.5 or 16%
@@ -242,7 +242,7 @@ Window geometry, workspace, side panels and pane arrangement are remembered betw
 and View ▸ Reset layout puts them back.
 
 It uses the same design system as [leongorecki.eu](https://leongorecki.eu): Archivo and
-Martian Mono, concrete and asphalt grounds, sign-yellow highlights. View ▸ Theme picks
+Martian Mono, concrete and asphalt grounds, sign-yellow highlights. Edit ▸ Preferences picks
 Day, Night or the system setting.
 
 On Windows the menus and the window buttons share one strip at the top, the way Spotify

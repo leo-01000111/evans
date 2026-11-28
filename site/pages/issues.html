@@ -25,7 +25,7 @@
         <ul>
           <li><strong>Growing an array with <code>a(end+1) = v</code> in a loop is slow</strong>, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
           <li><strong><code>ode45</code> does not support the <code>Events</code>, <code>Mass</code> and <code>Jacobian</code> options.</strong> It warns when one is set and solves without it, so an event does not stop the run.</li>
-          <li><strong>A <code>cd</code> lasts for one run</strong>, not for the next command. Put the <code>cd</code> and the commands that need it in the same script.</li>
+          <li><strong>A <code>cd</code> lasts only for the run it is in</strong>; the next run starts in the original folder. Put the <code>cd</code> and the commands that need it in the same script.</li>
           <li><strong>TeX text in labels is printed as typed.</strong> <code>ylabel('\alpha (rad)')</code> shows the backslash and the word, not a Greek α, in saved figures and on screen. Until it is fixed, write plain labels.</li>
         </ul>
       </div>
@@ -41,8 +41,8 @@
           <li><strong>Plotting:</strong> graphics handles, as in <code>h = plot(...)</code> and <code>set(h, ...)</code>.</li>
           <li><strong>Simulink:</strong> opening <code>.slx</code> or <code>.mdl</code> files, buses, masks and block libraries, physical (Simscape-style) modelling, and a subsystem that is both enabled and triggered.</li>
           <li><strong>Symbolic maths:</strong> symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>.</li>
-          <li><strong>Command line:</strong> Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned, not scheduled.</li>
-          <li><strong>Platforms:</strong> no Linux build yet, and the builds are not signed by Microsoft or Apple, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
+          <li><strong>Command line:</strong> Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for after 1.0.</li>
+          <li><strong>Platforms:</strong> no Linux build yet, and the builds are not code-signed yet, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
         </ul>
       </div>
     </section>
