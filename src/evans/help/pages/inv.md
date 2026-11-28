@@ -10,7 +10,7 @@ Inverse of a square matrix.
 
 `inv(A)` returns the matrix `B` with `A*B = B*A = I`. `A` must be square; a scalar gives its reciprocal.
 
-A singular matrix is an error in Evans (`Singular matrix`), where MATLAB warns and returns `Inf` values. A nearly singular matrix returns a result with large, unreliable entries.
+A singular matrix gives the warning "Matrix is singular to working precision." and a matrix of `Inf`, as in MATLAB. A nearly singular matrix returns a result with large, unreliable entries.
 
 To solve `A*x = b`, the backslash `A\b` is faster and more accurate than `inv(A)*b`. A common control use is the steady-state gain of a state-space model, `-C*inv(A)*B + D`, which [dcgain](dcgain) computes for you.
 

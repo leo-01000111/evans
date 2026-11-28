@@ -476,8 +476,18 @@ for bugs.
       generic layer in `friendly()` (`Evans:invalidInputType`,
       `Evans:invalidInputValue`), `dim_arg()` and the size helper. Probe after:
       **153 functions leak, 880 raw errors (330 distinct)**, was 320 and 1,931
-      (1,148); **948 generic (748 distinct, in 230 functions)**, listed apart. Step 3
-      starts from the raw list, top causes: an attribute missing on the wrong type
+      (1,148); **948 generic (748 distinct, in 230 functions)**, listed apart.
+      *Step 3 done 2026-11-28* (history, part 4, Phase 6): **no raw errors left**
+      (was 880, 330 distinct, in 153 functions); 848 generic (673 distinct, in
+      208 functions). Wrong answers found on the way are fixed (`ss(3)` was a
+      number, `norm(x, 'abc')`, `struct('a')`, `v({1})`, `'abc' + {1}`, `~{1}`).
+      **Next, step 4:** review the generic list, function by function, for
+      inputs MATLAB accepts (text as character codes, complex where the real
+      part is used, `det` of complex was one); then make a clean probe run a
+      release check (a slow test over every function, or a step before
+      tagging). Still open from the runtime: `if struct('a',1)` runs silently,
+      `diff(x, n, dim)` does not take `dim`, and an empty cell is always 0×0
+      (`cell(2, 0)`). Step 3's list was, by cause: an attribute missing on the wrong type
       (58 distinct: `pole`, `damp`, `tfdata`, `zpkdata`, `isstable`, `stepinfo`,
       `freqresp` given a non-system, and `fieldnames`, `logical`, `duration`), numpy dtype errors on text or cell input
       (`UFuncTypeError`, `add.reduce` on `<U` dtypes: `sum('abc')` should be 294,

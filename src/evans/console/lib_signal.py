@@ -783,7 +783,8 @@ class SignalLibrary:
         if len(nums) > 4:
             raise MatlabError("Too many input arguments.")
         nums += [None] * (4 - len(nums))
-        if _empty(x) or not (_is_row(x) or np.shape(x)[1] == 1):
+        if _empty(x) or not (_is_row(x) or np.shape(np.atleast_2d(x))[1]
+                             == 1):
             raise MatlabError("spectrogram needs a vector signal.")
         xv = _vector(x)
         win = _spectral_window(nums[0], xv.size, False)
@@ -875,7 +876,11 @@ class SignalLibrary:
         if rf != int(rf) or rf < 1:
             raise MatlabError("Resampling rate R must be a positive integer.")
         r = int(rf)
-        if _empty(x) or not (_is_row(x) or np.shape(x)[1] == 1):
+        if len(args) > 2:
+            raise MatlabError("Too many input arguments.",
+                              "MATLAB:TooManyInputs")
+        if _empty(x) or not (_is_row(x) or np.shape(np.atleast_2d(x))[1]
+                             == 1):
             raise MatlabError("Input must be a vector.")
         row = _is_row(x)
         xv = _vector(x).astype(float)
@@ -1012,6 +1017,8 @@ class SignalLibrary:
         if isinstance(b, DigitalFilter):            # grpdelay(d, n, fs)
             given = [v for v in (a, n, *rest) if v is not None]
             return self.f_grpdelay(*b.ba(), *given, nargout=nargout)
+        if _empty(b):
+            raise MatlabError("grpdelay: The numerator B must not be empty.")
         a = 1 if a is None else a
         n = 512 if n is None else n
         whole = any(isinstance(r, str) and r.lower() == "whole"

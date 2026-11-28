@@ -208,6 +208,12 @@ def _label_text(value) -> str:
     return _as_text(value)
 
 
+def _need_text(args) -> None:
+    """A label function called with no text."""
+    if not args:
+        raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+
+
 def _options(args, flags=(), start: int = 0) -> tuple[list, dict, set]:
     """
     Split a plot call's arguments: data (including line specs), then the
@@ -285,6 +291,7 @@ def _nice_levels(lo: float, hi: float, n: int | None = None) -> np.ndarray:
 def _colormap(name: str, n: int = 256) -> np.ndarray:
     """A colour map by MATLAB's name, as an n×3 array of RGB in [0, 1]."""
     low = name.lower()
+    n = max(n, 0)                      # jet(-1) is 0×3, as MATLAB's
     if low == "lines":
         return GEM[np.arange(n) % len(GEM)]
     if low == "white":
@@ -490,6 +497,7 @@ class PlotLibrary:
 
     def f_sgtitle(self, *args):
         args, _handle = self._target(args)
+        _need_text(args)
         figs = self.rt.figures
         (figs.grid or figs.ensure()).title = _label_text(args[0])
 
@@ -735,6 +743,11 @@ class PlotLibrary:
             props.setdefault("color", _linespec(text).get("color"))
         props = {k: v for k, v in props.items() if v is not None}
         numbers = [a for a in data if not isinstance(a, str)]
+        if not numbers:
+            raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+        if all(_numel(a) == 0 for a in numbers[:2]):
+            self.rt.figures.collect(FigureSpec("xy"))     # bar([]): no bars
+            return
         if len(numbers) == 1:
             y = _as2d(numbers[0])
             x = None
@@ -1027,6 +1040,9 @@ class PlotLibrary:
         else:
             raise MatlabError(f"{style} needs Z, or X, Y and Z.")
         X, Y, Z = _grid(X, Y, Z, style)
+        if Z.ndim != 2 or min(Z.shape) < 2:
+            raise MatlabError("Z must be at least a 2x2 matrix.",
+                              "MATLAB:contour:ZMustBeAtLeast2x2")
         finite = Z[np.isfinite(Z)]
         lo, hi = (float(finite.min()), float(finite.max())) if finite.size \
             else (0.0, 1.0)
@@ -1138,7 +1154,7 @@ class PlotLibrary:
         """MATLAB's demonstration surface, on an n×n grid over [-3, 3]."""
         if y is None:
             v = np.asarray(n, float).reshape(-1)
-            v = np.linspace(-3, 3, int(v[0])) if v.size == 1 else v
+            v = np.linspace(-3, 3, max(int(v[0]), 0)) if v.size == 1 else v
             X, Y = np.meshgrid(v, v)
         else:
             X, Y = np.asarray(n, float), np.asarray(y, float)
@@ -1190,6 +1206,9 @@ class PlotLibrary:
                         if finite.size else (0.0, 1.0)
                 elif rest:
                     lims = _vector(rest[0])
+                    if lims.size != 2:
+                        raise MatlabError("imshow: The display range must be "
+                                          "a two-element vector [low high].")
                     extra["clim"] = (float(lims[0]), float(lims[1]))
                 else:
                     # An integer image spans its type's range: uint8 is 0–255.
@@ -1234,7 +1253,8 @@ class PlotLibrary:
                                  else 256)
             else:
                 cmap = _as2d(np.asarray(value, float))
-                if cmap.shape[1] != 3 or cmap.min() < 0 or cmap.max() > 1:
+                if cmap.shape[1] != 3 or not cmap.size or cmap.min() < 0 \
+                        or cmap.max() > 1:
                     raise MatlabError("colormap: a map is an n-by-3 matrix of "
                                       "RGB values between 0 and 1.")
             figs.colormap = cmap
@@ -1342,19 +1362,22 @@ class PlotLibrary:
 
     def f_title(self, *args):
         args, handle = self._target(args)
+        _need_text(args)
         if handle is not None and handle.kind == "layout":
             handle.figure.title = _label_text(args[0])
             self.rt.figures.touch(handle.figure)
             return
         self.rt.figures.ensure().title = _as_text(args[0]) if not isinstance(
-            args[0], Cell) else " ".join(args[0])
+            args[0], Cell) else " ".join(_as_text(v) for v in args[0])
 
     def f_subtitle(self, *args):
         args, spec = self._axes(args)
+        _need_text(args)
         spec.extra["subtitle"] = _label_text(args[0])
 
     def _axis_label(self, axis: str, args):
         args, handle = self._target(args)
+        _need_text(args)
         text = _label_text(args[0])
         if handle is not None and handle.kind == "layout":
             handle.figure.extra[axis + "label"] = text

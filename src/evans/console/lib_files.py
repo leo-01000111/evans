@@ -1456,6 +1456,9 @@ class FileLibrary:
 
     @_nargout
     def f_textscan(self, source, fmt="%f", *args, nargout=1):
+        if not isinstance(fmt, str):
+            raise MatlabError("textscan: The format must be text, such as "
+                              "'%f %s'.")
         repeat = math.inf
         if args and not isinstance(args[0], str):
             repeat = float(np.asarray(args[0], float).reshape(-1)[0])

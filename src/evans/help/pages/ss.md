@@ -15,6 +15,8 @@ State-space model from the matrices A, B, C and D, or a state-space realisation 
 
 `sys = ss(A, B, C, D, Ts)` builds the discrete-time model `x[k+1] = A x[k] + B u[k]`, `y[k] = C x[k] + D u[k]` with sample time `Ts` seconds, as in MATLAB: the matrices are already the discrete ones and are kept as given. `Ts = -1` leaves the sample time unspecified. To discretise a continuous model, use `c2d(ss(A, B, C, D), Ts)`; see [c2d](c2d).
 
+`sys = ss(D)` is a static gain: a model with no states and `y = D u`, one output per row of `D` and one input per column.
+
 `sys = ss(G)` returns a state-space realisation of the transfer function `G`, the same one [tf2ss](tf2ss) gives.
 
 The matrices are shown when the model is displayed. To get them back as variables, use [ssdata](ssdata).
