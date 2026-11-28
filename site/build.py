@@ -76,7 +76,7 @@ TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />{head_extra}
   <title>{title} · Evans</title>
   <meta name="description" content="{description}" />
   <meta name="theme-color" content="#e7e8e3" media="(prefers-color-scheme: light)" />
@@ -187,13 +187,45 @@ def build(out: Path) -> dict:
             title=reference.esc(title), description=reference.esc(description),
             url=URL + ("" if file == "index.html" else file), home=HOME,
             back=ARROW.format(r=180), releases=RELEASES, repo=REPO, kofi=KOFI,
-            version=__version__, nav=nav(file), body=body)
+            version=__version__, nav=nav(file), body=body, head_extra="")
         if "@@" in page:
             raise SystemExit(f"{file}: unfilled placeholder near "
                              f"{page[page.index('@@'):][:40]!r}")
         (out / file).write_text(page, encoding="utf-8")
+    (out / "404.html").write_text(not_found_page(), encoding="utf-8")
+    (out / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return stats
+
+
+def sitemap() -> str:
+    """Every page, for search engines; the generated reference pages most of all."""
+    urls = "".join(f"  <url><loc>{URL}{'' if file == 'index.html' else file}</loc></url>\n"
+                   for file, *_ in PAGES)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            f"{urls}</urlset>\n")
+
+
+def not_found_page() -> str:
+    """GitHub Pages serves this for any missing path under /evans/, at any
+    depth, so the page pins its relative links to the site with <base>."""
+    body = f"""    <section class="proj-hero">
+      <p class="label">Error 404</p>
+      <h1>No page here</h1>
+      <p class="lede">The address may be mistyped, or the page may have moved. Everything on the
+      site is linked from the menu above; these are the pages most people want.</p>
+      <div class="cta">
+        <a class="hp-btn hp-btn--primary" href="index.html"><span>Evans home</span>{ARROW.format(r=0)}</a>
+        <a class="hp-btn hp-btn--ghost" href="install.html"><span>Install</span></a>
+        <a class="hp-btn hp-btn--ghost" href="commands.html"><span>Commands</span></a>
+      </div>
+    </section>"""
+    return TEMPLATE.format(
+        title="Page not found", description="This page does not exist on the Evans site.",
+        url=URL + "404.html", home=HOME, back=ARROW.format(r=180), releases=RELEASES,
+        repo=REPO, kofi=KOFI, version=__version__, nav=nav("404.html"), body=body,
+        head_extra=f'\n  <base href="{URL}" />\n  <meta name="robots" content="noindex" />')
 
 
 def main(argv: list[str] | None = None) -> int:
