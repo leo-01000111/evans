@@ -1010,6 +1010,91 @@ class StatsLibrary:
             return _out(np.conj(A) * B)
         return _out(np.sum(np.conj(A) * B, axis=axis, keepdims=True))
 
+    def f_rot90(self, a, k=1):
+        """A turned 90° counter-clockwise ``k`` times (clockwise for k < 0)."""
+        if isinstance(a, (str, _mr.Str, _mr.StrArray, _mr.Cell,
+                          _mr.Struct, _mr.StructArray)):
+            raise MatlabError("rot90: Evans rotates numeric and logical "
+                              "arrays only.")
+        kk = float(np.asarray(k).reshape(-1)[0]) if np.size(k) == 1 else None
+        if kk is None or kk != round(kk):
+            raise MatlabError("K must be a real integer scalar.")
+        A = np.asarray(a)
+        if A.ndim < 2:
+            A = A.reshape(1, -1) if A.ndim == 1 else A.reshape(1, 1)
+        return _normalise(np.ascontiguousarray(np.rot90(A, int(kk) % 4)))
+
+    def f_ismatrix(self, x):
+        return len(_mr._dims_of(x)) == 2
+
+    @_nargout
+    def f_normest(self, s, tol=1e-6, nargout=1):
+        """
+        The 2-norm by power iteration, as MATLAB's: ``[n, count]``, the
+        estimate within relative tolerance ``tol`` and the iterations taken.
+        """
+        from .lib_sparse import _dense_arg
+        S = np.asarray(_dense_arg(s))
+        S = _as2d(S.astype(complex if np.iscomplexobj(S) else float))
+        tol = float(np.asarray(tol).reshape(-1)[0])
+        x = np.abs(S).sum(axis=0)
+        e, e0, count = float(np.linalg.norm(x)), 0.0, 0
+        if e:
+            x = x / e
+            while abs(e - e0) > tol * e:
+                e0 = e
+                sx = S @ x
+                if not sx.any() and x.any():
+                    sx = np.ones_like(sx)
+                x = S.conj().T @ sx
+                normx = float(np.linalg.norm(x))
+                e = normx / float(np.linalg.norm(sx))
+                x = x / normx
+                count += 1
+                if count > 100:
+                    raise MatlabError(f"normest did not converge in 100 "
+                                      f"iterations with tolerance {tol:g}.")
+        return (e, float(count)) if nargout >= 2 else e
+
+    @_nargout
+    def f_covar(self, sys, w, nargout=1):
+        """
+        Output and state covariance of an LTI model driven by white noise of
+        intensity ``w``: ``[P, Q] = covar(sys, w)``.
+        """
+        import scipy.linalg as sla
+        if not _mr._is_lti(sys):
+            raise MatlabError("covar: the first input must be an LTI model.")
+        import control as ctl
+        m = ctl.ss(sys)
+        A, B, C, D = (np.atleast_2d(np.asarray(v, float))
+                      for v in (m.A, m.B, m.C, m.D))
+        W = np.atleast_2d(np.asarray(w, float))
+        if W.shape != (B.shape[1], B.shape[1]):
+            raise MatlabError(f"covar: W must be a {B.shape[1]}-by-"
+                              f"{B.shape[1]} matrix, one row and column per "
+                              f"input.")
+        discrete = ctl.isdtime(m, strict=True)
+        eig = np.linalg.eigvals(A) if A.size else np.zeros(0)
+        unstable = (np.any(np.abs(eig) >= 1) if discrete
+                    else np.any(eig.real >= 0))
+        n = A.shape[0]
+        if unstable or (not discrete and np.any(D)):
+            P = np.full((C.shape[0], C.shape[0]), np.inf)
+            Q = np.full((n, n), np.inf)
+        else:
+            BWB = B @ W @ B.T
+            if not n:
+                Q = np.zeros((0, 0))
+            elif discrete:
+                Q = sla.solve_discrete_lyapunov(A, BWB)
+            else:
+                Q = sla.solve_continuous_lyapunov(A, -BWB)
+            Q = (Q + Q.T) / 2
+            P = C @ Q @ C.T + (D @ W @ D.T if discrete else 0)
+        P, Q = _normalise(np.asarray(P)), _normalise(np.asarray(Q))
+        return (P, Q) if nargout >= 2 else P
+
     def f_triu(self, a, k=0):
         return _out(np.triu(_matrix(a), int(k)))
 

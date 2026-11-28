@@ -5185,6 +5185,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return _scalar(out) if out.ndim == 0 else out
 
     def f_isreal(self, x):
+        if getattr(x, "_ml_complex", False):     # complex(a, 0)
+            return False
         return not np.iscomplexobj(x) or bool(np.all(np.imag(x) == 0))
 
     # ── reductions ──────────────────────────────────────────────

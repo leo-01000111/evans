@@ -398,3 +398,33 @@ def test_iscellstr(it):
             "c = iscellstr('a'); d = iscellstr({});")
     assert (val(it, "a"), val(it, "b"), val(it, "c"), val(it, "d")) == \
         (True, False, False, True)
+
+
+# ── union, intersect, setdiff ─────────────────────────────────
+
+def test_set_functions_sort_and_dedupe(it):
+    run(it, "u = union([3 1], [2 1]); i = intersect([1 2 3], [2 3 4]); "
+            "d = setdiff([5 1 3 5], 1);")
+    assert list(np.asarray(it.namespace["u"])) == [1, 2, 3]
+    assert list(np.asarray(it.namespace["i"])) == [2, 3]
+    assert list(np.asarray(it.namespace["d"])) == [3, 5]
+
+
+def test_set_functions_give_indices_and_shapes(it):
+    run(it, "[c, ia, ib] = union([5 7 1], [3 1 1]); "
+            "[k, ja, jb] = intersect([5 1 3], [3 5 7], 'stable'); "
+            "col = union([1; 2], [2 3]); s = setdiff('hello', 'l');")
+    assert list(np.asarray(it.namespace["c"])) == [1, 3, 5, 7]
+    assert np.asarray(it.namespace["ia"]).reshape(-1).tolist() == [3, 1, 2]
+    assert np.asarray(it.namespace["ib"]).reshape(-1).tolist() == [1]
+    assert list(np.asarray(it.namespace["k"])) == [5, 3]
+    assert np.asarray(it.namespace["jb"]).reshape(-1).tolist() == [2, 1]
+    assert np.asarray(it.namespace["col"]).shape == (3, 1)
+    assert it.namespace["s"] == "eho"
+
+
+def test_set_functions_take_cellstr(it):
+    run(it, "u = union({'b', 'a'}, {'c', 'a'}); d = setdiff({'a', 'b'}, 'a');")
+    assert list(it.namespace["u"]) == ["a", "b", "c"]
+    assert list(it.namespace["d"]) == ["b"]
+    assert "rows" in error_of(it, "union([1 2], [3 4], 'rows')")

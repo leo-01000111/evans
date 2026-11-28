@@ -57,6 +57,43 @@ def _bits(a) -> tuple[np.ndarray, str | None]:
     return arr.astype(np.uint64), None
 
 
+#: typecast's target classes.
+_BYTE_CLASSES = {"double": np.dtype(np.float64), "single": np.dtype(np.float32),
+                 **nt.INTS}
+
+
+def _truth_array(x, fname: str) -> np.ndarray:
+    """A logical function's operand: nonzero is true, NaN an error."""
+    if isinstance(x, str):
+        x = np.array([ord(c) for c in x], dtype=float)
+    if isinstance(x, (Str, StrArray, Cell)):
+        raise MatlabError(f"Undefined function '{fname}' for input arguments "
+                          f"of type '{'cell' if isinstance(x, Cell) else 'string'}'.")
+    a = np.asarray(x)
+    if a.dtype.kind == "f" and np.isnan(a).any():
+        raise MatlabError("NaN's cannot be converted to logicals.")
+    return a != 0
+
+
+class KeptComplex(complex):
+    """A complex scalar from ``complex(a, 0)``: complex until arithmetic."""
+
+    _ml_complex = True
+
+
+class KeptComplexArray(np.ndarray):
+    """
+    A complex array from ``complex(A, 0)``. Arithmetic gives a plain array,
+    so ``complex(1, 0) + 0`` is real again, as in MATLAB.
+    """
+
+    _ml_complex = True
+
+    def __array_wrap__(self, obj, context=None, return_scalar=False):
+        out = np.asarray(obj).view(np.ndarray)
+        return out[()] if return_scalar else out
+
+
 def _string_to_double(text: str) -> float:
     """``double("3.5")``: a string scalar is read as a number (NaN if not)."""
     try:
@@ -233,6 +270,65 @@ class TypesLibrary:
             return _normalise(np.asarray(np.invert(np.asarray(a))))
         x, _ = _bits(a)
         return _normalise((np.uint64(2 ** 53 - 1) - x).astype(float))
+
+    # ── logic, bytes and complex numbers ────────────────────────
+
+    def f_xor(self, a, b):
+        x, y = _truth_array(a, "xor"), _truth_array(b, "xor")
+        try:
+            out = np.logical_xor(x, y)
+        except ValueError:
+            raise MatlabError("Arrays have incompatible sizes for this "
+                              "operation.") from None
+        return _normalise(np.asarray(out)) if out.ndim else bool(out)
+
+    def f_typecast(self, x, name):
+        """The same bytes read as another class: no value is converted."""
+        if not isinstance(name, str) or name not in _BYTE_CLASSES:
+            raise MatlabError("The second input must be the name of a "
+                              "numeric class: 'single', 'double' or an "
+                              "integer class.")
+        if isinstance(x, (str, Str, StrArray, Cell)) \
+                or np.asarray(x).dtype.kind not in "iuf" \
+                or isinstance(x, (bool, np.bool_)):
+            raise MatlabError("The first input must be a full, real, "
+                              "numeric scalar or vector.")
+        a = np.asarray(x)
+        if nt.num_class(x) is None:
+            a = a.astype(np.float64)
+        dims = a.shape if a.ndim == 2 else (1, a.size)
+        if len(dims) > 2 or min(dims) > 1:
+            raise MatlabError("The first input must be a scalar or vector.")
+        target = _BYTE_CLASSES[name]
+        raw = np.ascontiguousarray(a.reshape(-1))
+        if raw.nbytes % target.itemsize:
+            raise MatlabError("Too few input values to make output type.")
+        out = raw.view(target)
+        if a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1:
+            out = out.reshape(-1, 1)
+        return _normalise(out)
+
+    def f_complex(self, a, b=None):
+        """
+        ``complex(a, b)`` is ``a + bi`` that stays complex even when ``b`` is
+        0, as MATLAB's does: ``isreal(complex(1, 0))`` is false.
+        """
+        for v in (a, b):
+            if v is not None and (isinstance(v, (str, Str, StrArray, Cell))
+                                  or np.iscomplexobj(v)):
+                raise MatlabError("Input A and B must be real numeric "
+                                  "values." if b is not None else
+                                  "Input must be numeric and real.")
+        re_ = np.asarray(a)
+        im = np.zeros_like(re_, dtype=float) if b is None else np.asarray(b)
+        try:
+            z = np.asarray(re_ + 1j * im)
+        except ValueError:
+            raise MatlabError("Input A and B must be the same size, or one "
+                              "of them a scalar.") from None
+        if z.size == 1 and z.ndim <= 2:
+            return KeptComplex(complex(z.reshape(-1)[0]))
+        return _normalise(z.view(KeptComplexArray))
 
     # ── strings ─────────────────────────────────────────────────
 

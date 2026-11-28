@@ -523,3 +523,64 @@ def test_rng_settings_round_trip(it):
     assert s.Type == "twister" and s.Seed == 5
     assert "nonnegative integer" in error_of(it, "rng(-1)")
     assert "twister" in error_of(it, "rng(1, 'philox')")
+
+
+# ── rot90, ismatrix, normest, covar, xor, typecast, complex ───
+
+def test_rot90_turns_counter_clockwise(it):
+    run(it, "a = rot90(magic(3)); b = rot90([1 2 3], -1); c = rot90(magic(3), 4);")
+    assert np.array_equal(val(it, "a"), [[6, 7, 2], [1, 5, 9], [8, 3, 4]])
+    assert np.asarray(val(it, "b")).shape == (3, 1)
+    assert np.array_equal(val(it, "c"), [[8, 1, 6], [3, 5, 7], [4, 9, 2]])
+    assert "integer" in error_of(it, "rot90(magic(3), 1.5)")
+
+
+def test_ismatrix_counts_dimensions(it):
+    run(it, "a = ismatrix(ones(2, 3)); b = ismatrix([]); "
+            "c = ismatrix(ones(2, 2, 2));")
+    assert val(it, "a") and val(it, "b") and not val(it, "c")
+
+
+def test_normest_is_the_two_norm(it):
+    run(it, "[n, k] = normest(magic(4)); z = normest(zeros(3));")
+    assert val(it, "n") == pytest.approx(34, rel=1e-6)
+    assert val(it, "k") >= 1 and val(it, "z") == 0
+
+
+def test_covar_solves_the_lyapunov_equation(it):
+    # dx = -x + w, y = x: the state variance is 1/2.
+    run(it, "p = covar(ss(-1, 1, 1, 0), 1); "
+            "[pd, qd] = covar(ss(0.5, 1, 1, 0, 1), 2); "
+            "pu = covar(ss(1, 1, 1, 0), 1); pf = covar(ss(-1, 1, 1, 1), 1);")
+    assert val(it, "p") == pytest.approx(0.5)
+    assert val(it, "qd") == pytest.approx(2 / (1 - 0.25))
+    assert math.isinf(val(it, "pu")) and math.isinf(val(it, "pf"))
+
+
+def test_xor_is_elementwise_and_logical(it):
+    run(it, "a = xor(true, false); b = xor([1 0 2], [1 1 0]); c = class(b);")
+    assert val(it, "a") is True
+    assert list(np.asarray(val(it, "b"))) == [False, True, True]
+    assert val(it, "c") == "logical"
+    assert "NaN" in error_of(it, "xor(NaN, 1)")
+
+
+def test_typecast_keeps_the_bytes(it):
+    run(it, "a = typecast(single(1), 'uint32'); "
+            "b = typecast(uint8([1 0 0 0]), 'uint32'); "
+            "c = typecast(1, 'uint8'); d = size(typecast(uint8([1 0 0 0])', "
+            "'uint16'));")
+    assert int(val(it, "a")) == 1065353216 and int(val(it, "b")) == 1
+    assert np.asarray(val(it, "c")).size == 8
+    assert list(np.asarray(val(it, "d")).reshape(-1)) == [2, 1]
+    assert "fill" in error_of(it, "typecast(uint8([1 2 3]), 'uint16')") \
+        or "few" in error_of(it, "typecast(uint8([1 2 3]), 'uint16')")
+
+
+def test_complex_stays_complex_until_arithmetic(it):
+    run(it, "a = isreal(complex(1, 0)); b = isreal(complex(1, 0) + 0); "
+            "c = isreal(1 + 0i); d = isreal(complex([1 2], 0)); "
+            "z = complex(3, 4);")
+    assert val(it, "a") is False and val(it, "b") is True
+    assert val(it, "c") is True and val(it, "d") is False
+    assert val(it, "z") == 3 + 4j

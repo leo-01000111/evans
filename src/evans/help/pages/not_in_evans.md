@@ -8,15 +8,15 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Arrays and indexing
 
-`accumarray`, `bsxfun`, `cat`, `colon`, `cummax`, `cummin`, `histc`, `idivide`, `mat2cell`, `mink`, `maxk`, `ndgrid`, `nnz`, `nonzeros`, `permute`, `rot90`, `squeeze`, `issorted`, `bounds`, `normalize`, `rescale`, `histcounts2`, `histogram2`, `vander`, `hilb`, `invhilb`, `toeplitz`, `hankel`, `pascal`, `rosser`, `wilkinson`, `gallery`, `hadamard`, `compan`, `blkdiag`, `shiftdim`, `swapbytes`
+`accumarray`, `bsxfun`, `cat`, `colon`, `cummax`, `cummin`, `histc`, `idivide`, `mat2cell`, `mink`, `maxk`, `ndgrid`, `nnz`, `nonzeros`, `permute`, `squeeze`, `issorted`, `bounds`, `normalize`, `rescale`, `histcounts2`, `histogram2`, `vander`, `hilb`, `invhilb`, `toeplitz`, `hankel`, `pascal`, `rosser`, `wilkinson`, `gallery`, `hadamard`, `compan`, `blkdiag`, `shiftdim`, `swapbytes`
 
 ## Sets
 
-`intersect`, `setdiff`, `setxor`, `union`, `uniquetol`, `ismembertol`
+`setxor`, `uniquetol`, `ismembertol`
 
 ## Numeric types
 
-`int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `uint64`, `single`, `intmax`, `intmin`, `flintmax`, `cast`, `typecast`, `bitand`, `bitor`, `bitxor`, `bitshift`, `bitcmp`, `isinteger`, `isfloat`
+`int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `uint64`, `single`, `intmax`, `intmin`, `flintmax`, `cast`, `bitand`, `bitor`, `bitxor`, `bitshift`, `bitcmp`, `isinteger`, `isfloat`
 
 ## Sparse and iterative solvers
 
@@ -24,7 +24,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Linear algebra
 
-`lsqminnorm`, `linsolve`, `normest`, `givens`, `hess`, `schur`, `qz`, `balance`, `sylvester`, `polyeig`, `condeig`
+`lsqminnorm`, `linsolve`, `givens`, `hess`, `schur`, `qz`, `balance`, `sylvester`, `polyeig`, `condeig`
 
 ## Maths and numerics
 
@@ -36,7 +36,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Strings
 
-`strvcat`, `sscanf`, `validatestring`, `strjust`, `strtok`, `regexptranslate`, `compose`, `extractBetween`, `extractAfter`, `extractBefore`, `insertAfter`, `insertBefore`, `erase`, `eraseBetween`, `replace`, `replaceBetween`, `reverse`, `strip`, `count`, `matches`, `textwrap`
+`strvcat`, `sscanf`, `validatestring`, `strjust`, `regexptranslate`, `compose`, `extractBetween`, `extractAfter`, `extractBefore`, `insertAfter`, `insertBefore`, `erase`, `eraseBetween`, `replace`, `replaceBetween`, `reverse`, `strip`, `count`, `matches`, `textwrap`
 
 ## Tables, dates and categories
 
