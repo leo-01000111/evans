@@ -1146,6 +1146,23 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `Runtime.clear_in_function` which names it covers (bare, `all`, wildcards,
       `-regexp`, `clearvars -except`); a name it may clear is read through the
       runtime, as in scripts. Tests in `tests/golden/test_confident_liars.py`.
+- [x] **An output a function never assigns came back as `[]`** (found 2026-11-28):
+      `function r = f() end` and `r = f()` gave `r = []`. Fixed 2026-11-28:
+      `Runtime.outputs` and `Runtime.outputs_var` get the output names and stop with
+      MATLAB's "Output argument "r" (and possibly others) not assigned a value in the
+      execution with "f" function." for a requested output still `None`; with
+      `nargout` 0 an unset first output is fine. Covers subfunctions, `varargout`'s
+      named outputs, `clear` of an output and class methods (named `Class/method`).
+- [x] **Found on the way, 2026-11-28:** arithmetic on a char worked on the text,
+      not its codes: `'abc' * 2` was `'abcabc'` and `'ab' + 'cd'` was `'abcd'`
+      (now `[194 196 198]` and `[196 198]`; `_char_operand` in `_typed_binary` and
+      `uminus`). `char({'a', 'bcd'})` and `char(['ab'; 'cd'])` printed the value's
+      display text as one row; `char` now builds a padded char matrix from texts,
+      cells and char matrices, and `char(a, b)` works. `fliplr({1, 'x'})` gave a
+      number array; `fliplr`, `flipud` and `flip` keep a char, cell or struct array.
+      `[s, t]` of two structs gave a cell, not a struct array: `StructArray.from_grid`
+      was `Cell`'s classmethod bound to `Cell`. Struct concatenation also skips `[]`
+      (`s = []; s = [s, t]`) and refuses mismatched field names as MATLAB does.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
