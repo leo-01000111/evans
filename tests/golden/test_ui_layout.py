@@ -269,7 +269,8 @@ def test_every_workspace_has_its_own_side_panel(win):
     assert keys == {
         Workspace.ANALYSE: ("loop", "design", "cedric"),
         Workspace.MODEL: ("properties", "cedric"),
-        Workspace.CONSOLE: ("workspace", "history", "cedric"),
+        # R7: the project's Files tab comes first.
+        Workspace.CONSOLE: ("files", "workspace", "history", "cedric"),
     }
     assert win.side_panel_of(Workspace.MODEL) is win._sim_tab.side_panel
     for workspace in Workspace:

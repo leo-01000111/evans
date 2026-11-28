@@ -24,7 +24,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | the tag, after the corpus checker and Phase 8's R7 to R9 |
+| 1.0 | 1 | the tag, after the corpus checker and Phase 8's R8 and R9 |
 | Phase 0, silent wrong answers | 3 | `x = s.a` of a struct array; `ode45` events is a feature |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
@@ -33,7 +33,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 18 | the corpus checker (blocks 1.0); the edge probe's findings |
 | Phase 7, scope decisions | 7 | nothing decided yet |
-| Phase 8, interface rework | 5 | R7 (blocks 1.0) |
+| Phase 8, interface rework | 4 | R8 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
 
 ---
@@ -52,8 +52,8 @@ here.
   are **not** checked in: they come from an academic licence, so
   `evans_reference.mat` and `verif/` stay on Leon's machine (git-ignored). The checker
   skips when the `.mat` is absent, so it guards 1.0 only where the results exist.
-- **Phase 8's open packages:** R7 (projects; *Decided 2026-11-16: before
-  1.0*), R8 (Start page), R9 (hardening, documentation, release).
+- **Phase 8's open packages:** R8 (Start page), R9 (hardening, documentation,
+  release). R7 (projects) is done.
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
 Already landed: the stability policy, stated in the README's and the site's
@@ -167,7 +167,8 @@ The functions live in `src/evans/console/lib_*.py`, tests in
 - [ ] `rng` seeds the generator, but the streams are not MATLAB's, so `rand` after
       `rng(0)` differs (the verification kit records MATLAB's streams). **M**
 - [ ] `cd` lasts one run (noted with the file I/O work). Check against MATLAB, where it
-      lasts until changed; R7 touches `cd` and `pwd` too. **S**
+      lasts until changed. R7 left it so; with a project open, a console line starts
+      in the project folder. **S**
 
 ## Phase 2 — Simulink for daily use ◐ **Core done 2026-10-30; 27 open**
 
@@ -657,12 +658,13 @@ it.
 - [ ] **An extension mechanism:** user toolboxes on the path, and a place to share
       them. **L**
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R6d done; 5 open (R7, R8, R9 and two leftovers); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R7 done; 4 open (R8, R9 and two leftovers); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
 in `docs/HISTORY.md`, part 6. What the audit found and is still open: no start screen
-(R8), and nothing ties a model, its scripts and its figures together on disk (R7). The
+(R8). R7 (2026-11-28) made a project a folder that ties a model, its scripts and its
+figures together on disk. The
 packages are written for a coding agent that has not seen the discussion, so they spell
 out behaviour, files, traps and tests. **Read 8.1 and 8.2 before any package.**
 
@@ -696,7 +698,7 @@ out behaviour, files, traps and tests. **Read 8.1 and 8.2 before any package.**
 
 Still open, ask Leon before building (none of them blocks packages R0 to R9):
 
-- The project file's extension. This plan uses `.evproj`; Leon may prefer another.
+- *Answered 2026-11-28:* the project file's extension is `.evproj`.
 - Whether the script editor should sit above the command window instead of on its own
   tab. Not in this phase.
 - Removing the *Compute* buttons on the Time and Frequency workflow panes so they
@@ -753,92 +755,10 @@ Still open, ask Leon before building (none of them blocks packages R0 to R9):
 
 ### 8.3 Packages
 
-Order: R7 → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
+Order: R7 (done) → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
 
-- [ ] **R7 — Projects as folders.** *opus for the core and the decisions, sonnet for
-  the rest.* **L** Needs R4.
-  - **What a project is.** A folder containing one project file,
-    `<name>.evproj`, and ordinary files. *New project* creates:
-    ```
-    MyProject/
-      MyProject.evproj
-      loop.json        the Analyse loop (core/session.py's session dict)
-      models/          .evx block diagrams
-      scripts/         .m and .mlx
-      figures/         exported figures
-      data/            .mat, .csv
-    ```
-    Only the project file and `loop.json` are required; the subfolders are a
-    starting layout, and files anywhere in the folder belong to the project.
-    The project file is JSON:
-    `{"format": "evans-project", "version": 1, "name": "MyProject",
-      "loop": "loop.json"}` and nothing else. Window state, open tabs and the like
-    are **not** stored in it (they would make every project dirty in git); they go
-    in `QSettings` under `projects/<key>/...`, where `<key>` is the same path key
-    `persist._key(path)` builds for recent files.
-  - **Qt-free core, `evans/project.py`** (top-level module, so no new package and
-    no CODEMAP package line; add it to the "Where to look for" list instead):
-    `Project` dataclass (`root: Path`, `name`, `loop_file`), `create(folder, name)
-    -> Project` (refuses a folder that already holds a `.evproj`, creates the
-    layout, writes a default loop), `load(path) -> Project` (accepts the folder or
-    the `.evproj`; a newer `version` is refused with a message naming both
-    versions, as `sim/model.py` does for models; unknown keys are kept on save),
-    `save(project)`, `find(path) -> Path | None` (walks up from a file to the
-    nearest folder holding a `.evproj`), `files(project) -> list[Path]` (models,
-    scripts, live scripts, data and figures, skipping dot-folders, `__pycache__`
-    and anything over 5,000 entries). Writes go through a `.part` file swapped in,
-    as model saves do. Tests in `tests/test_project.py`, with a frozen fixture
-    project under `tests/fixtures/projects/v1/` that must keep loading (same rule
-    as the model fixtures).
-  - **Opening a project** (`MainWindow.open_project(path)`): settle unsaved work
-    first (`confirm_quit`'s helpers: `_settle_model`, `_settle_live`, the script
-    tabs); load `loop.json` into the architecture through `change_loop` and clear
-    the loop undo stack; set the console's folder to the project root and put
-    `scripts/` on its search path (the runtime's `folder` and `path`,
-    `console/matlab_runtime.py` around `self.path`; `MainWindow._build_console`
-    shows how they are read); reopen what this project had open last time (scripts,
-    the model, the workspace, pane layout) from `projects/<key>/...`; set the
-    window title to "<name> — Evans"; add the project to recent files.
-    `open_recent` and the file-drop handler route a `.evproj` or a folder holding
-    one here.
-  - **Closing and saving.** With a project open, Save on Analyse writes
-    `loop.json` in place without asking (and marks the loop saved); Save as…
-    still exports a copy anywhere. File dialogs for models, scripts, figures and
-    data start in the matching subfolder if it exists. On quit and on
-    *Close project* the per-project window state is written.
-  - **A loop "unsaved" mark.** There is none today. Keep the session dict written
-    at the last save or load and compare (the same idea as `SimTab.mark_saved` /
-    `is_unsaved`); show `●` after the project name in the title while the loop
-    differs, and include the loop in `confirm_quit` when a project is open.
-    Without a project the loop is scratch and is never asked about, as now.
-  - **Files tab.** The Console side panel gains a first tab **Files** (a
-    `QTreeView` over `QFileSystemModel` rooted at the project folder, name column
-    only, dot-folders hidden); on Model and Analyse there is no Files tab (the
-    palette and R8's Start page reach files from there). Double-click opens a file
-    where it belongs (`open_recent`). Context menu: Open, Reveal in the file
-    manager, Rename, Delete (to the recycle bin where the platform has one; ask
-    first), New script, New model, New folder. With no project open the tab shows
-    an empty state: "No project open" and a *New project…* and an *Open
-    project…* button.
-  - **File menu:** New ▸ Project…, Script, Model, Loop; Open project…; Close
-    project. The palette (R5) lists the project's files under a "Project" section.
-  - **Without a project** everything behaves as before this package. Old session
-    `.json` files keep opening through Open… on Analyse.
-  - **Console commands:** `cd`, `pwd` and relative paths in `load`, `save`,
-    `open_system` must agree with the project root; test `open_system('name')`
-    finds `models/name.evx` (see `find_model_file` in `sim/model.py`; add the
-    project's `models/` to where it looks).
-  - **Installer and bundle:** register `.evproj` beside `.evx`
-    (`packaging/evans.iss`, task `modelassoc`; the macOS bundle's document types in
-    `packaging/evans.spec`), and make `app.py`'s file arguments and the macOS
-    FileOpen handler (`_file_arguments`, `_finder_files` in `evans/app.py`) open
-    it.
-  - **Recovery:** `ui/recovery.py` already saves unsaved scripts and the model;
-    add the loop when a project is open.
-  - Tests (`tests/golden/test_project_ui.py`): create, close, reopen restores the
-    loop, the open script and the workspace; Save on Analyse writes `loop.json`;
-    the unsaved mark; opening a project with unsaved work asks; a file dropped on
-    the window; `open_system` by name; the fixture project loads.
+- [x] **R7 — Projects as folders.** Done 2026-11-28; the spec and what was found
+  building it are in `docs/HISTORY.md`, part 6.
 
 - [ ] **R8 — Start page.** *sonnet.* **M** Needs R7.
   - **Where it lives.** A fourth page in the `WorkspaceStack`, reached from a

@@ -8,7 +8,7 @@ Open a Simulink model on the Model tab.
 
 ## Description
 
-`open_system('name')` loads the model as [load_system](load_system) does and shows it on the Model tab's canvas, where it can be edited and run. The model on the canvas is the one the console's commands then act on: a [set_param](set_param) typed at the prompt redraws it.
+`open_system('name')` loads the model as [load_system](load_system) does (from `name.evx` in the current folder or on the path, or, with a project open, in the project's `models` folder) and shows it on the Model tab's canvas, where it can be edited and run. The model on the canvas is the one the console's commands then act on: a [set_param](set_param) typed at the prompt redraws it.
 
 ## Example
 

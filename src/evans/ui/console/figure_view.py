@@ -238,8 +238,10 @@ class FigureView(QWidget):
         """
         start = fmt if fmt in EXPORT_FORMATS else "png"
         filters = ";;".join(EXPORT_FILTERS.values())
+        from ..project_files import dialog_start
         path, chosen = QFileDialog.getSaveFileName(
-            self, "Save figure", f"figure_{self.number or 1}.{start}",
+            self, "Save figure",
+            dialog_start("figures", f"figure_{self.number or 1}.{start}"),
             filters, EXPORT_FILTERS[start])
         if not path:
             return None

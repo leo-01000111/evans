@@ -2647,3 +2647,120 @@ What is missing is what ties it together:
   continue?" via `SimTab.settle_run`, called from `settle_unsaved`. Run and Stop stay
   two buttons (decided: not reworked). Not checked: a heavy model, a stiff solver, and the lock by eye
   in the running app (tests only); R9's hardening pass covers the by-eye check.
+
+- [x] **R7 — Projects as folders.** *opus for the core and the decisions, sonnet for
+  the rest.* **L** Needs R4.
+  - **What a project is.** A folder containing one project file,
+    `<name>.evproj`, and ordinary files. *New project* creates:
+    ```
+    MyProject/
+      MyProject.evproj
+      loop.json        the Analyse loop (core/session.py's session dict)
+      models/          .evx block diagrams
+      scripts/         .m and .mlx
+      figures/         exported figures
+      data/            .mat, .csv
+    ```
+    Only the project file and `loop.json` are required; the subfolders are a
+    starting layout, and files anywhere in the folder belong to the project.
+    The project file is JSON:
+    `{"format": "evans-project", "version": 1, "name": "MyProject",
+      "loop": "loop.json"}` and nothing else. Window state, open tabs and the like
+    are **not** stored in it (they would make every project dirty in git); they go
+    in `QSettings` under `projects/<key>/...`, where `<key>` is the same path key
+    `persist._key(path)` builds for recent files.
+  - **Qt-free core, `evans/project.py`** (top-level module, so no new package and
+    no CODEMAP package line; add it to the "Where to look for" list instead):
+    `Project` dataclass (`root: Path`, `name`, `loop_file`), `create(folder, name)
+    -> Project` (refuses a folder that already holds a `.evproj`, creates the
+    layout, writes a default loop), `load(path) -> Project` (accepts the folder or
+    the `.evproj`; a newer `version` is refused with a message naming both
+    versions, as `sim/model.py` does for models; unknown keys are kept on save),
+    `save(project)`, `find(path) -> Path | None` (walks up from a file to the
+    nearest folder holding a `.evproj`), `files(project) -> list[Path]` (models,
+    scripts, live scripts, data and figures, skipping dot-folders, `__pycache__`
+    and anything over 5,000 entries). Writes go through a `.part` file swapped in,
+    as model saves do. Tests in `tests/test_project.py`, with a frozen fixture
+    project under `tests/fixtures/projects/v1/` that must keep loading (same rule
+    as the model fixtures).
+  - **Opening a project** (`MainWindow.open_project(path)`): settle unsaved work
+    first (`confirm_quit`'s helpers: `_settle_model`, `_settle_live`, the script
+    tabs); load `loop.json` into the architecture through `change_loop` and clear
+    the loop undo stack; set the console's folder to the project root and put
+    `scripts/` on its search path (the runtime's `folder` and `path`,
+    `console/matlab_runtime.py` around `self.path`; `MainWindow._build_console`
+    shows how they are read); reopen what this project had open last time (scripts,
+    the model, the workspace, pane layout) from `projects/<key>/...`; set the
+    window title to "<name> — Evans"; add the project to recent files.
+    `open_recent` and the file-drop handler route a `.evproj` or a folder holding
+    one here.
+  - **Closing and saving.** With a project open, Save on Analyse writes
+    `loop.json` in place without asking (and marks the loop saved); Save as…
+    still exports a copy anywhere. File dialogs for models, scripts, figures and
+    data start in the matching subfolder if it exists. On quit and on
+    *Close project* the per-project window state is written.
+  - **A loop "unsaved" mark.** There is none today. Keep the session dict written
+    at the last save or load and compare (the same idea as `SimTab.mark_saved` /
+    `is_unsaved`); show `●` after the project name in the title while the loop
+    differs, and include the loop in `confirm_quit` when a project is open.
+    Without a project the loop is scratch and is never asked about, as now.
+  - **Files tab.** The Console side panel gains a first tab **Files** (a
+    `QTreeView` over `QFileSystemModel` rooted at the project folder, name column
+    only, dot-folders hidden); on Model and Analyse there is no Files tab (the
+    palette and R8's Start page reach files from there). Double-click opens a file
+    where it belongs (`open_recent`). Context menu: Open, Reveal in the file
+    manager, Rename, Delete (to the recycle bin where the platform has one; ask
+    first), New script, New model, New folder. With no project open the tab shows
+    an empty state: "No project open" and a *New project…* and an *Open
+    project…* button.
+  - **File menu:** New ▸ Project…, Script, Model, Loop; Open project…; Close
+    project. The palette (R5) lists the project's files under a "Project" section.
+  - **Without a project** everything behaves as before this package. Old session
+    `.json` files keep opening through Open… on Analyse.
+  - **Console commands:** `cd`, `pwd` and relative paths in `load`, `save`,
+    `open_system` must agree with the project root; test `open_system('name')`
+    finds `models/name.evx` (see `find_model_file` in `sim/model.py`; add the
+    project's `models/` to where it looks).
+  - **Installer and bundle:** register `.evproj` beside `.evx`
+    (`packaging/evans.iss`, task `modelassoc`; the macOS bundle's document types in
+    `packaging/evans.spec`), and make `app.py`'s file arguments and the macOS
+    FileOpen handler (`_file_arguments`, `_finder_files` in `evans/app.py`) open
+    it.
+  - **Recovery:** `ui/recovery.py` already saves unsaved scripts and the model;
+    add the loop when a project is open.
+  - Tests (`tests/golden/test_project_ui.py`): create, close, reopen restores the
+    loop, the open script and the workspace; Save on Analyse writes `loop.json`;
+    the unsaved mark; opening a project with unsaved work asks; a file dropped on
+    the window; `open_system` by name; the fixture project loads.
+  **Built 2026-11-28** (core: `evans/project.py`, `tests/test_project.py`, fixture
+  `tests/fixtures/projects/v1/Pendulum/`; window: `MainWindow.open_project`,
+  `close_project`, `new_project`, `save_project_loop`, the Files tab in
+  `ui/project_files.py`; tests `tests/golden/test_project_ui.py`). Decisions taken
+  while building, and what is left:
+  - **`cd` still lasts one run** (the Phase 1 item stays open). With a project open, a
+    line typed at the console starts in the project folder where it used to start in
+    Evans's own folder (`Runtime.folder`: `cd`'s, then the script's, then
+    `project_root`, then the process's); a script run still starts in its own folder.
+    The project is kept on the interpreter (`Interpreter.set_project`), so a runtime
+    that `clear` replaces starts in the project too. `open_system` and `load_system`
+    by name also look in the project's `models/` after the current folder and the path.
+  - **"Reopen the workspace"** was read as the workspace in view (Analyse, Model or
+    Console). The console's variables are not saved with a project.
+  - **Opening or closing a project replaces the open documents.** After unsaved work
+    is settled, the script tabs, the live script and the model are closed
+    (`ScriptEditor.close_all_settled`, `new_document(settle=False)`,
+    `new_model(settle=False)`), so a discarded document is not asked about twice
+    and the next project starts with only its own files.
+  - **Ctrl+N stayed** and still makes the workspace's own kind; it lives on the
+    window now that File ▸ New is a submenu (Project…, Script, Model, Loop).
+  - **The settings key** is `projects/<key>/state`, one JSON value; `<key>` is
+    `persist._key` of the folder with its slashes turned into `|`, since QSettings
+    would make a group of every folder on the path.
+  - **The default loop** of a new project is the window's (G = 1/(s + 1), the rest
+    unity), not `CourseArchitecture()`'s.
+  - **The palette** lists the project's documents under "Project"; files are found by
+    `project.files` (models, scripts, live scripts, data, figures).
+  - Not done: renaming a file in the Files tab does not retitle a tab that has it
+    open; the Files tab, the title mark and the installer's `.evproj` association were
+    not checked by eye in the running app or an installed build (tests only; R9's
+    hardening pass covers the by-eye check).

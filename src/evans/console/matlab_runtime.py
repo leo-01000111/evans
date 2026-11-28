@@ -1980,6 +1980,9 @@ class Runtime:
         self._cwd: str | None = None
         #: Folders added with ``addpath``, searched after the current one.
         self.path: list[str] = []
+        #: The open project's folder (set by the window): ``open_system`` and
+        #: ``load_system`` also look in its ``models`` folder.
+        self.project_root: str | None = None
         self._listing: dict[str, set[str]] = {}
         self._files: dict[str, tuple[int, Callable, list]] = {}
         #: The interpreter's :class:`~.tracer.Tracer`, so that a function
@@ -2105,8 +2108,10 @@ class Runtime:
 
     @property
     def folder(self) -> str:
-        """MATLAB's current folder: ``cd``'s, else the script's, else ours."""
-        return self._cwd or self.script_folder or os.getcwd()
+        """MATLAB's current folder: ``cd``'s, else the script's, else the
+        open project's, else ours."""
+        return (self._cwd or self.script_folder or self.project_root
+                or os.getcwd())
 
     def resolve(self, name) -> str:
         """A file name as a script wrote it, made absolute."""

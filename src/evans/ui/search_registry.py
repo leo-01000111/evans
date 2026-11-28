@@ -13,7 +13,7 @@ entries are:
 * Model: a block each, the toolbar's Run · Stop · Linearise · Scripts,
   every example;
 * Console: a help page each, the open scripts;
-* global: the recent files.
+* global: the open project's files, then the recent files.
 
 An entry that belongs to another workspace switches to it first.
 """
@@ -191,6 +191,14 @@ def collect(window, *, for_sheet: bool = False) -> list[Entry]:
                                 window._console.show_script()))
 
     # ── global ──
+    project = getattr(window, "project", None)
+    if project is not None:
+        from ..project import files
+        for path in files(project):
+            rel = path.relative_to(project.root).as_posix()
+            add(f"project.{rel}", f"Open: {rel}", "Project", None,
+                lambda p=path: window.open_recent(p),
+                keywords=(project.name,))
     for path in window.recent_files.paths():
         add(f"recent.{path}", f"Open: {path.name}", "Recent", None,
             lambda p=path: window.open_recent(p), keywords=(str(path.parent),))

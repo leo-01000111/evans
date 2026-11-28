@@ -359,9 +359,10 @@ class ScriptEditor(QWidget):
         self._open()
 
     def _open(self) -> None:
+        from ..project_files import dialog_folder
         folder = self.current_document().path
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "Open script", str(folder.parent) if folder else "",
+            self, "Open script", dialog_folder("scripts", folder),
             "Scripts (*.m *.py);;MATLAB scripts (*.m);;Python scripts (*.py);;"
             "All files (*)")
         for path in paths:
@@ -405,10 +406,12 @@ class ScriptEditor(QWidget):
     def save_as(self, document: ScriptDocument | None = None) -> bool:
         document = document or self.current_document()
         language = self._language_of(document)
-        default = document.path or Path(
-            "script.m" if language == "matlab" else "script.py")
+        from ..project_files import dialog_start
+        default = dialog_start(
+            "scripts", "script.m" if language == "matlab" else "script.py",
+            document.path)
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save script", str(default),
+            self, "Save script", default,
             "MATLAB scripts (*.m);;Python scripts (*.py);;All files (*)")
         if not path:
             return False
@@ -478,20 +481,34 @@ class ScriptEditor(QWidget):
 
     def remember_open(self) -> None:
         """Note which files are open, and where, for the next start."""
-        saved = [d for d in self.documents() if d.path is not None]
+        state = self.open_state()
         settings = persist.settings()
-        settings.setValue(OPEN_KEY, [str(d.path) for d in saved])
-        settings.setValue(CURSORS_KEY, [str(d.code.textCursor().position())
-                                        for d in saved])
-        current = self.current_document()
-        settings.setValue(CURRENT_KEY,
-                          str(current.path) if current.path else "")
+        settings.setValue(OPEN_KEY, state["open"])
+        settings.setValue(CURSORS_KEY, state["cursors"])
+        settings.setValue(CURRENT_KEY, state["current"])
 
     def reopen_remembered(self) -> int:
         """Open the files that were open last time. Returns how many."""
         settings = persist.settings()
-        paths = persist._string_list(settings.value(OPEN_KEY))
-        cursors = persist._string_list(settings.value(CURSORS_KEY))
+        return self.reopen({
+            "open": persist._string_list(settings.value(OPEN_KEY)),
+            "cursors": persist._string_list(settings.value(CURSORS_KEY)),
+            "current": settings.value(CURRENT_KEY) or ""})
+
+    def open_state(self) -> dict:
+        """The saved files open now, their cursors and the current one:
+        plain strings, for the settings (a project keeps its own)."""
+        saved = [d for d in self.documents() if d.path is not None]
+        current = self.current_document()
+        return {"open": [str(d.path) for d in saved],
+                "cursors": [str(d.code.textCursor().position())
+                            for d in saved],
+                "current": str(current.path) if current.path else ""}
+
+    def reopen(self, state: dict) -> int:
+        """Open what `open_state` described. Returns how many opened."""
+        paths = [str(p) for p in state.get("open") or []]
+        cursors = [str(c) for c in state.get("cursors") or []]
         opened = 0
         for k, path in enumerate(paths):
             if not Path(path).is_file():
@@ -510,13 +527,25 @@ class ScriptEditor(QWidget):
                                    document.code.document().characterCount()
                                    - 1))
             document.code.setTextCursor(cursor)
-        current = settings.value(CURRENT_KEY)
+        current = state.get("current")
         if current:
-            document = self.document_for(current) \
-                if Path(str(current)).is_file() else None
+            document = self.document_for(current)                 if Path(str(current)).is_file() else None
             if document is not None:
                 self.show_document(document)
         return opened
+
+    def close_all_settled(self) -> None:
+        """Close every tab without asking: the caller has settled them
+        (`confirm_close_all`) already. A running script's tab stays."""
+        for document in self.documents():
+            if document is self._busy:
+                continue
+            self._documents.remove(document)
+            self._tabs.removeTab(self._tabs.indexOf(document.code))
+            document.code.deleteLater()
+        if not self._documents:
+            self.new_document()
+        self.breakpoints_changed.emit()
 
     # ── the showing tab ─────────────────────────────────────────
 
