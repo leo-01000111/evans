@@ -19,6 +19,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from . import matlab_runtime as _mr  # noqa: F401
+from . import numtypes as nt
 from .matlab_runtime import (
     Cell,
     MatlabError,
@@ -166,6 +167,118 @@ def _codes(x):
     if a.dtype.kind in "U":
         a = np.vectorize(ord)(a) if a.size else np.zeros(a.shape)
     return a.astype(complex) if np.iscomplexobj(a) else a.astype(float)
+
+
+# ──────────────────────────────────────────────────────────────
+#  union, intersect, setdiff
+# ──────────────────────────────────────────────────────────────
+
+def _set_items(x, fname: str) -> list:
+    if isinstance(x, str):
+        return [x]
+    if isinstance(x, Cell) and all(isinstance(v, str) for v in x):
+        return list(x)
+    raise MatlabError(f"{fname}: a cell array input must be a cell array of "
+                      f"character vectors, and the other input text too.")
+
+
+def _set_class(a, b):
+    """The class of a set function's numeric result: 'char', or a dtype."""
+    if isinstance(a, str) and isinstance(b, str):
+        return "char"
+    for x in (a, b):
+        cls = nt.num_class(x)
+        if cls in nt.INTS:
+            return nt.INTS[cls]
+    if any(nt.num_class(x) == "single" for x in (a, b)):
+        return np.dtype(np.float32)
+    if all(isinstance(x, (bool, np.bool_)) or (
+            isinstance(x, np.ndarray) and x.dtype == bool) for x in (a, b)):
+        return np.dtype(bool)
+    if any(np.iscomplexobj(x) for x in (a, b) if not isinstance(x, str)):
+        return np.dtype(complex)
+    return np.dtype(float)
+
+
+def _set_rowish(x) -> bool:
+    dims = _dims_of(x)
+    return len(dims) == 2 and (dims[0] == 1 or dims == (0, 0))
+
+
+def _set_operation(fname: str, a, b, options, nargout: int):
+    """MATLAB's set functions, without 'rows': ``[C, ia, ib]``."""
+    order = "sorted"
+    for opt in options:
+        o = opt.lower() if isinstance(opt, str) else None
+        if o not in ("sorted", "stable"):
+            raise MatlabError(f"{fname}: option '{opt}' is not supported in "
+                              f"Evans; it takes 'sorted' or 'stable'.")
+        order = o
+    text = isinstance(a, Cell) or isinstance(b, Cell)
+    if text:
+        xs, ys = _set_items(a, fname), _set_items(b, fname)
+    else:
+        xa, xb = _codes(a), _codes(b)
+        if xa is None or xb is None:
+            raise MatlabError(f"{fname}: inputs must be numeric, logical, "
+                              f"char or cell arrays of character vectors.")
+        xs = xa.reshape(-1, order="F").tolist()
+        ys = xb.reshape(-1, order="F").tolist()
+
+    def firsts(values) -> dict:
+        seen: dict = {}
+        for k, v in enumerate(values, 1):
+            if v == v:                              # NaN is never equal
+                seen.setdefault(v, k)
+        return seen
+
+    def nans(values) -> list:
+        return [k for k, v in enumerate(values, 1) if v != v]
+
+    fa, fb = firsts(xs), firsts(ys)
+    # (value, index in A or 0, index in B or 0)
+    if fname == "union":
+        out = [(v, k, 0) for v, k in fa.items()] \
+            + [(xs[k - 1], k, 0) for k in nans(xs)] \
+            + [(v, 0, k) for v, k in fb.items() if v not in fa] \
+            + [(ys[k - 1], 0, k) for k in nans(ys)]
+    elif fname == "intersect":
+        out = [(v, k, fb[v]) for v, k in fa.items() if v in fb]
+    else:
+        out = [(v, k, 0) for v, k in fa.items() if v not in fb] \
+            + [(xs[k - 1], k, 0) for k in nans(xs)]
+    if order == "sorted":
+        def key(entry):
+            v = entry[0]
+            if isinstance(v, complex):
+                return (False, abs(v), np.angle(v))
+            return (v != v, v) if not text else (False, v)
+        out.sort(key=key)
+
+    row = _set_rowish(a) and (fname == "setdiff" or _set_rowish(b))
+    values = [e[0] for e in out]
+    if text:
+        c = Cell(values, rows=1 if row else len(values))
+    else:
+        cls = _set_class(a, b)
+        if cls == "char" and row:
+            c = "".join(chr(int(v.real if isinstance(v, complex) else v))
+                        for v in values)
+        else:
+            arr = np.array(values, dtype=float if cls == "char" else cls)
+            c = arr.reshape((1, -1) if row else (-1, 1))
+            c = _normalise(c) if c.size else c
+
+    def where(col: int):
+        ks = [float(e[col]) for e in out if e[col]]
+        return _normalise(np.array(ks).reshape(-1, 1)) if ks \
+            else np.zeros((0, 1))
+
+    if nargout <= 1:
+        return c
+    if fname == "setdiff":
+        return c, where(1)
+    return (c, where(1), where(2))[:max(nargout, 1)]
 
 
 class CellLibrary:
@@ -550,6 +663,20 @@ class CellLibrary:
     def f_isequaln(self, a, b, *more):
         others = (b,) + more
         return all(_equal(a, x, True) for x in others)
+
+    # ── sets ────────────────────────────────────────────────────
+
+    @_nargout
+    def f_union(self, a, b, *options, nargout=1):
+        return _set_operation("union", a, b, options, nargout)
+
+    @_nargout
+    def f_intersect(self, a, b, *options, nargout=1):
+        return _set_operation("intersect", a, b, options, nargout)
+
+    @_nargout
+    def f_setdiff(self, a, b, *options, nargout=1):
+        return _set_operation("setdiff", a, b, options, nargout)
 
     @_nargout
     def f_ismember(self, a, s, *options, nargout=1):

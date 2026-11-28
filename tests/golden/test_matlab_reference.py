@@ -64,21 +64,11 @@ _RERECORD = ("waiting to be re-recorded: MOSEK on that computer's path "
 #: The probes that still differ, with why (2026-11-28). Only ever remove
 #: entries: each is open in docs/ROADMAP.md, Phase 6.
 KNOWN: dict[int, str] = {
-    66: f"{_MISSING} typecast",
     95: "MATLAB answers, Evans errors: [r, c] = find(...) (missing output)",
     125: "MATLAB answers, Evans errors: [u, i, j] = unique(...) "
          "(missing outputs)",
-    133: f"{_MISSING} rot90",
-    161: f"{_MISSING} xor",
-    164: f"{_MISSING} complex",
-    170: f"{_MISSING} ismatrix",
-    224: f"{_MISSING} strtok",
     285: f"{_SIGNATURE}: s(2).x = 1 on struct()",
-    293: f"{_MISSING} setdiff",
-    294: f"{_MISSING} intersect",
-    295: f"{_MISSING} union",
     333: f"{_SIGNATURE}: zeros(2, 'logical')",
-    399: f"{_MISSING} normest",
     420: "SILENT WRONG ANSWER: bode's mag/phase are 1×N, not 1×1×N, so "
          "squeeze(mag)' is N×1 instead of 1×N",
     421: "SILENT WRONG ANSWER: bode's mag/phase shape, as 420",
@@ -86,7 +76,6 @@ KNOWN: dict[int, str] = {
     429: f"{_SIGNATURE}: tf2ss(num, den)",
     430: f"{_SIGNATURE}: lqr(A, B, Q, R)",
     445: "MATLAB answers, Evans errors: time delays ('InputDelay')",
-    448: f"{_MISSING} covar",
     451: f"{_SIGNATURE}: allmargin's field names (GainMargin, ...)",
     453: "MATLAB answers, Evans errors: time delays ('OutputDelay')",
     472: f"{_RERECORD} (linprog)",

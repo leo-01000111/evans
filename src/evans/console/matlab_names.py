@@ -15,19 +15,18 @@ from __future__ import annotations
 NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     "Arrays and indexing": (
         "accumarray", "bsxfun", "colon", "cummax", "cummin", "histc",
-        "mat2cell", "mink", "maxk", "rot90", "issorted", "bounds",
+        "mat2cell", "mink", "maxk", "issorted", "bounds",
         "normalize", "rescale", "histcounts2", "histogram2", "vander", "hilb", "invhilb",
         "toeplitz", "hankel", "pascal", "rosser", "wilkinson", "gallery",
         "hadamard", "compan", "blkdiag", "shiftdim",
         "swapbytes",
     ),
-    "Sets": ("intersect", "setdiff", "setxor", "union", "uniquetol", "ismembertol"),
-    "Numeric types": ("typecast",),
+    "Sets": ("setxor", "uniquetol", "ismembertol"),
     "Sparse and iterative solvers": (
         "lsqr", "ilu", "ichol",
     ),
     "Linear algebra": (
-        "lsqminnorm", "linsolve", "normest", "givens", "hess", "schur", "qz",
+        "lsqminnorm", "linsolve", "givens", "hess", "schur", "qz",
         "balance", "sylvester", "polyeig", "condeig",
     ),
     "Maths and numerics": (
@@ -40,7 +39,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "ode113", "ode15i", "odeget", "dde23", "ddesd", "bvp4c", "bvp5c", "pdepe",
     ),
     "Strings": (
-        "strvcat", "sscanf", "validatestring", "strjust", "strtok", "regexptranslate",
+        "strvcat", "sscanf", "validatestring", "strjust", "regexptranslate",
         "compose", "extractBetween", "extractAfter",
         "extractBefore", "insertAfter", "insertBefore", "erase",
         "eraseBetween", "replace", "replaceBetween", "reverse", "strip",

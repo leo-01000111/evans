@@ -476,6 +476,40 @@ class TextLibrary:
     # ── splitting and joining ──────────────────────────────────
 
     @_nargout
+    def f_strtok(self, s, delimiters=None, nargout=1):
+        """
+        ``[token, remain] = strtok(s, delims)``: the first token after any
+        leading delimiters, and the rest from the delimiter that ended it.
+        """
+        if delimiters is None:
+            delims = " \t\n\v\f\r\0"
+        elif isinstance(delimiters, str):
+            delims = delimiters
+        else:
+            raise MatlabError("strtok: the delimiters must be a character "
+                              "vector.")
+
+        def split(t: str) -> tuple[str, str]:
+            i = 0
+            while i < len(t) and t[i] in delims:
+                i += 1
+            j = i
+            while j < len(t) and t[j] not in delims:
+                j += 1
+            return t[i:j], t[j:]
+
+        if isinstance(s, str):
+            token, rest = split(s)
+        elif _is_cellstr(s):
+            parts = [split(t) for t in s]
+            token = Cell([p[0] for p in parts], rows=s.rows)
+            rest = Cell([p[1] for p in parts], rows=s.rows)
+        else:
+            raise MatlabError("strtok: the input must be a character vector "
+                              "or a cell array of character vectors.")
+        return (token, rest) if nargout >= 2 else token
+
+    @_nargout
     def f_strsplit(self, s, delimiter=None, *args, nargout=1):
         if not isinstance(s, str):
             raise MatlabError("First input must be either a character vector "
