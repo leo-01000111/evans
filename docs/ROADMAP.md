@@ -24,7 +24,8 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 0, silent wrong answers | 3 | `x = s.a` of a struct array; `ode45` events is a feature |
+| 1.0 | 1 | the tag, after Phase 8's R7 to R9 |
+| Phase 0, silent wrong answers | 5 | `bode`'s output shape; `string` of a datetime; `x = s.a` of a struct array |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -41,18 +42,13 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 ### What blocks it
 
 1.0 ships when these have landed: readiness, not a date (*Decided 2026-11-11*; Phase 8
-added 2026-11-16). The first two are tracked where they live; only the tag is an item
+added 2026-11-16). The packages are tracked where they live; only the tag is an item
 here.
 
 - **Phase 8's open packages:** R7 (projects; *Decided 2026-11-16: before
   1.0*), R8 (Start page), R9 (hardening, documentation, release).
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
-Already landed: the stability policy, stated in the README's and the site's
-"Stability" sections, with the `.evx` round-trip test
-(`tests/golden/test_model_compat.py`, frozen fixtures in `tests/fixtures/models/`);
-numeric array writes in place (Phase 0); the startup-time and size budgets; the Mac
-update path. History: `docs/HISTORY.md`, part 5.
 
 ### Decided 2026-11-11 (do not reopen)
 
@@ -122,7 +118,7 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 3 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 5 open**
 
 
 - [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11): growing
@@ -400,7 +396,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 18 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 16 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -495,14 +491,11 @@ for bugs.
       dialog cannot restore the earlier model copies it keeps. **M**
 
 
-- [ ] **Tolerances, not fixes (3):** `margin` (419), `stepinfo` (422) and
-      `ode45` (378) differ by 0.1–1% because MATLAB's own answers are
-      approximate (Evans's gain margin is the exact 8, MATLAB's 8.0011).
-      The checker gives these probes a looser tolerance. **S**
-- [ ] **MATLAB answers, Evans raises an error (32).** **M** *(A different 32 from
-      the silent wrong answers, which were all fixed 2026-11-18: of the 68
-      differences, 32 were silent wrong answers, 32 are these, 3 are the tolerances
-      below, and 1 is `single(1) + int8(1)`.)*
+- [ ] **MATLAB answers, Evans raises an error (23 probes).** **M** *(Of the 68
+      differences of 2026-11-14, 32 were silent wrong answers (fixed 2026-11-18),
+      3 became tolerances in the checker and `single(1) + int8(1)` errors as in
+      MATLAB since 2026-11-28. The checker's run of 2026-11-28 left these 23 of
+      the 32 errors; the others had been fixed with the Python errors.)*
       - Missing functions: `xor`, `rot90`, `typecast`, `complex`,
         `ismatrix`, `strtok`, `setdiff`, `intersect`, `union`, `normest`,
         `covar`, `categorical`.
