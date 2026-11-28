@@ -465,3 +465,11 @@ def test_find_gives_rows_columns_and_values(it):
     assert np.asarray(it.namespace["c"]).reshape(-1).tolist() == [1, 2]
     assert np.asarray(it.namespace["v"]).reshape(-1).tolist() == [7, 5]
     assert list(np.asarray(it.namespace["cc"])) == [2, 3]
+
+
+def test_a_new_field_on_one_element_reaches_every_element(it):
+    run(it, "s = struct(); s(2).x = 1; n = size(s); e = isempty(s(1).x); "
+            "t = struct('a', 1); u = t; t(2).b = 5;")
+    assert np.asarray(it.namespace["n"]).reshape(-1).tolist() == [1, 2]
+    assert it.namespace["e"] is True
+    assert "b" in it.namespace["t"][0] and "b" not in it.namespace["u"]

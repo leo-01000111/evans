@@ -9,7 +9,7 @@ The day of the week of a datetime.
 
 ## Description
 
-Sunday is 1. `name` is `'Mon'` and so on, or the full name with `weekday(t, 'long')`.
+`t` is a datetime, a serial date number from [datenum](datenum), or date text. Sunday is 1. `name` is `'Mon'` and so on, or the full name with `weekday(t, 'long')`.
 
 ## Example
 

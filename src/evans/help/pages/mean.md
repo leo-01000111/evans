@@ -6,6 +6,7 @@ Average of the elements of a vector, or of each column of a matrix.
 
     m = mean(A)
     m = mean(A, dim)
+    m = mean(..., nanflag)
 
 ## Description
 
@@ -13,7 +14,7 @@ Average of the elements of a vector, or of each column of a matrix.
 
 `mean(A, dim)` averages along dimension `dim`: `1` down the columns, `2` along the rows. As with [sum](sum), `mean(A, 2)` is a column vector with one mean per row, and `mean(x, 1)` of a row vector is the row itself.
 
-The mean of an empty array is `NaN`. `mean(A, 'all')` is the mean of every element. Evans does not support the `'omitnan'` option.
+The mean of an empty array is `NaN`. `mean(A, 'all')` is the mean of every element. `mean(A, 'omitnan')` averages the values that are not `NaN` (a slice of nothing but `NaN` gives `NaN`); `'includenan'` is the default.
 
 ## Example
 
