@@ -24,14 +24,14 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | the tag, after the corpus checker and Phase 8's R7 to R9 |
-| Phase 0, silent wrong answers | 3 | `x = s.a` of a struct array; `ode45` events is a feature |
+| 1.0 | 1 | the tag, after Phase 8's R7 to R9 |
+| Phase 0, silent wrong answers | 5 | `bode`'s output shape; `string` of a datetime; `x = s.a` of a struct array |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
 | Phase 4, other people's MATLAB code | 14 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
-| Phase 6, platform and trust | 18 | the corpus checker (blocks 1.0); the edge probe's findings |
+| Phase 6, platform and trust | 16 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
 | Phase 8, interface rework | 5 | R7 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
@@ -43,20 +43,17 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 ### What blocks it
 
 1.0 ships when these have landed: readiness, not a date (*Decided 2026-11-11*; Phase 8
-added 2026-11-16). The first two are tracked where they live; only the tag is an item
+added 2026-11-16). The packages are tracked where they live; only the tag is an item
 here.
 
-- **The MATLAB reference corpus checker** (Phase 6, "The checker"). *Decided
-  2026-11-11:* Leon runs the input scripts on a school computer with MATLAB; Evans
-  prepares the scripts and the checker. *Changed 2026-11-20:* the recorded results
-  are **not** checked in: they come from an academic licence, so
-  `evans_reference.mat` and `verif/` stay on Leon's machine (git-ignored). The checker
-  skips when the `.mat` is absent, so it guards 1.0 only where the results exist.
 - **Phase 8's open packages:** R7 (projects; *Decided 2026-11-16: before
   1.0*), R8 (Start page), R9 (hardening, documentation, release).
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
-Already landed: the stability policy, stated in the README's and the site's
+Already landed: the MATLAB reference corpus checker (2026-11-28,
+`tests/golden/test_matlab_reference.py`; it skips where `evans_reference.mat` is
+absent, since that file stays out of git: *Changed 2026-11-20*, an academic
+licence); the stability policy, stated in the README's and the site's
 "Stability" sections, with the `.evx` round-trip test
 (`tests/golden/test_model_compat.py`, frozen fixtures in `tests/fixtures/models/`);
 numeric array writes in place (Phase 0); the startup-time and size budgets; the Mac
@@ -130,7 +127,7 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 3 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 5 open**
 
 Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
 answers became the reference corpus (Phase 6), which found 32; all were fixed
@@ -151,6 +148,18 @@ answers became the reference corpus (Phase 6), which found 32; all were fixed
       number of outputs from right hand side of equal sign to satisfy assignment."
       when there is none. `Runtime.field` returns the comma-separated list as a
       tuple; the store (`share`) takes it whole. **S**
+- [ ] **`bode`'s magnitude and phase are 1×N, not 1×1×N** (found by the corpus
+      checker, 2026-11-28; probes 420 and 421): `[mag, ph] = bode(G, w)` gives a
+      1×3 `mag` for three frequencies, so `squeeze(mag)'` is 3×1 where MATLAB's is
+      1×3, with the right numbers. `freqresp` was made `ny×nu×N` on 2026-11-18;
+      `bode` (and probably `nyquist`, `nichols`, `sigma` with outputs) needs the
+      same. Fixing it takes 420 and 421 off the checker's `KNOWN` list. **S**
+- [ ] **`string` of a datetime is a char and ignores its format** (found by the
+      corpus checker, 2026-11-28): `string(datetime(2024, 1, 31))` gives the char
+      `'31-Jan-2024'` (`class` says `char`, not `string`), and `string(d, fmt)` and
+      `char(d, fmt)` print the default format whatever `fmt` says. MATLAB gives a
+      string, in `fmt` when given. Not in the corpus (the recorder formats
+      datetimes itself), so add a test in `test_confident_liars.py`. **S**
 
 ## Phase 1 — Everyday data work at the console ◐ **Core done 2026-10-28; 6 open**
 
@@ -427,7 +436,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 18 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 16 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -524,23 +533,18 @@ for bugs.
 **The MATLAB reference corpus.** `tools/matlab_reference/evans_reference.mat` holds
 MATLAB R2023a's answers to the 496 probes in `evans_reference.m`; 424 of 492 usable
 probes agreed on 2026-11-14 and the 32 silent wrong answers among the rest were fixed
-2026-11-18 (history, part 4).
+2026-11-18 (history, part 4). Since 2026-11-28 `tests/golden/test_matlab_reference.py`
+replays them all (it skips without the `.mat`); its `KNOWN` list holds the 28 probes
+that still differ, and fixing one means taking it off that list.
 
-- [ ] **The checker:** a test under `tests/golden/` that skips when
-      `evans_reference.mat` is not on the machine (the file is not in git), and
-      otherwise replays every
-      probe in a fresh `Interpreter`, compares class, size and value
-      (cells, structs and strings included; MATLAB saves whole-number
-      doubles as small integer types, so cast by the recorded `cls`), and
-      keeps a list of known differences by probe id that may only shrink.
-      A probe that starts matching fails the test until it leaves the
-      list. **M**
 - [ ] **Record again at the school computer:** probes 472, 476, 477 with
       MOSEK off the path (check with `which quadprog`); `filtfilt` (460)
       and `decimate` (470) with longer inputs, since MATLAB rejected the
       short ones; and run `which sum` to rule out a shadowing `sum` on that
       machine (the integer `sum`/`prod` fix of 2026-11-18 was settled from the
       recording; history, part 4). **S**
+      The checker lists 472, 476 and 477 as known differences; 460 and 470 agree
+      there, since MATLAB and Evans both reject the short inputs.
       *2026-11-14: kit built, waiting to be run.* One run covers all of
       this and much more: `tools/matlab_reference/verif/build_verif.py`
       writes `~/Desktop/EvansVerif` (README inside; `run_evans_verify`,
@@ -565,14 +569,11 @@ probes agreed on 2026-11-14 and the 32 silent wrong answers among the rest were 
       *Decided 2026-11-20:* `evans_reference.mat` and the whole `verif/` folder stay
       local and out of git (recordings from an academic MATLAB licence); both are in
       `.gitignore`. Back them up yourself, since git no longer holds them.
-- [ ] **Tolerances, not fixes (3):** `margin` (419), `stepinfo` (422) and
-      `ode45` (378) differ by 0.1–1% because MATLAB's own answers are
-      approximate (Evans's gain margin is the exact 8, MATLAB's 8.0011).
-      The checker gives these probes a looser tolerance. **S**
-- [ ] **MATLAB answers, Evans raises an error (32).** **M** *(A different 32 from
-      the silent wrong answers, which were all fixed 2026-11-18: of the 68
-      differences, 32 were silent wrong answers, 32 are these, 3 are the tolerances
-      below, and 1 is `single(1) + int8(1)`.)*
+- [ ] **MATLAB answers, Evans raises an error (23 probes).** **M** *(Of the 68
+      differences of 2026-11-14, 32 were silent wrong answers (fixed 2026-11-18),
+      3 became tolerances in the checker and `single(1) + int8(1)` errors as in
+      MATLAB since 2026-11-28. The checker's run of 2026-11-28 left these 23 of
+      the 32 errors; the others had been fixed with the Python errors.)*
       - Missing functions: `xor`, `rot90`, `typecast`, `complex`,
         `ismatrix`, `strtok`, `setdiff`, `intersect`, `union`, `normest`,
         `covar`, `categorical`.

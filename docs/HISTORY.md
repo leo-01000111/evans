@@ -2034,6 +2034,35 @@ Professional users need this before Evans can be used for paid work.
       functions); **after**, **no raw errors**, 848 generic (673 distinct, in 208
       functions). Tests: section 3 of `tests/golden/test_edge_probe.py`, which
       also probes thirteen of the fixed functions again.
+- [x] **The MATLAB reference corpus checker and its tolerances, 2026-11-28.**
+      `tests/golden/test_matlab_reference.py` loads `evans_reference.mat` (at
+      `tools/matlab_reference/`, or where `EVANS_REFERENCE_MAT` points; it skips
+      without it, as in CI) and replays all 496 probes, each in a fresh
+      `Interpreter`, in about 10 s. It compares the class and size of `out` and its
+      value after the recorder's own conversion (`plain` in `evans_reference.m`:
+      strings as cellstr, datetimes as text, tables as a struct; an object by class
+      alone), casting the saved integer types back by the recorded class. A probe
+      that errored in MATLAB must error in Evans. Values agree to 1e-6 relative;
+      `ode45` (378), `margin` (418, 419) and `stepinfo` (422) to 2 %, because
+      MATLAB's own answers there are approximate (gain margin 8.0011 for the exact
+      8; `stepinfo`'s peak time is 1.1 % off). `KNOWN` holds the 28 probes that
+      still differ, each with its reason, and may only shrink: a listed probe that
+      matches fails the test until it is removed. First run: 468 of 496 agree. The
+      28: 23 where MATLAB answers and Evans errors, the re-recording's 472, 476
+      and 477, and two new silent wrong answers, `bode`'s 1×N magnitude (420,
+      421; open in Phase 0). `single(1) + int8(1)` (62) and `filtfilt`/`decimate`
+      on short inputs (460, 470) agree: both sides error. Found on the way:
+      `string` of a datetime is a char and ignores its format (open in Phase 0).
+      A Qt-free test checks the comparison itself without the recording.
+      *The roadmap item it closed:* a test under `tests/golden/` that skips when
+      `evans_reference.mat` is not on the machine (the file is not in git), and
+      otherwise replays every
+      probe in a fresh `Interpreter`, compares class, size and value
+      (cells, structs and strings included; MATLAB saves whole-number
+      doubles as small integer types, so cast by the recorded `cls`), and
+      keeps a list of known differences by probe id that may only shrink.
+      A probe that starts matching fails the test until it leaves the
+      list. **M**
 
 ---
 
