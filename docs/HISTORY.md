@@ -3206,6 +3206,39 @@ What is missing is what ties it together:
     example column rule; the tab order. Checked by eye on the real Windows platform in Day
     and Night at 1280×720, 1600×900, 1920×1080 and 860×700.
 
+- [x] **R9 hand check, 2026-11-29: found and fixed (first pass).** Seen in the real
+  window, Night theme, about 1600 x 1000; tests in `tests/golden/test_r9_hand_check.py`.
+  - **A wrong axis label (a wrong reading).** Bode of T showed "omega (rad/s) (x1000)"
+    over ticks that were already 10^0 to 10^3: pyqtgraph's automatic SI prefix. Fix:
+    `_style_chrome` (every `apply_theme` plot: the analysis panes, the scope, the apps)
+    and the console figure's right axis call `enableAutoSIPrefix(False)`.
+  - **The console's figure strip, 40 px tall.** The first figure docked into a sliver
+    while the empty output kept the height. Fix: `MainWindow._ensure_figure_share` gives
+    the figure area 40 % of the split (at least 240 px) when a figure arrives, unless the
+    user has dragged the divider (`_figure_share_dragged`).
+  - **`help_fm`, a leftover of the old name,** in the banner, the prompt placeholder,
+    the "not defined" hint, the shortcut sheet and the site. Fix: `help` is the command
+    (`help` lists the commands, `help name` prints a page's summary and syntax; page
+    `help.md`, in the System group); `help_fm` stays a hidden alias.
+  - **A truncated pane combo** ("T - closed loop r-"). Fix: `_FitCombo` draws its text
+    elided with an ellipsis and carries the full text as its tooltip; the dropdown
+    was already complete.
+  - **Duplicate presets.** "Double integrator 1/s^2" and "Satellite (double integrator)"
+    built the same plant, and nothing in the history says they were meant to differ
+    (ch.2's satellite is the double integrator). Kept Double integrator; removed the
+    Satellite menu entry, `_preset_satellite`, its Start page chip and the unused
+    `tf_utils.PRESETS["satellite"]`. Six presets now.
+  - **Search relevance.** Ctrl+K "step" listed "Unstable plant", "overdamped" and
+    recent files, matched through scattered letters (a recent file through its folder
+    path). Fix in `ui/search.py` `_best`: a title match must be contiguous or score at
+    least `MIN_PER_LETTER` (2.0) per letter, and a keyword must contain the query; typos
+    such as "stpe" still find "Step response".
+  - **Examples that showed nothing (found later the same day).** "PID with a saturating
+    actuator" had no Scope, so Run showed no overshoot; Cruise control and Inverted
+    pendulum also only had a ToWorkspace / XY graph. `tools/build_examples.py` now gives
+    each a Scope (PID: both responses on one two-channel scope; pendulum: the angle) and
+    the four `.evx` were rebuilt. The frozen fixtures were not touched.
+
 - [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
   (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
   became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has

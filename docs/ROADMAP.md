@@ -868,6 +868,11 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
   - **Left for Leon (2026-11-29):** the hand check above on a real screen (plus the
     two by-eye items under *Contrast and colour*), the new screenshots, and the
     release itself (CHANGELOG, patch notes, the 1.0 tag). Nothing else in R9 is open.
+  - **Hand check, first pass (2026-11-29):** seven bugs found on a real screen and fixed:
+    the "(x1000)" on log axes, the squashed console figure strip, `help_fm` (now `help`),
+    the cut-off pane combo, the duplicate Satellite preset, search matching scattered
+    letters, and examples without a Scope. Details in `docs/HISTORY.md`, part 6. The
+    rest of the hand check is still Leon's.
 
 *Closed 2026-11-29 (assumptions.md, 4):* Reduced motion is a preference, Edit ▸
 Preferences ▸ Appearance ▸ Reduce motion (`persist.reduce_motion`, key

@@ -477,6 +477,9 @@ class MainWindow(QMainWindow):
         self._console.figure_area_wanted.connect(self._figures.setVisible)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
+        self._console_split = split
+        self._figure_share_dragged = False
+        split.splitterMoved.connect(self._on_figure_split_moved)
         # The workspace and history beside every Console tab, not only the
         # first: the side panel is outside the console's own tabs.
         side = SidePanel("console")
@@ -499,9 +502,34 @@ class MainWindow(QMainWindow):
         self._console_side.set_open(True)
         self._sync_side_action()
 
+    def _on_figure_split_moved(self, _pos: int, _index: int) -> None:
+        # A size the user dragged is theirs: later figures leave it alone.
+        # (Our own setSizes does not emit splitterMoved.)
+        self._figure_share_dragged = True
+
+    def _ensure_figure_share(self) -> None:
+        """
+        Give the figure area room when a figure arrives: at least 40 % of the
+        split and 240 px, unless the user has dragged the divider.
+        """
+        split = self._console_split
+        if self._figure_share_dragged or not self._figures.isVisibleTo(split):
+            return
+        total = split.height()
+        if total <= 0:
+            total = sum(split.sizes()) or split.sizeHint().height()
+        want = max(240, int(total * 0.4))
+        want = min(want, max(total - 120, 0))
+        current = split.sizes()
+        if len(current) == 2 and current[1] < want and total > 0:
+            split.setSizes([total - want, want])
+
     def _reveal_figures(self) -> None:
         if not self._console.console.in_model_script:
             self._stack.set_current(Workspace.CONSOLE)
+        self._ensure_figure_share()
+        # Again once the workspace has been laid out, if it was not yet.
+        QTimer.singleShot(0, self._ensure_figure_share)
 
     # ── Side panels and Cedric ────────────────────────────────
 
@@ -1567,7 +1595,6 @@ class MainWindow(QMainWindow):
         ("Double integrator 1/s²", "_preset_double_int"),
         ("Unstable plant 1/(s-1)", "_preset_unstable"),
         ("Non-minimum phase (−s+1)/(s+1)", "_preset_nmp"),
-        ("Satellite (double integrator)", "_preset_satellite"),
     )
 
     def _build_plant_menu(self) -> QMenu:
@@ -2375,7 +2402,6 @@ class MainWindow(QMainWindow):
     def _preset_double_int(self):   self._load_preset_G(ctl.TransferFunction([1],[1,0,0]))
     def _preset_unstable(self):     self._load_preset_G(ctl.TransferFunction([1],[1,-1]))
     def _preset_nmp(self):          self._load_preset_G(ctl.TransferFunction([-1,1],[1,1]))
-    def _preset_satellite(self):    self._load_preset_G(ctl.TransferFunction([1],[1,0,0]))
 
     # ── About ────────────────────────────────────────────────
 

@@ -34,3 +34,104 @@ def test_linear_axes_have_no_auto_prefix(app):
     pw.grab()
     for name in ("left", "bottom"):
         assert not plot.getAxis(name).autoSIPrefix
+
+
+def test_help_is_the_command_and_help_fm_still_works():
+    from evans.console import Interpreter
+    it = Interpreter()
+    first = it.command("help").output
+    assert "Build" in first
+    assert it.command("help_fm").output == first
+    assert "step" in it.command("help step").output
+
+
+def test_no_leftover_name_in_the_console_texts(app):
+    from evans.ui.console.console_widget import ConsoleWidget
+    widget = ConsoleWidget()
+    assert "help_fm" not in widget._input.placeholderText()
+    assert "help_fm" not in widget.toPlainText() if hasattr(
+        widget, "toPlainText") else True
+
+
+def test_a_narrow_pane_combo_elides_with_an_ellipsis(app):
+    from evans.ui.panes import Source, _FitCombo
+    combo = _FitCombo()
+    combo.setMinimumContentsLength(7)
+    combo.addItem(Source.CLOSED_LOOP.value)
+    combo.setFixedWidth(90)
+    combo.show()
+    app.processEvents()
+    shown = combo.shown_text()
+    assert shown.endswith("…") and shown != Source.CLOSED_LOOP.value
+    assert combo.toolTip() == Source.CLOSED_LOOP.value or combo.toolTip() == ""
+    combo.setFixedWidth(400)
+    app.processEvents()
+    assert combo.shown_text() == Source.CLOSED_LOOP.value
+    combo.close()
+
+
+def test_satellite_preset_is_gone_double_integrator_stays(app):
+    from evans.ui.mainwindow import MainWindow
+    from evans.ui.start_page import PRESET_CHIPS
+    labels = [label for label, _m in MainWindow._PRESETS]
+    assert not [x for x in labels if "atellite" in x]
+    assert any(x.startswith("Double integrator") for x in labels)
+    assert set(PRESET_CHIPS) == {m for _l, m in MainWindow._PRESETS}
+    assert not hasattr(MainWindow, "_preset_satellite")
+
+
+def test_search_drops_scattered_letter_matches():
+    from evans.ui.search import Entry, rank
+    entries = [
+        Entry("a", "Step response", "Analyse"),
+        Entry("b", "Plant preset: Unstable plant 1/(s-1)", "Analyse"),
+        Entry("c", "Plant preset: 2nd order overdamped", "Analyse"),
+        Entry("d", "Open: C34.fmdl", "Recent",
+              keywords=("C:\\Users\\x\\Scratch\\temp\\evaluation",)),
+    ]
+    assert [e.id for e in rank(entries, "step", None)] == ["a"]
+    # typo tolerance stays for a real match
+    assert [e.id for e in rank(entries, "stpe", None)] == ["a"]
+    assert [e.id for e in rank(entries, "stp", None)] == ["a"]
+
+
+# ── 2. the console's figure strip ─────────────────────────────
+
+def _window(app):
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.mainwindow import MainWindow
+    window = MainWindow(CourseArchitecture())
+    window.resize(1600, 1000)
+    window.show()
+    for _ in range(10):
+        app.processEvents()
+    return window
+
+
+def _close(window):
+    window._ask_save_loop = lambda: "discard"
+    window.close()
+
+
+def test_first_figure_gets_a_readable_share(app):
+    window = _window(app)
+    try:
+        # Squash the strip as a saved layout can.
+        window._console_split.setSizes([900, 30])
+        window._console.execute("G = tf(4,[1 2 4]); step(G)")
+        for _ in range(20):
+            app.processEvents()
+        assert window._figures.height() >= 200
+    finally:
+        _close(window)
+
+
+def test_a_dragged_figure_share_is_left_alone(app):
+    window = _window(app)
+    try:
+        window._on_figure_split_moved(0, 1)
+        window._console_split.setSizes([900, 30])
+        window._reveal_figures()
+        assert window._console_split.sizes()[1] < 100
+    finally:
+        _close(window)

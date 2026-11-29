@@ -138,7 +138,7 @@ def commands_page() -> tuple[str, dict]:
             "<code>j</code>, and numpy's <code>linspace</code>, "
             "<code>logspace</code>, <code>zeros</code>, <code>ones</code>, "
             "<code>eye</code>, <code>roots</code>, <code>poly</code> and "
-            "<code>conv</code>. <code>help_fm</code> prints the grouped "
+            "<code>conv</code>. <code>help</code> prints the grouped "
             "list at the prompt.</p>"
             "<pre><code>G = 1/(s^2 + 2*s + 1)\nstepinfo(G)\n"
             "[Gm, Pm, Wcg, Wcp] = margin(G)\nbode(G)</code></pre>")),

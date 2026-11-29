@@ -360,7 +360,7 @@ def test_new_on_console_makes_a_script_or_a_live_script(app, win, monkeypatch):
 
 def test_new_on_analyse_is_one_undoable_loop_step(app, win):
     win.show_workspace(Workspace.ANALYSE)
-    win._preset_satellite()          # a loop that differs from the default
+    win._preset_unstable()          # a loop that differs from the default
     win._act_file_new.trigger()
     assert win._loop_undo.undoText() == "New loop"
 

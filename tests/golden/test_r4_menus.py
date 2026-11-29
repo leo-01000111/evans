@@ -208,7 +208,7 @@ def test_the_plant_menu_holds_the_presets(win):
     menu = win._context._plant_btn.menu()
     assert menu is not None
     names = [a.text() for a in menu.actions() if not a.isSeparator()]
-    assert len(names) == 7 + 1                  # seven presets, then the submenu
+    assert len(names) == 6 + 1                  # six presets, then the submenu
     assert names[-1] == "From the console workspace…"
     before = session_dict(win._arch)
     menu.actions()[1].trigger()                  # 2nd order underdamped
