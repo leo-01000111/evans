@@ -49,7 +49,8 @@ them (grep, go-to-definition), don't read them whole.**
 - **A console command** (`foo(...)`): `grep -n "def foo\b" src/evans/console/lib_*.py`;
   its help page is `src/evans/help/pages/foo.md`; its tests `tests/golden/test_lib_<group>.py`.
   `python tools/probe_edges.py foo` calls it with awkward inputs and lists the raw
-  Python errors that reach the user.
+  Python errors that reach the user. A run over every function (about 10 s) is part of the
+  suite (`tests/golden/test_edge_probe.py`), so a new function that leaks one fails it.
 - **A Simulink block**: `sim/blocks/<category>.py`; the contract is `sim/block.py`; how
   the canvas draws it is `ui/sim/items.py`.
 - **A menu action**: `ui/mainwindow.py` `_build_menus` (File · Edit · View · Help; the

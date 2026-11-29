@@ -401,15 +401,42 @@ def test_bar_of_nothing_draws_no_bars(it):  # noqa: F811
     run(it, "bar([]); barh([]);")
 
 
-def test_the_probe_finds_no_raw_errors_in_the_fixed_functions():
-    """The functions step 3 fixed, probed again: no raw Python error."""
+def _load_probe():
     import importlib.util
     from pathlib import Path
     path = Path(__file__).resolve().parents[2] / "tools" / "probe_edges.py"
     spec = importlib.util.spec_from_file_location("probe_edges", path)
     probe = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(probe)
+    return probe
+
+
+def test_the_probe_finds_no_raw_errors_in_the_fixed_functions():
+    """The functions step 3 fixed, probed again: no raw Python error."""
+    probe = _load_probe()
     names = ["sum", "pole", "tfdata", "flip", "sort", "norm", "mat2str",
              "contour", "fieldnames", "stepinfo", "fft", "pade", "jet"]
     _chosen, _calls, found, _generic, _slow = probe.probe(names, 60.0)
     assert not found, sorted(found)[:5]
+
+
+# ──────────────────────────────────────────────────────────────
+#  4. The release check: a clean probe over every function
+# ──────────────────────────────────────────────────────────────
+
+def test_the_probe_finds_no_raw_errors_in_any_function(tmp_path, monkeypatch):
+    """
+    Part of the release checks (roadmap, Phase 6): ``tools/probe_edges.py``
+    over every console function (about 19,000 calls, 10 s) leaks no raw
+    Python error. A new function that does fails here with the MATLAB line
+    that reproduces it; run ``python tools/probe_edges.py NAME`` to see it.
+    The probe's "generic" list (conversion errors shown in MATLAB's words)
+    is not checked: it is a list to review, not to empty.
+    """
+    probe = _load_probe()
+    monkeypatch.chdir(tmp_path)           # the probe's calls write files
+    chosen, calls, found, _generic, _slow = probe.probe(None, 60.0)
+    assert calls > 15000 and len(chosen) > 600     # it really ran
+    leaks = [f"{name}: {kind}: {message} ({lines[0]})"
+             for (name, kind, message), lines in sorted(found.items())]
+    assert not leaks, chr(10).join(leaks[:10])
