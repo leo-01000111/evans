@@ -3098,7 +3098,8 @@ What is missing is what ties it together:
     `SPACE_5` each side, centred only past the maximum.
   - **A header row:** plate, *Evans* and the version (mono small caps, muted) on one
     baseline, and the links (*Documentation · Keyboard shortcuts · What's new in x.y.z*,
-    small text links in the edge colour) on the right of the same row; they drop under
+    small text links in the muted ink, the ink and underlined on hover or focus; no link
+    blue) on the right of the same row; they drop under
     the title when the row is too narrow.
   - **Begin (5/12) and Continue (7/12)**, framed cards, top-aligned, each as tall as its
     content. Begin types G(s) as a fraction (numerator over a 2 px rule over
@@ -3111,11 +3112,13 @@ What is missing is what ties it together:
     sit side by side when the card is wide enough, else one above the other.
   - **Examples** is an unframed section (heading on a 2 px rule, as a card's header) of
     framed cards in 4, 3, 2 or 1 columns by width; a column is added (or taken away) so
-    no card sits alone on the last row. Each picture fills its card at 16:9 on the
-    card's surface, then a 2 px rule, the title and the summary cut at two lines.
+    no card sits alone on the last row. Each picture fills its card at 2.2:1 on the
+    card's surface (16:9 left the 3.5:1 to 10:1 diagrams a thin band in an empty box), then a 2 px rule, the title and the summary cut at two lines.
   - **Pictures** come from `ui/sim/export.py` `model_pixmap`: the model's blocks and wires
     only (the notes, often a title, would shrink the blocks to specks), put by
-    `ui/sim/items.py` `add_diagram` into a scene with no view, fitted with a 12 px pad,
+    `ui/sim/items.py` `add_diagram` into a scene with no view, fitted to what is actually
+    painted (`drawn_rect`: a block's own box keeps room for its name and ports) with a
+    12 px pad, a third of it at the sides for a diagram wider than the frame,
     drawn at the screen's `devicePixelRatioF`, cached per example, theme, size and ratio.
     They are drawn one per event-loop turn after the page shows, and again on a theme or
     block-style change or when a card's width changes by 8 px or more.
@@ -3137,7 +3140,7 @@ What is missing is what ties it together:
   - Tests (`tests/golden/test_start_ui.py`): the column takes at least 90% of a 1600 px
     window up to the maximum and is centred past it; Begin and Continue are not stretched;
     recent rows are one line, elided, path as tooltip, Enter opens; pictures at the device
-    pixel ratio, 16:9, without notes; a theme change after the pictures raises nothing; no
+    pixel ratio, 2.2:1, without notes, a wide one filling the width; a theme change after the pictures raises nothing; no
     window becomes visible when switching to Start, before and after the pictures; the
     example column rule; the tab order. Checked by eye on the real Windows platform in Day
     and Night at 1280×720, 1600×900, 1920×1080 and 860×700.

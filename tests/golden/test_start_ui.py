@@ -35,6 +35,7 @@ from evans.ui.mainwindow import MainWindow
 from evans.ui.start_page import (
     COLUMN_MAX,
     NARROW_BELOW,
+    PICTURE_ASPECT,
     ROW_HEIGHT,
     StartPage,
     parse_coefficients,
@@ -210,7 +211,7 @@ def test_a_card_opens_from_the_keyboard(win, app):
     assert win._stack.current is Workspace.MODEL
 
 
-def test_the_pictures_fill_the_card_at_16_9_and_are_cached(win, app):
+def test_the_pictures_fill_the_card_at_2_2_to_1_and_are_cached(win, app):
     from evans.ui import start_page
     page = win._start
     win.show_workspace(Workspace.START)
@@ -223,7 +224,7 @@ def test_the_pictures_fill_the_card_at_16_9_and_are_cached(win, app):
         size = card.picture.size()
         assert picture.deviceIndependentSize().toSize() == size
         assert abs(size.width() - (card.width() - 4)) <= 1
-        assert abs(size.height() - size.width() * 9 / 16) <= 1
+        assert abs(size.height() - size.width() / PICTURE_ASPECT) <= 1
     card = page.cards[0]
     again = start_page.thumbnail(card.example, card.picture.size(),
                                  card.devicePixelRatioF())
@@ -244,6 +245,40 @@ def test_a_picture_is_drawn_at_the_device_pixel_ratio(win):
     card = page.cards[0]
     assert (card.picture.pixmap().devicePixelRatio()
             == card.devicePixelRatioF())
+
+
+def test_a_wide_diagram_fills_the_width_of_its_picture(win):
+    from PySide6.QtGui import QColor
+
+    from evans.sim.model import SimModel
+    from evans.ui.sim.export import model_pixmap
+    page = win._start
+    wide = next(c.example for c in page.cards
+                if c.example.file == "dc_motor.evx")
+    ground = "#ffffff"
+    image = model_pixmap(SimModel.load(wide.path), QSize(440, 200),
+                         ground=ground, padding=12).toImage()
+    blank = QColor(ground).rgb()
+    used = [x for x in range(image.width())
+            if any(image.pixel(x, y) != blank
+                   for y in range(0, image.height(), 2))]
+    # Only a third of the 12 px pad is kept at each side.
+    assert used[0] <= 6 and used[-1] >= image.width() - 7
+
+
+def test_the_header_links_are_not_link_blue(win, app):
+    from PySide6.QtGui import QColor
+
+    from evans.ui import theme
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    page = win._start
+    edge = QColor(theme.tokens().edge).rgb()
+    for link in (page.docs_button, page.shortcuts_button, page.new_button):
+        image = link.grab().toImage()
+        assert all(image.pixel(x, y) != edge
+                   for x in range(image.width())
+                   for y in range(image.height())), link.text()
 
 
 def test_a_picture_leaves_out_the_notes(win):

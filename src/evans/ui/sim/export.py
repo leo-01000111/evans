@@ -55,6 +55,45 @@ def export_scene(scene, path) -> Path:
     return path
 
 
+def drawn_rect(scene) -> QRectF:
+    """
+    The part of ``scene`` that has ink on it, in scene units.
+
+    ``itemsBoundingRect`` is the items' own boxes, and a block's box keeps
+    room for its name and its ports either side, so a picture fitted to it
+    has empty bands round the drawing. This draws the scene once, small, on
+    a transparent image and measures what was painted.
+    """
+    box = scene.itemsBoundingRect()
+    if box.isEmpty():
+        return box
+    scale = min(1.0, 800.0 / max(box.width(), box.height()))
+    width = max(1, round(box.width() * scale))
+    height = max(1, round(box.height() * scale))
+    image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    scene.render(painter, QRectF(0, 0, width, height), box,
+                 Qt.IgnoreAspectRatio)
+    painter.end()
+    alpha = image.convertToFormat(QImage.Format_Alpha8)
+    stride = alpha.bytesPerLine()
+    data = bytes(alpha.constBits())[:stride * height]
+    rows = [y for y in range(height)
+            if any(data[y * stride:y * stride + width])]
+    if not rows:
+        return box
+    columns = [x for x in range(width)
+               if any(data[y * stride + x] for y in range(rows[0],
+                                                          rows[-1] + 1))]
+    left, right = columns[0], columns[-1] + 1
+    top, bottom = rows[0], rows[-1] + 1
+    return QRectF(box.left() + (left - 1) / scale,
+                  box.top() + (top - 1) / scale,
+                  (right - left + 2) / scale,
+                  (bottom - top + 2) / scale).intersected(box)
+
+
 def model_pixmap(model, size: QSize, dpr: float = 1.0,
                  ground: str | None = None, padding: int = 12) -> QPixmap:
     """
@@ -64,7 +103,8 @@ def model_pixmap(model, size: QSize, dpr: float = 1.0,
     room. ``size`` is in logical pixels and the picture is drawn at ``dpr``
     device pixels to each, so it is sharp on a high-density screen. The
     diagram is fitted inside ``padding`` logical pixels, aspect kept and
-    centred, on ``ground`` (the theme's ground by default). No view and no
+    centred, on ``ground`` (the theme's ground by default); a diagram wider
+    than the frame keeps only a third of the side padding. No view and no
     canvas are made: the items go into a scene of their own, which is
     dropped afterwards.
     """
@@ -78,10 +118,15 @@ def model_pixmap(model, size: QSize, dpr: float = 1.0,
     scene = QGraphicsScene()
     try:
         add_diagram(scene, model)
-        source = scene.itemsBoundingRect()
+        source = drawn_rect(scene)
         if not source.isEmpty():
             pad = padding * dpr
-            target = QRectF(pad, pad, width - 2 * pad, height - 2 * pad)
+            # A diagram wider than the frame (most are: a loop reads left to
+            # right) gives up most of its side margin, never any of itself,
+            # so it fills the width; the box is the blocks' and wires' own.
+            wide = source.width() / source.height() > width / height
+            pad_x = pad / 3 if wide else pad
+            target = QRectF(pad_x, pad, width - 2 * pad_x, height - 2 * pad)
             # A small diagram is not blown up past twice its size on screen:
             # two blocks at 4x read as a cartoon, not a diagram.
             limit = 2.0 * dpr
