@@ -1114,3 +1114,76 @@ def test_string_of_a_datetime_is_a_string_in_the_format_given(it):
     assert str(val(it, "a")) == "31-Jan-2024"
     assert str(val(it, "b")) == "2024-01-31"
     assert val(it, "c") == "2024-01-31"
+
+
+# ──────────────────────────────────────────────────────────────
+#  Empty cells keep their size; char of datetimes; MIMO frequency outputs
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("code, shape", [
+    ("cell(2, 0)'", [0, 2]),
+    ("[cell(2, 0), cell(2, 0)]", [2, 0]),
+    ("[cell(2, 0); cell(2, 0)]", [4, 0]),
+    ("[cell(0, 3); cell(0, 3)]", [0, 3]),
+    ("[cell(0, 3), cell(0, 3)]", [0, 6]),
+    ("reshape(cell(2, 0), 0, 2)", [0, 2]),
+    ("reshape(cell(2, 0), [0 5])", [0, 5]),
+    ("c(:, [])", [2, 0]),
+    ("c(1, :)", [1, 0]),
+    ("c(:)", [0, 1]),
+])
+def test_an_empty_cell_keeps_its_size_through_operations(it, code, shape):
+    """``cell(2, 0)'`` and ``[c, c]`` were 0×0; MATLAB gives 0×2 and 2×0."""
+    run(it, f"c = cell(2, 0); s = size({code}); e = isempty({code}); "
+            f"n = numel({code});")
+    assert np.ravel(val(it, "s")).tolist() == shape
+    assert bool(val(it, "e")) and val(it, "n") == 0
+
+
+def test_a_transposed_empty_cell_prints_its_size(it):
+    results = it.run_script("c = cell(2, 0); d = c'", "matlab")
+    assert "0×2 empty cell array" in results[-1].output
+
+
+def test_char_of_a_datetime_array_is_a_padded_char_matrix(it):
+    """``char(d)`` of an array was a cell; MATLAB has one row per element."""
+    run(it, "d = [datetime(2024,1,31) datetime(2024,2,1)]; "
+            "x = char(d); s = size(x); k = class(x); y = string(d); "
+            "sy = size(y); t = [seconds(5) minutes(2)]; z = char(t); "
+            "sz = size(z);")
+    assert val(it, "k") == "char"
+    assert _numbers(val(it, "s")).tolist() == [2, 11]
+    assert _numbers(val(it, "sy")).tolist() == [1, 2]
+    assert _numbers(val(it, "sz")).tolist() == [2, 7]
+    assert val(it, "z").rows == ["5 sec  ", "120 sec"]
+    run(it, "one = char(datetime(2024,1,31));")
+    assert val(it, "one") == "31-Jan-2024"
+
+
+@pytest.mark.parametrize("fn", ["bode", "nyquist", "nichols"])
+def test_frequency_outputs_of_a_mimo_model_are_ny_nu_n(it, fn):
+    """``[m, p] = bode(G, w)`` of a 2×2 model crashed; MATLAB: 2×2×N."""
+    run(it, "G = ss([-1 0; 0 -2], eye(2), eye(2), 0); w = [1 2 3]; "
+            f"[m, p, ww] = {fn}(G, w); sm = size(m); sp = size(p); "
+            f"H = freqresp(G, w);")
+    assert _numbers(val(it, "sm")).tolist() == [2, 2, 3]
+    assert _numbers(val(it, "sp")).tolist() == [2, 2, 3]
+    assert _numbers(val(it, "ww")).ravel().tolist() == [1, 2, 3]
+    m, p = np.asarray(val(it, "m")), np.asarray(val(it, "p"))
+    h = np.asarray(val(it, "H"))
+    if fn == "bode":
+        assert m == pytest.approx(np.abs(h))
+        assert m[0, 1, :] == pytest.approx(0.0)
+        assert m[1, 1, :] == pytest.approx(1 / np.sqrt(4 + np.array([1, 4, 9])))
+    elif fn == "nyquist":
+        assert m == pytest.approx(h.real)
+        assert p == pytest.approx(h.imag)
+
+
+@pytest.mark.parametrize("fn", ["bode", "nyquist", "nichols"])
+def test_plotting_a_mimo_frequency_response_is_refused_clearly(it, fn):
+    run(it, "G = ss([-1 0; 0 -2], eye(2), eye(2), 0);")
+    msg = error_of(it, f"{fn}(G)")
+    assert "MIMO" in msg and "not supported" in msg
+    run(it, f"[m, p, w] = {fn}(G); sm = size(m);")     # no automatic grid
+    assert _numbers(val(it, "sm")).tolist()[:2] == [2, 2]

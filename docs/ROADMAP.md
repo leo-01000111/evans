@@ -29,9 +29,9 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 16 | |
+| Phase 4, other people's MATLAB code | 15 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
-| Phase 6, platform and trust | 16 | the edge probe's findings; the 23 corpus errors |
+| Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
 | Phase 8, interface rework | 4 | R8 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
@@ -368,7 +368,7 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 16 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 15 open**
 
 Everything planned here was built 2026-11-09 to 2026-11-11 (history, part 4). These
 are the parts the done items left out. Names that are simply missing are listed on the
@@ -403,16 +403,13 @@ Phase 6.
 - [ ] **Path and temporary-folder functions** (left from the help-page crashes,
       2026-11-28): `genpath`, `path`, `pathsep`, `tempdir` and `tempname` are not
       there. New functions, not bugs (page `addpath`). **S**
-- [ ] **`bode`, `nyquist` and `nichols` with outputs crash on a MIMO model** (found
-      2026-11-29, fixing the `ny×nu×N` shape): `[m, p] = bode(ss([-1 0;0 -2], eye(2),
-      eye(2), 0), [1 2 3])` stops with a Python `ValueError: cannot reshape array of
-      size 1 into shape (2, 2)`. MATLAB gives `2×2×3` arrays. Cause: `api.bode`,
-      `api.nyquist` and `api.nichols` (`core/freqresp.py`) are SISO. The outputs
-      could be built from the same loop as `f_freqresp`. **S**
-- [ ] **`char(d)` of a datetime or duration array is a cell** (found 2026-11-29):
-      `char([datetime(2024,1,31) datetime(2024,2,1)])` returns a 2×1 cell of
-      texts; MATLAB's is a padded char matrix (`CharMatrix`, as `char` of a cell
-      gives). `_Vec.ml_char` in `lib_dates.py`. **S**
+- [ ] **`bode`, `nyquist` and `nichols` cannot plot a MIMO model** (found 2026-11-29,
+      fixing the MIMO outputs): `bode(G)` of a 2×2 model stops with "plotting a MIMO
+      model is not supported in Evans". MATLAB draws an ny×nu grid of panels (one
+      curve per input/output pair; `nyquist` and `nichols` likewise). With outputs,
+      `[m, p, w] = bode(G, w)` works and is `ny×nu×N`. Evans has no multi-panel
+      figure for this yet, and a system cannot be indexed (`G(1,2)` is "Indexing
+      into a system is not supported"), so there is no way to plot one pair. **M**
 
 ## Phase 5 — Hardware, identification, symbolic leftovers ○ **Not started; 4 open**
 
@@ -429,7 +426,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 16 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 17 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -561,13 +558,20 @@ that still differ, and fixing one means taking it off that list.
       - `categorical` (496): part of the tables work in Phase 4.
       - Time delays, `'InputDelay'` (445) and `'OutputDelay'` (453): a feature
         of its own.
-- [ ] **An empty cell loses its size** (found 2026-11-29, closing `cell(2, 0)`):
-      `cell(2, 0)` is now 2×0, but `c'`, `[c, c]` and most functions that build
-      a new cell give 0×0 (MATLAB: 0×2, 2×0). Cause: the size of an empty cell
-      is kept in `Cell.empty_dims` and only `cell(...)` sets it. **S**
-      Also: `save` of a function handle, table, datetime, duration, map or LTI
-      model stops with "Cannot save variable" (clear words, fixed earlier), where
-      MATLAB saves them; the whole `save` is abandoned, not just that variable.
+- [ ] **An empty cell loses its size in the other functions** (found 2026-11-29,
+      closing `cell(2, 0)`): `cell(2, 0)` keeps its 2×0 through transpose,
+      `[c, c]`, `[c; c]`, `reshape` and `c(:, [])` (history, Phase 6). What is
+      left: functions that build a new cell from an empty one (`repmat`, `cat`,
+      `cellfun`/`arrayfun` with `UniformOutput` false, `sort`, `circshift`, `flip`,
+      `vertcat`/`horzcat` calls) still give 0×0; `[cell(2, 0), {1}]` is 1×1 where
+      MATLAB stops on the size mismatch; an N-D empty (`cell(2, 0, 3)`) has no
+      size of its own. The size lives in `Cell.empty_dims`. **S**
+- [ ] **`save` writes only numbers, text, cells and structs** (found 2026-11-29): a
+      function handle, table, datetime, duration, map or LTI model is skipped
+      with a warning per variable ("Variable 'f' of class 'function_handle' was
+      not saved…"; a single variable named on its own still stops with "Cannot
+      save variable"). MATLAB saves them all; the files `save` writes cannot hold
+      them yet. **M**
 - [ ] **Char matrices, what is left** (from the silent-wrong-answers fixes,
       2026-11-18): `strvcat` (a missing function, left for after the feature
       freeze) and char matrices inside other functions. `char(a, b)` was fixed

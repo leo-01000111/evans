@@ -599,6 +599,26 @@ def test_save_and_load_round_trip(it, tmp_path):
     assert "not found" in fails(it, "save x.mat nosuch", tmp_path)
 
 
+def test_save_skips_what_it_cannot_write_and_warns(it, tmp_path):
+    """A function handle in the workspace made a plain ``save`` fail whole;
+    MATLAB saves the rest. One warning per skipped variable."""
+    out = run(it, "function r = helper(a)\nr = a;\nend\n"
+                  "x = 1; y = 'a'; f = @(t) t + 1; g = tf(1, [1 1]);\n"
+                  "save('all.mat')\nsave('some.mat', 'x', 'f', 'y')\n"
+                  "save('wild.mat', '*')\n"
+                  "clear all\nS = load('all.mat'); T = load('some.mat');",
+              tmp_path)
+    assert sorted(it.namespace["S"]) == ["x", "y"]
+    assert sorted(it.namespace["T"]) == ["x", "y"]
+    assert "Variable 'f' of class 'function_handle' was not saved" in out
+    assert "Variable 'g' of class 'tf' was not saved" in out
+    assert "helper" not in out        # a function defined in the script
+    assert out.count("Variable 'f' of class") == 3
+    # One variable asked for by name, and it cannot be written: an error.
+    msg = fails(it, "h = @(t) t; save('one.mat', 'h')", tmp_path)
+    assert "Cannot save variable 'h'" in msg
+
+
 def test_load_text_file_and_selected_variables(it, tmp_path):
     (tmp_path / "data.txt").write_text("1 2\n3 4\n")
     run(it, "x = 1; y = 2;\nsave xy\nclear all\nload xy y\n"
