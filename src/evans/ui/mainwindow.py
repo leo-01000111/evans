@@ -103,6 +103,7 @@ from .project_files import ProjectFilesPanel
 from .search_field import SearchField
 from .side_panel import SidePanel, page_with_panel
 from .sim.sim_tab import SimTab
+from .start_page import StartPage
 from .tabs.modern import ModernTab
 from .titlebar import TitleBar
 from .updater import Updater
@@ -269,6 +270,11 @@ class MainWindow(QMainWindow):
             lambda _path: self._sync_undo_group())
         self._stack.add_page(Workspace.MODEL, self._sim_tab)
         self._stack.add_page(Workspace.CONSOLE, self._build_console())
+        # Start has no side panel (so none in `_side_panels`), no undo stack
+        # and an empty bottom bar. Added last so Analyse stays the page the
+        # stack opens on.
+        self._start = StartPage(self)
+        self._stack.add_page(Workspace.START, self._start)
         self._context.set_plant_menu(self._build_plant_menu())
         #: Each workspace's side panel; Cedric is the last tab of each.
         self._side_panels: dict[Workspace, SidePanel] = {
@@ -527,6 +533,8 @@ class MainWindow(QMainWindow):
         """Move Cedric into ``workspace``'s panel; read what it shows."""
         if getattr(self, "_cedric_panel", None) is None:
             return                                  # still being built
+        if workspace not in self._side_panels:
+            return                                  # Start: no side panel
         holder = self._side_panels[workspace].holder("cedric")
         if self._cedric_panel.parentWidget() is not holder:
             holder.layout().addWidget(self._cedric_panel)
@@ -537,21 +545,28 @@ class MainWindow(QMainWindow):
         }[workspace])
 
     @property
-    def side_panel(self) -> SidePanel:
-        """The side panel of the workspace in view."""
-        return self._side_panels[self._stack.current]
+    def side_panel(self) -> SidePanel | None:
+        """The side panel of the workspace in view; None on Start."""
+        return self._side_panels.get(self._stack.current)
+
+    @property
+    def current_workspace(self) -> Workspace:
+        return self._stack.current
 
     def side_panel_of(self, workspace) -> SidePanel:
         return self._side_panels[workspace]
 
     def set_side_panel_open(self, on: bool) -> None:
-        """Open or close the side panel of the workspace in view."""
-        self.side_panel.set_open(on)
+        """Open or close the side panel of the workspace in view (Start
+        has none)."""
+        if self.side_panel is not None:
+            self.side_panel.set_open(on)
         self._sync_side_action()
 
     def toggle_side_panel(self, *_ignored) -> None:
         """View ▸ Side panel (Ctrl+backslash): the current workspace's."""
-        self.set_side_panel_open(not self.side_panel.is_open)
+        if self.side_panel is not None:
+            self.set_side_panel_open(not self.side_panel.is_open)
 
     def show_loop_editor(self, *_ignored) -> None:
         """*Edit loop*: the Analyse panel, open on Loop."""
@@ -595,6 +610,8 @@ class MainWindow(QMainWindow):
         Open the current workspace's side panel on Cedric, or close it if
         it is showing him. Stays on the workspace in view.
         """
+        if self._stack.current is Workspace.START:
+            self._stack.set_current(Workspace.ANALYSE)    # he has no seat here
         side = self.side_panel
         if wanted:
             side.set_current("cedric")
@@ -607,7 +624,7 @@ class MainWindow(QMainWindow):
     def cedric_showing(self) -> bool:
         """Whether Cedric is the open tab of the current side panel."""
         side = self.side_panel
-        return side.is_open and side.current == "cedric"
+        return side is not None and side.is_open and side.current == "cedric"
 
     def _on_side_changed(self, workspace) -> None:
         if workspace is self._stack.current:
@@ -617,13 +634,17 @@ class MainWindow(QMainWindow):
         """The View menu's check marks follow the panel in view."""
         if getattr(self, "_side_panels", None) is None:
             return
-        for name, checked in (("_act_side", self.side_panel.is_open),
+        side = self.side_panel
+        for name, checked in (("_act_side",
+                               side is not None and side.is_open),
                               ("_act_cedric", self.cedric_showing)):
             action = getattr(self, name, None)
             if action is not None:
                 action.blockSignals(True)
                 action.setChecked(checked)
                 action.blockSignals(False)
+        if getattr(self, "_act_side", None) is not None:
+            self._act_side.setEnabled(side is not None)
 
     def _console_state(self) -> dict:
         """
@@ -987,6 +1008,8 @@ class MainWindow(QMainWindow):
             self._recovery.stop()
         self._console.editor.remember_open()
         self._save_project_state()
+        persist.set_last_project(
+            self._project.file if self._project is not None else None)
         self.save_layout()
         # The help window has no parent, so it would keep Evans running.
         if (helper := help.window()) is not None:
@@ -1340,7 +1363,7 @@ class MainWindow(QMainWindow):
 
         view_menu.addSeparator()
 
-        # The three workspaces. Ctrl+1/2/3, plus Ctrl+` for the console
+        # The workspaces. Ctrl+0 to Ctrl+3, plus Ctrl+` for the console
         # because that is the key everyone's fingers already know.
         self._workspace_actions: dict[Workspace, QAction] = {}
         for workspace in Workspace:
@@ -1770,6 +1793,8 @@ class MainWindow(QMainWindow):
             self._update_all_tabs()
         elif workspace is Workspace.CONSOLE:
             self._console.focus()
+        elif workspace is Workspace.START:
+            self._start.refresh()
         # Cedric follows the workspace, and the View menu's Side panel and
         # Cedric marks follow its panel (there is no dock state to restore).
         self._place_cedric(workspace)
@@ -1931,8 +1956,11 @@ class MainWindow(QMainWindow):
     }
 
     def _sync_file_tips(self) -> None:
-        open_tip, save_tip = self._FILE_TIPS[self._stack.current]
-        self._act_file_new.setStatusTip(self._NEW_TIPS[self._stack.current])
+        current = self._stack.current
+        open_tip, save_tip = self._FILE_TIPS.get(
+            current, self._FILE_TIPS[Workspace.ANALYSE])
+        self._act_file_new.setStatusTip(self._NEW_TIPS.get(
+            current, self._NEW_TIPS[Workspace.ANALYSE]))
         self._act_file_open.setStatusTip(open_tip)
         self._act_file_save.setStatusTip(save_tip)
         self._act_file_save_as.setStatusTip(save_tip + " under a new name")
@@ -2237,9 +2265,11 @@ class MainWindow(QMainWindow):
             self._restore_panes(state.get("paneKeys"),
                                 state.get("paneSources"))
         try:
-            self._stack.set_current(Workspace(state.get("workspace")))
+            workspace = Workspace(state.get("workspace"))
         except ValueError:
-            pass
+            return
+        if workspace is not Workspace.START:      # a project is not Start
+            self._stack.set_current(workspace)
 
     def _restore_loop(self, item) -> None:
         """A project's loop left by a crash: its project opened, the loop
@@ -2298,6 +2328,46 @@ class MainWindow(QMainWindow):
             self._arch.set_block("K2", unity())
 
         self.change_loop("Load preset", mutate)
+
+    def apply_preset(self, method: str) -> None:
+        """A plant preset (a name from ``_PRESETS``) as G, then Analyse:
+        the Start page's preset buttons."""
+        getattr(self, method)()
+        self._stack.set_current(Workspace.ANALYSE)
+
+    def begin_with(self, tf: ctl.TransferFunction) -> None:
+        """The Start page's *Analyse*: ``tf`` becomes G(s), as one undoable
+        step, and Analyse is shown."""
+        self.change_loop("Begin with a transfer function",
+                         lambda: self._arch.set_block("G", tf))
+        self._stack.set_current(Workspace.ANALYSE)
+
+    def open_documentation(self, *_ignored) -> None:
+        help.open_help()
+
+    # ── What shows at launch (Phase 8, R8) ────────────────────
+
+    def apply_startup(self, *, files_given: bool = False,
+                      restored: bool = True) -> None:
+        """
+        After `restore_layout`: Start, or what was open last time.
+
+        Preferences ▸ On launch decides. *Start page* (the default) shows
+        Start; *Reopen what was open* reopens the last project, else the
+        workspace the layout put back. Nothing open last time (``restored``
+        False: a first launch) shows Start either way. Files named on the
+        command line skip all of it: they open where they belong.
+        """
+        if files_given:
+            return
+        if persist.startup_show() == "reopen" and restored:
+            last = persist.last_project()
+            if last and Path(last).is_file() and self.open_project(last):
+                if self._stack.current is Workspace.START:
+                    self._stack.set_current(Workspace.ANALYSE)
+                return
+            return          # the workspace the layout put back (Start too)
+        self._stack.set_current(Workspace.START)
 
     def _preset_first_order(self):  self._load_preset_G(first_order(1.0, 1.0))
     def _preset_so_under(self):     self._load_preset_G(second_order(1.0, 0.2, 2.0))
