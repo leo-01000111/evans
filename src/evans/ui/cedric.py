@@ -184,7 +184,11 @@ class CedricButton(QWidget):
         app = QApplication.instance()
         if app is not None:
             app.applicationStateChanged.connect(self._sync_timer)
-        theme.notifier().changed.connect(lambda _t: self.update())
+        theme.notifier().changed.connect(self._theme_changed)
+
+    def _theme_changed(self, *_ignored) -> None:
+        # A bound method, not a lambda: Qt drops it with the widget.
+        self.update()
 
     # ── size ────────────────────────────────────────────────
 
@@ -329,7 +333,11 @@ class CedricMark(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(1000 // self.FPS)
         self._timer.timeout.connect(self.update)
-        theme.notifier().changed.connect(lambda _t: self.update())
+        theme.notifier().changed.connect(self._theme_changed)
+
+    def _theme_changed(self, *_ignored) -> None:
+        # A bound method, not a lambda: Qt drops it with the widget.
+        self.update()
 
     @property
     def swimming(self) -> bool:

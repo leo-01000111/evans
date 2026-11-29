@@ -3147,6 +3147,65 @@ What is missing is what ties it together:
   - Not checked by eye (offscreen has no fonts or focus ring): see the Start page item in
     R9's hand check.
 
+- [x] **Start page redesign (2026-11-29, after Leon's review).** Leon on the R8 page: "not
+  elegant at all, why is it so thin in the window and why does nothing look planned? and
+  the examples look terrible, the thumbnails". What was wrong: one 880 px column centred
+  in a 1740 px window; every section the same framed box; the Projects card stretched to
+  the height of Recent files; recent entries as a bold name over a wrapped full path;
+  800 px fields for "1 2 4"; seven full-width preset buttons; example pictures of the whole
+  diagram, title included, squeezed into 240×120 on a grey slab, at 1x on any screen. Now
+  (`ui/start_page.py`):
+  - **The page uses the window:** a column up to `COLUMN_MAX` (1360 px) with at least
+    `SPACE_5` each side, centred only past the maximum.
+  - **A header row:** plate, *Evans* and the version (mono small caps, muted) on one
+    baseline, and the links (*Documentation · Keyboard shortcuts · What's new in x.y.z*,
+    small text links in the muted ink, the ink and underlined on hover or focus; no link
+    blue) on the right of the same row; they drop under
+    the title when the row is too narrow.
+  - **Begin (5/12) and Continue (7/12)**, framed cards, top-aligned, each as tall as its
+    content. Begin types G(s) as a fraction (numerator over a 2 px rule over
+    denominator, 160 to 360 px wide) with the amber *Analyse* beside it, then the presets
+    as small chips in a wrapping row (short name and formula, e.g. `1st order ·
+    K/(τs+1)`; the menu's labels stay their accessible names). Continue has the project
+    buttons and the recent projects and files as one-line rows: a type glyph, the name,
+    the folder muted and middle-elided (home written as `~`, the folders of a list in one
+    column, the full path as tooltip), hover and focus marks, Enter opens. The two lists
+    sit side by side when the card is wide enough, else one above the other.
+  - **Examples** is an unframed section (heading on a 2 px rule, as a card's header) of
+    framed cards in 4, 3, 2 or 1 columns by width; a column is added (or taken away) so
+    no card sits alone on the last row. Each picture fills its card at 2.2:1 on the
+    card's surface (16:9 left the 3.5:1 to 10:1 diagrams a thin band in an empty box), then a 2 px rule, the title and the summary cut at two lines.
+  - **Pictures** come from `ui/sim/export.py` `model_pixmap`: the model's blocks and wires
+    only (the notes, often a title, would shrink the blocks to specks), put by
+    `ui/sim/items.py` `add_diagram` into a scene with no view, fitted to what is actually
+    painted (`drawn_rect`: a block's own box keeps room for its name and ports) with a
+    12 px pad, a third of it at the sides for a diagram wider than the frame,
+    drawn at the screen's `devicePixelRatioF`, cached per example, theme, size and ratio.
+    They are drawn one per event-loop turn after the page shows, and again on a theme or
+    block-style change or when a card's width changes by 8 px or more.
+  - **Under 900 px of column** everything stacks; no horizontal scroll at 860×700.
+  - **Three bugs found on the way.** (1) A theme change after the pictures were drawn
+    raised `already deleted` from `ui/sim/canvas.py`: the throwaway canvas's lambdas on
+    the theme and block-style signals outlived it. The canvas now connects a bound method
+    (`_redraw_scene`), which Qt drops with the canvas, and the pictures no longer make a
+    canvas at all. The same kind of closure, found by the new test once other tests had
+    built and dropped widgets, is fixed in `ui/assistant/error_ask.py` (`ask_button`, now
+    through `iconset.on_theme_change`), `ui/cedric.py` (both buttons), `ui/help.py` and
+    `ui/search_field.py` (a bound `_theme_changed` each). (2) Switching to Start flashed small empty
+    windows on the desktop for a moment: `refresh()` ran twice in a row, the first run's
+    recent-row holders had a show queued by `addWidget`, and the second run's
+    `setParent(None)` made them top-level windows before that show ran. Rows are now made
+    with their parent, old ones are hidden and deleted (never unparented), and a refresh
+    that finds the same list rebuilds nothing. (3) Tab order follows the page as it reads
+    (Begin, Continue, examples, then the header links).
+  - Tests (`tests/golden/test_start_ui.py`): the column takes at least 90% of a 1600 px
+    window up to the maximum and is centred past it; Begin and Continue are not stretched;
+    recent rows are one line, elided, path as tooltip, Enter opens; pictures at the device
+    pixel ratio, 2.2:1, without notes, a wide one filling the width; a theme change after the pictures raises nothing; no
+    window becomes visible when switching to Start, before and after the pictures; the
+    example column rule; the tab order. Checked by eye on the real Windows platform in Day
+    and Night at 1280×720, 1600×900, 1920×1080 and 860×700.
+
 - [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
   (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
   became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has

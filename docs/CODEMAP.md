@@ -69,7 +69,7 @@ them (grep, go-to-definition), don't read them whole.**
   window's side: `MainWindow.open_project` / `close_project` / `save_project_loop`, the
   Console's Files tab and where file dialogs start in `ui/project_files.py`, what a
   project had open in `persist.project_state`; tests `tests/golden/test_project_ui.py`.
-- **The Start page** (Ctrl+0, the first `Workspace`, shown at launch by `MainWindow.apply_startup`, which `app.py` calls after `restore_layout`): `ui/start_page.py`; it hands over to `MainWindow.begin_with`, `apply_preset`, `open_example`, `open_recent`, `new_project`; its example pictures come from `ui/sim/export.py` `scene_pixmap`; Preferences ▸ On launch is `persist.startup_show`. Tests: `tests/golden/test_start_ui.py`.
+- **The Start page** (Ctrl+0, the first `Workspace`, shown at launch by `MainWindow.apply_startup`, which `app.py` calls after `restore_layout`): `ui/start_page.py`; it hands over to `MainWindow.begin_with`, `apply_preset`, `open_example`, `open_recent`, `new_project`; its example pictures come from `ui/sim/export.py` `model_pixmap` (blocks and wires only, a scene with no view; `ui/sim/items.py` `add_diagram`); Preferences ▸ On launch is `persist.startup_show`. Tests: `tests/golden/test_start_ui.py`.
 - **A workspace's side panel** (Loop, Properties, Workspace, Cedric…): `ui/side_panel.py`;
   the main window builds them and moves Cedric between them (`_place_cedric`).
 - **Design and compare** (`sisotool`, `pidtuner`, `ltiview`): `ui/design_panel.py` writes K₂

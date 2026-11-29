@@ -141,7 +141,11 @@ class HelpWindow(QWidget):
 
         self.resize(900, 640)
         self._restore()
-        theme.notifier().changed.connect(lambda _t: self.refresh())
+        theme.notifier().changed.connect(self._theme_changed)
+
+    def _theme_changed(self, *_ignored) -> None:
+        # A bound method, not a lambda: Qt drops it with the widget.
+        self.refresh()
 
     # ── navigation ───────────────────────────────────────────────
 

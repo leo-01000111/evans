@@ -55,24 +55,99 @@ def export_scene(scene, path) -> Path:
     return path
 
 
-def scene_pixmap(scene, size: QSize) -> QPixmap:
+def drawn_rect(scene) -> QRectF:
     """
-    The whole diagram fitted into ``size`` pixels, in the current theme's
-    colours on its ground, aspect kept and centred; for a thumbnail. The
-    selection is left alone (a scene nobody has touched has none).
+    The part of ``scene`` that has ink on it, in scene units.
+
+    ``itemsBoundingRect`` is the items' own boxes, and a block's box keeps
+    room for its name and its ports either side, so a picture fitted to it
+    has empty bands round the drawing. This draws the scene once, small, on
+    a transparent image and measures what was painted.
     """
-    source = scene.itemsBoundingRect().adjusted(-MARGIN, -MARGIN,
-                                                MARGIN, MARGIN)
-    if source.isEmpty():
-        source = QRectF(0, 0, 200, 100)
-    image = QImage(size, QImage.Format_ARGB32)
-    image.fill(QColor(theme.tokens().ground))
+    box = scene.itemsBoundingRect()
+    if box.isEmpty():
+        return box
+    scale = min(1.0, 800.0 / max(box.width(), box.height()))
+    width = max(1, round(box.width() * scale))
+    height = max(1, round(box.height() * scale))
+    image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
     painter = QPainter(image)
-    painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-    scene.render(painter, QRectF(0, 0, size.width(), size.height()), source,
-                 Qt.KeepAspectRatio)
+    scene.render(painter, QRectF(0, 0, width, height), box,
+                 Qt.IgnoreAspectRatio)
     painter.end()
-    return QPixmap.fromImage(image)
+    alpha = image.convertToFormat(QImage.Format_Alpha8)
+    stride = alpha.bytesPerLine()
+    data = bytes(alpha.constBits())[:stride * height]
+    rows = [y for y in range(height)
+            if any(data[y * stride:y * stride + width])]
+    if not rows:
+        return box
+    columns = [x for x in range(width)
+               if any(data[y * stride + x] for y in range(rows[0],
+                                                          rows[-1] + 1))]
+    left, right = columns[0], columns[-1] + 1
+    top, bottom = rows[0], rows[-1] + 1
+    return QRectF(box.left() + (left - 1) / scale,
+                  box.top() + (top - 1) / scale,
+                  (right - left + 2) / scale,
+                  (bottom - top + 2) / scale).intersected(box)
+
+
+def model_pixmap(model, size: QSize, dpr: float = 1.0,
+                 ground: str | None = None, padding: int = 12) -> QPixmap:
+    """
+    A picture of ``model``'s blocks and wires, for a thumbnail.
+
+    The notes (free text, often a title) are left out, so the blocks get the
+    room. ``size`` is in logical pixels and the picture is drawn at ``dpr``
+    device pixels to each, so it is sharp on a high-density screen. The
+    diagram is fitted inside ``padding`` logical pixels, aspect kept and
+    centred, on ``ground`` (the theme's ground by default); a diagram wider
+    than the frame keeps only a third of the side padding. No view and no
+    canvas are made: the items go into a scene of their own, which is
+    dropped afterwards.
+    """
+    from PySide6.QtWidgets import QGraphicsScene
+
+    from .items import add_diagram
+    width = max(1, round(size.width() * dpr))
+    height = max(1, round(size.height() * dpr))
+    image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+    image.fill(QColor(ground or theme.tokens().ground))
+    scene = QGraphicsScene()
+    try:
+        add_diagram(scene, model)
+        source = drawn_rect(scene)
+        if not source.isEmpty():
+            pad = padding * dpr
+            # A diagram wider than the frame (most are: a loop reads left to
+            # right) gives up most of its side margin, never any of itself,
+            # so it fills the width; the box is the blocks' and wires' own.
+            wide = source.width() / source.height() > width / height
+            pad_x = pad / 3 if wide else pad
+            target = QRectF(pad_x, pad, width - 2 * pad_x, height - 2 * pad)
+            # A small diagram is not blown up past twice its size on screen:
+            # two blocks at 4x read as a cartoon, not a diagram.
+            limit = 2.0 * dpr
+            scale = min(target.width() / source.width(),
+                        target.height() / source.height(), limit)
+            fitted = QSizeF(source.width() * scale, source.height() * scale)
+            target = QRectF(target.center().x() - fitted.width() / 2,
+                            target.center().y() - fitted.height() / 2,
+                            fitted.width(), fitted.height())
+            painter = QPainter(image)
+            painter.setRenderHints(QPainter.Antialiasing
+                                   | QPainter.TextAntialiasing
+                                   | QPainter.SmoothPixmapTransform)
+            scene.render(painter, target, source, Qt.IgnoreAspectRatio)
+            painter.end()
+    finally:
+        scene.clear()
+        scene.deleteLater()
+    picture = QPixmap.fromImage(image)
+    picture.setDevicePixelRatio(dpr)
+    return picture
 
 
 def _ground(painter: QPainter, rect: QRectF) -> None:

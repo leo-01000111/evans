@@ -813,13 +813,12 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
     horizontal scrollbar; the hidden PID / Lead-Lag card swaps cleanly; nothing looks
     like a leftover grey group box.
   - **The Start page (R8), by eye, in the real window** (offscreen has no fonts and
-    no focus ring): at 1280×720 the column is centred, nothing scrolls sideways and
-    the example cards read as 2 px frames with their pictures; narrow the window
-    under 900 px of page width and see one column; Day and Night (the pictures are
-    redrawn in the new theme; the error text under a bad transfer function is in the
-    hold colour and legible); Tab runs numerator, denominator, Analyse, the project
-    buttons, the recent rows, each example card, the presets and the links, with a
-    visible focus frame on the cards (drawn in `paintEvent`); Ctrl+0 from each
+    no focus ring). *Layout redesigned and checked by eye 2026-11-29* (`docs/HISTORY.md`,
+    part 6: Day and Night at 1280×720, 1600×900, 1920×1080 and 860×700). Still to see by
+    hand: the pictures sharp on a high-density screen (scaling 150% or more) and redrawn
+    when the window is dragged wider; Tab runs numerator, denominator, Analyse, the
+    preset chips, the project buttons, the recent rows, each example card and the
+    header links, with a visible focus frame on the cards, chips and rows; Ctrl+0 from each
     workspace; a vanished recent project marked and removed on click; the first
     pictures appearing a moment after the page, not holding up the window; the
     *On launch* choice in a real quit and relaunch, with a project open.
