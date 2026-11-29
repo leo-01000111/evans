@@ -341,6 +341,16 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         them apart with the design system's tokens (e.g. the question in the accent
         colour or on a tinted band with a 2 px accent rule, the reply in ink), in both
         themes, in the side panel and the Cedric app.
+      - **The Console's Files tab: an opened folder cannot be closed again** (the
+        arrow stays pointing down). Seen in a new, empty project. Likely cause: the
+        folders are empty, so after expanding, `QFileSystemModel` reports no children
+        and the stylesheet's `QTreeView::branch` rules (has-children / open / closed)
+        no longer match, leaving the open arrow drawn with nothing to collapse
+        (`ui/project_files.py`, the tree's style). Check with a file inside a folder;
+        fix so an empty folder shows no arrow, or collapses, and a folder with files
+        toggles both ways.
+      - Checked by Leon: project folder and `.evproj` drops open the project;
+        `.evx` and `.m` drops open where they belong.
 
 ## After 1.0
 
