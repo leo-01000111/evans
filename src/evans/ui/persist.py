@@ -149,6 +149,16 @@ class RecentFiles:
     def clear(self) -> None:
         self._store([])
 
+    def stored(self) -> list[Path]:
+        """Everything remembered, newest first, the missing files too: the
+        Start page shows a vanished project marked, not silently gone."""
+        return [Path(p) for p in self._stored()]
+
+    def remove(self, path: str | Path) -> None:
+        key = _key(Path(path).resolve())
+        self._store(p for p in self._stored()
+                    if _key(Path(p).resolve()) != key)
+
     def _stored(self) -> list[str]:
         return _string_list(settings().value(self.KEY))
 
@@ -296,8 +306,8 @@ def set_global_scope_open(on: bool) -> None:
     settings().setValue(GLOBAL_SCOPE_KEY, bool(on))
 
 
-#: Preferences ▸ General ▸ On launch: the Start page (R8 builds it) or the
-#: workspace and files left open last time.
+#: Preferences ▸ General ▸ On launch: the Start page, or the project and
+#: workspace left open last time (`MainWindow.apply_startup`).
 STARTUP_SHOW_KEY = "startup/show"
 STARTUP_CHOICES = ("start", "reopen")
 
@@ -305,6 +315,18 @@ STARTUP_CHOICES = ("start", "reopen")
 def startup_show() -> str:
     value = str(settings().value(STARTUP_SHOW_KEY) or "")
     return value if value in STARTUP_CHOICES else "start"
+
+
+LAST_PROJECT_KEY = "startup/lastProject"
+
+
+def last_project() -> str:
+    """The project's file that was open when Evans last closed; "" if none."""
+    return str(settings().value(LAST_PROJECT_KEY) or "")
+
+
+def set_last_project(path: str | Path | None) -> None:
+    settings().setValue(LAST_PROJECT_KEY, str(path) if path else "")
 
 
 def set_startup_show(choice: str) -> None:

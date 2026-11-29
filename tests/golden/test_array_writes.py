@@ -488,3 +488,182 @@ def test_a_write_costs_the_same_whatever_the_arrays_size(it, small, large,
     fast = _writes_time(it, small, write)
     slow = _writes_time(it, large, write)
     assert slow < 3 * fast + 0.15
+
+
+# ──────────────────────────────────────────────────────────────
+#  Growing: ``a(end+1) = v`` and ``a(n) = v`` past the end
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("source, expected", [
+    ("a = []; a(1) = 1; a(end+1) = 2; b = a; a(end+1) = 3; a(end+1) = 4; "
+     "r = b;", [1, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; b = a; a(end+1) = 3; r = b;",
+     [1, 0, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; b = a; b(end+1) = 3; "
+     "b(1) = 7; r = a;", [1, 0, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; c = {a}; a(end+1) = 3; "
+     "r = c{1};", [1, 0, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; s.f = a; a(end+1) = 3; "
+     "r = s.f;", [1, 0, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; a(end+1) = 9; b = a(1:3); "
+     "a(end+1) = 3; a(1) = 5; r = b;", [1, 0, 2]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; a(end+1) = 9; b = a'; "
+     "a(end+1) = 3; r = b';", [1, 0, 2, 9]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; a(end+1) = 9; b = a(:); "
+     "a(end+1) = 3; a(2) = 8; r = b';", [1, 0, 2, 9]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; a(end+1) = 9; b = a; "
+     "a(end+1) = 3; a(end+1) = 4; a(1) = 5; r = b;", [1, 0, 2, 9]),
+    ("a = zeros(1,2); a(1) = 1; a(end+1) = 2; r = reshape(a, 1, 3); "
+     "a(end+1) = 3; a(1) = 5;", [1, 0, 2]),
+])
+def test_a_copy_never_sees_later_growth(it, source, expected):
+    run(it, source)
+    assert same(val(it, "r"), expected)
+
+
+def test_a_copy_taken_after_growth_keeps_its_length(it):
+    run(it, "a = []; for k = 1:5, a(end+1) = k; end; b = a; "
+            "for k = 6:12, a(end+1) = k; end; nb = numel(b); na = numel(a);")
+    assert val(it, "nb") == 5 and val(it, "na") == 12
+    assert same(val(it, "b"), [1, 2, 3, 4, 5])
+    assert same(val(it, "a"), range(1, 13))
+
+
+def test_a_function_that_captured_the_array_is_not_changed_by_growth(it):
+    run(it, "a = []; for k = 1:5, a(end+1) = k; end; "
+            "f = @() a; for k = 6:9, a(end+1) = k; end; r = f();")
+    assert same(val(it, "r"), [1, 2, 3, 4, 5])
+
+
+@pytest.mark.parametrize("setup, grow, expected, cls", [
+    ("a = [];", "for k = 1:20, a(end+1) = k; end", range(1, 21), "double"),
+    ("a = zeros(1,0);", "for k = 1:20, a(k) = k; end", range(1, 21),
+     "double"),
+    ("a = 5;", "for k = 2:20, a(end+1) = k; end", [5, *range(2, 21)],
+     "double"),
+    ("a = zeros(1,3);", "for k = 1:20, a(end+2) = k; end",
+     [0] * 3 + [x for k in range(1, 21) for x in (0, k)], "double"),
+    ("a = 1:3;", "a(1) = 0; a(40) = 7;", [0, 2, 3] + [0] * 36 + [7],
+     "double"),
+    ("a = (1:3)';", "a(1) = 0; for k = 1:20, a(end+1) = k; end",
+     [0, 2, 3, *range(1, 21)], "double"),
+    ("a = int8([1 2 3]);", "for k = 1:20, a(end+1) = k; end",
+     [1, 2, 3, *range(1, 21)], "int8"),
+    ("a = uint8(1:3);", "for k = 1:300, a(end+1) = k; end",
+     [1, 2, 3, *[min(k, 255) for k in range(1, 301)]], "uint8"),
+    ("a = true(1,2);", "for k = 1:20, a(end+1) = mod(k, 3) == 0; end",
+     [True, True, *[k % 3 == 0 for k in range(1, 21)]], "logical"),
+    ("a = single([1 2]);", "for k = 1:20, a(end+1) = k/4; end",
+     [1, 2, *[k / 4 for k in range(1, 21)]], "single"),
+    ("a = [1+2i];", "for k = 1:20, a(end+1) = k*1i; end",
+     [1 + 2j, *[k * 1j for k in range(1, 21)]], "double"),
+    ("a = zeros(1,2);", "a(1) = 1; for k = 1:20, a(end+1) = int8(k); end",
+     [1, 0, *range(1, 21)], "int8"),
+])
+def test_growth_by_element(it, setup, grow, expected, cls):
+    run(it, f"{setup} {grow}; c = class(a); n = numel(a);")
+    assert same(val(it, "a"), list(expected))
+    assert val(it, "c") == cls
+    assert val(it, "n") == len(list(expected))
+
+
+def test_growth_keeps_the_shape(it):
+    run(it, "a = zeros(1,2); for k = 1:9, a(end+1) = k; end; r = size(a); "
+            "c = zeros(2,1); for k = 1:9, c(end+1) = k; end; q = size(c); "
+            "e = []; for k = 1:9, e(end+1) = k; end; w = size(e);")
+    assert same(val(it, "r"), [1, 11])
+    assert same(val(it, "q"), [11, 1])
+    assert same(val(it, "w"), [1, 9])
+
+
+def test_growing_a_matrix(it):
+    run(it, "M = zeros(2); M(1) = 1; for k = 3:6, M(k, k) = k; end; "
+            "N = []; for k = 1:5, N(end+1, :) = [k k^2]; end; "
+            "P = zeros(2,2); P(1) = 1; for k = 3:5, P(:, end+1) = [k; k]; end")
+    assert np.asarray(val(it, "M")).shape == (6, 6)
+    assert val(it, "M")[5, 5] == 6 and val(it, "M")[0, 0] == 1
+    assert same(val(it, "N"), [[1, 1], [2, 4], [3, 9], [4, 16], [5, 25]])
+    assert same(val(it, "P"), [[1, 0, 3, 4, 5], [0, 0, 3, 4, 5]])
+
+
+def test_growing_a_char_vector_and_a_cell(it):
+    run(it, "s = ''; for k = 1:10, s(end+1) = char(96 + k); end; "
+            "t = 'ab'; t(5) = 'e'; tz = double(t); "
+            "c = {}; for k = 1:10, c{end+1} = k; end; "
+            "d = {1}; d(end+1) = {'x'}; e = c; c{end+1} = 0; ")
+    assert val(it, "s") == "abcdefghij"
+    assert same(val(it, "tz"), [97, 98, 0, 0, 101])
+    assert len(val(it, "c")) == 11 and len(val(it, "e")) == 10
+    assert len(val(it, "d")) == 2
+
+
+def test_growth_then_shrink_then_regrow(it):
+    run(it, "a = []; for k = 1:10, a(end+1) = k; end; a(end) = []; "
+            "a(end+1) = 99; b = a(1:3); a(end+1) = 5; ")
+    assert same(val(it, "a"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 99, 5])
+    assert same(val(it, "b"), [1, 2, 3])
+
+
+def test_growth_pads_with_zeros_not_stale_memory(it):
+    run(it, "a = []; for k = 1:10, a(end+1) = k + 100; end; "
+            "b = a(1:2); b(6) = 1; a(25) = 1; r = b; q = a(11:24);")
+    assert same(val(it, "r"), [101, 102, 0, 0, 0, 1])
+    assert not np.any(val(it, "q"))
+
+
+def _grow_time(it, n: int) -> float:
+    t0 = time.perf_counter()
+    run(it, f"a = []; for k = 1:{n}, a(end+1) = k; end")
+    elapsed = time.perf_counter() - t0
+    assert val(it, "a")[-1] == n and np.asarray(val(it, "a")).size == n
+    return elapsed
+
+
+def test_growing_a_vector_is_linear(it):
+    """
+    Growing by one used to reallocate each time: quadratic. Timed as the
+    fill test is: 4× the length against 1×, and against a bare loop.
+    """
+    t0 = time.perf_counter()
+    run(it, "for k = 1:20000, z = k^2 + k; end")
+    plain = time.perf_counter() - t0
+    small = _grow_time(it, 5000)
+    large = _grow_time(it, 20000)
+    assert large < 8 * small + 0.2            # quadratic would be 16×
+    assert large < 10 * plain + 0.3
+
+
+def test_growing_a_cell_is_linear(it):
+    def timed(n):
+        t0 = time.perf_counter()
+        run(it, f"c = {{}}; for k = 1:{n}, c{{end+1}} = k; end")
+        return time.perf_counter() - t0
+    small, large = timed(5000), timed(20000)
+    assert large < 8 * small + 0.2
+
+
+@pytest.mark.parametrize("call", [
+    "numel(reshape(a, 1, []))", "numel(find(a(1:3)))", "size(a(1:3)')",
+    "isequal(size(a), [1 1])",
+])
+def test_a_pure_library_call_in_the_fill_loop_keeps_the_write_in_place(
+        it, call):
+    """
+    A call to a library function off the short list used to forget every
+    owned array, so each write after it copied the array again. These keep
+    nothing they are given and never read the workspace.
+    """
+    fast = _writes_time(it, "a = zeros(1, 1000);", f"a(j) = k; q = {call}")
+    slow = _writes_time(it, "a = zeros(1, 2e6);", f"a(j) = k; q = {call}")
+    assert slow < 3 * fast + 0.15
+
+
+def test_values_survive_the_calls_that_keep_ownership(it):
+    run(it, "a = zeros(1,6); a(1) = 1; r = reshape(a, 2, 3); "
+            "a(2) = 5; s = fliplr(a); a(3) = 7; t = sort(a); "
+            "u = reshape(a, 3, 2); a(4) = 9;")
+    assert same(val(it, "r"), [[1, 0, 0], [0, 0, 0]])
+    assert same(val(it, "s"), [0, 0, 0, 0, 5, 1])
+    assert same(val(it, "t"), [0, 0, 0, 1, 5, 7])
+    assert same(val(it, "u"), [[1, 0], [5, 0], [7, 0]])
+    assert same(val(it, "a"), [1, 5, 7, 9, 0, 0])
