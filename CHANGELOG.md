@@ -7,6 +7,23 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.31.1 - 2026-11-29
+
+### Fixed
+
+- Wrong answers: `x = s.a` of a struct array (and `x = c{:}`) stored the
+  whole list instead of its first value, and an empty list now stops with
+  MATLAB's "Insufficient number of outputs" error; `[mag, ph] = bode(G, w)`
+  and `nyquist`'s outputs are 1×1×N, as in MATLAB; `string` of a datetime or
+  duration is a string, and `string(d, fmt)` and `char(d, fmt)` use `fmt`;
+  `diff(x, n, dim)` takes `dim`; `cell(2, 0)` is 2×0, not 0×0; a struct as
+  an `if`, `while`, `&&` or `||` condition is an error, as in MATLAB.
+- Comparing two different integer classes (`int16(2) > int8(1)`) works, and
+  exactly; it was refused with an error naming `+`.
+- `ss(A, B, C, 0)` expands a scalar `D` to every output and input.
+- `nichols` returns `[mag, phase, w]`, and `bode(G, 2)` takes a scalar
+  frequency instead of crashing.
+
 ## 0.31.0 - 2026-11-29
 
 ### Added
