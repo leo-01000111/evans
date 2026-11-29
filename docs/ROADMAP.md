@@ -55,6 +55,9 @@ here.
       `docs/HISTORY.md` with a reason. At the tag, this file is archived to the history
       and `ROADMAPv2.md` becomes the roadmap (`docs/PROGRESSRULES.md` and
       `tests/test_roadmap_counts.py` follow it). **M**
+      *Drafted 2026-11-29 (`docs/ROADMAPv2.md`, 8 phases, 90 items, a 99-row map from
+      this file). Waiting for Leon: its 12 questions and the one and a half proposed
+      closures. At the swap, `docs/PROGRESSRULES.md` needs its phase numbers rewritten.*
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
