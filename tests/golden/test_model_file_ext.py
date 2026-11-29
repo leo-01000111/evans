@@ -277,3 +277,42 @@ def test_autosave_never_writes_a_model_file(tab, tmp_path):
     assert items and items[0].kind == "model"
     assert sorted(os.listdir(tmp_path)) == ["loop.fmdl"]
     assert old.read_bytes() == before
+
+
+def test_recent_files_survive_a_folder_that_is_briefly_unreachable(tmp_path):
+    """
+    Reading the list must not forget files whose folder cannot be seen (an
+    unmounted drive, a synced folder still connecting): only a file gone
+    from a folder that is there is forgotten. Nothing else drops an entry
+    but the one removed and the oldest past the limit.
+    """
+    import shutil
+
+    folder = tmp_path / "labs"
+    folder.mkdir()
+    names = ["C3_full.m", "C36.evx", "C34.evx", "C34.fmdl"]
+    for name in names:
+        (folder / name).write_text("x = 1\n", encoding="utf-8")
+    recent = RecentFiles()
+    recent.clear()
+    try:
+        for name in reversed(names):
+            recent.add(folder / name)
+        assert [p.name for p in recent.paths()] == names
+
+        hidden = tmp_path / "labs-away"
+        folder.rename(hidden)                     # the folder goes away
+        assert recent.paths() == []
+        assert [p.name for p in recent.stored()] == names   # still stored
+
+        hidden.rename(folder)                     # and comes back
+        assert [p.name for p in recent.paths()] == names
+
+        (folder / "C36.evx").unlink()             # a real deletion is forgotten
+        assert [p.name for p in recent.paths()] == [
+            "C3_full.m", "C34.evx", "C34.fmdl"]
+        assert [p.name for p in recent.stored()] == [
+            "C3_full.m", "C34.evx", "C34.fmdl"]
+    finally:
+        recent.clear()
+        shutil.rmtree(tmp_path, ignore_errors=True)

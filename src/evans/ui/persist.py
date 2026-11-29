@@ -154,11 +154,21 @@ class RecentFiles:
         self._store([str(path), *items])
 
     def paths(self) -> list[Path]:
-        """The files still there, newest first; the missing ones forgotten."""
+        """
+        The files still there, newest first; the deleted ones forgotten.
+
+        A file is forgotten only when its folder is reachable and the file is
+        not in it. A file whose folder cannot be seen (a drive that is not
+        mounted, a synced or network folder still connecting) is left in the
+        stored list, and only left out of the answer: forgetting it on the
+        spot would lose it for good over a moment's absence.
+        """
         stored = self._stored()
         present = [p for p in stored if Path(p).is_file()]
-        if present != stored:
-            self._store(present)
+        keep = [p for p in stored
+                if Path(p).is_file() or not Path(p).parent.is_dir()]
+        if keep != stored:
+            self._store(keep)
         return [Path(p) for p in present]
 
     def clear(self) -> None:
