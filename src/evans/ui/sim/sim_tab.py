@@ -15,7 +15,6 @@ from pathlib import Path
 from PySide6.QtCore import (
     QEvent,
     QObject,
-    QSettings,
     QSize,
     Qt,
     QThread,
@@ -549,11 +548,11 @@ class SimTab(QWidget, GuardedPanel):
         self._palette_action.blockSignals(False)
         self.palette_changed.emit(not collapsed)
         if not self._restoring_palette:
-            QSettings(self.SETTINGS_ORG, self.SETTINGS_APP).setValue(
+            persist.open_settings(self.SETTINGS_ORG, self.SETTINGS_APP).setValue(
                 "sim/palette_collapsed", collapsed)
 
     def _restore_palette_state(self) -> None:
-        stored = QSettings(self.SETTINGS_ORG, self.SETTINGS_APP).value(
+        stored = persist.open_settings(self.SETTINGS_ORG, self.SETTINGS_APP).value(
             "sim/palette_collapsed", False, type=bool)
         self._restoring_palette = True
         try:
