@@ -299,6 +299,10 @@ class _FitCombo(QComboBox):
         room = self.style().subControlRect(
             QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
             self).width()
+        if not option.currentIcon.isNull():
+            # The label draws the icon first, then the text beside it: that
+            # width is not the text's to use (else the text is cut mid-word).
+            room -= option.iconSize.width() + 4
         return self.fontMetrics().elidedText(
             self.currentText(), Qt.ElideRight, max(room, 1))
 
@@ -507,9 +511,11 @@ class AnalysisPane(QFrame):
                     index, warning if reason else QIcon(blank))
                 self._source.setItemData(index, reason, Qt.ToolTipRole)
             current = reasons[self._source.currentIndex()]
+            # The full name first: the combo may show it elided.
+            name = self._source.currentText()
             self._source.setToolTip(
-                f"Not a practical combination. {current}" if current
-                else "Which system this pane shows")
+                f"{name}\nNot a practical combination. {current}" if current
+                else name)
         except RuntimeError:            # the pane is gone; Qt deleted it
             pass
 
