@@ -68,6 +68,8 @@ def cruise_control() -> SimModel:
     m.connect("F", "G")
     m.connect("G", "e.in2")
     m.connect("G", "v")
+    m.add("Scope", "speed_scope", x=3 * STEP, y=-110, title="Speed")
+    m.connect("G", "speed_scope")
     m.signal_names = {"G.out": "speed (m/s)", "F.out": "force (N)"}
     m.annotations.append({
         "text": "Engine force limited to ±3000 N. After a run, the speed is "
@@ -92,6 +94,7 @@ def inverted_pendulum() -> SimModel:
     m.add("Gain", "Kd", x=2 * STEP, y=180, gain=-10.0)
     m.add("Sum", "tau", x=0, y=180, signs="++")
     m.add("XYGraph", "phase", x=3 * STEP, y=90, title="Phase portrait")
+    m.add("Scope", "angle", x=3 * STEP, y=-90, title="Angle")
     for name in ("Kp", "Kd", "tau"):
         m.orient(name, flip=True)
     m.connect("th", "mx.in1")
@@ -104,6 +107,7 @@ def inverted_pendulum() -> SimModel:
     m.connect("w", "Kd")
     m.connect("Kp", "tau.in1")
     m.connect("Kd", "tau.in2")
+    m.connect("th", "angle")
     m.connect("th", "phase.x")
     m.connect("w", "phase.y")
     m.signal_names = {"th.out": "θ (rad)", "w.out": "ω (rad/s)",
@@ -157,6 +161,10 @@ def pid_saturation() -> SimModel:
     m.connect("pi_a", "u_a")
     m.connect("u_a", "G_a")
     m.connect("G_a", "e_a.in2")
+    m.add("Scope", "both", x=5 * STEP, y=150, n_inputs=2,
+          title="Windup and anti-windup")
+    m.connect("G_w", "both.in1")
+    m.connect("G_a", "both.in2")
     m.signal_names = {"G_w.out": "windup", "G_a.out": "anti-windup"}
     m.annotations.append({
         "text": "Top: the clip after the PI; its integrator winds up and the "

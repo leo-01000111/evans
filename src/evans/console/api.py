@@ -1078,7 +1078,7 @@ def build_namespace(extra: dict[str, Any] | None = None) -> dict[str, Any]:
         "eye": np.eye, "diag": np.diag, "sqrt": np.sqrt, "exp": np.exp,
         "abs": np.abs, "real": np.real, "imag": np.imag,
         "roots": np.roots, "poly": np.poly, "conv": np.convolve,
-        "help_fm": help_fm,
+        "help": help_cmd, "help_fm": help_cmd,   # help_fm: the old name
     }
     for names in _GROUPS.values():
         for name in names:
@@ -1094,13 +1094,30 @@ def command_names() -> set[str]:
     return set(build_namespace())
 
 
-def help_fm() -> None:
-    """Print the console's commands, grouped."""
-    print(describe_api())
+def help_cmd(topic: str | None = None) -> None:
+    """
+    ``help`` lists the console's commands, grouped; ``help name`` prints the
+    name's summary and syntax. (``help_fm`` is kept as a hidden alias.)
+    """
+    if topic is None:
+        print(describe_api())
+        return
+    from .. import help as pages
+    name = getattr(topic, "__name__", str(topic))
+    page = pages.load(name)
+    if page is None:
+        print(f"No help page for '{name}'. help lists the commands.")
+        return
+    print(f"{page.title}\n  {page.summary}")
+    for _kind, text in page.section("Syntax"):
+        print(text)
+
+
+help_fm = help_cmd
 
 
 def describe_api() -> str:
-    """The help text ``help_fm`` prints."""
+    """The help text ``help`` prints."""
     lines = ["Evans console — MATLAB, with these commands.", ""]
     for group, names in _GROUPS.items():
         lines.append(f"  {group:12s} {'  '.join(names)}")

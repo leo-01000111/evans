@@ -283,7 +283,7 @@ def test_caret_is_explained_at_run_time(it):
 
 def test_unknown_name_suggests_help(it):
     result = _run_expect_error(it, "nosuchthing")
-    assert "help_fm" in result.hint
+    assert "help" in result.hint
 
 
 def test_a_case_slip_is_named(it):
@@ -405,8 +405,8 @@ def test_an_unknown_name_is_reported_the_matlab_way(it):
                             "'nonesuch'.")
 
 
-def test_help_fm_prints_at_the_prompt(it):
-    output = _command(it, "help_fm").output
+def test_help_prints_at_the_prompt(it):
+    output = _command(it, "help").output
     assert "Build" in output and not output.startswith("ans")
 
 

@@ -92,6 +92,16 @@
       },
       "x": 660,
       "y": 90
+    },
+    {
+      "id": "angle",
+      "type": "Scope",
+      "params": {
+        "n_inputs": 1,
+        "title": "Angle"
+      },
+      "x": 660,
+      "y": -90
     }
   ],
   "connections": [
@@ -134,6 +144,10 @@
     {
       "src": "Kd.out",
       "dst": "tau.in2"
+    },
+    {
+      "src": "th.out",
+      "dst": "angle.in1"
     },
     {
       "src": "th.out",

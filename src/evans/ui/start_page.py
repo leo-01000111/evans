@@ -109,7 +109,6 @@ PRESET_CHIPS = {
     "_preset_double_int": ("Double integrator", "1/s²"),
     "_preset_unstable": ("Unstable", "1/(s−1)"),
     "_preset_nmp": ("Non-minimum phase", "(−s+1)/(s+1)"),
-    "_preset_satellite": ("Satellite", "1/s²"),
 }
 
 

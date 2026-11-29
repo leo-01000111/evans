@@ -423,5 +423,4 @@ PRESETS: dict[str, tuple[str, ctl.TransferFunction]] = {
     "double_integrator":  ("K/s²",         ctl.TransferFunction([1], [1, 0, 0])),
     "non_min_phase":      ("(-s+1)/(s+1)", ctl.TransferFunction([-1, 1], [1, 1])),
     "unstable_first":     ("1/(s-1)",      ctl.TransferFunction([1], [1, -1])),
-    "satellite":          ("1/s²",         ctl.TransferFunction([1], [1, 0, 0])),
 }
