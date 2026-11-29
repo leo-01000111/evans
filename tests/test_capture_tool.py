@@ -75,3 +75,31 @@ def test_arguments_refuse_an_unknown_scene_and_a_bad_size(tool):
         tool.parse_args(["--only", "nope"])
     with pytest.raises(SystemExit):
         tool.parse_args(["--size", "big"])
+
+
+def test_scroll_tabs_to_start_shows_the_first_tab(tool):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QSplitter, QWidget
+
+    from evans.ui.side_panel import SidePanel
+    app = QApplication.instance() or QApplication([])
+    split = QSplitter(Qt.Horizontal)
+    split.addWidget(QWidget())
+    panel = SidePanel("test")
+    for key, title in (("properties", "Properties"), ("scope", "Scope PID"),
+                       ("cedric", "Cedric")):
+        panel.add_tab(key, title)
+    split.addWidget(panel)
+    split.resize(900, 300)
+    split.show()
+    panel.set_open(True)
+    panel.set_preferred_width(panel.MINIMUM_WIDTH)
+    split.setSizes([900 - panel.MINIMUM_WIDTH, panel.MINIMUM_WIDTH])
+    panel.set_current("cedric")
+    app.processEvents()
+    tool.scroll_tabs_to_start(panel)
+    assert panel.current == "cedric"
+    bar = panel._bar
+    assert bar.tabRect(0).left() >= 0
+    assert bar.tabRect(bar.count() - 1).right() <= bar.width()
+    split.close()

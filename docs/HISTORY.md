@@ -3284,6 +3284,54 @@ What is missing is what ties it together:
     splitter) is called when a scope docks, with at least `SimTab.DOCKED_SCOPE_WIDTH`
     (420 px) or the scope's own minimum. The view has no fixed width and follows the panel.
 
+- [x] **R9 hand check, third pass (2026-11-29): findings fixed.** Tests in
+  `tests/golden/test_r9_third_pass.py` and `tests/test_capture_tool.py`. Checked and fine:
+  undo and redo across a preset (the dot follows), Ctrl+K and Ctrl+Shift+E on Model
+  (export goes to the project's `figures/`), quick insert all three ways, scope dock and
+  undock after a run, the Design panel at its narrow width, a classic tab (Stability &
+  Routh) in Day and Night, Day's amber and the Compare dashes by eye, a theme change
+  asking to save the model and the loop before restarting, the search field at 1280 px,
+  and a side panel dragged wider keeping its width after close and reopen. Six bugs:
+  - **Bode marker labels still collided between curves** (two "BW 0.998", "BW 2" on top
+    of them, S's "peak" cut off at the right edge). Cause: `separate_labels` already took
+    every label of the plot, but kept each at its marker's x, so a label near the right
+    edge ran out of the view, and the layout key ignored the x range. Fix: it also pulls a
+    label left until it is inside the view, and re-lays out on an x-range change. Test: a
+    Bode pane with L, T, G and S compared for G = 1/(s+1): no two label rectangles
+    intersect and all are inside the view box.
+  - **"peak -0.0 dB".** Cause: `f"{-0.0004:.1f}"` keeps the sign. New `core.viewer.num`
+    formats with the spec and drops the sign of anything that rounds to zero; it is used
+    for every characteristic label and caption and for the hover readouts (`_num`, the
+    Bode magnitude and phase readouts in `ui/plots.py`).
+  - **Quick insert matched scattered letters** ("gai" listed SignalBuilder,
+    CompareToZero, BitwiseOperator). Cause: it used `search.score` alone, without the
+    palette's minimum score per letter. Now it calls `search._best` (title fuzzy but
+    tight, the category as a keyword that must contain the query as typed).
+  - **A deleted toolbar's overflow hint raised** `RuntimeError: Internal C++ object
+    (QToolBar) already deleted` on window close. Cause: a `QTimer.singleShot` queued by a
+    toolbar resize ran `SimTab._update_overflow_hint` after the toolbar died, the Python
+    tab outliving its C++ widget. Fix: the hint returns when the toolbar or button is no
+    longer valid (`shiboken6.isValid`). The other listeners on `theme.notifier()`,
+    `shapes.notifier()` and the application's signals are bound methods of QObjects
+    (Qt disconnects those) or already guard `RuntimeError` (`iconset.bind`); none is a
+    lambda that captures a widget. Test: create and close a `MainWindow`, run the queued
+    hint, emit both notifiers: nothing raises.
+  - **The screenshot tool's Model scene** hid the Scope block under the docked scope and
+    cut the side panel's first tab to "ERTIES". Fix: the scene fits the diagram again after
+    the scope docks (`fit_all` on the narrowed canvas) and `scroll_tabs_to_start` widens
+    the panel until every tab fits, then reselects the scope's tab (selecting a tab
+    scrolls the bar, and the scroll offset is private). Looked at once with `--only model`
+    into a temporary folder: the four tabs show whole and the Scope block is visible.
+  - **The Live toolbar's overflow button was an empty box and opened nothing** (1280 px,
+    side panel open: Save pushed into the overflow). Cause: the application's button style
+    left Qt's extension button without its glyph, and Qt replaces any menu set on that
+    button with its own, empty for a toolbar of widgets. Fix: `arrange.style_overflow_button`
+    (the Model toolbar's labelled "More", now shared; `OverflowStyle` moved to
+    `ui/sim/arrange.py`) and `attach_overflow_menu`, which takes the press and opens a menu
+    of the hidden buttons (a split or menu button becomes a submenu). `hidden_actions` no
+    longer lists a bare spacer or names a button "setting". Test: at a narrow width, a click
+    on the visible button opens a menu that holds Save and Open.
+
 - [x] **Findings from Leon's own hand check (2026-11-29), fixed.** Tests in
   `tests/golden/test_apps_ui.py`, `test_cedric_accents.py` and `test_files_tab_folders.py`.
   - **The gain slider lagged and the panes flashed.** Ticks were already coalesced (a

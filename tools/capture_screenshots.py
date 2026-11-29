@@ -128,6 +128,31 @@ def _scene_analyse(win, workdir: Path) -> None:
     _settle(2500)
 
 
+def scroll_tabs_to_start(panel) -> None:
+    """
+    Make a side panel's tab bar show its first tab, the current tab kept.
+
+    A tab bar too narrow for its tabs scrolls to show the selected one, and
+    the scroll offset is private: selecting the first tab resets it, but
+    selecting the docked scope's tab scrolls it away again. So the panel is
+    widened until every tab fits (as far as its splitter allows), then the
+    tab is selected again with nothing left to scroll.
+    """
+    from PySide6.QtWidgets import QApplication
+    keys, current = panel.keys, panel.current
+    if not keys:
+        return
+    panel.set_current(keys[0])                 # resets the scroll offset
+    QApplication.processEvents()
+    bar = panel._bar
+    panel.ensure_width(bar.sizeHint().width() + panel._close.sizeHint().width()
+                       + 24)
+    QApplication.processEvents()
+    if current:
+        panel.set_current(current)
+        QApplication.processEvents()
+
+
 def _scene_model(win, workdir: Path) -> None:
     """The PID-with-saturation example, run, its scope docked in the side panel."""
     from evans.examples import examples
@@ -145,6 +170,12 @@ def _scene_model(win, workdir: Path) -> None:
     for key in list(tab.docked_scopes()):
         tab.show_scope(key)
     _settle(500)
+    # The docked scope narrowed the canvas after the first fit, and its tab
+    # scrolled the panel's tab bar: fit again, to what is visible now, and
+    # scroll the tabs back so "Properties" is not cut to "ERTIES".
+    tab._canvas.fit_all()
+    scroll_tabs_to_start(tab.side_panel)
+    _settle(300)
 
 
 def _scene_console(win, workdir: Path) -> None:

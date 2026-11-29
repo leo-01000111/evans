@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | the third pass's findings; the rest of the hand check |
+| Phase 8, interface rework (R9) | 2 | R9's hardening and release; the rest of the hand check |
 
 ---
 
@@ -142,7 +142,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and the third pass's findings); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and the rest of the hand check); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -341,36 +341,13 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
 
 ---
 
-- [ ] **Findings from the third hand-check pass (2026-11-29).** Fix before the tag. **S–M**
-      - **Marker labels collide between curves.** On a Bode pane comparing L, T, G and S
-        (G = 1/(s+1)), the "BW 0.998" labels of two curves overlap, "BW 2" sits on them,
-        and S's "peak" label is cut off at the right edge. The 2026-11-29 fix separates
-        labels within one curve only; make `separate_labels` (`ui/plots.py`) work over
-        every label in the plot, and keep labels inside the view.
-      - **"peak −0.0 dB":** a value that rounds to zero prints with a minus sign. Format
-        −0.0 as 0.0 in the characteristic labels and readouts.
-      - **Quick insert matches scattered letters:** typing "gai" on the canvas lists
-        SignalBuilder, CompareToZero and others after Gain. Use the same tightened
-        matcher as Ctrl+K (`ui/search.py` `_best`).
-      - **A deleted toolbar's overflow hint raises:** closing a window runs
-        `SimTab._update_overflow_hint` on a deleted `QToolBar` (`RuntimeError:
-        Internal C++ object (PySide6.QtWidgets.QToolBar) already deleted`, in
-        `arrange.hidden_actions`). The same listener-outlives-widget pattern as the
-        theme bug fixed 2026-11-29; disconnect on destroy or connect a bound method.
-      - **The screenshot tool's Model scene** hides the Scope block under the docked
-        scope, and the side panel's tab bar is scrolled ("ERTIES"). Fit the diagram to
-        the visible canvas and scroll the tab bar to the start before the grab.
-      - Checked fine on 2026-11-29: undo and redo across a preset (the ● follows);
-        Ctrl+K and Ctrl+Shift+E on Model (export goes to the project's `figures/`);
-        quick insert all three ways; scope dock and undock after a run; the Design
-        panel at its narrow width; a classic tab (Stability & Routh) in Day and Night;
-        Day's amber and the Compare dashes by eye; a theme change asks to save the
-        model and the loop before restarting.
+- [ ] **R9: the rest of the hand check.** What the third pass (2026-11-29) did not
+      reach; its findings are fixed (`docs/HISTORY.md`, part 6). **S**
       - Still to check: Tab through the side panels and the palette; the R0 glyphs;
-        the Live toolbar's overflow arrow; a side panel dragged wider, closed and
-        reopened; the context bar wrapping; the vertical Properties tab on a short
-        canvas; the search field at 1280 px; undo across a snapshot and a console change;
-        the run lock on a long run of a heavy model (the test model ran too fast).
+        the Live toolbar's overflow button on a real screen (it was fixed from a test and
+        an offscreen window); the context bar wrapping; the vertical Properties tab on a
+        short canvas; undo across a snapshot and a console change; the run lock on a long
+        run of a heavy model (the test model ran too fast).
 
 ## After 1.0
 
