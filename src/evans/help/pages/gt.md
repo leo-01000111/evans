@@ -27,7 +27,7 @@ Text:
 
 Other types:
 
-- Integer types: `gt(int8(5), 3)` is 1. Two different integer classes, `gt(int8(5), int16(3))`, are refused with a message that talks about the operator `+`.
+- Integer types: `gt(int8(5), 3)` is 1. Two different integer classes can be compared, `gt(int8(5), int16(3))` is 1, and the values are compared exactly (arithmetic between different integer classes is still an error).
 - Symbolic input stays symbolic: `gt(sym('x'), 2)` prints `x > 2`.
 - Dates and durations compare with `gt` as well (`gt(datetime(2020,1,1), datetime(2019,1,1))` is 1).
 - Complex numbers are compared by their real parts, as in MATLAB: `gt(2+3i, 1)` is 1 and `gt(1+3i, 1+2i)` is 0.
