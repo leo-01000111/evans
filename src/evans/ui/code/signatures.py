@@ -250,7 +250,7 @@ pi                          | 3.14159…
 eps                         | Floating-point relative accuracy
 Inf                         | Infinity
 NaN                         | Not a number
-help_fm()                   | List the console's commands
+help()                      | List the console's commands, or help(name) for one
 syms(x, y)                  | Make symbolic variables: syms s t, syms a positive
 sym(x)                      | Symbolic variable from a name, or an exact symbolic number
 str2sym(text)               | Read a formula from text

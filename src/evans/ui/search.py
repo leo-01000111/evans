@@ -105,10 +105,32 @@ def score(query: str, text: str) -> float | None:
     return max(best.values()) - 0.02 * len(text)
 
 
+#: A scattered (not contiguous) match must score at least this per letter of
+#: the query, so "step" no longer finds "Unstable plant" through its s, t, e, p.
+MIN_PER_LETTER = 2.0
+
+
 def _best(entry: Entry, query: str) -> float | None:
-    scores = [s for s in (score(query, entry.title),
-                          *(score(query, k) for k in entry.keywords))
-              if s is not None]
+    """
+    The best score of the title and the keywords, or None.
+
+    The title matches fuzzily (typos, skipped letters) but a match whose
+    letters are spread over several words must still score well. A keyword
+    is a hint, not a name: it must contain the query as typed.
+    """
+    key = "".join(query.split()).lower()
+    if not key:
+        return 0.0
+    scores: list[float] = []
+    fit = score(query, entry.title)
+    if fit is not None and (key in "".join(entry.title.lower().split())
+                            or fit >= MIN_PER_LETTER * len(key)):
+        scores.append(fit)
+    for word in entry.keywords:
+        if key in "".join(word.lower().split()):
+            fit = score(query, word)
+            if fit is not None:
+                scores.append(fit)
     return max(scores) if scores else None
 
 

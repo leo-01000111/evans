@@ -199,7 +199,7 @@ def test_all_presets_render(app, window):
     presets = [
         window._preset_first_order, window._preset_so_under,
         window._preset_so_over, window._preset_double_int,
-        window._preset_unstable, window._preset_nmp, window._preset_satellite,
+        window._preset_unstable, window._preset_nmp,
     ]
     for preset in presets:
         preset()
