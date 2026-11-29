@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | slider lag and Cedric's accents; the rest of R9's hand check |
+| Phase 8, interface rework (R9) | 2 | `.mlx` open error, per-project script trust, a Files tab on Model; the rest of R9 |
 
 ---
 
@@ -327,6 +327,10 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     the cut-off pane combo, the duplicate Satellite preset, search matching scattered
     letters, and examples without a Scope. Details in `docs/HISTORY.md`, part 6. The
     rest of the hand check is still Leon's.
+  - **150 % scaling on a real display: deferred by Leon (2026-11-29) to after 1.0**
+    (`docs/ROADMAPv2.md`, 6.6).
+  - **Findings from Leon's own hand check (2026-11-29):** the slider lag, Cedric's accents
+    and the stuck empty folder are fixed; details in `docs/HISTORY.md`, part 6.
   - **Hand check, second pass (2026-11-29):** checked the console figure share, the axis
     label, the examples' scopes, dock and widen, project create, quit and reopen, and Start Tab
     focus: all fine except four bugs, fixed: pane combos still cut (icon width), Bode marker
@@ -336,27 +340,7 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
 
 ---
 
-- [ ] **Findings from Leon's own hand check (2026-11-29).** Fix before the tag. **S–M**
-      - **The gain slider lags and the panes flash while it is dragged:** every tick
-        recomputes and redraws every pane from scratch (seen once as panes left blank
-        mid-drag). Coalesce ticks (latest value, about 30 Hz), update the existing
-        curves in place instead of clearing them, and do the full recompute on release.
-        One Ctrl+Z still undoes the whole drag (confirmed).
-      - **Cedric's conversation needs accents:** it survives workspace switches
-        (confirmed), but the user's questions and Cedric's replies look alike. Mark
-        them apart with the design system's tokens (e.g. the question in the accent
-        colour or on a tinted band with a 2 px accent rule, the reply in ink), in both
-        themes, in the side panel and the Cedric app.
-      - **The Console's Files tab: an opened folder cannot be closed again** (the
-        arrow stays pointing down). Seen in a new, empty project. Likely cause: the
-        folders are empty, so after expanding, `QFileSystemModel` reports no children
-        and the stylesheet's `QTreeView::branch` rules (has-children / open / closed)
-        no longer match, leaving the open arrow drawn with nothing to collapse
-        (`ui/project_files.py`, the tree's style). *Confirmed by Leon: a folder with a
-        file collapses fine; only empty folders stick.* Fix so an empty folder shows
-        no arrow (or collapses), and a folder with files still toggles both ways.
-      - Checked by Leon: project folder and `.evproj` drops open the project;
-        `.evx` and `.m` drops open where they belong.
+- [ ] **More findings from Leon's hand check (2026-11-29).** Fix before the tag. **S–M**
       - **Opening a `.mlx` from the Files tab shows a raw Python error**
         ("Open error: 'utf-8' codec can't decode byte 0xd9 in position 14"). Cause: the
         Files tab's open (`ProjectFilesPanel.open_requested` → `MainWindow.open_recent`)

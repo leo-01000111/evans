@@ -100,7 +100,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 5 | 5.1, TeX text in labels |
-| Phase 6, platform and distribution | 5 | 6.1, when SignPath answers |
+| Phase 6, platform and distribution | 6 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | waits on Q8 |
 | Phase 8, scope bets | 7 | waits on Q1 to Q7 |
 
@@ -467,7 +467,7 @@ figure as MATLAB, and `h = plot(...)` returns a handle that `set` accepts.
       (`h = plot(1:3)` is a `double`) and properties go in as name-value pairs only.
       **L**
 
-## Phase 6 — Platform and distribution **5 open**
+## Phase 6 — Platform and distribution **6 open**
 
 Getting Evans onto machines and keeping work safe on them. Most items here wait on
 something outside the code.
@@ -497,6 +497,8 @@ of work.
       and relaunches, then the `.dmg` checksum check. Needs 6.4 first (Gatekeeper
       quarantines a replacement signed ad hoc). Until then the Mac offers the download
       page. **M**
+- [ ] **6.6 Check 150 % display scaling on a real screen** (windows, panes, icons, the
+      side panels at 150 %). Deferred by Leon on 2026-11-29 from R9 to after 1.0. **S**
 
 ## Phase 7 — Hardware, identification, symbolic **5 open**
 

@@ -1076,10 +1076,15 @@ class MainWindow(QMainWindow):
         self._sync_side_action()
         return self._design
 
-    def _apply_design(self, text: str, tf, merge_key: str | None) -> None:
-        """The Design tab's live apply: K2 as one (merged) undo step."""
+    def _apply_design(self, text: str, tf, merge_key: str | None,
+                      live: bool = False) -> None:
+        """
+        The Design tab's apply: K2 as one (merged) undo step. ``live`` while
+        the slider is still held: only the panes' curves move; the release
+        redraws everything.
+        """
         self.change_loop(text, lambda: self._arch.set_block("K2", tf),
-                         merge_key=merge_key)
+                         merge_key=merge_key, live=live)
 
     def _sisotool(self, request: AppRequest) -> DesignPanel:
         """
@@ -1729,7 +1734,7 @@ class MainWindow(QMainWindow):
     # ── Loop undo ─────────────────────────────────────────────
 
     def change_loop(self, text: str, mutate=None, *,
-                    merge_key: str | None = None) -> None:
+                    merge_key: str | None = None, live: bool = False) -> None:
         """
         Change the loop as one undoable step named ``text``.
 
@@ -1746,11 +1751,18 @@ class MainWindow(QMainWindow):
             self._loop_undo.push(ReplaceLoop(
                 self._arch, before, after, text,
                 self._after_loop_change, merge_key))
-        self._after_loop_change()
+        self._after_loop_change(live)
 
-    def _after_loop_change(self) -> None:
-        """Show the loop as it now is, and remember it as the baseline."""
+    def _after_loop_change(self, live: bool = False) -> None:
+        """
+        Show the loop as it now is, and remember it as the baseline. ``live``
+        (a drag in progress) moves the existing curves only.
+        """
         self._loop_baseline = session_dict(self._arch)
+        if live:
+            self._context.refresh()
+            self._grid.refresh(self._arch, live=True)
+            return
         self._diagram.build()
         self._update_all_tabs()
         self._refresh_status()
