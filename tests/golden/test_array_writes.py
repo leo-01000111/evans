@@ -667,3 +667,252 @@ def test_values_survive_the_calls_that_keep_ownership(it):
     assert same(val(it, "t"), [0, 0, 0, 1, 5, 7])
     assert same(val(it, "u"), [[1, 0], [5, 0], [7, 0]])
     assert same(val(it, "a"), [1, 5, 7, 9, 0, 0])
+
+
+# ──────────────────────────────────────────────────────────────
+#  Growing a matrix by a row or a column, a column by a(k, 1),
+#  a char vector, and passing the array to a user function
+# ──────────────────────────────────────────────────────────────
+
+ROWS = ("A = zeros(2, 3); A(1, 1) = 1; A(2, :) = [4 5 6]; "
+        "for k = 3:6, A(end+1, :) = [k k k]; end; ")
+COLS = ("A = zeros(3, 2); A(1, 1) = 1; A(:, 2) = [4; 5; 6]; "
+        "for k = 3:6, A(:, end+1) = [k; k; k]; end; ")
+
+
+def test_appending_rows_and_columns(it):
+    run(it, ROWS + "R = A; " + COLS.replace("A", "B") + "C = B;")
+    R, C = val(it, "R"), val(it, "C")
+    assert R.shape == (6, 3) and C.shape == (3, 6)
+    assert same(R[0], [1, 0, 0]) and same(R[1], [4, 5, 6])
+    assert same(R[5], [6, 6, 6])
+    assert same(C[:, 0], [1, 0, 0]) and same(C[:, 1], [4, 5, 6])
+    assert same(C[:, 5], [6, 6, 6])
+
+
+@pytest.mark.parametrize("cls, cast", [
+    ("double", "{}"), ("single", "single({})"), ("int8", "int8({})"),
+    ("uint16", "uint16({})"), ("logical", "logical({})"),
+    ("complex", "({} + 1i)"),
+])
+def test_row_and_column_growth_for_every_class(it, cls, cast):
+    z = cast.format("[1 0; 1 1]")
+    r = cast.format("[1 1]")
+    c = cast.format("[1; 1]")
+    run(it, f"A = {z}; A(1) = {cast.format('1')}; "
+            f"for k = 1:20, A(end+1, :) = {r}; end; "
+            f"B = {z}; B(1) = {cast.format('1')}; "
+            f"for k = 1:20, B(:, end+1) = {c}; end; "
+            "ca = class(A); cb = class(B); sa = size(A); sb = size(B);")
+    assert tuple(val(it, "sa")) == (22, 2) and tuple(val(it, "sb")) == (2, 22)
+    want = "double" if cls == "complex" else cls
+    assert val(it, "ca") == want and val(it, "cb") == want
+    A, B = np.asarray(val(it, "A")), np.asarray(val(it, "B"))
+    assert np.all(A[2:] == A[2]) and np.all(B[:, 2:] == B[:, [2]])
+    assert A[2].all() and B[:, 2].all()
+
+
+def test_a_scalar_fills_the_new_row_and_column(it):
+    run(it, "A = zeros(2, 3); A(1) = 1; A(end+1, :) = 7; A(end+1, :) = 8; "
+            "B = zeros(3, 2); B(1) = 1; B(:, end+1) = 7; B(:, end+1) = 8;")
+    rows = np.array([[1, 0, 0], [0, 0, 0], [7, 7, 7], [8, 8, 8]])
+    assert same(val(it, "A"), rows)
+    assert same(val(it, "B"), np.array([[1, 0, 0], [0, 0, 0], [7, 7, 7],
+                                        [8, 8, 8]]).T)
+
+
+def test_growing_past_the_next_row_pads_with_zeros(it):
+    run(it, "A = ones(2, 3); A(1) = 2; A(end+1, :) = [1 2 3]; "
+            "A(6, :) = [7 8 9]; B = ones(3, 2); B(1) = 2; "
+            "B(:, end+1) = [1; 2; 3]; B(:, 6) = [7; 8; 9];")
+    A, B = val(it, "A"), val(it, "B")
+    assert A.shape == (6, 3) and B.shape == (3, 6)
+    assert not A[3:5].any() and not B[:, 3:5].any()
+    assert same(A[5], [7, 8, 9]) and same(B[:, 5], [7, 8, 9])
+
+
+def test_a_mismatched_row_is_still_an_error(it):
+    run(it, "A = zeros(2, 3); A(1) = 1; A(end+1, :) = [1 2 3];")
+    results = it.run_script("A(end+1, :) = [1 2];", "matlab")
+    assert results[0].error
+    assert val(it, "A").shape == (3, 3)
+    results = it.run_script("A(:, end+1) = [1 2];", "matlab")
+    assert results[0].error and val(it, "A").shape == (3, 3)
+
+
+@pytest.mark.parametrize("source, expected", [
+    (ROWS + "b = A; A(end+1, :) = [9 9 9]; A(end+1, :) = [8 8 8]; "
+     "A(1, 1) = 5; r = size(b, 1) * 100 + b(1, 1);", 601),
+    (ROWS + "c = {A}; A(end+1, :) = [9 9 9]; A(end+1, :) = [8 8 8]; "
+     "r = size(c{1}, 1) * 100 + numel(c);", 601),
+    (ROWS + "s.f = A; A(end+1, :) = [9 9 9]; A(1, 1) = 5; "
+     "r = size(s.f, 1) * 100 + s.f(1, 1);", 601),
+    (ROWS + "b = A(1:2, :); A(end+1, :) = [9 9 9]; A(2, 1) = 77; "
+     "A(end+1, :) = [8 8 8]; r = b(2, 1);", 4),
+    (ROWS + "f = @() A; A(end+1, :) = [9 9 9]; A(end+1, :) = [8 8 8]; "
+     "q = f(); r = size(q, 1);", 6),
+    (ROWS + "b = A'; A(end+1, :) = [9 9 9]; A(end+1, :) = [8 8 8]; "
+     "r = size(b, 2);", 6),
+    (COLS + "b = A; A(:, end+1) = [9; 9; 9]; A(:, end+1) = [8; 8; 8]; "
+     "A(1, 1) = 5; r = size(b, 2) * 100 + b(1, 1);", 601),
+    (COLS + "c = {A}; A(:, end+1) = [9; 9; 9]; A(1, 1) = 5; "
+     "r = size(c{1}, 2) * 100 + c{1}(1, 1);", 601),
+    (COLS + "b = A(:, 1:2); A(:, end+1) = [9; 9; 9]; A(1, 2) = 77; "
+     "A(:, end+1) = [8; 8; 8]; r = b(1, 2);", 4),
+    (COLS + "f = @() A; A(:, end+1) = [9; 9; 9]; A(:, end+1) = [8; 8; 8]; "
+     "q = f(); r = size(q, 2);", 6),
+    (COLS + "b = A'; A(:, end+1) = [9; 9; 9]; A(:, end+1) = [8; 8; 8]; "
+     "r = size(b, 1);", 6),
+    ("a = zeros(3, 1); a(1) = 1; for k = 4:9, a(k, 1) = k; end; "
+     "b = a; a(10, 1) = 10; a(1) = 5; r = numel(b) * 100 + b(1);", 901),
+    ("a = zeros(3, 1); a(1) = 1; for k = 4:9, a(k, 1) = k; end; "
+     "b = a(1:4); a(10, 1) = 10; a(2) = 7; r = b(2);", 0),
+])
+def test_matrix_growth_keeps_value_semantics(it, source, expected):
+    run(it, source)
+    assert val(it, "r") == expected
+
+
+def test_a_column_grown_by_k_1(it):
+    run(it, "a = zeros(2, 1); a(1) = 1; for k = 3:40, a(k, 1) = k; end; "
+            "c = ones(2, 1); c(1) = 3; c(5, 1) = 4;")
+    a = np.asarray(val(it, "a"))
+    assert a.shape == (40, 1) and a[0] == 1 and a[1] == 0 and a[39] == 40
+    assert same(val(it, "c"), [3, 1, 0, 0, 4])
+    assert np.asarray(val(it, "c")).shape == (5, 1)
+
+
+def test_growing_a_function_result_in_a_loop(it, tmp_path):
+    where = folder(tmp_path, rowof="function r = rowof(k)\nr = [k k+1];\n"
+                   "end\n")
+    run(it, f"addpath('{where}'); N = []; for k = 1:30, "
+            "N(end+1, :) = rowof(k); end; M = []; "
+            "for k = 1:30, M(:, end+1) = rowof(k)'; end")
+    assert np.asarray(val(it, "N")).shape == (30, 2)
+    assert np.asarray(val(it, "M")).shape == (2, 30)
+    assert same(val(it, "N")[29], [30, 31])
+    assert same(val(it, "M")[:, 29], [30, 31])
+
+
+def test_matrix_growth_after_shrinking(it):
+    run(it, ROWS + "A(end, :) = []; A(end+1, :) = [1 1 1]; b = A(1:2, :); "
+            "A(end+1, :) = [2 2 2]; A(2, 1) = 0;")
+    assert val(it, "A").shape == (7, 3) or val(it, "A").shape == (6, 3)
+    assert same(val(it, "b")[1], [4, 5, 6])
+
+
+def _rows_time(it, n: int) -> float:
+    t0 = time.perf_counter()
+    run(it, f"A = []; r = 1:10; for k = 1:{n}, A(end+1, :) = r; end")
+    elapsed = time.perf_counter() - t0
+    assert val(it, "A").shape == (n, 10)
+    return elapsed
+
+
+def _cols_time(it, n: int) -> float:
+    t0 = time.perf_counter()
+    run(it, f"A = []; c = (1:10)'; for k = 1:{n}, A(:, end+1) = c; end")
+    elapsed = time.perf_counter() - t0
+    assert val(it, "A").shape == (10, n)
+    return elapsed
+
+
+def test_appending_rows_is_linear(it):
+    """5000 rows of 1×10 and 4× that: quadratic would be 16×."""
+    small, large = _rows_time(it, 5000), _rows_time(it, 20000)
+    assert large < 8 * small + 0.3
+
+
+def test_appending_columns_is_linear(it):
+    small, large = _cols_time(it, 5000), _cols_time(it, 20000)
+    assert large < 8 * small + 0.3
+
+
+def test_a_column_grown_by_k_1_is_linear(it):
+    def timed(n):
+        t0 = time.perf_counter()
+        run(it, f"a = zeros(2, 1); for k = 3:{n}, a(k, 1) = k; end")
+        return time.perf_counter() - t0
+    small, large = timed(5000), timed(20000)
+    assert large < 8 * small + 0.3
+
+
+def test_char_growth_by_one_keeps_its_value(it):
+    run(it, "s = ''; for k = 1:300, s(end+1) = char(97 + mod(k, 26)); end; "
+            "t = s; s(end+1) = 'Z'; u = 'ab'; u(3) = 'c'; u(end+1) = 'd'; "
+            "v = 'ab'; v(5) = 'e'; w = double(v); x = s(1:3); "
+            "nt = numel(t); ns = numel(s);")
+    assert val(it, "nt") == 300 and val(it, "ns") == 301
+    assert val(it, "s")[-1] == "Z" and val(it, "u") == "abcd"
+    assert same(val(it, "w"), [97, 98, 0, 0, 101])
+    assert val(it, "x") == "bcd"
+
+
+def test_char_growth_is_fast(it):
+    t0 = time.perf_counter()
+    run(it, "s = ''; for k = 1:20000, s(end+1) = 'x'; end; n = numel(s);")
+    elapsed = time.perf_counter() - t0
+    assert val(it, "n") == 20000
+    assert elapsed < 8                   # was 8 s for 8000 (Python loops)
+
+
+def test_passing_an_array_to_a_function_that_only_reads_it_is_linear(
+        it, tmp_path):
+    where = folder(tmp_path, peek="function r = peek(v, k)\n"
+                   "r = v(k) + numel(v);\nend\n")
+
+    def timed(n, size):
+        t0 = time.perf_counter()
+        run(it, f"addpath('{where}'); a = zeros(1, {size}); a(1) = 1; "
+                f"for k = 1:{n}, a(k) = peek(a, k); end")
+        return time.perf_counter() - t0
+    # Each write used to find the array shared (the call just held it) and
+    # copy it: the cost grew with the array, not with the loop.
+    small, large = timed(300, 1000), timed(300, 1_000_000)
+    assert large < 8 * small + 0.5
+
+
+@pytest.mark.parametrize("fn, call, expected", [
+    ("function r = f(v)\nv(1) = 99;\nr = v;\nend\n",
+     "d = f(a); a(2) = 7; r = [a(1) a(2) d(1) d(2)];", [1, 7, 99, 0]),
+    ("function r = f(v)\nr = v;\nend\n",
+     "d = f(a); a(1) = 7; r = d(1);", 1),
+    ("function r = f(v)\nr = {v};\nend\n",
+     "d = f(a); a(1) = 7; r = d{1}(1);", 1),
+    ("function r = f(v)\nr.x = v;\nend\n",
+     "d = f(a); a(1) = 7; r = d.x(1);", 1),
+    ("function r = f(v)\nr = @() v;\nend\n",
+     "d = f(a); a(1) = 7; q = d(); r = q(1);", 1),
+    ("function f(v)\nglobal G\nG = v;\nend\n",
+     "global G; f(a); a(1) = 7; r = G(1);", 1),
+    ("function f(v)\npersistent P\nP = v;\nglobal G\nG = v;\nend\n",
+     "global G; f(a); a(1) = 7; a(2) = 8; r = G(1) + G(2);", 1),
+    ("function v = f(v)\nv(2) = 5;\nend\n",
+     "d = f(a); a(1) = 7; r = [d(1) d(2) a(2)];", [1, 5, 0]),
+    ("function v = f(v)\nend\n",
+     "d = f(a); a(1) = 7; r = d(1);", 1),
+    ("function r = f(v)\nr = g(v);\nend\n"
+     "function r = g(w)\nr = w;\nend\n",
+     "d = f(a); a(1) = 7; r = d(1);", 1),
+    ("function r = f(v)\nr = g(v);\nend\n"
+     "function r = g(w)\nw(1) = 5;\nr = w;\nend\n",
+     "d = f(a); a(1) = 7; r = [a(1) d(1)];", [7, 5]),
+    ("function r = f(v)\n  h();\n  r = v;\n  function h()\n    v(1) = 42;\n"
+     "  end\nend\n",
+     "d = f(a); a(1) = 7; r = [a(1) d(1)];", [7, 42]),
+    ("function r = f(v)\nr = v(1:2);\nend\n",
+     "d = f(a); a(1) = 7; a(2) = 8; r = d;", [1, 0]),
+    ("function r = f(v)\nr = 0;\nfor x = v\nr = r + x;\nend\nend\n",
+     "d = f(a); a(1) = 7; r = d;", 1),
+    ("function r = f(c)\nc{1} = 9;\nr = c;\nend\n",
+     "c = {1, 2}; c{2} = 5; d = f(c); c{1} = 3; r = [c{1} d{1}];", [3, 9]),
+    ("function r = f(c)\nr = c{1};\nend\n",
+     "c = {1, 2}; c{2} = 5; d = f(c); c{1} = 3; r = [c{1} d];", [3, 1]),
+    ("function r = f(s)\nr = s;\nend\n",
+     "s.a = 1; s.b = 2; d = f(s); s.a = 3; r = [s.a d.a];", [3, 1]),
+])
+def test_a_user_function_never_changes_or_keeps_the_callers_array(
+        it, tmp_path, fn, call, expected):
+    where = folder(tmp_path, f=fn)
+    run(it, f"addpath('{where}'); " + OWN + call)
+    assert same(val(it, "r"), expected)

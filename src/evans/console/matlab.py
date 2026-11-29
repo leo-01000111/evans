@@ -1580,6 +1580,9 @@ class _Emitter:
         self.linked: dict[str, str] = {}
         #: Inside a function, the variables a ``clear`` may delete.
         self._own: set[str] | None = None
+        #: Names written into (``x(k) = v``, ``x.f = v``, ``[x{:}] = …``),
+        #: not merely rebound: such a name must not still be the caller's.
+        self._written: set[str] = set()
 
     def _bind(self, name: str) -> None:
         if name not in self.cleared:
@@ -1740,11 +1743,7 @@ class _Emitter:
                 self._put(body_indent, "nargin += len(varargin)", f.line)
             else:
                 self._put(body_indent, "nargin = len(varargin)", f.line)
-        if f.params:
-            # The caller still holds what it passed.
-            self._put(body_indent, f"{_RT}.share("
-                      + "".join(f"{_py_name(p)}, " for p in f.params)
-                      + ")", f.line)
+        share_at = len(self.lines)
         for out in f.outputs:
             if out not in f.params:
                 start = "_self" if f.ctor and out == f.outputs[0] else "None"
@@ -1757,6 +1756,19 @@ class _Emitter:
                             frozenset(mine | outer))
         for stmt in f.body:
             inner.statement(stmt, body_indent)
+        # The caller still holds what it passed, so a parameter the body
+        # writes into is marked shared at entry and the first write copies
+        # it. One the body only reads (or rebinds) needs no mark: whatever
+        # would keep it (a store, a container, a capture) marks it itself,
+        # and the caller's own writes after the call stay in place. Nested
+        # functions share the scope, and a name declared global or
+        # persistent is kept elsewhere: those keep the mark.
+        keep = [p for p in f.params
+                if f.nested or p in inner._written or p in inner.linked]
+        if keep:
+            self.lines.insert(share_at, (body_indent, f"{_RT}.share("
+                              + "".join(f"{_py_name(p)}, " for p in keep)
+                              + ")", f.line))
         if not f.body:
             inner._put(body_indent, "pass", f.line)
         inner._put(body_indent, inner._return_text(), f.end_line or f.line)
@@ -1860,6 +1872,7 @@ class _Emitter:
                 current = (self._linked_read(name) if name in self.linked
                            else f"{_RT}.existing({name!r}, locals())")
                 self._bind(name)
+                self._written.add(name)
                 self._put(i, f"{_py_name(name)} = {_RT}.list_part("
                              f"{current}, ({self._arglist(t.args)}), "
                              f"_cso, _csp, _csc[{k}])", s.line)
@@ -1883,6 +1896,7 @@ class _Emitter:
                   s.line)
         value = self.expr(s.value, nargout="_csn")
         self._bind(name)
+        self._written.add(name)
         self._put(i, f"{_py_name(name)} = {_RT}.list_store({current}, "
                      f"({args}), {value}, _csn)", s.line)
         self._write_back(name, i, s.line)
@@ -1918,6 +1932,7 @@ class _Emitter:
             node = node.target
         path.reverse()
         name = _py_name(node.name)
+        self._written.add(node.name)
         self._bind(node.name)
         current = (self._linked_read(node.name) if node.name in self.linked
                    else f"{_RT}.existing({name!r}, locals())")

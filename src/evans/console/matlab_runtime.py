@@ -1012,6 +1012,25 @@ def _poke(a: np.ndarray, key: tuple, value) -> bool:
     return True
 
 
+def _element(dt, value):
+    """``value`` as one element of an array of dtype ``dt``, or None if it is
+    not one of ``dt``'s own class (the fast growth paths take only those)."""
+    t = type(value)
+    if dt == np.float64 or dt == np.complex128:
+        if t in _REAL and not (t is int and abs(value) > 2 ** 53):
+            return value
+        if t is complex and dt == np.complex128:
+            return value
+    if isinstance(value, np.generic) and value.dtype == dt:
+        return value
+    if dt == np.bool_ and t is bool:
+        return value
+    if isinstance(value, np.ndarray) and value.size == 1 \
+            and value.dtype == dt:
+        return value.reshape(-1)[0]
+    return None
+
+
 def _grow(a, key: tuple, value):
     """
     ``a(k) = v`` with ``k`` past the end of ``a``, an owned vector (a row, or a
@@ -1035,6 +1054,9 @@ def _grow(a, key: tuple, value):
     elif len(key) == 2 and not column and _subscript(
             _resolve(key[0], 1), 1) == 0:
         k = _resolve(key[1], n)
+    elif len(key) == 2 and column and _subscript(
+            _resolve(key[1], 1), 1) == 0:
+        k = _resolve(key[0], n)             # a(k, 1) on a column
     else:
         return None
     t = type(k)
@@ -1046,26 +1068,10 @@ def _grow(a, key: tuple, value):
         return None
     if top <= n or top > 2 ** 40:
         return None
-    t = type(value)
     dt = a.dtype
-    if dt == np.float64 or dt == np.complex128:
-        if t in _REAL and not (t is int and abs(value) > 2 ** 53):
-            x = value
-        elif t is complex and dt == np.complex128:
-            x = value
-        else:
-            x = None
-    else:
-        x = None
+    x = _element(dt, value)
     if x is None:
-        if isinstance(value, np.generic) and value.dtype == dt:
-            x = value
-        elif dt == np.bool_ and t is bool:
-            x = value
-        elif isinstance(value, np.ndarray) and value.size == 1                 and value.dtype == dt:
-            x = value.reshape(-1)[0]
-        else:
-            return None
+        return None
     root = _root(a)
     buf = None
     if (root is not a and root.dtype == dt and root.ndim == a.ndim
@@ -1083,6 +1089,82 @@ def _grow(a, key: tuple, value):
     out[n:top - 1] = 0
     out[top - 1] = x
     return out
+
+
+def _grow_matrix(a, key: tuple, value):
+    """
+    ``A(end+1, :) = r`` or ``A(:, end+1) = c`` on an owned matrix (two
+    dimensions, one or more of each), ``r`` or ``c`` an array of ``A``'s own
+    class with one element per column (row), or per row (column), or a scalar.
+    As in :func:`_grow`, ``A`` is a view of the first rows of a buffer with
+    room to spare (C order, rows added) or of the first columns (Fortran
+    order, columns added), so the append is a write, not a copy of ``A``.
+    None, with ``A`` untouched, for anything else.
+    """
+    if not isinstance(a, np.ndarray) or a.ndim != 2 or a.size == 0 \
+            or len(key) != 2:
+        return None
+    m, n = a.shape
+    rows = key[1] is COLON
+    if rows:
+        top = _whole(_resolve(key[0], m))
+        have, other = m, n
+    elif key[0] is COLON:
+        top = _whole(_resolve(key[1], n))
+        have, other = n, m
+    else:
+        return None
+    if top is None or top <= have or top * other > 2 ** 28:
+        return None
+    dt = a.dtype
+    if isinstance(value, np.ndarray):
+        if value.dtype != dt or value.size != other or value.ndim > 2 \
+                or (value.ndim == 2 and 1 not in value.shape):
+            return None
+        x = value.reshape(-1)
+    else:
+        x = _element(dt, value)
+        if x is None:
+            return None
+    root = _root(a)
+    buf = None
+    if (root is not a and root.dtype == dt and root.ndim == 2
+            and a.__array_interface__["data"][0]
+            == root.__array_interface__["data"][0]):
+        if rows and root.shape[1] == n and root.flags.c_contiguous \
+                and root.shape[0] >= top:
+            buf = root
+        elif not rows and root.shape[0] == m and root.flags.f_contiguous \
+                and root.shape[1] >= top:
+            buf = root
+    if buf is None:
+        cap = max(top, 2 * have, 16)
+        buf = np.zeros((cap, n) if rows else (m, cap), dtype=dt,
+                       order="C" if rows else "F")
+        if rows:
+            buf[:m] = a
+        else:
+            buf[:, :n] = a
+        _take(buf)
+    if rows:
+        out = buf[:top]
+        out[m:top - 1] = 0
+        out[top - 1] = x
+    else:
+        out = buf[:, :top]
+        out[:, n:top - 1] = 0
+        out[:, top - 1] = x
+    return out
+
+
+def _whole(k):
+    """``k`` as an int if it is a whole real scalar, else None."""
+    t = type(k)
+    if t is int:
+        return k
+    if (t is float or t is np.float64) and k.is_integer():
+        return int(k)
+    return None
 
 
 def _own(obj):
@@ -2930,6 +3012,8 @@ class Runtime:
         if isinstance(obj, str) and not isinstance(obj, Str) and (
                 isinstance(value, str) and not isinstance(value, Str)
                 or isinstance(value, np.ndarray) and value.size == 0):
+            if len(key) == 1 and isinstance(value, str) and len(value) == 1                     and _whole(_resolve(key[0], len(obj))) == len(obj) + 1:
+                return obj + value          # s(end+1) = 'c': a plain append
             # s(5) = 'e' on a char vector: edit the character codes, so
             # growing pads with char 0 as MATLAB does.
             codes = np.array([ord(c) for c in obj], dtype=float)
@@ -2952,6 +3036,8 @@ class Runtime:
             return obj
         if in_place:
             grown = _grow(obj, key, value)
+            if grown is None:
+                grown = _grow_matrix(obj, key, value)
             if grown is not None:
                 return grown
         result = self._assign_array(obj, key, value, in_place)

@@ -25,7 +25,6 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 1 | the tag, after Phase 8's R9 |
-| Phase 0, silent wrong answers | 1 | array writes, what is left |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -135,24 +134,6 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 1.x, and an unreadable value falls back to its default.
 
 ---
-
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 1 open**
-
-Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
-answers became the reference corpus (Phase 6), which found 32; all were fixed
-2026-11-18.
-
-- [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11; growth,
-      the library list and the thread question were done 2026-11-29, see history):
-      a fill loop that passes the array to a MATLAB (user) function copies once per
-      call (correct, but quadratic again). It is not safe to avoid in general:
-      the function's parameter is a second holder, and it may keep the array
-      (global, persistent, a returned value, a closure, a container), so only an
-      analysis of the function body could allow it. Growing a char vector
-      (`s(end+1) = 'c'`) is still quadratic: a char vector is a Python `str`,
-      which cannot be written in place. Growing a matrix by a row or a column
-      (`A(end+1, :) = r`) and a column by `a(k, 1)` still reallocate (the vector
-      case `a(end+1) = v`, `a(n) = v` and `a(1, n) = v` is amortised). **M**
 
 ## Phase 1 — Everyday data work at the console ◐ **Core done 2026-10-28; 6 open**
 
