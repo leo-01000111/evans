@@ -215,12 +215,12 @@ def test_a_model_loaded_while_hidden_is_fitted_when_shown(app, win):
 
 @pytest.fixture
 def scratch_settings(monkeypatch):
-    from PySide6.QtCore import QSettings
+    from evans.ui.persist import open_settings
     monkeypatch.setattr(MainWindow, "SETTINGS_ORG", "EvansTest")
     monkeypatch.setattr(MainWindow, "SETTINGS_APP", "R0Test")
-    QSettings("EvansTest", "R0Test").clear()
+    open_settings("EvansTest", "R0Test").clear()
     yield
-    QSettings("EvansTest", "R0Test").clear()
+    open_settings("EvansTest", "R0Test").clear()
 
 
 def test_a_first_launch_opens_the_2x2_default(app, scratch_settings):
