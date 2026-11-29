@@ -3256,6 +3256,34 @@ What is missing is what ties it together:
     each a Scope (PID: both responses on one two-channel scope; pendulum: the angle) and
     the four `.evx` were rebuilt. The frozen fixtures were not touched.
 
+- [x] **R9 hand check, second pass (2026-11-29).** Seen in the real window, Night, about
+  1700 x 1000; tests in `tests/golden/test_r9_hand_check.py` and
+  `tests/golden/test_scope_windows.py`. Checked and fine: the console figure's share of the
+  split, the log-axis label, the examples' scopes, dock and widen, creating a project then
+  quit and reopen, focus on the Start tab. Four bugs:
+  - **Pane combos still hard-cut** ("Step respor", "T - closed loop r-"). Cause: both
+    header combos carry icons (the pane pictogram, the warning mark), and `_FitCombo.shown_text`
+    elided to the whole edit field, but the style draws the icon first and the text beside
+    it, so the text was cut by the field's edge after being elided to a width it did not
+    have. Fix: the icon's width and gap are taken off the room; the source combo's tooltip
+    now starts with the full name.
+  - **Bode marker labels on top of each other** (peak, wc, BW at the curve's top). Cause:
+    `separate_labels` (from R0) only ran on a view resize and only ever stacked upward, past
+    the top of the plot where there is no room, so the first layout left them where the
+    markers were. Fix: it re-runs on every range change too, and tries offsets 0, +h, -h,
+    +2h, ... taking the first that clears the others and stays inside the view.
+  - **Scopes did not open on Run.** New Scope parameter *Open at simulation start*
+    (`open_at_start`, off by default, in the Properties; a file without it loads with it
+    off). `SimTab.open_start_scopes` opens or raises the marked scopes where
+    `model/scopeOpensIn` says, when a run starts and when it ends. On for the Scope
+    blocks of the four examples (`tools/build_examples.py`, rebuilt). README and the site's
+    tour mention it.
+  - **Docked scope too narrow.** The side panel kept its 320 px while the scope's minimum
+    is about 475 px, so its page scrolled sideways and clipped the plot, the readout and
+    the tab bar. Fix: `SidePanel.ensure_width` (never narrows, capped at 60 % of the
+    splitter) is called when a scope docks, with at least `SimTab.DOCKED_SCOPE_WIDTH`
+    (420 px) or the scope's own minimum. The view has no fixed width and follows the panel.
+
 - [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
   (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
   became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has

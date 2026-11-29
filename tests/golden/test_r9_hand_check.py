@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -135,3 +135,60 @@ def test_a_dragged_figure_share_is_left_alone(app):
         assert window._console_split.sizes()[1] < 100
     finally:
         _close(window)
+
+
+def test_pane_header_combos_elide_with_their_icons(app):
+    """The real pane (icons in both combos, stylesheet on) at 2x2 width."""
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui import theme_qt
+    from evans.ui.panes import AnalysisPane
+    theme_qt.apply(app)
+    pane = AnalysisPane(CourseArchitecture(), key="step")
+    pane.setFixedWidth(420)
+    pane.show()
+    app.processEvents()
+    for combo in (pane._picker, pane._source):
+        shown = combo.shown_text()
+        option = QStyleOptionComboBox()
+        combo.initStyleOption(option)
+        room = combo.style().subControlRect(
+            QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
+            combo).width() - option.iconSize.width() - 4
+        assert combo.fontMetrics().horizontalAdvance(shown) <= room
+        assert shown.endswith("…") or shown == combo.currentText()
+        assert combo.toolTip() == combo.currentText()
+    pane.close()
+
+
+def test_bode_marker_labels_in_a_pane_do_not_overlap(app):
+    """G = 4/(s^2+2s+4), K = 1: peak, wc and BW all sit near the top."""
+    import control as ctl
+    import pyqtgraph as pg
+
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.panes import AnalysisPane, Source
+    arch = CourseArchitecture()
+    arch.set_block("G", ctl.tf([4], [1, 2, 4]))
+    arch.set_block("K1", ctl.tf([1], [1]))
+    pane = AnalysisPane(arch, "bode", source=Source.OPEN_LOOP)
+    pane.resize(820, 430)
+    pane.show()
+    for _ in range(10):
+        app.processEvents()
+    checked = 0
+    for widget in pane.content.findChildren(pg.PlotWidget):
+        vb = widget.getPlotItem().getViewBox()
+        px, py = vb.viewPixelSize()
+        boxes = []
+        for item in vb.allChildren():
+            if isinstance(item, pg.TextItem) and item.toPlainText().strip():
+                r = item.boundingRect()
+                x, y = item.pos().x(), item.pos().y()
+                boxes.append((x, y, x + r.width() * px, y + r.height() * py))
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                assert not (a[0] < b[2] and b[0] < a[2]
+                            and a[1] < b[3] and b[1] < a[3]), (a, b)
+        checked += len(boxes)
+    assert checked >= 4          # peak, wc, BW and PM
+    pane.close()

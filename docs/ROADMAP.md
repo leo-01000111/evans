@@ -327,6 +327,12 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     the cut-off pane combo, the duplicate Satellite preset, search matching scattered
     letters, and examples without a Scope. Details in `docs/HISTORY.md`, part 6. The
     rest of the hand check is still Leon's.
+  - **Hand check, second pass (2026-11-29):** checked the console figure share, the axis
+    label, the examples' scopes, dock and widen, project create, quit and reopen, and Start Tab
+    focus: all fine except four bugs, fixed: pane combos still cut (icon width), Bode marker
+    labels overlapping, scopes not opening on Run (new *Open at simulation start* Scope
+    parameter, on in the examples) and a docked scope clipped by the narrow panel. Details in
+    `docs/HISTORY.md`, part 6. The rest of the hand check is still Leon's.
 
 ---
 

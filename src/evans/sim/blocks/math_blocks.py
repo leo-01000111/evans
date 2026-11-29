@@ -323,6 +323,10 @@ class Scope(Block):
     params_spec = (
         ParamSpec("n_inputs", "Number of channels", 1, kind="int"),
         ParamSpec("title", "Title", "Scope", kind="str"),
+        ParamSpec("open_at_start", "Open at simulation start", False,
+                  kind="bool",
+                  help="Open this scope's window (or side-panel tab) when a "
+                       "run starts, and bring it forward when it ends."),
     )
 
     def configure(self) -> None:
