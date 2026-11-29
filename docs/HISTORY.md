@@ -3304,6 +3304,31 @@ What is missing is what ties it together:
     `ProjectFilesPanel._on_loaded` closes a folder found empty and lays the tree out again
     (no arrow). No stylesheet rule was involved: there is none for `QTreeView::branch`.
 
+- [x] **More findings from Leon's hand check (2026-11-29), fixed.** Tests in
+  `tests/golden/test_hand_check_files.py`.
+  - **A `.mlx` from the Files tab showed "Open error: 'utf-8' codec can't decode…".**
+    Cause: `MainWindow.open_recent` sent every file that was not a model to the plain-text
+    script editor, and a `.mlx` is a zip. Now `.mlx` and `.livem` go to the Live tab
+    (`LiveEditor.open`, `console/live/mlx.py`), for the Files tab, drops and Recent files
+    alike (all three call `open_recent`). Figures and documents (`.pdf .png .svg .eps .jpg`)
+    go to the system's default app (`QDesktopServices.openUrl`), which beats a message
+    for a file the user plainly wants to look at. Anything else Evans cannot read (a
+    `.wav`, a binary `.mat`) says "Evans cannot open .wav files; use Reveal in the file
+    manager" and never a codec message.
+  - **Model scripts are trusted once per project.** A script that resolves to a file
+    inside the open project's folder is covered by one question, "Trust the scripts in
+    <project>?" (`SimTab._ask_project_trust`), asked the first time a model needs one
+    (on open or before a run). A Yes is kept in the settings under
+    `projects/<folder>/trustScripts` (`persist.project_scripts_trusted`), not in the
+    `.evproj`, so a project that arrives from someone else asks again on that machine. A
+    No holds for the session: no more prompts, the open note appears once per model, and
+    a run that needs a script still stops with the reason. Scripts outside the folder
+    keep the per-model prompt of before.
+  - **The Model workspace has a Files tab.** `MainWindow._make_files_panel` builds the
+    `ProjectFilesPanel`; the Console and the Model side panels each have one, both bound
+    to the open project (the empty state without one). Models open on the canvas, scripts
+    in the Console.
+
 - [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
   (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
   became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has

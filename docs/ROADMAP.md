@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | `.mlx` open error, per-project script trust, a Files tab on Model; the rest of R9 |
+| Phase 8, interface rework (R9) | 1 | the rest of R9 |
 
 ---
 
@@ -142,7 +142,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and Leon's findings); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -339,25 +339,6 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     `docs/HISTORY.md`, part 6. The rest of the hand check is still Leon's.
 
 ---
-
-- [ ] **More findings from Leon's hand check (2026-11-29).** Fix before the tag. **S–M**
-      - **Opening a `.mlx` from the Files tab shows a raw Python error**
-        ("Open error: 'utf-8' codec can't decode byte 0xd9 in position 14"). Cause: the
-        Files tab's open (`ProjectFilesPanel.open_requested` → `MainWindow.open_recent`)
-        sends every non-model file to the plain-text script editor; a `.mlx` is a zip.
-        Evans can read it (`console/live/mlx.py`, `read_mlx`), so route `.mlx` (and
-        `.livem`) to the Live tab. Any file Evans cannot open says so in words,
-        never a codec message; check the same path for drops and Recent files.
-      - **Model scripts in a project should be trusted once per project, not at run
-        time** (Leon). Today each script a model runs (on open / before run) asks for
-        trust when the model runs. In a project, ask once, when a model first needs a
-        script inside the project folder ("Trust the scripts in Lab-EvansProject?"),
-        remember it per project folder (in the project's state or settings), and run
-        the project's scripts without asking after that; scripts outside the folder
-        still ask as today. Not automatic trust: a downloaded project must ask once.
-      - **The Model workspace needs a Files tab** (Leon): the same project file tree
-        as the Console's Files tab, in the Model side panel, with models opening on
-        the canvas and scripts in the Console.
 
 ## After 1.0
 

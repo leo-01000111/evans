@@ -226,6 +226,28 @@ def set_project_state(root: str | Path, state: dict) -> None:
                         json.dumps(state))
 
 
+def project_key(root: str | Path) -> str:
+    """The project's folder as one settings key (also how a session
+    remembers a refusal)."""
+    return _project_key(root)
+
+
+def project_scripts_trusted(root: str | Path) -> bool:
+    """Whether the user trusted the scripts in the project at ``root`` on
+    this computer. In the settings, not the project file: a project that
+    arrives from someone else asks again."""
+    value = settings().value(
+        f"{PROJECTS_GROUP}/{_project_key(root)}/trustScripts")
+    if isinstance(value, str):            # the INI backend stores text
+        return value.lower() in ("true", "1")
+    return bool(value)
+
+
+def trust_project_scripts(root: str | Path) -> None:
+    settings().setValue(
+        f"{PROJECTS_GROUP}/{_project_key(root)}/trustScripts", True)
+
+
 #: Whether the menus and window buttons share one strip (Windows only).
 #: Kept here rather than with the layout: *Reset layout* puts panels back,
 #: it does not undo a preference.
