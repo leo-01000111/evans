@@ -21,8 +21,12 @@ is on `main` but not released yet goes under Unreleased.
 - `docs/ROADMAPv2.md`, the plan after 1.0, for review.
 - `help` lists the commands and `help name` shows one page's summary;
   `help_fm` still works.
-- The four examples open a Scope when run; the windup example shows both
-  loops on one scope.
+- A Scope block can *Open at simulation start*; the four examples have one on
+  their scope, so pressing Run shows the result (the windup example shows
+  both loops on one scope).
+- The Model workspace has a Files tab, the same project tree as the Console's.
+- Opening a `.mlx` from the Files tab, a drop or Recent files opens it in the
+  Live tab; figures and PDFs open in the system's viewer.
 
 ### Changed
 
@@ -34,6 +38,15 @@ is on `main` but not released yet goes under Unreleased.
 - Growing a matrix by a row or a column, or a column vector, takes linear
   time; growing text is much faster; passing an array to your own function no
   longer copies it unless the function writes to it.
+
+- Dragging the gain slider or the locus target updates the panes about 30
+  times a second, moving the curves in place, with the full redraw on release;
+  the panes no longer flash during a drag.
+- In a project, the scripts a model runs ask for trust once per project, not
+  at each run; scripts outside the project still ask per model.
+- Cedric's conversation marks your questions on an accent band, apart from
+  its replies.
+- A docked scope widens the side panel enough to show its plot.
 
 ### Fixed
 
@@ -50,6 +63,13 @@ is on `main` but not released yet goes under Unreleased.
   shows the full name as a tooltip.
 - Search (Ctrl+K) listed unrelated presets and recent files; a match must now
   be close to what you typed.
+- The analysis panes' menus cut their text mid-word beside their icon; they
+  end in "…" now.
+- The Bode plot's peak, crossover and bandwidth labels were drawn on top of
+  each other.
+- An empty folder in the Files tab, once opened, could not be closed again.
+- Opening a file Evans cannot read showed a Python codec error; it now says
+  which kind of file it is and how to reveal it.
 - The *Satellite* preset was the same plant as *Double integrator* and is
   gone.
 - A recent file whose folder was briefly unreachable (an unplugged drive, a
