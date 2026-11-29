@@ -278,6 +278,25 @@ class _Vec:
     def texts(self) -> list[str]:
         return [self._text(v) for v in self.flat()]
 
+    def _texts_in(self, a):
+        """The text of each element, in the format given as ``a[0]``."""
+        if not a:
+            return self.texts()
+        if len(a) > 1 or not isinstance(a[0], str):
+            raise MatlabError("The format must be a character vector.")
+        return type(self)(self.a, self._check_format(str(a[0]))).texts()
+
+    def ml_char(self, lib, *a):
+        t = self._texts_in(a)
+        return t[0] if len(t) == 1 else Cell(t, rows=len(t))
+
+    ml_cellstr = ml_char
+
+    def ml_string(self, lib, *a):
+        """A string (array), as ``string(d)`` and ``string(d, fmt)``."""
+        t = self._texts_in(a)
+        return _mr._strarray(t, self.a.shape[0] if self.a.ndim == 2 else 1)
+
     def texts2d(self) -> list[list[str]]:
         return [[self._text(v) for v in row] for row in self.a]
 
@@ -506,12 +525,6 @@ class Datetime(_Vec):
 
     def ml_datestr(self, lib, *rest):
         return lib.f_datestr(_num(self.datenum()), *rest)
-
-    def ml_char(self, lib, *a):
-        t = self.texts()
-        return t[0] if len(t) == 1 else Cell(t, rows=len(t))
-
-    ml_string = ml_cellstr = ml_char
 
     def ml_posixtime(self, lib):
         return _num((self.datenum() - 719529.0) * 86400.0)
@@ -774,12 +787,6 @@ class Duration(_Vec):
 
     def ml_isnan(self, lib):
         return _bool_result(np.isnan(self.a))
-
-    def ml_char(self, lib, *a):
-        t = self.texts()
-        return t[0] if len(t) == 1 else Cell(t, rows=len(t))
-
-    ml_string = ml_cellstr = ml_char
 
 
 # ──────────────────────────────────────────────────────────────

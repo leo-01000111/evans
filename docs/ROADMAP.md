@@ -25,11 +25,11 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 1 | the tag, after Phase 8's R8 and R9 |
-| Phase 0, silent wrong answers | 5 | `bode`'s output shape; `string` of a datetime; `x = s.a` of a struct array |
+| Phase 0, silent wrong answers | 2 | array writes, what is left; `ode45` events |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 14 | |
+| Phase 4, other people's MATLAB code | 16 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 16 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
@@ -127,7 +127,7 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 5 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 2 open**
 
 Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
 answers became the reference corpus (Phase 6), which found 32; all were fixed
@@ -142,24 +142,6 @@ answers became the reference corpus (Phase 6), which found 32; all were fixed
       2026-11-24): the `Events`, `Mass` and `Jacobian` options are not supported.
       Since 2026-11-27 a set option is named in a warning instead of being dropped
       silently (page `ode45`). Supporting `Events` is a new feature. **M**
-- [ ] **`x = s.a` of a struct array stores a Python tuple** (found 2026-11-28):
-      `s = struct('a', {1, 2}); x = s.a` gives `x = (1, 2)`, and on an empty struct
-      array `x = ()`. MATLAB assigns the first value, and stops with "Insufficient
-      number of outputs from right hand side of equal sign to satisfy assignment."
-      when there is none. `Runtime.field` returns the comma-separated list as a
-      tuple; the store (`share`) takes it whole. **S**
-- [ ] **`bode`'s magnitude and phase are 1×N, not 1×1×N** (found by the corpus
-      checker, 2026-11-28; probes 420 and 421): `[mag, ph] = bode(G, w)` gives a
-      1×3 `mag` for three frequencies, so `squeeze(mag)'` is 3×1 where MATLAB's is
-      1×3, with the right numbers. `freqresp` was made `ny×nu×N` on 2026-11-18;
-      `bode` (and probably `nyquist`, `nichols`, `sigma` with outputs) needs the
-      same. Fixing it takes 420 and 421 off the checker's `KNOWN` list. **S**
-- [ ] **`string` of a datetime is a char and ignores its format** (found by the
-      corpus checker, 2026-11-28): `string(datetime(2024, 1, 31))` gives the char
-      `'31-Jan-2024'` (`class` says `char`, not `string`), and `string(d, fmt)` and
-      `char(d, fmt)` print the default format whatever `fmt` says. MATLAB gives a
-      string, in `fmt` when given. Not in the corpus (the recorder formats
-      datetimes itself), so add a test in `test_confident_liars.py`. **S**
 
 ## Phase 1 — Everyday data work at the console ◐ **Core done 2026-10-28; 6 open**
 
@@ -386,7 +368,7 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 14 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 16 open**
 
 Everything planned here was built 2026-11-09 to 2026-11-11 (history, part 4). These
 are the parts the done items left out. Names that are simply missing are listed on the
@@ -421,6 +403,16 @@ Phase 6.
 - [ ] **Path and temporary-folder functions** (left from the help-page crashes,
       2026-11-28): `genpath`, `path`, `pathsep`, `tempdir` and `tempname` are not
       there. New functions, not bugs (page `addpath`). **S**
+- [ ] **`bode`, `nyquist` and `nichols` with outputs crash on a MIMO model** (found
+      2026-11-29, fixing the `ny×nu×N` shape): `[m, p] = bode(ss([-1 0;0 -2], eye(2),
+      eye(2), 0), [1 2 3])` stops with a Python `ValueError: cannot reshape array of
+      size 1 into shape (2, 2)`. MATLAB gives `2×2×3` arrays. Cause: `api.bode`,
+      `api.nyquist` and `api.nichols` (`core/freqresp.py`) are SISO. The outputs
+      could be built from the same loop as `f_freqresp`. **S**
+- [ ] **`char(d)` of a datetime or duration array is a cell** (found 2026-11-29):
+      `char([datetime(2024,1,31) datetime(2024,2,1)])` returns a 2×1 cell of
+      texts; MATLAB's is a padded char matrix (`CharMatrix`, as `char` of a cell
+      gives). `_Vec.ml_char` in `lib_dates.py`. **S**
 
 ## Phase 5 — Hardware, identification, symbolic leftovers ○ **Not started; 4 open**
 

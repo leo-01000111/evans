@@ -2670,6 +2670,18 @@ class Runtime:
                               f"\"{name}\".") from None
 
     @staticmethod
+    def first_of_list(value):
+        """``x = s.a`` of a struct array, or ``x = c{:}``: MATLAB keeps the
+        first value of the list, and stops when there is none."""
+        if type(value) is tuple:
+            if not value:
+                raise MatlabError("Insufficient number of outputs from "
+                                  "right hand side of equal sign to satisfy "
+                                  "assignment.")
+            return value[0]
+        return value
+
+    @staticmethod
     def field_list(value) -> tuple:
         """A field read as a comma-separated list: ``s.a`` of a struct array
         gave one value per element (a tuple); anything else is one value."""
@@ -6865,7 +6877,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(w, (Cell, list, tuple)) and len(w) == 2:
             lo, hi = float(np.real(w[0])), float(np.real(w[1]))
             return np.logspace(np.log10(lo), np.log10(hi), 500)
+        if _is_number(w) or isinstance(w, np.ndarray):
+            return np.atleast_1d(np.asarray(w, float)).reshape(-1)
         return w
+
+    @staticmethod
+    def _siso_nd(x):
+        """A SISO response as MATLAB's ``ny × nu × N`` (``1×1×N``)."""
+        return _nd(np.asarray(x).reshape(1, 1, -1))
 
     @_named
     @_nargout
@@ -6895,7 +6914,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if options is not None and str(options.get(
                 "PhaseMatching", "off")).lower() == "on":
             phase = _match_phase(systems[0], omega, phase, options)
-        out = (np.asarray(mag), np.asarray(phase), np.asarray(omega))
+        out = (self._siso_nd(mag), self._siso_nd(phase), np.asarray(omega))
         return out[:nargout] if nargout >= 2 else out[0]
 
     f_bodeplot = f_bode
@@ -6936,7 +6955,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     spec.extra["grid"] = "on"         # the M-circles
             return None
         data = api.nyquist(systems[0], w=w, plot=False)
-        out = (data.H_pos.real, data.H_pos.imag, data.omega)
+        out = (self._siso_nd(data.H_pos.real), self._siso_nd(data.H_pos.imag),
+               np.asarray(data.omega))
         return out[:nargout] if nargout >= 2 else out[0]
 
     f_nyquistplot = f_nyquist
@@ -6946,8 +6966,16 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_nichols(self, *args, nargout=1, names=None):
         systems, labels, rest, _ = self._systems(args, names)
         _need_system("nichols", args, systems)
-        api.nichols(*systems, w=self._freq_grid(rest), plot=(nargout == 0))
-        return None
+        data = api.nichols(*systems, w=self._freq_grid(rest),
+                           plot=(nargout == 0))
+        if nargout == 0:
+            return None
+        if isinstance(data, list):
+            data = data[0]
+        # ``[mag, phase, w]``: magnitude in absolute units, phase in degrees.
+        out = (self._siso_nd(10 ** (np.asarray(data.mag_dB) / 20)),
+               self._siso_nd(data.phase_deg), np.asarray(data.omega))
+        return out[:nargout] if nargout >= 2 else out[0]
 
     def f_ngrid(self, *args):
         """
