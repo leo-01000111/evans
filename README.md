@@ -78,8 +78,9 @@ Three workspaces sit on a rail down the left, on `Ctrl+1/2/3`, under a **Start**
 (`Ctrl+0`). Switching keeps everything alive, so a running console session, a half-built
 diagram and a configured analysis are all still there when you come back.
 
-Evans opens on the Start page: type a transfer function and press *Analyse*, open a recent
-project or file, open an example model from its picture, or load one of the preset plants.
+Evans opens on the Start page: on the left, type a transfer function and press *Analyse*
+or load one of the preset plants; on the right, start or open a project or reopen a recent
+file; below, open an example model from its picture.
 Edit ▸ Preferences ▸ On launch can reopen the last project and workspace instead.
 
 | Workspace | What's in it |
