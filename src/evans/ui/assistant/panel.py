@@ -610,13 +610,43 @@ def _reply_label() -> QLabel:
     return label
 
 
+def question_style(t: theme.Tokens) -> str:
+    """
+    The user's question: on a tinted band with a 2 px accent rule at its
+    left. The tint is the accent over the panel's own surface, so it follows
+    both themes without a token of its own. The reply stays plain ink.
+    """
+    from ..theme_qt import mix
+    return (f"QLabel#cedricQuestion {{ background: "
+            f"{mix(t.signal, t.surface, 0.14)}; color: {t.ink}; "
+            f"border-left: 2px solid {t.signal}; padding: 4px 6px; }}")
+
+
+def _question_html(question: str, context: Context, t: theme.Tokens) -> str:
+    return (
+        f"<span style='color: {t.signal}; font-size: small; "
+        f"letter-spacing: 1px'><b>YOU</b></span> "
+        f"<span style='color: {t.ink_muted}; font-size: small'>"
+        f"· with {html.escape(context.summary())}</span><br>"
+        f"{html.escape(question).replace(chr(10), '<br>')}")
+
+
 def _question(question: str, context: Context) -> QLabel:
-    label = QLabel(f"<b>You</b> <span style='color: palette(mid)'>"
-                   f"· with {html.escape(context.summary())}</span><br>"
-                   f"{html.escape(question).replace(chr(10), '<br>')}")
+    t = theme.tokens()
+    label = QLabel(_question_html(question, context, t))
+    label.setObjectName("cedricQuestion")
     label.setTextFormat(Qt.RichText)
     label.setWordWrap(True)
     label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    label.setStyleSheet(question_style(t))
+    # Re-dressed when the theme changes: the colours are baked in above.
+    from .. import iconset
+    def dress(w: QLabel) -> None:
+        now = theme.tokens()
+        w.setStyleSheet(question_style(now))
+        w.setText(_question_html(question, context, now))
+
+    iconset.on_theme_change(label, dress)
     return label
 
 

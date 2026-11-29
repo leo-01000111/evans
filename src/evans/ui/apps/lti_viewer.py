@@ -61,6 +61,14 @@ from ..plots import (
 )
 
 
+class _LiveCurves:
+    """What a drawn viewer holds: each curve's identity, and its plot item."""
+
+    def __init__(self, signature: list, items: list) -> None:
+        self.signature = signature
+        self.items = list(items)
+
+
 class LTIViewer(QWidget, GuardedPanel):
     """A collection of systems, drawn as whichever response is selected."""
 
@@ -92,6 +100,10 @@ class LTIViewer(QWidget, GuardedPanel):
         self._characteristics: set[Characteristic] = (
             set(Characteristic) if compact else set())
         self._hovers: list[HoverReadout] = []
+        #: The curve items on screen, for an in-place update (see
+        #: ``set_collection``); None when what is drawn is not that.
+        self._live: _LiveCurves | None = None
+        self._live_items: list = []
         self._legends: list = []
         #: Step-response limits to shade (see `core.pidlimits.limit_zones`);
         #: drawn only on the step plot.
@@ -180,9 +192,45 @@ class LTIViewer(QWidget, GuardedPanel):
         self.collection.add(name, system)
         self.refresh()
 
-    def set_collection(self, collection: SystemCollection) -> None:
+    def set_collection(self, collection: SystemCollection, *,
+                       live: bool = False) -> None:
+        """
+        Show ``collection``. ``live`` (a slider being dragged): when the plots
+        on screen have the same curves, move those curves in place rather
+        than rebuilding every widget; the markers and asymptote sketches wait
+        for the full redraw on release.
+        """
         self.collection = collection
+        if live and self._update_in_place():
+            return
         self.refresh()
+
+    def _update_in_place(self) -> bool:
+        """Move the drawn curves to the collection's data; False if they differ."""
+        live = self._live
+        if live is None or self.zones:
+            return False
+        try:
+            data = compute(self.collection, self._kind, self._characteristics)
+        except Exception:                           # noqa: BLE001
+            return False
+        if not data.curves:
+            return False
+        order = [(panel, c) for panel in data.panels
+                 for c in data.curves_on(panel)]
+        if [(p, c.name, c.style) for p, c in order] != live.signature:
+            return False
+        if len(order) != len(live.items):
+            return False
+        for (_panel, curve), item in zip(order, live.items, strict=True):
+            x = np.asarray(curve.x, dtype=float)
+            y = np.asarray(curve.y, dtype=float)
+            if data.log_x and curve.style not in ("poles", "zeros"):
+                ok = np.isfinite(x) & np.isfinite(y) & (x > 0)
+                x, y = x[ok], y[ok]
+            item.setData(x, y)
+        self._note.setText(data.note)
+        return True
 
     def set_response(self, kind: ResponseKind) -> None:
         """Choose the response type from outside — what a pane does."""
@@ -290,6 +338,8 @@ class LTIViewer(QWidget, GuardedPanel):
         data = compute(self.collection, self._kind, self._characteristics)
         self._note.setText(data.note)
         self._clear_plots()
+        self._live = None
+        self._live_items: list = []
         if not data.curves:
             # An empty plot is indistinguishable from a broken one. Say why
             # there is nothing rather than drawing empty axes.
@@ -301,6 +351,9 @@ class LTIViewer(QWidget, GuardedPanel):
             self._draw_two_panels(data)
         else:
             self._draw_one_panel(data)
+        self._live = _LiveCurves(
+            [(p, c.name, c.style) for p in data.panels
+             for c in data.curves_on(p)], self._live_items)
 
     def hover_readouts(self) -> list[HoverReadout]:
         """The hover readout of every plot currently shown, top to bottom."""
@@ -460,17 +513,18 @@ class LTIViewer(QWidget, GuardedPanel):
         for curve in data.curves_on(panel):
             pen = _pen(curve.colour, curve.style)
             if curve.style in ("poles", "zeros"):
-                plot.plot(curve.x, curve.y, pen=None,
+                item = plot.plot(curve.x, curve.y, pen=None,
                           symbol="x" if curve.style == "poles" else "o",
                           symbolSize=13,
                           symbolPen=curve_pen(curve.colour, 2.2),
                           symbolBrush=None, name=curve.name)
             elif data.log_x:
-                plot_freq(plot, curve.x, curve.y, pen=pen,
-                          name=curve.name if panel == "main" else None)
+                item = plot_freq(plot, curve.x, curve.y, pen=pen,
+                                 name=curve.name if panel == "main" else None)
             else:
-                plot.plot(curve.x, curve.y, pen=pen,
-                          name=curve.name if panel == "main" else None)
+                item = plot.plot(curve.x, curve.y, pen=pen,
+                                 name=curve.name if panel == "main" else None)
+            self._live_items.append(item)
             if hover is not None:
                 hover.model.add_curve(
                     curve.x, curve.y, quantity=curve.quantity,
