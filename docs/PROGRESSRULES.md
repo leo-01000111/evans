@@ -25,7 +25,7 @@ the smaller item (**S** before **M** before **L**) and items in an area already 
 in this session.
 
 1. **Silent wrong answers.** Anything that returns a wrong result without an error:
-   Phase 0, and any `[ ]` elsewhere described as a wrong result, a dropped option or
+   Phase 0 (closed 2026-11-29; a new item reopens it), and any `[ ]` elsewhere described as a wrong result, a dropped option or
    a lost type. These jump the queue whenever they are found, including in front of
    a feature in progress (finish or park the feature's current step first).
 2. **Crashes and raw Python errors.** A traceback, a numpy or scipy message, or a

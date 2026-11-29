@@ -1023,7 +1023,7 @@ of that work starts.
 Each item below is as it was ticked, with its notes. Where a note says part was not
 built, that part is a `[ ]` item in the roadmap.
 
-### Phase 0: Silent wrong answers (core done 2026-10-27)
+### Phase 0: Silent wrong answers (core done 2026-10-27; closed 2026-11-29, nothing open)
 
 These gave a wrong value without any error, the failure the v2 plan's Part 5 (part 2 above) ranks worst.
 Tests: `tests/golden/test_confident_liars.py`, last section.
@@ -1123,8 +1123,8 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       them no longer copies the array at every write; they keep nothing they are
       given and read no workspace (a result that is a view is dropped from
       ownership where it is stored, by `share()`). A call to a MATLAB (user)
-      function still copies once per call: its parameter is a second holder that
-      may keep the array, so that stays open in the roadmap. *Threads:* nothing
+      function still copied once per call (done the same day, see the next entry).
+      *Threads:* nothing
       reads the workspace from another thread. The only threads in `evans.ui` are
       the assistant's request (it gets a context built on the UI thread before
       it starts), the report and live-preview builds (they compile a file already
@@ -1133,6 +1133,45 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       the event loop gets while a loop runs (poll, pause) already drops the owned
       arrays. So the readers that exist (workspace pane, plots, debugger) see the
       arrays between statements; no lock or snapshot is needed. **M**
+- [x] **Array writes, the last parts (2026-11-29)** (tests at the end of
+      `tests/golden/test_array_writes.py`). *Rows and columns:* `A(end+1, :) = r`
+      on an owned matrix keeps the matrix in a C-ordered buffer with spare rows
+      and holds a view of the first `m` (`_grow_matrix` in `matlab_runtime.py`);
+      `A(:, end+1) = c` does the same in a Fortran-ordered buffer with spare
+      columns, which cost nothing extra to build, so both are done. The buffer is
+      owned like any array a write makes, so a copy, a cell, a struct, a slice, a
+      transpose or a capture never sees later growth (the next write copies the
+      view). Only a row (column) of the matrix's own class with one element per
+      column (row), or a scalar, goes this way; a class change, a size mismatch
+      (still an error) and the first append to `[]` take the general route. New
+      rows are zeroed, not stale memory. A column grown by `a(k, 1)` past the end
+      joined `_grow`. Appending 1x10 rows: 8000 rows 0.9 s and 32 000 rows 14 s
+      before (a copy of the whole matrix each time), 0.23 s and 1.0 s after; the
+      same for columns (15.4 s to 1.1 s at 32 000) and `a(k, 1)` (3.7 s to 0.7 s).
+      *Char vectors:* **won't fix the amortisation, because** a char vector is a
+      Python `str` everywhere in the runtime (every library function, `==`,
+      indexing, printing), so a list-backed buffer would need a `str` subclass or
+      a new value type that all of that code must accept: a large change for a
+      loop MATLAB users mostly write as `[s, 'x']` or `sprintf`. What was cheap
+      was the constant: `s(end+1) = 'c'` rebuilt the character codes in Python
+      loops (8000 appends took 8.4 s); it is now a plain string append (0.12 s
+      for 8000, 1.2 s for 80 000: still a copy of the string per append, in C, so
+      quadratic only in memcpy). *User functions:* a call no longer copies the
+      caller's array when the function only reads its parameter. The translator
+      marked every parameter shared at entry (the caller holds it too); now it
+      records which names the body writes into (`x(k) = v`, `x.f = v`,
+      `[x{:}] = …`; `_written` in `matlab.py`) and keeps the mark only for
+      those, for a function with nested functions (they share the scope) and for
+      a name declared `global` or `persistent`. A parameter that is only read or
+      rebound needs no mark: whatever could keep it (a plain store, a container,
+      a capture, a return) marks it itself with `share()`, a call to a library
+      function or Python callable clears the whole registry, and `eval` cannot
+      set a function's variables in Evans. A fill loop `a(k) = f(a, k)` over a
+      10^6 array: 0.94 s for 300 calls when the function writes its parameter
+      (the old behaviour), 0.05 s when it only reads it. Tests cover a callee that
+      writes, returns, stores in a cell, struct, capture, global or persistent,
+      passes on to another function, or has a nested writer, for arrays, cells
+      and structs. No bug found. Phase 0 has nothing open and left the roadmap.
 - [x] **`varargout` in a function file fails**: `function varargout = f()` with
       `varargout{1} = …` gives "Too many output arguments" for `[a, b] = f()`.
       Found 2026-11-11 while checking the site's claims. **S–M** *Done 2026-11-11:
