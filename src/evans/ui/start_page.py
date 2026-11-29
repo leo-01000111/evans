@@ -90,6 +90,10 @@ EXAMPLE_COLUMNS = ((1200, 4), (900, 3), (600, 2), (0, 1))
 CARD_MIN = 240
 #: A picture's padding round the diagram, in logical pixels.
 PICTURE_PAD = SECTION
+#: An example picture's width over its height. The examples' diagrams run
+#: from 3.5:1 to 10:1, so a 16:9 frame left most of it empty; 2.2:1 fills
+#: more of it for every one of them than 2:1 does.
+PICTURE_ASPECT = 2.2
 #: A picture is drawn again when its card is this much wider or narrower.
 REDRAW_STEP = 8
 
@@ -259,8 +263,8 @@ class _Pressable(QAbstractButton):
 
 
 class LinkButton(_Pressable):
-    """A small text link in the edge colour, underlined under the mouse or
-    the focus. ``baseline`` puts the text's baseline that far from the top,
+    """A small text link in the muted ink, the ink and underlined under the
+    mouse or the focus (the house's quiet text; no link blue). ``baseline`` puts the text's baseline that far from the top,
     so a row of them lines up with a heading beside it."""
 
     def __init__(self, text: str, baseline: int | None = None,
@@ -288,7 +292,8 @@ class LinkButton(_Pressable):
         font = QFont(self.font())
         font.setUnderline(self._hovered() or self.hasFocus())
         painter.setFont(font)
-        painter.setPen(_colour("edge"))
+        lit = self._hovered() or self.hasFocus()
+        painter.setPen(_colour("ink" if lit else "ink_muted"))
         fm = self.fontMetrics()
         painter.drawText(TIGHT, self._top() + fm.ascent(), self.text())
         painter.end()
@@ -487,7 +492,7 @@ class _TwoLines(QWidget):
 
 
 class _Picture(QWidget):
-    """An example's picture: the card's full width at 16:9."""
+    """An example's picture: the card's full width at ``PICTURE_ASPECT``."""
 
     resized = Signal()
 
@@ -574,7 +579,7 @@ class ExampleCard(QFrame):
         margin = max(0, theme.STROKE_BOLD - self.frameWidth())
         self.layout().setContentsMargins(margin, margin, margin, margin)
         inner = max(1, width - 2 * theme.STROKE_BOLD)
-        self.picture.setFixedHeight(round(inner * 9 / 16))
+        self.picture.setFixedHeight(round(inner / PICTURE_ASPECT))
         self.setFixedHeight(self.sizeHint().height())
 
     def picture_size(self) -> QSize:
