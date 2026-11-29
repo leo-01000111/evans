@@ -1338,6 +1338,11 @@ def _numel(x) -> int:
     return r * c
 
 
+def _is_0x0(x) -> bool:
+    """``[]`` itself: the only empty a join skips whatever its neighbours."""
+    return _shape(x) == (0, 0)
+
+
 def _scalar(value):
     """A numpy scalar → a plain Python number; integral floats → int."""
     if isinstance(value, np.generic):
@@ -2557,10 +2562,9 @@ class Runtime:
                                          for a in args):
             return x
         if isinstance(x, str):
-            chars = np.array(list(x))
-            picked = self.index(chars, args)
-            return "".join(np.atleast_1d(picked)) if isinstance(
-                picked, np.ndarray) else str(picked)
+            # Index the positions, not a <U1 array: NumPy strips NULs.
+            picked = self.index(np.arange(1.0, len(x) + 1), args)
+            return "".join(x[int(i) - 1] for i in np.atleast_1d(picked))
         a = _as_array(x)
         if a.ndim == 0:
             a = a.reshape(1)
@@ -3278,7 +3282,7 @@ class Runtime:
         cls = _nt.dominant(flat)
         for row in rows:
             parts = [_as2d(_nt.cast(x, cls) if cls else x)
-                     for x in row if _numel(x) > 0]
+                     for x in row if not _is_0x0(x)]
             if not parts:
                 continue
             try:

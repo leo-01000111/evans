@@ -1225,6 +1225,16 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `char` of a cell is (`_Vec.ml_char` in `lib_dates.py`; `cellstr` still gives the
       cell). `string(d)` of an array was already a string array of the same size.
       Test at the end of `tests/golden/test_confident_liars.py`; page `string` revised.
+- [x] **A char 0 vanishes when indexed** (found 2026-11-29 while testing growth): fixed
+      2026-11-29. `t = 'ab'; t(5) = 'e'; t(3)` gave `''` where MATLAB gives `char(0)`.
+      Indexing a char vector went through a `<U1` NumPy array, which strips NULs; it now
+      indexes the positions and takes the characters from the string. Test at the end
+      of `tests/golden/test_confident_liars.py`.
+- [x] **A numeric empty with a size was dropped when joined** (found 2026-11-29): fixed
+      2026-11-29. `[zeros(2, 0), 1]` answered `1`; the numeric branch of
+      `Runtime.concat` skipped every empty block, not only 0×0 (`_is_0x0`). Now row and
+      column counts must agree, `[zeros(2, 0), ones(2, 1)]` is 2×1 and `[zeros(0, 3); 1]`
+      stops. `[]` still vanishes. Test at the end of `tests/golden/test_confident_liars.py`.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
