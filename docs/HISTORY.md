@@ -2259,6 +2259,23 @@ Professional users need this before Evans can be used for paid work.
       other's saved layout. Every store is now built by `persist.open_settings`, which
       honours a default format when one is set (the app never sets one, so it is
       unchanged); the suite sets INI in a per-run folder. **S**
+- [x] **The recent-files list lost entries (investigated 2026-11-29; Phase 6, Tools;
+      test at the end of `tests/golden/test_model_file_ext.py`).** The real list
+      (`Evans History`, `recentFiles`) went from `C3_full.m, C.3.3.m, C36.evx, C35.evx,
+      C34.evx, decodeur.m, codeur.m, C34.fmdl` to `C36.evx, C35.evx, C34.fmdl`, every
+      file still on disk. No code path drops entries other than `remove()`, `clear()` and
+      the limit: seeded in an INI store with that list, building the window, the Open
+      recent menu, the Start page and `open_recent` of a model and of a script left all
+      eight. `add` keeps `.m` and `.py`, there is no stem de-duplication, and `paths()`
+      forgets only files `is_file()` calls missing. The tests cannot have written it:
+      they use `EvansTest/PersistTest` (and, since the INI change, an INI file), and no
+      test or tool names those files. The last write to the key was 09:09 local, while a
+      Start page capture script ran from a worktree that already had `open_settings`
+      (so on INI); the writer is not proven, most likely an ad-hoc script or a run of the
+      app. One real hazard was found and closed: `paths()` wrote back the list without
+      the files it could not see, so a folder that was briefly unreachable (a drive not
+      mounted, a synced folder still connecting) emptied the list for good. It now
+      forgets a file only when its folder is there and the file is not. **S**
 - [x] **`bode`, `nyquist` and `nichols` with outputs crashed on a MIMO model** (found
       2026-11-29): fixed 2026-11-29. `[m, p, w] = bode(G, w)` is `ny×nu×N`, one
       response per input/output pair on one frequency grid (with no `w`, the widest
