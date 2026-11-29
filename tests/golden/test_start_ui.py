@@ -3,9 +3,16 @@ Phase 8, package R8: the Start page.
 
 The transfer-function entry (valid and invalid), every example card and its
 picture, the recent projects and files (a missing project marked, then
-removed when clicked), the preset buttons, the links, Ctrl+0 to Ctrl+3, the
-layout (one column under 900 px, no horizontal scroll at 1280x720), what the
-page has not (a side panel) and the On launch preference both ways.
+removed when clicked), the preset chips, the links, Ctrl+0 to Ctrl+3, the
+layout, what the page has not (a side panel) and the On launch preference
+both ways.
+
+The layout is the one redesigned after Leon's review of 2026-11-29: the
+column uses the window up to ``COLUMN_MAX``, Begin and Continue side by side
+and only as tall as their content, one-line recent rows, example pictures at
+the screen's pixel ratio without the diagram's notes; one column under
+``NARROW_BELOW``. Also here: no window flashes up when Start is shown, and a
+theme change after the pictures were drawn raises nothing.
 """
 
 from __future__ import annotations
@@ -26,7 +33,11 @@ from evans.examples import examples
 from evans.ui import persist
 from evans.ui.mainwindow import MainWindow
 from evans.ui.start_page import (
+    COLUMN_MAX,
     NARROW_BELOW,
+    PICTURE_ASPECT,
+    ROW_HEIGHT,
+    StartPage,
     parse_coefficients,
     parse_transfer_function,
 )
@@ -200,17 +211,179 @@ def test_a_card_opens_from_the_keyboard(win, app):
     assert win._stack.current is Workspace.MODEL
 
 
-def test_the_pictures_are_240_by_120_and_cached(win, app):
+def test_the_pictures_fill_the_card_at_2_2_to_1_and_are_cached(win, app):
     from evans.ui import start_page
     page = win._start
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    page._pictures_pending = list(page.cards)
     page.render_pictures()
     for card in page.cards:
         assert card.has_picture, card.example.title
-        assert card.picture.pixmap().size() == QSize(240, 120)
-    key = (page.cards[0].example.file, start_page.theme.tokens().ground)
-    assert key in start_page._THUMBNAILS
-    assert (start_page.thumbnail(page.cards[0].example)
-            is start_page._THUMBNAILS[key])
+        picture = card.picture.pixmap()
+        size = card.picture.size()
+        assert picture.deviceIndependentSize().toSize() == size
+        assert abs(size.width() - (card.width() - 4)) <= 1
+        assert abs(size.height() - size.width() / PICTURE_ASPECT) <= 1
+    card = page.cards[0]
+    again = start_page.thumbnail(card.example, card.picture.size(),
+                                 card.devicePixelRatioF())
+    assert again is card.picture.pixmap()
+
+
+def test_a_picture_is_drawn_at_the_device_pixel_ratio(win):
+    from evans.ui import start_page
+    example = win._start.cards[0].example
+    picture = start_page.thumbnail(example, QSize(320, 180), 2.0)
+    assert picture.devicePixelRatio() == 2.0
+    assert picture.size() == QSize(640, 360)
+    assert picture.deviceIndependentSize().toSize() == QSize(320, 180)
+    # The card asks for its own screen's ratio.
+    page = win._start
+    page._pictures_pending = list(page.cards)
+    page.render_pictures()
+    card = page.cards[0]
+    assert (card.picture.pixmap().devicePixelRatio()
+            == card.devicePixelRatioF())
+
+
+def test_a_wide_diagram_fills_the_width_of_its_picture(win):
+    from PySide6.QtGui import QColor
+
+    from evans.sim.model import SimModel
+    from evans.ui.sim.export import model_pixmap
+    page = win._start
+    wide = next(c.example for c in page.cards
+                if c.example.file == "dc_motor.evx")
+    ground = "#ffffff"
+    image = model_pixmap(SimModel.load(wide.path), QSize(440, 200),
+                         ground=ground, padding=12).toImage()
+    blank = QColor(ground).rgb()
+    used = [x for x in range(image.width())
+            if any(image.pixel(x, y) != blank
+                   for y in range(0, image.height(), 2))]
+    # Only a third of the 12 px pad is kept at each side.
+    assert used[0] <= 6 and used[-1] >= image.width() - 7
+
+
+def test_the_header_links_are_not_link_blue(win, app):
+    from PySide6.QtGui import QColor
+
+    from evans.ui import theme
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    page = win._start
+    edge = QColor(theme.tokens().edge).rgb()
+    for link in (page.docs_button, page.shortcuts_button, page.new_button):
+        image = link.grab().toImage()
+        assert all(image.pixel(x, y) != edge
+                   for x in range(image.width())
+                   for y in range(image.height())), link.text()
+
+
+def test_a_picture_leaves_out_the_notes(win):
+    from PySide6.QtWidgets import QGraphicsScene
+
+    from evans.sim.model import SimModel
+    from evans.ui.sim.export import model_pixmap
+    from evans.ui.sim.items import AnnotationItem, add_diagram
+    model = SimModel.load(win._start.cards[0].example.path)
+    plain = model_pixmap(model, QSize(320, 180)).toImage()
+    # A title far from the blocks would shrink them to specks if drawn.
+    model.annotations.append({"text": "A VERY LONG TITLE " * 4,
+                              "x": -3000.0, "y": -3000.0})
+    noted = model_pixmap(model, QSize(320, 180)).toImage()
+    assert noted == plain
+    scene = QGraphicsScene()
+    blocks, wires = add_diagram(scene, model)
+    assert blocks and wires
+    assert not any(isinstance(i, AnnotationItem) for i in scene.items())
+    scene.clear()
+
+
+def test_a_theme_change_after_the_pictures_raises_nothing(win, app, capfd,
+                                                          monkeypatch):
+    import sys
+
+    from PySide6.QtCore import QEvent
+
+    from evans.ui import theme
+    from evans.ui.sim.canvas import SimCanvas
+    errors = []
+    import traceback
+
+    def hook(kind, value, tb):
+        # Only what the Start page or the diagram code raised: a stale
+        # listener left by another module's test is that module's matter.
+        files = [frame.filename for frame in traceback.extract_tb(tb)]
+        if any(f.endswith(("start_page.py", "canvas.py", "export.py",
+                           "items.py")) for f in files):
+            errors.append((kind, value))
+    monkeypatch.setattr(sys, "excepthook", hook)
+    page = win._start
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    page._pictures_pending = list(page.cards)
+    page.render_pictures()
+    # A canvas that has gone: its listeners must have gone with it.
+    gone = SimCanvas()
+    gone.deleteLater()
+    del gone
+    app.sendPostedEvents(None, QEvent.DeferredDelete)
+    before = theme.mode()
+    other = (theme.Mode.NIGHT if theme.tokens().name == "day"
+             else theme.Mode.DAY)
+    try:
+        theme.set_mode(other, persist=False)
+        _settle(app)
+        page.render_pictures()
+        assert all(c.drawn_for[3] == theme.tokens().name for c in page.cards)
+    finally:
+        theme.set_mode(before, persist=False)
+        _settle(app)
+    assert errors == []
+    err = capfd.readouterr().err
+    assert "canvas.py" not in err and "start_page.py" not in err
+
+
+def test_showing_start_opens_no_window(win, app, tmp_path):
+    from PySide6.QtCore import QEvent, QObject
+
+    class Spy(QObject):
+        def __init__(self):
+            super().__init__()
+            self.seen = []
+
+        def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
+            if (event.type() == QEvent.Show and obj.isWidgetType()
+                    and obj.isWindow()):
+                self.seen.append(type(obj).__name__)
+            return False
+
+    for n in range(3):
+        script = tmp_path / f"s{n}.m"
+        script.write_text("x = 1;\n")
+        win.recent_files.add(script)
+    win.recent_files.add(tmp_path / "P" / "P.evproj")
+    page = win._start
+    spy = Spy()
+    app.installEventFilter(spy)
+    try:
+        # Before the pictures are drawn and after; the rows rebuilt twice
+        # in a row, as switching to Start does.
+        for drawn in (False, True):
+            if drawn:
+                page.render_pictures()
+            for n, workspace in enumerate((Workspace.ANALYSE, Workspace.START,
+                                           Workspace.ANALYSE,
+                                           Workspace.START)):
+                win.show_workspace(workspace)
+                win.recent_files.add(tmp_path / f"s{n % 3}.m")
+                page.refresh()
+                _settle(app)
+    finally:
+        app.removeEventFilter(spy)
+    assert spy.seen == []
 
 
 def test_a_card_without_a_picture_still_opens(win, app, monkeypatch):
@@ -232,7 +405,7 @@ def test_the_pictures_are_drawn_after_the_page_is_shown(win, app):
     page = win._start
     page._pictures_pending = list(page.cards)
     for card in page.cards:
-        card.picture.clear()
+        card.picture.set_pixmap(None)
         card.has_picture = False
     win.show_workspace(Workspace.START)
     _settle(app, 40)
@@ -264,8 +437,8 @@ def test_a_missing_project_is_marked_and_removed_when_clicked(win, app,
     assert len(page.project_rows) == 1
     row = page.project_rows[0]
     assert row.property("missing") is True
-    labels = row.parentWidget().findChildren(QLabel)
-    assert any("not found" in label.text() for label in labels)
+    assert "not found" in row.detail
+    assert "not found" in row.toolTip()
     row.click()
     _settle(app)
     assert page.project_rows == []
@@ -434,6 +607,14 @@ def test_the_file_menu_still_works_on_start(win, app):
 
 # ── layout ────────────────────────────────────────────────────
 
+def _span(page) -> tuple[int, int]:
+    """Left and right x of the column's content, in the page's coordinates."""
+    left = page._begin.mapTo(page.widget(), page._begin.rect().topLeft()).x()
+    right = page._continue.mapTo(page.widget(),
+                                 page._continue.rect().topRight()).x() + 1
+    return left, right
+
+
 def test_the_page_fits_1280_by_720_without_horizontal_scroll(win, app):
     win.resize(1280, 720)
     win.show_workspace(Workspace.START)
@@ -441,33 +622,109 @@ def test_the_page_fits_1280_by_720_without_horizontal_scroll(win, app):
     page = win._start
     assert page.horizontalScrollBar().maximum() == 0
     assert not page.narrow
-    assert page._column.width() <= 880
-    # Centred: the column's margins are equal.
-    left = page._column.mapTo(page.widget(), page._column.rect().topLeft()).x()
-    right = page.widget().width() - left - page._column.width()
-    assert abs(left - right) <= 1
+    left, right = _span(page)
+    assert left >= 32
+    assert abs(left - (page.widget().width() - right)) <= 1
     assert win.minimumSizeHint().width() <= 1280
     assert win.minimumSizeHint().height() <= 720
+
+
+def test_the_column_uses_the_window_up_to_its_maximum(win, app):
+    win.resize(1600, 900)
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    page = win._start
+    left, right = _span(page)
+    available = page.viewport().width()
+    assert right - left >= min(0.9 * available, COLUMN_MAX) - 1
+    assert right - left <= COLUMN_MAX
+    # Begin is about 5/12 of it, Continue 7/12, side by side at the top.
+    assert page._begin.y() == page._continue.y()
+    share = page._begin.width() / (right - left)
+    assert 0.38 < share < 0.45
+    # Past the maximum the column is centred.
+    win.resize(2400, 1000)
+    _settle(app)
+    left, right = _span(page)
+    assert right - left == COLUMN_MAX
+    assert abs(left - (page.widget().width() - right)) <= 1
+
+
+def test_begin_and_continue_are_as_tall_as_their_content(win, app, tmp_path):
+    for n in range(8):
+        script = tmp_path / f"s{n}.m"
+        script.write_text("x = 1;\n")
+        win.recent_files.add(script)
+    for width in (1280, 1600):
+        win.resize(width, 900)
+        win.show_workspace(Workspace.START)
+        _settle(app)
+        page = win._start
+        for card in (page._begin, page._continue):
+            layout = card.layout()
+            wanted = (layout.totalHeightForWidth(card.width())
+                      if layout.hasHeightForWidth()
+                      else card.sizeHint().height())
+            assert abs(card.height() - wanted) <= 2, (width, card)
+
+
+def test_recent_rows_are_one_line_and_elided(win, app, tmp_path):
+    deep = tmp_path
+    for part in ("a fairly long folder name", "another long one",
+                 "and a third", "control systems", "lab assignments"):
+        deep = deep / part
+    deep.mkdir(parents=True)
+    script = deep / "lab3_pid_design.m"
+    script.write_text("x = 1;\n")
+    win.recent_files.add(script)
+    win.resize(1280, 720)
+    win.show_workspace(Workspace.START)
+    _settle(app)
+    row = win._start.file_rows[0]
+    assert row.height() == ROW_HEIGHT
+    assert row.text() == "lab3_pid_design.m"
+    assert "…" in row.elided_detail()
+    assert row.toolTip() == row.property("path") == str(script.resolve())
+    assert row.focusPolicy() & Qt.TabFocus
+    # Enter opens it, as a click does.
+    QTest.keyClick(row, Qt.Key_Return)
+    _settle(app)
+    assert win._stack.current is Workspace.CONSOLE
+
+
+def test_the_example_grid_columns_follow_the_width():
+    assert StartPage.example_columns(1300, 4) == 4
+    assert StartPage.example_columns(1300, 6) == 4
+    assert StartPage.example_columns(950, 6) == 3
+    assert StartPage.example_columns(700, 4) == 2
+    assert StartPage.example_columns(500, 4) == 1
+    # No card alone on the last row: three columns of four become four
+    # when the cards stay wide enough, else two.
+    assert StartPage.example_columns(1100, 4) == 4
+    assert StartPage.example_columns(950, 4) == 2
 
 
 def test_under_900_px_it_stacks_to_one_column(win, app):
     page = win._start
     win.show_workspace(Workspace.START)
     win.setMinimumWidth(0)
-    # The window is wider than the page: the rail takes some of it.
-    win.resize(NARROW_BELOW - 1 + win._stack.rail.width() + 20, 720)
+    # The window is wider than the column: the rail and margins take some.
+    win.resize(NARROW_BELOW - 1 + 64 + win._stack.rail.width() + 20, 720)
     _settle(app)
-    assert page.viewport().width() < NARROW_BELOW
+    assert page.column_width() < NARROW_BELOW
     assert page.narrow
-    assert page._projects.x() == page._files.x()
-    assert page._projects.y() < page._files.y()
-    assert page.cards[0].x() == page.cards[-1].x()
+    assert page._begin.x() == page._continue.x()
+    assert page._begin.y() < page._continue.y()
+    assert page.horizontalScrollBar().maximum() == 0
+    win.resize(860, 700)
+    _settle(app)
+    assert page.narrow
     assert page.horizontalScrollBar().maximum() == 0
     win.resize(1280, 720)
     _settle(app)
     assert not page.narrow
-    assert page._projects.x() < page._files.x()
-    assert page._projects.y() == page._files.y()
+    assert page._begin.x() < page._continue.x()
+    assert page._begin.y() == page._continue.y()
 
 
 def test_the_cards_use_the_two_pixel_frame(win):
@@ -504,6 +761,17 @@ def test_tab_reaches_the_cards_and_buttons(win):
                    page.new_project_button, page.open_project_button,
                    page.cards[0], page.preset_buttons[0], page.docs_button):
         assert widget.focusPolicy() & Qt.TabFocus, widget
+    # Down the page as it reads; the header's links last.
+
+    def after(widget):
+        widget = widget.nextInFocusChain()
+        while not widget.focusPolicy() & Qt.TabFocus:
+            widget = widget.nextInFocusChain()
+        return widget
+    assert after(page.numerator) is page.denominator
+    assert after(page.analyse_button) is page.preset_buttons[0]
+    assert after(page.preset_buttons[-1]) is page.new_project_button
+    assert after(page.cards[-1]) is page.docs_button
 
 
 # ── what shows at launch ──────────────────────────────────────
