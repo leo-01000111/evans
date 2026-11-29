@@ -7,6 +7,44 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.32.0 - 2026-11-29
+
+### Added
+
+- A Start page, the first workspace (Ctrl+0; Analyse, Model and Console stay
+  Ctrl+1 to Ctrl+3). Type a transfer function and press *Analyse*; start or
+  open a project, or pick a recent one (a missing folder is marked); reopen a
+  recent model or script; open an example from a card with a picture of its
+  diagram; load one of the seven preset plants; or follow the links to the
+  documentation, the shortcuts and these notes. Preferences ▸ *On launch*
+  chooses between the Start page and reopening the last project.
+- `nichols` with outputs; `bode`, `nyquist` and `nichols` with outputs take a
+  MIMO model and return ny×nu×N.
+
+### Changed
+
+- Growing an array one element at a time (`a(end+1) = v`) takes linear time
+  instead of quadratic, and about forty library functions (`reshape`, `sort`,
+  `find`, `diff`, `interp1`…) no longer copy an array a loop is filling.
+- `save` without a variable list saves every variable it can and warns once
+  for each one it cannot write, naming its class.
+
+### Fixed
+
+- Wrong answers: `repmat` of a cell gave a numeric matrix, `sort` of a cell of
+  text gave a char array, `circshift` of a cell gave a double array, and
+  `repmat` of a struct gave an object array; all now keep their type, and
+  `[B, I] = sort(c)` and `'descend'` work on a cell of text.
+- An empty cell keeps its size (`cell(2, 0)'` is 0×2) through transpose,
+  concatenation, `reshape`, indexing, `repmat`, `cat`, `sort`, `circshift`,
+  the flips and `cellfun`/`arrayfun`; joining one with a block of the wrong
+  size stops with MATLAB's "Dimensions of arrays being concatenated are not
+  consistent."
+- `char` of a datetime or duration array is a padded char matrix, one row per
+  element, not a cell.
+- Plotting a MIMO model with `bode`, `nyquist` or `nichols` says it is not
+  supported, instead of a raw error or (for `nichols`) a wrong plot.
+
 ## 0.31.1 - 2026-11-29
 
 ### Fixed
