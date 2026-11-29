@@ -602,6 +602,7 @@ class AnalysisPane(QFrame):
             item = self._host.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
         self._content = self._make_content()
@@ -751,6 +752,7 @@ class PaneGrid(QWidget):
             self._corner.setParent(self)        # out of the pane it dies with
         for pane in self.panes:
             self._grid.removeWidget(pane)
+            pane.hide()
             pane.setParent(None)
             pane.deleteLater()
         self.panes = []

@@ -3357,3 +3357,32 @@ What is missing is what ties it together:
   Not checked by eye: see the classic tabs in R9's hand check.
 
 - [x] **2026-11-29.** ROADMAP.md trimmed to the road to 1.0; the rest lives in ROADMAPv2.md.
+
+- [x] **The full suite died at 99 % with an access violation (found and fixed 2026-11-29).**
+  Twice in a row, `python -m pytest` stopped in `tests/test_update.py`'s
+  `processEvents()` loop: "Windows fatal exception: access violation", with
+  "Garbage-collecting" on top of pyqtgraph's `AxisItem.generateDrawSpecs` under
+  `GraphicsView.paintEvent`. The collector ran inside the paint of a window nobody could
+  reach any more and freed it mid-paint. *Cause:* the windows were plots the app had
+  orphaned. `LTIViewer._clear_plots` (and the same pattern in `panes.py`,
+  `console/figure_view.py`, `console/live_editor.py`, `sim/sim_tab.py`) did
+  `setParent(None)` and then `deleteLater()` on a widget that was still shown. A widget
+  unparented while shown becomes a window with a show still queued, so every change of
+  response left the old plot (a Bode pair's `QSplitter`, the old `PlotWidget`) on screen as
+  a top-level window. In the app the deferred delete removed it at once. The suite never
+  runs an event loop, so the delete never ran and the stray windows piled up, still shown
+  and painted on every `processEvents`. The 0.34 theme-listener fixes (bound methods
+  instead of lambdas on the app-wide signals) stopped keeping widgets alive forever, so
+  some of them became garbage. Whether a collection landed inside one of their paints was
+  down to timing: the suite passed at v0.33.0 and crashed on the same spot every run
+  after. *Repro:* switching an `LTIViewer` through Impulse, Bode and Step left
+  `['PlotWidget', 'QSplitter', 'PlotWidget']` shown as top-level windows (none after the
+  fix). The suite run with a `gc.collect()` forced inside the first axis paint of each test
+  crashed in `test_theme.py` on such a window, an `LTI Viewer` left shown by
+  `test_plot_readouts.py`. *Fix:* the widget is hidden before it is unparented
+  (`hide()`, `setParent(None)`, `deleteLater()`), at every site. The Start page already
+  avoided this the same way. Safety net: `tests/conftest.py`'s module-scoped
+  `_hide_stray_windows` hides every window a test file left shown and runs
+  `gc.collect()`, so a shown, unreachable test window can no longer be freed inside its
+  own paint. Many tests show a viewer or plot and never close it. The net only hides
+  windows; the app bug is fixed in the app.
