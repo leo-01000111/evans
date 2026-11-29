@@ -346,9 +346,9 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         folders are empty, so after expanding, `QFileSystemModel` reports no children
         and the stylesheet's `QTreeView::branch` rules (has-children / open / closed)
         no longer match, leaving the open arrow drawn with nothing to collapse
-        (`ui/project_files.py`, the tree's style). Check with a file inside a folder;
-        fix so an empty folder shows no arrow, or collapses, and a folder with files
-        toggles both ways.
+        (`ui/project_files.py`, the tree's style). *Confirmed by Leon: a folder with a
+        file collapses fine; only empty folders stick.* Fix so an empty folder shows
+        no arrow (or collapses), and a folder with files still toggles both ways.
       - Checked by Leon: project folder and `.evproj` drops open the project;
         `.evx` and `.m` drops open where they belong.
 
