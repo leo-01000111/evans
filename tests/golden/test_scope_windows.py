@@ -450,3 +450,65 @@ def test_a_tab_follows_the_blocks_title(tab):
     _run(tab)
     assert tab.side_panel.title("scope:out") == "Scope: Renamed"
     assert view.title == "Renamed"
+
+
+# ── Open at simulation start ─────────────────────────────────────
+
+def _run_for_real(app, tab, seconds: float = 20.0) -> None:
+    import time
+    tab.run_simulation()
+    end = time.monotonic() + seconds
+    while tab.running and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.005)
+    app.processEvents()
+    assert not tab.running
+
+
+def test_open_at_start_is_off_by_default_and_a_run_opens_nothing(app, tab):
+    assert tab._canvas.model.block("out").params["open_at_start"] is False
+    _run_for_real(app, tab)
+    assert tab.scope_windows() == {} and tab.docked_scopes() == {}
+
+
+def test_a_scope_marked_open_at_start_opens_when_run_is_pressed(app, tab):
+    tab._canvas.model.block("out").set_param("open_at_start", True)
+    _run_for_real(app, tab)
+    assert list(tab.scope_windows()) == ["out"]       # not "effort" or "idle"
+    assert tab.scope_windows()["out"].isVisible()
+    assert tab.scope_windows()["out"].scope.result is tab._result
+
+
+def test_open_at_start_follows_the_panel_preference(app, tab):
+    tab._canvas.model.block("effort").set_param("open_at_start", True)
+    persist.set_scope_opens_in("panel")
+    try:
+        _run_for_real(app, tab)
+        assert list(tab.docked_scopes()) == ["effort"]
+        assert tab.scope_windows() == {}
+    finally:
+        persist.set_scope_opens_in("window")
+
+
+def test_a_file_without_the_parameter_loads_with_it_off(tmp_path):
+    from evans.sim.model import SimModel
+    data = two_scopes().to_dict()
+    for block in data["blocks"] if isinstance(data["blocks"], list) \
+            else data["blocks"].values():
+        (block.get("params") or {}).pop("open_at_start", None)
+    again = SimModel.from_dict(data)
+    assert again.block("out").params["open_at_start"] is False
+
+
+@pytest.mark.parametrize("name", ["dc_motor", "cruise_control",
+                                  "inverted_pendulum", "pid_saturation"])
+def test_running_an_example_opens_its_scope(app, tab, name):
+    from evans.examples import examples
+    example = next(e for e in examples() if e.file == f"{name}.evx")
+    tab.load_model(example.path, remember=False)
+    scopes = [b for b in tab._canvas.root_model().blocks.values()
+              if b.type_name == "Scope"]
+    assert scopes and all(b.params["open_at_start"] for b in scopes)
+    _run_for_real(app, tab)
+    assert len(tab.scope_windows()) == len(scopes)
+    assert all(w.isVisible() for w in tab.scope_windows().values())

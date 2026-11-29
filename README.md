@@ -222,7 +222,9 @@ button to pan. A dragged block snaps into line with its neighbours' centres and 
 empty canvas to add a block already wired to it (hold Alt to keep the wire instead).
 Double-click a Scope block to plot its signals in a window of
 its own, or in a tab of the side panel (Dock and Undock move it either way; Preferences
-sets which is the default); the global scope under the canvas, behind *Show global scope*, has every logged
+sets which is the default). A Scope's *Open at simulation start* property (off by default;
+on in the examples) opens it by itself when Run is pressed and brings it forward when the run ends;
+the global scope under the canvas, behind *Show global scope*, has every logged
 signal and opens on `r.out` and `G.out`. Once the blocks
 are placed, the palette folds away to a strip (Ctrl+B). A PID block's *Tune…*, from the
 right-click menu or the inspector, opens a small tuner on the plant that block sees,
