@@ -419,10 +419,6 @@ answer: a missing feature stops with an error that names it. They are fixed in
 - **`categorical` arrays** are not supported (MATLAB answers, Evans stops with an
   error).
 - **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
-- **Three answers differ from MATLAB within a tolerance**, because MATLAB's own
-  value is approximate (0.01 to 1.2 %): `ode45` steps, `margin` and `allmargin`
-  (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and
-  `stepinfo` (read off a sampled response; its peak time is 1.1 % off).
 - **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
   (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
 - **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property
