@@ -35,6 +35,9 @@ from evans.ui.mainwindow import MainWindow
 from evans.ui.panes import PANE_KINDS, Source
 from evans.ui.workspace import Workspace
 
+#: The workspaces with a side panel: every one but Start.
+PANELLED = [w for w in Workspace if w is not Workspace.START]
+
 #: The plan's target: usable at 1280×720, comfortable at 1920×1080.
 TARGET_W, TARGET_H = 1280, 720
 
@@ -265,7 +268,7 @@ def test_the_context_bar_button_opens_the_loop_tab(app, win):
 
 
 def test_every_workspace_has_its_own_side_panel(win):
-    keys = {w: win.side_panel_of(w).keys for w in Workspace}
+    keys = {w: win.side_panel_of(w).keys for w in PANELLED}
     assert keys == {
         Workspace.ANALYSE: ("loop", "design", "cedric"),
         Workspace.MODEL: ("properties", "cedric"),
@@ -273,7 +276,7 @@ def test_every_workspace_has_its_own_side_panel(win):
         Workspace.CONSOLE: ("files", "workspace", "history", "cedric"),
     }
     assert win.side_panel_of(Workspace.MODEL) is win._sim_tab.side_panel
-    for workspace in Workspace:
+    for workspace in PANELLED:
         side = win.side_panel_of(workspace)
         assert side.accessibleName()
         assert side._close.accessibleName() == "Close side panel"
@@ -308,14 +311,14 @@ MIN_BEFORE_R2 = (1146, 331)
 
 
 def _open_every_panel(app, win):
-    for workspace in Workspace:
+    for workspace in PANELLED:
         win.side_panel_of(workspace).set_open(True)
     _settle(app)
 
 
 def test_the_minimum_size_does_not_grow_with_every_panel_open(app, win):
     _open_every_panel(app, win)
-    for workspace in Workspace:
+    for workspace in PANELLED:
         win.show_workspace(workspace)
         _settle(app, 5)
         hint = win.minimumSizeHint()
@@ -335,7 +338,7 @@ def test_the_minimum_size_does_not_grow_with_every_panel_open(app, win):
 def test_the_rail_stays_at_the_left_edge_with_a_panel_open(app, win):
     """The loop dock used to dock left of the rail, putting it mid-window."""
     _open_every_panel(app, win)
-    for workspace in Workspace:
+    for workspace in PANELLED:
         win.show_workspace(workspace)
         _settle(app, 5)
         rail = win._stack.rail
@@ -445,7 +448,7 @@ def test_reset_layout_clears_the_saved_state(app, win, scratch_settings):
 
     win.reset_layout()
     _settle(app)
-    sides = {w: win.side_panel_of(w) for w in Workspace}
+    sides = {w: win.side_panel_of(w) for w in PANELLED}
     assert (sides[Workspace.ANALYSE].is_open,
             sides[Workspace.ANALYSE].current) == (False, "loop")
     assert (sides[Workspace.MODEL].is_open,
@@ -480,7 +483,7 @@ def test_the_view_menu_agrees_with_the_window_after_a_restore(app, win,
 def test_each_side_panel_round_trips_open_tab_and_width(
         app, win, scratch_settings):
     win.resize(1400, 850)
-    sides = {w: win.side_panel_of(w) for w in Workspace}
+    sides = {w: win.side_panel_of(w) for w in PANELLED}
     sides[Workspace.ANALYSE].set_current("design")
     sides[Workspace.ANALYSE].set_open(True)
     sides[Workspace.ANALYSE].set_preferred_width(300)
@@ -656,7 +659,7 @@ def test_the_workspace_is_remembered(app, win, scratch_settings):
 
 def test_every_workspace_has_a_shortcut_and_a_description():
     shortcuts = {w.shortcut for w in Workspace}
-    assert shortcuts == {"Ctrl+1", "Ctrl+2", "Ctrl+3"}
+    assert shortcuts == {"Ctrl+0", "Ctrl+1", "Ctrl+2", "Ctrl+3"}
     for workspace in Workspace:
         assert workspace.description
         assert workspace.key_hint

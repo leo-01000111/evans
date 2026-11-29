@@ -20,11 +20,11 @@ finished before then, with its notes, moved to `docs/HISTORY.md`, part 4 and par
 
 Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
-## At a glance (2026-11-28)
+## At a glance (2026-11-29)
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | the tag, after Phase 8's R8 and R9 |
+| 1.0 | 1 | the tag, after Phase 8's R9 |
 | Phase 0, silent wrong answers | 2 | array writes, what is left; `ode45` events |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
@@ -33,7 +33,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
-| Phase 8, interface rework | 4 | R8 (blocks 1.0) |
+| Phase 8, interface rework | 3 | R9 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
 
 ---
@@ -46,8 +46,8 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 added 2026-11-16). The packages are tracked where they live; only the tag is an item
 here.
 
-- **Phase 8's open packages:** R8 (Start page), R9 (hardening, documentation,
-  release). R7 (projects) is done.
+- **Phase 8's open package:** R9 (hardening, documentation, release). R7 (projects)
+  and R8 (the Start page) are done.
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
@@ -634,7 +634,7 @@ it.
 - [ ] **An extension mechanism:** user toolboxes on the path, and a place to share
       them. **L**
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R7 done; 4 open (R8, R9 and two leftovers); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 3 open (R9 and two leftovers); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -731,59 +731,13 @@ Still open, ask Leon before building (none of them blocks packages R0 to R9):
 
 ### 8.3 Packages
 
-Order: R7 (done) → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
+Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
 
 - [x] **R7 — Projects as folders.** Done 2026-11-28; the spec and what was found
   building it are in `docs/HISTORY.md`, part 6.
 
-- [ ] **R8 — Start page.** *sonnet.* **M** Needs R7.
-  - **Where it lives.** A fourth page in the `WorkspaceStack`, reached from a
-    **Start** button at the top of the rail (house icon; add `workspace-start` to
-    `ui/iconset.py`'s SVGs) with shortcut Ctrl+0. Implement it by adding
-    `START = "Start"` as the **first** member of `Workspace` and replacing the
-    index arithmetic in `Workspace.shortcut` with an explicit table (Start Ctrl+0,
-    Analyse Ctrl+1, Model Ctrl+2, Console Ctrl+3). Then grep for every
-    `list(Workspace)`, `for ... in Workspace` and `Workspace(saved)` and check each
-    (the rail builds buttons in enum order, which is what is wanted; the View menu
-    lists them; `restore_layout` reads a saved name). Start has no side panel, no
-    undo stack and an empty bottom bar.
-  - **Content** (`ui/start_page.py`), one scrollable column, at most 880 px wide,
-    centred:
-    - a title row: the Evans plate and the version (`evans.__version__`, read, not
-      copied);
-    - **Begin with a transfer function:** two fields, numerator and denominator
-      (the same parser the Loop tab's block editor uses in *Coefficients* mode),
-      and an *Analyse* button that sets G through `change_loop` and goes to
-      Analyse. A parse error shows under the field in the hold colour, saying what
-      is wrong and giving an example (`1` and `1 2 4`);
-    - **Projects:** *New project…*, *Open project…*, then up to eight recent
-      projects (name, folder in the muted colour, a mark if the folder is gone);
-    - **Recent files:** up to eight models and scripts (`RecentFiles`);
-    - **Examples:** one card per example model (`evans.examples.examples()`):
-      title, the one-line summary, and a small picture of the diagram. Render the
-      picture once per example with the canvas's existing diagram export
-      (`ui/sim/export.py`) into a `QPixmap` at 240×120 in the current theme, cached
-      in memory; if rendering fails show the card without a picture. Clicking
-      opens the example as *File ▸ Examples* does (`open_example`);
-    - **Preset plants:** the seven presets as a row of buttons; each loads the
-      plant and goes to Analyse;
-    - a line of links: Documentation, Keyboard shortcuts, What is new (the
-      changelog's section for this version).
-    Cards are rectangles with the 2 px frame; nothing floats, nothing is centred
-    except the column itself. It must fit 1280×720 without horizontal scrolling
-    and stack to one column under 900 px.
-  - **Turn the *On launch* preference back on:** it is hidden until this package
-    (`ui/preferences.py`, `SHOW_STARTUP_CHOICE = False`, set 2026-11-19 for the
-    0.28.0 release); set it to True and drop the test that asserts it is hidden.
-  - **When it shows.** At launch: if `startup/show` is `start` (default), or
-    nothing was open last time, show Start; with `reopen`, reopen the last project
-    or the last workspace. Files given on the command line skip it.
-    `evans/app.py` decides after `restore_layout`.
-  - Tests (`tests/golden/test_start_ui.py`): a valid and an invalid transfer
-    function; every example card opens its example; a missing recent project is
-    marked and removed when clicked; Ctrl+0 to Ctrl+3; the startup preference both
-    ways; `tests/test_startup_budget.py` still inside its budget (render the
-    example pictures lazily, after the window is shown, if it is not).
+- [x] **R8 — Start page.** Done 2026-11-29; the spec and what was found building it
+  are in `docs/HISTORY.md`, part 6.
 
 - [ ] **R9 — Hardening, documentation, release.** *sonnet; haiku for the sweeps.* **M**
   - **Hand check on a real screen,** Windows first, Day and Night, at 1280×720 and
@@ -810,6 +764,17 @@ Order: R7 (done) → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
     tab on a short canvas (R6b); the search field beside the menus at 1280 px and
     while the window is dragged narrow, its opening animation, and a click on the
     field and on the open palette over the caption (R6c).
+  - **The Start page (R8), by eye, in the real window** (offscreen has no fonts and
+    no focus ring): at 1280×720 the column is centred, nothing scrolls sideways and
+    the example cards read as 2 px frames with their pictures; narrow the window
+    under 900 px of page width and see one column; Day and Night (the pictures are
+    redrawn in the new theme; the error text under a bad transfer function is in the
+    hold colour and legible); Tab runs numerator, denominator, Analyse, the project
+    buttons, the recent rows, each example card, the presets and the links, with a
+    visible focus frame on the cards (drawn in `paintEvent`); Ctrl+0 from each
+    workspace; a vanished recent project marked and removed on click; the first
+    pictures appearing a moment after the page, not holding up the window; the
+    *On launch* choice in a real quit and relaunch, with a project open.
   - **Contrast and colour.** Measure text contrast for `ink_muted` on `ground` and
     on `surface` in both themes (target 4.5:1) and the plot line colours against
     the plot background (3:1); check that curves in a Compare set differ by line
