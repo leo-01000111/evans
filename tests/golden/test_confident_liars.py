@@ -1304,3 +1304,108 @@ def test_an_empty_cell_prints_its_size_after_repmat_and_cellfun(it):
     assert "2×0 empty cell array" in results[-1].output
     results = it.run_script("a", "matlab")
     assert "2×0 empty cell array" in results[-1].output
+
+
+# ──────────────────────────────────────────────────────────────
+#  The edge probe, step 4 (2026-11-29): inputs MATLAB accepts
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("call, text", [
+    ("sprintf('%d', Inf)", "Inf"),
+    ("sprintf('%d', -Inf)", "-Inf"),
+    ("sprintf('%f', NaN)", "NaN"),
+    ("sprintf('%5.1f|', Inf)", "  Inf|"),
+    ("sprintf('%-6d|', -Inf)", "-Inf  |"),
+    ("sprintf('%05d', Inf)", "  Inf"),
+    ("sprintf('%+d', Inf)", "+Inf"),
+    ("sprintf('%d,', [1 NaN Inf])", "1,NaN,Inf,"),
+    ("mat2str([1 Inf NaN])", "[1 Inf NaN]"),
+    ("mat2str(-Inf)", "-Inf"),
+    ("mat2str(1+2i)", "1+2i"),
+    ("mat2str([1+2i 3-1i])", "[1+2i 3-1i]"),
+])
+def test_sprintf_and_mat2str_spell_inf_and_nan_as_matlab(it, call, text):
+    """``sprintf('%d', Inf)`` wrote ``inf`` (C's spelling), and ``mat2str``
+    wrote ``[1 inf nan]`` and ``(1+2j)``."""
+    run(it, f"x = {call};")
+    assert val(it, "x") == text
+
+
+def test_min_and_max_of_a_matrix_skip_nan(it):
+    """``min([4 NaN; 1 5])`` was ``[1 NaN]``: NaN won along a column or row
+    (a vector was right). MATLAB: ``[1 5]``."""
+    run(it, "a = min([4 NaN; 1 5]); b = max([4 NaN; 1 5], [], 2); "
+            "c = max([NaN NaN; NaN 5]); d = max(cat(3, [1 NaN], [NaN 2]), "
+            "[], 3); e = max([1 NaN 3], [], 'omitnan');")
+    assert np.ravel(val(it, "a")).tolist() == [1, 5]
+    assert np.ravel(val(it, "b")).tolist() == [4, 5]
+    c = np.ravel(val(it, "c"))
+    assert np.isnan(c[0]) and c[1] == 5
+    assert np.ravel(val(it, "d")).tolist() == [1, 2]
+    assert val(it, "e") == 3
+    assert "includenan" in error_of(it, "max([1 NaN], [], 'includenan')")
+
+
+def test_round_of_complex_and_text(it):
+    """``round(2.5+3.5i)`` was 3 (the imaginary part dropped); MATLAB
+    rounds both parts, and ``round('abc')`` is the codes."""
+    run(it, "a = round(2.5+3.5i); b = round(-2.5-0.5i); c = round('abc');")
+    assert val(it, "a") == 3 + 4j
+    assert val(it, "b") == -3 - 1j
+    assert np.ravel(val(it, "c")).tolist() == [97, 98, 99]
+
+
+def test_polynomials_with_complex_coefficients(it):
+    """``polyder`` and ``polyint`` read the coefficients as real numbers
+    (the imaginary parts dropped, with a Python warning); ``roots`` and
+    ``polyder`` of a complex scalar errored."""
+    run(it, "a = polyder([1+1i 2 3]); b = polyder([1+1i 2], [1 1i]); "
+            "c = polyint([1+1i 2]); d = polyint(2+1i); e = polyder(2+1i); "
+            "f = roots(2+1i); g = roots([1 -3+1i 2]);")
+    np.testing.assert_allclose(np.ravel(val(it, "a")), [2 + 2j, 2])
+    np.testing.assert_allclose(np.ravel(val(it, "b")), [2 + 2j, 1 + 1j])
+    np.testing.assert_allclose(np.ravel(val(it, "c")),
+                               [0.5 + 0.5j, 2, 0])
+    np.testing.assert_allclose(np.ravel(val(it, "d")), [2 + 1j, 0])
+    assert val(it, "e") == 0
+    assert np.size(val(it, "f")) == 0
+    g = np.ravel(val(it, "g"))
+    np.testing.assert_allclose(sorted(g, key=lambda z: z.real),
+                               [0.6340 + 0.3660j, 2.3660 - 1.3660j],
+                               atol=1e-4)
+
+
+def test_int2str_of_nan_inf_and_text(it):
+    run(it, "a = int2str(NaN); b = int2str(-Inf); c = int2str('a'); "
+            "d = int2str([1.5 NaN 3]);")
+    assert val(it, "a") == "NaN"
+    assert val(it, "b") == "-Inf"
+    assert val(it, "c") == "97"
+    assert "NaN" in str(val(it, "d"))
+
+
+def test_sort_of_a_char_matrix_sorts_its_columns(it):
+    """``sort(['b'; 'a'])`` came back unsorted."""
+    run(it, "a = sort(['bd'; 'ac']); b = sort(['bd'; 'ac'], 2, 'descend');")
+    assert list(val(it, "a").rows) == ["ac", "bd"]
+    assert list(val(it, "b").rows) == ["db", "ca"]
+
+
+def test_inv_of_a_model_is_the_inverse_model(it):
+    """``inv(tf(1, [1 1]))`` ended in numpy's "Cannot cast ufunc 'inv'
+    input from dtype('O')"."""
+    run(it, "g = inv(tf([1 1], [1 2])); [n, d] = tfdata(g, 'v'); "
+            "h = inv(ss(-1, 1, 1, 2)); [a, b, c, dd] = ssdata(h);")
+    assert np.ravel(val(it, "n")).tolist() == [1, 2]
+    assert np.ravel(val(it, "d")).tolist() == [1, 1]
+    assert float(np.ravel(val(it, "a"))[0]) == pytest.approx(-1.5)
+    assert float(np.ravel(val(it, "dd"))[0]) == pytest.approx(0.5)
+    assert "invertible" in error_of(it, "inv(ss(-1, 1, 1, 0))")
+    assert "same number" in error_of(it, "inv(ss(-1, [1 1], 1, [0 0]))")
+
+
+def test_mod_and_rem_refuse_complex_in_matlabs_words(it):
+    """``mod(5+1i, 3)`` ended in numpy's "ufunc 'remainder' not
+    supported"."""
+    assert error_of(it, "mod(5+1i, 3)").endswith("Argument must be real.")
+    assert error_of(it, "rem(7, 2+1i)").endswith("Argument must be real.")

@@ -12,6 +12,8 @@ Differentiate a polynomial, a product or a quotient of two.
 
 Polynomials are coefficient vectors, highest power first, as [polyval](polyval) takes them. `polyder(p)` is the derivative of `p`; `polyder(a, b)` that of the product `a*b`; and with two outputs, `q./d` is the derivative of the quotient `b/a`.
 
+The coefficients may be complex; `polyder(2+1i)` is `0`.
+
 ## Example
 
 ```matlab

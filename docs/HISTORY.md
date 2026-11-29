@@ -2190,6 +2190,30 @@ Professional users need this before Evans can be used for paid work.
       Plotting a MIMO model now says "plotting a MIMO model is not supported in
       Evans" instead of a Python error (the plot itself is open in Phase 4). Pages
       `bode`, `nyquist` and `nichols` are revised. **S**
+- [x] **The edge probe, step 4 (first part): the release check and the review of the
+      generic list, 2026-11-29** (Phase 6; the roadmap item stays open with a "left,
+      by area" list; tests in `tests/golden/test_edge_probe.py` and at the end of
+      `tests/golden/test_confident_liars.py`). *Release check:*
+      `test_the_probe_finds_no_raw_errors_in_any_function` runs the probe over every
+      function (730 functions, 18,956 calls, about 10 s) inside the normal suite and
+      fails on any raw Python error. Probe: 3 raw errors at the start of the day
+      (`complex(struct)`, `weekday(x, [1 2 3])`, and `eval('abc')` under `python -m
+      pytest`, where `_caller_frame` mistook `<frozen runpy>` for MATLAB code), now
+      0; generic 860 (682 distinct) to 847 (674). *Generic list:* mostly MATLAB's own
+      errors; the inputs MATLAB accepts are fixed. **Wrong answers found:**
+      `sprintf('%d', Inf)` was `inf`, `NaN` was `nan` (MATLAB: `Inf`, `NaN`, blank
+      padded even with the `0` flag, `+Inf` with `+`), and `mat2str` wrote
+      `[1 inf nan]` and `(1+2j)`; `min`/`max` of a matrix returned NaN when a column
+      or row had one (`min([4 NaN; 1 5])` was `[1 NaN]`, MATLAB `[1 5]`; the cause:
+      `argmin` ranks NaN first, only the vector path replaced it); `round` of a
+      complex number dropped the imaginary part; `polyder`/`polyint` cast the
+      coefficients to real (the imaginary parts dropped, with a Python
+      `ComplexWarning`); `sort` of a char matrix returned it unsorted. **Crashes:**
+      `inv(tf)`/`inv(ss)` (numpy "Cannot cast ufunc 'inv'"; now the inverse model),
+      `roots(2+1i)`, `polyder(2+1i)`, `polyint(2+1i)`, `int2str(NaN)`,
+      `int2str('a')`, `round('abc')`, `mod`/`rem` of complex (numpy's `ufunc` text;
+      now "Argument must be real."), `max(A, [], dim, 'omitnan')`. Pages `inv`, `max`,
+      `min`, `sprintf`, `sort`, `polyder` revised. **S**
 
 ---
 
