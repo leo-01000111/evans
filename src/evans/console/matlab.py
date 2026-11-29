@@ -1720,7 +1720,8 @@ class _Emitter:
             # A default dict lives as long as the function: that is
             # exactly a persistent variable's lifetime.
             sig.append("_persist={}")
-        self._put(i, f"@{_RT}.function", f.line)
+        outs = "(" + "".join(repr(o) + ", " for o in f.outputs) + ")"
+        self._put(i, f"@{_RT}.function_with({outs})", f.line)
         self._put(i, f"def {_py_name(f.name)}({', '.join(sig)}):", f.line)
         body_indent = i + 1
         if shared:
@@ -2044,6 +2045,8 @@ class _Emitter:
             return self._linked_read(name)
         if name in self.vars:
             return _py_name(name)
+        if name in ("nargin", "nargout"):
+            return f"{_RT}.lookup({name!r}, globals(), locals(), call=True)"
         return f"{_RT}.lookup({name!r}, globals(), locals())"
 
     def expr(self, node: _Node, nargout: int = 1,

@@ -260,3 +260,29 @@ def test_sequential_functions_with_end_are_siblings(it):
     it.run_matlab("function a = one()\n a = 1;\nend\n"
                   "function b = two()\n b = one() + 1;\nend\n")
     assert it.evaluate("two()") == 2
+
+
+# ── nargin(fn) / nargout(fn) inside a function ─────────────────
+
+def test_nargin_of_a_function_works_inside_a_function(it):
+    src = ("function [y, z] = h(a, b, varargin)\n"
+           "  y = [nargin, nargin('h'), nargin(@h), nargout, nargout('h'),"
+           " nargout(@h)];\n  z = 0;\nend\n"
+           "function r = k(a)\n  r = nargin(@h);\nend\n"
+           "disp(h(1, 2))\ndisp(k(1))")
+    error, out = run_script(it, src)
+    assert error is None, error
+    lines = out.split("\n")
+    assert [float(x) for x in lines[0].split()] == [2, -3, -3, 1, 2, 2]
+    assert float(lines[1]) == -3
+
+
+def test_nargout_of_a_function_at_the_prompt(it):
+    src = ("function [a, b] = two(x)\n  a = x; b = x;\nend\n"
+           "function varargout = vo(x)\n  varargout{1} = x;\nend\n"
+           "disp([nargout('two'), nargout(@two), nargout(@vo), nargin('two')])\n"
+           "g = @(x) x; disp(nargout(g))")
+    error, out = run_script(it, src)
+    assert error is None, error
+    assert [float(x) for x in out.split("\n")[0].split()] == [2, 2, -1, 1]
+    assert float(out.split("\n")[1]) == 1

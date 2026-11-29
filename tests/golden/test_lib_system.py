@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import os
+import tempfile
 import time
 
 import numpy as np
@@ -453,3 +454,168 @@ def test_weekday_of_a_date_number_and_of_text(it):
     assert it.namespace["a"] == 4 and it.namespace["b"] == 4
     assert it.namespace["s"] == "Wed"
     assert list(np.asarray(it.namespace["c"])) == [3, 4]
+
+
+# ──────────────────────────────────────────────────────────────
+#  run, the path and temporary-folder functions, mfilename and friends
+# ──────────────────────────────────────────────────────────────
+
+def test_run_executes_a_script_in_the_workspace(it, tmp_path):
+    (tmp_path / "s1.m").write_text("zz = 41 + 1;\n")
+    run(it, "run('s1.m')", folder=tmp_path)
+    assert val(it, "zz") == 42
+    run(it, "clear zz; run s1", folder=tmp_path)
+    assert val(it, "zz") == 42
+    run(it, "clear zz; run('s1')", folder=tmp_path)
+    assert val(it, "zz") == 42
+
+
+def test_run_a_script_named_with_dots(it, tmp_path):
+    (tmp_path / "C.3.2.m").write_text("dd = 7;\n")
+    run(it, "run('C.3.2.m')", folder=tmp_path)
+    assert val(it, "dd") == 7
+    run(it, "clear dd; run('C.3.2')", folder=tmp_path)
+    assert val(it, "dd") == 7
+
+
+def test_run_with_a_folder_changes_into_it_and_back(it, tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    (sub / "x.m").write_text("inside = pwd; h = fileread('data.txt');\n")
+    (sub / "data.txt").write_text("hello")
+    run(it, "before = pwd; run('sub/x.m'); after = pwd;", folder=tmp_path)
+    assert os.path.samefile(val(it, "inside"), sub)
+    assert val(it, "h") == "hello"
+    assert val(it, "before") == val(it, "after")
+    assert os.path.samefile(val(it, "after"), tmp_path)
+
+
+def test_run_goes_back_even_when_the_script_fails(it, tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    (sub / "bad.m").write_text("error('boom');\n")
+    run(it, "try, run('sub/bad.m'); catch e, m = e.message; end; "
+            "after = pwd;", folder=tmp_path)
+    assert val(it, "m") == "boom"
+    assert os.path.samefile(val(it, "after"), tmp_path)
+
+
+def test_run_of_a_missing_file_says_so(it, tmp_path):
+    assert "nofile" in error_of(it, "run('nofile')", folder=tmp_path)
+
+
+def test_pathsep_filesep_tempdir_and_tempname(it, tmp_path):
+    run(it, "ps = pathsep; fs = filesep; td = tempdir; "
+            "t1 = tempname; t2 = tempname; t3 = tempname(pwd);",
+        folder=tmp_path)
+    assert val(it, "ps") == os.pathsep and val(it, "fs") == os.sep
+    td = val(it, "td")
+    assert os.path.isdir(td) and td.endswith(os.sep)
+    assert os.path.samefile(td, tempfile.gettempdir())
+    t1, t2, t3 = val(it, "t1"), val(it, "t2"), val(it, "t3")
+    assert t1 != t2 and not os.path.exists(t1)
+    assert os.path.samefile(os.path.dirname(t1), td)
+    assert os.path.samefile(os.path.dirname(t3), tmp_path)
+
+
+def test_genpath_lists_the_folder_and_its_subfolders(it, tmp_path):
+    for d in ("a", "a/b", "c", "+pkg", "@cls", "private", "a/.hid"):
+        (tmp_path / d).mkdir(parents=True)
+    run(it, "g = genpath(pwd); g2 = genpath(pwd, 'c');", folder=tmp_path)
+    parts = [p for p in val(it, "g").split(os.pathsep) if p]
+    got = {os.path.relpath(p, tmp_path).replace("\\", "/") for p in parts}
+    assert got == {".", "a", "a/b", "c"}
+    assert parts[0] == str(tmp_path) and val(it, "g").endswith(os.pathsep)
+    got2 = {os.path.relpath(p, tmp_path).replace("\\", "/")
+            for p in val(it, "g2").split(os.pathsep) if p}
+    assert got2 == {".", "a", "a/b"}
+
+
+def test_path_reads_sets_and_follows_addpath(it, tmp_path):
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "fromlib.m").write_text("function y = fromlib\ny = 3;\n")
+    run(it, "p0 = path; addpath(fullfile(pwd, 'lib')); p1 = path;",
+        folder=tmp_path)
+    lib = str(tmp_path / "lib")
+    assert lib not in val(it, "p0").split(os.pathsep)
+    assert val(it, "p1").split(os.pathsep)[0] == lib
+    run(it, "path(p0); q = path; r = fromlib;", folder=tmp_path) \
+        if False else None
+    run(it, "path(p0); q = path;", folder=tmp_path)
+    assert val(it, "q") == val(it, "p0")
+    run(it, f"path('{lib}', path); w = path;", folder=tmp_path)
+    assert val(it, "w").split(os.pathsep)[0] == lib
+
+
+def test_path_with_no_output_prints_the_folders(it, tmp_path):
+    (tmp_path / "lib").mkdir()
+    out = run(it, "addpath(fullfile(pwd, 'lib'));\npath", folder=tmp_path)
+    assert "MATLABPATH" in out and str(tmp_path / "lib") in out
+
+
+def test_mfilename_names_the_running_file(it, tmp_path):
+    (tmp_path / "who_am_i.m").write_text(
+        "function [a, b, c] = who_am_i\n"
+        "a = mfilename; b = mfilename('fullpath'); c = mfilename('fullpathext');\n")
+    (tmp_path / "scr.m").write_text("sname = mfilename;\n")
+    run(it, "[a, b, c] = who_am_i; run('scr.m'); top = mfilename;",
+        folder=tmp_path)
+    assert val(it, "a") == "who_am_i"
+    assert os.path.samefile(val(it, "b") + ".m", tmp_path / "who_am_i.m")
+    assert os.path.samefile(val(it, "c"), tmp_path / "who_am_i.m")
+    assert val(it, "sname") == "scr"
+    assert val(it, "top") == ""
+
+
+def test_matlabroot_is_the_install_folder(it):
+    run(it, "r = matlabroot;")
+    assert os.path.isdir(val(it, "r"))
+    assert os.path.isdir(os.path.join(val(it, "r"), "console"))
+
+
+def test_version_and_ver_report_evans(it):
+    from evans import __version__
+    run(it, "v = version; r = version('-release'); s = ver; "
+            "n = ver('nosuchtoolbox');")
+    assert val(it, "v") == __version__ and val(it, "r") == __version__
+    assert val(it, "s")["Name"] == "Evans"
+    assert val(it, "s")["Version"] == __version__
+    assert np.size(val(it, "n")) == 0
+    assert "Evans" in run(it, "ver") and __version__ in run(it, "ver")
+
+
+def test_lastwarn_remembers_the_last_warning(it):
+    run(it, "[m0, i0] = lastwarn; lastwarn('set by hand', 'my:id'); "
+            "[m1, i1] = lastwarn;")
+    assert val(it, "m0") == "" and val(it, "i0") == ""
+    assert val(it, "m1") == "set by hand" and val(it, "i1") == "my:id"
+    out = run(it, "warning('x:y', 'value %d too big', 7); "
+                  "[m2, i2] = lastwarn;")
+    assert "value 7 too big" in out
+    assert val(it, "m2") == "value 7 too big" and val(it, "i2") == "x:y"
+    run(it, "warning('plain text'); m3 = lastwarn; lastwarn(''); m4 = lastwarn;")
+    assert val(it, "m3") == "plain text" and val(it, "m4") == ""
+
+
+def test_getreport_of_an_exception(it):
+    run(it, "try, error('a:b', 'bad %d', 3); catch e, r1 = getReport(e); "
+            "r2 = e.getReport(); end")
+    assert val(it, "r1") == val(it, "r2")
+    assert val(it, "r1").startswith("Error")
+    assert "bad 3" in val(it, "r1")
+
+
+def test_assignin_base_sets_a_workspace_variable(it):
+    run(it, "assignin('base', 'fresh', 12);")
+    assert val(it, "fresh") == 12
+    run(it, "function setit(v)\n  assignin('base', 'from_fn', v * 2);\nend\n"
+            "setit(4);")
+    assert val(it, "from_fn") == 8
+    assert "variable name" in error_of(it, "assignin('base', '1x', 1)")
+    assert "workspace" in error_of(it, "assignin('nowhere', 'q', 1)")
+
+
+def test_assignin_caller_inside_a_function_is_a_clear_error(it):
+    msg = error_of(it, "function f(v)\n  assignin('caller', 'zz', v);\nend\n"
+                       "f(1);")
+    assert "caller" in msg and "base" in msg

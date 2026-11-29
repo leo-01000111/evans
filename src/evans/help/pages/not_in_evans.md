@@ -44,11 +44,11 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Language and functions
 
-`inputname`, `narginchk`, `nargoutchk`, `nargchk`, `evalc`, `lasterr`, `lastwarn`, `onCleanup`, `isvarname`, `genvarname`, `mfilename`, `mlock`, `munlock`, `builtin`, `run`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `nthargout`, `ismethod`, `isprop`, `methods`, `properties`, `metaclass`, `isobject`, `isjava`, `javaObject`, `pyrun`, `pyenv`
+`inputname`, `narginchk`, `nargoutchk`, `nargchk`, `evalc`, `lasterr`, `onCleanup`, `isvarname`, `genvarname`, `mlock`, `munlock`, `builtin`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `nthargout`, `ismethod`, `isprop`, `methods`, `properties`, `metaclass`, `isobject`, `isjava`, `javaObject`, `pyrun`, `pyenv`
 
 ## Files, dialogs and hardware
 
-`imread`, `imwrite`, `imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `readlines`, `writelines`, `tempdir`, `tempname`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uigetfile`, `uiputfile`, `uigetdir`, `inputdlg`, `msgbox`, `errordlg`, `warndlg`, `questdlg`, `listdlg`, `waitbar`, `ginput`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`
+`imread`, `imwrite`, `imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `readlines`, `writelines`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uigetfile`, `uiputfile`, `uigetdir`, `inputdlg`, `msgbox`, `errordlg`, `warndlg`, `questdlg`, `listdlg`, `waitbar`, `ginput`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`
 
 ## Plotting
 
@@ -84,7 +84,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## System and environment
 
-`ver`, `version`, `license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `matlabroot`, `winopen`, `open`, `edit`, `type`, `doc`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
+`license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `winopen`, `open`, `edit`, `type`, `doc`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
 
 ## See also
 

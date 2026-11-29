@@ -542,8 +542,6 @@ def test_fwrite_saturates_and_char(it, tmp_path):
             "fclose(fid);")
     assert (tmp_path / "c.bin").read_bytes() == bytes([255, 0, 3]) + b"hi"
     assert val(it, "s") == "hi"
-    assert "double" in error_of(it, "fid = fopen('c.bin'); "
-                                    "x = fread(fid, '*int16');")
 
 
 def test_fclose_all(it):
@@ -625,3 +623,24 @@ def test_files_follow_cd(it, tmp_path):
     sub.mkdir()
     run(it, "cd sub\nwritematrix([7 8], 'z.csv')")
     assert os.path.exists(sub / "z.csv")
+
+
+def test_fread_precision_strings_keep_or_change_the_class(it, tmp_path):
+    """'*T' and 'T=>T' keep the stored class, 'T=>char' and '*char' give
+    text, a bare 'T' gives double; Inf reads to the end."""
+    run(it, "fid = fopen('p.bin', 'w'); fwrite(fid, [1 2 300 -4], 'int16');"
+            "fwrite(fid, [72 105], 'uint8'); fclose(fid);"
+            "fid = fopen('p.bin'); a = fread(fid, 4, '*int16');"
+            "b = fread(fid, Inf, '*uint8'); fclose(fid);"
+            "ca = class(a); cb = class(b);"
+            "fid = fopen('p.bin'); fseek(fid, 8, 'bof');"
+            "s = fread(fid, Inf, 'uint8=>char'); fclose(fid);"
+            "fid = fopen('p.bin'); d = fread(fid, 4, 'int16'); cd_ = class(d);"
+            "fclose(fid);"
+            "fid = fopen('p.bin'); e = fread(fid, 2, 'int16=>int32');"
+            "ce = class(e); fclose(fid);")
+    assert val(it, "ca") == "int16" and val(it, "cb") == "uint8"
+    np.testing.assert_array_equal(val(it, "a"), [[1], [2], [300], [-4]])
+    np.testing.assert_array_equal(val(it, "b"), [[72], [105]])
+    assert val(it, "s") == "Hi"
+    assert val(it, "cd_") == "double" and val(it, "ce") == "int32"

@@ -258,10 +258,22 @@ class LanguageLibrary:
         count, var = 0, False
         for p in sig.parameters.values():
             if p.kind == p.VAR_POSITIONAL:
-                var = True
+                var = var or p.name != "_extra"
             elif p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
                 count += 1
         return -(count + 1) if var else count
+
+    def f_nargout(self, f):
+        fn = self._resolve_function(f, "nargout")
+        if getattr(fn, "_ml_text", None):
+            return 1
+        outs = getattr(fn, "_ml_outputs", None)
+        if outs is None:
+            raise MatlabError("nargout can't tell how many outputs this "
+                              "function returns.")
+        if outs and outs[-1] == "varargout":
+            return -len(outs)
+        return len(outs)
 
     # ── validateattributes ──────────────────────────────────────
 

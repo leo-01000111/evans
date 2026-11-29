@@ -917,6 +917,7 @@ class ConsolePanel(QWidget):
         self.figures.begin_script_run()
         path = document.path
         self.interpreter.script_folder = str(path.parent) if path else None
+        self.interpreter.script_file = str(path) if path else None
         try:
             results = self.console.run_script(source, language,
                                               debuggable=True)
