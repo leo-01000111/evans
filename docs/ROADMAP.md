@@ -24,7 +24,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | the tag, after Phase 8's R9 |
+| 1.0 | 2 | ROADMAPv2, then the tag after Phase 8's R9 |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -46,7 +46,15 @@ added 2026-11-16). The packages are tracked where they live; only the tag is an 
 here.
 
 - **Phase 8's open package:** R9 (hardening, documentation, release). R7 (projects)
-  and R8 (the Start page) are done.
+  and R8 (the Start page) are done; the Start page's look is being redone after
+  Leon's review of 2026-11-29 (thin centred column, unplanned layout, unreadable
+  example pictures, a window flashing up when Start opens).
+- [ ] **`docs/ROADMAPv2.md`, written from scratch** (Leon, 2026-11-29): the plan after
+      1.0, built from every item still open in this file, not a copy of it. Its own
+      phases and order; this file's `[ ]` items each land in it or are closed in
+      `docs/HISTORY.md` with a reason. At the tag, this file is archived to the history
+      and `ROADMAPv2.md` becomes the roadmap (`docs/PROGRESSRULES.md` and
+      `tests/test_roadmap_counts.py` follow it). **M**
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
@@ -913,7 +921,7 @@ None open.
 1.0. *Assumed 2026-11-29 (assumptions.md): no. They ship as "Known limitations" in the
 README and on the site's issues page (`categorical`; the `'InputDelay'` and
 `'OutputDelay'` delays; the three tolerance differences; MIMO bode, nyquist and nichols
-not drawn; the Phase 4 gaps), and are fixed in 1.x.* Leon can overturn it.
+not drawn; the Phase 4 gaps), and are fixed in 1.x.* **Confirmed by Leon 2026-11-29.**
 
 *Answered 2026-11-20 and moved into the items:* R6d starts with a diagnosis; the
 reference results stay local and are git-ignored (academic licence).

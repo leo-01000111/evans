@@ -8,6 +8,9 @@ changed on the strength of one, the commit and `docs/HISTORY.md` say so.
 
 ## 2026-11-29
 
+**All four confirmed by Leon on 2026-11-29** ("the assumptions all seem logical, so
+I have no objections"). They are decisions now, not assumptions.
+
 ### 1. Do the corpus's open findings block 1.0? (ROADMAP, "Questions for Leon" 1)
 
 **Assumed: no.** 1.0 ships with them written down as known limitations: the
