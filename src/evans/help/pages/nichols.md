@@ -15,7 +15,7 @@ Nichols chart of an open-loop transfer function: gain in dB plotted against phas
 
 `nichols(sys, w)` evaluates at the frequencies in `w` (rad/s), and `nichols(sys, {wmin, wmax})` at 500 logarithmically spaced points between the limits. `nichols(sys1, sys2, ...)` overlays several systems.
 
-`grid on` (or [ngrid](ngrid)) after the plot adds the Nichols chart's grid, as in MATLAB: contours of constant closed-loop gain in dB and constant closed-loop phase in degrees, for unity negative feedback, repeated every 360° across the phase the curve covers. Where the curve touches a gain contour, that is the closed-loop gain at that frequency; the highest contour it touches is the resonant peak. With output arguments, `[mag, phase, w] = nichols(sys, ...)` draws nothing and returns the gain as an absolute ratio (not in dB) and the phase in degrees, each 1-by-1-by-N as in [bode](bode), and the frequencies `w`.
+`grid on` (or [ngrid](ngrid)) after the plot adds the Nichols chart's grid, as in MATLAB: contours of constant closed-loop gain in dB and constant closed-loop phase in degrees, for unity negative feedback, repeated every 360° across the phase the curve covers. Where the curve touches a gain contour, that is the closed-loop gain at that frequency; the highest contour it touches is the resonant peak. With output arguments, `[mag, phase, w] = nichols(sys, ...)` draws nothing and returns the gain as an absolute ratio (not in dB) and the phase in degrees, each 1-by-1-by-N as in [bode](bode), and the frequencies `w`. A MIMO model gives `ny`-by-`nu`-by-N arrays, one per input/output pair; plotting a MIMO model is not supported yet and stops with an error.
 
 ## Example
 

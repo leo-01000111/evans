@@ -150,8 +150,8 @@ def test_the_edit_menu(win):
 def test_the_view_menu(win):
     # R5 puts Search… at the top.
     assert _texts(_menu(win, "View")) == [
-        "Search…", "Side panel", "Cedric", "Analyse", "Model", "Console",
-        "Snapshot bar", "Block palette", "Reset layout"]
+        "Search…", "Side panel", "Cedric", "Start", "Analyse", "Model",
+        "Console", "Snapshot bar", "Block palette", "Reset layout"]
     assert win._act_palette.shortcut().toString() == "Ctrl+B"
     assert win._act_side.shortcut().toString() == "Ctrl+\\"
 
@@ -492,15 +492,13 @@ def test_the_bar_goes_back_to_one_line_when_the_loop_gets_short(app, win):
     assert not win._context.stacked
 
 
-def test_on_launch_is_hidden_until_the_start_page_exists(app, win):
-    # The startup/show key has no reader before R8, so the choice is not shown.
+def test_on_launch_is_offered_now_the_start_page_reads_it(app, win):
     from evans.ui import preferences
     dialog = win.preferences_dialog()
     try:
         dialog.show()
         _settle(app, 2)
-        assert not preferences.SHOW_STARTUP_CHOICE
-        assert not dialog.startup.isVisible()
-        assert dialog.autosave.isVisible()
+        assert preferences.SHOW_STARTUP_CHOICE
+        assert dialog.startup.isVisible()
     finally:
         dialog.close()

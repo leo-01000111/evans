@@ -40,8 +40,9 @@ def _interval_label(seconds: int) -> str:
     return f"Every {seconds} s" if seconds < 60 else f"Every {seconds // 60} min"
 
 
-#: Whether *On launch* is offered. False until the Start page exists (R8).
-SHOW_STARTUP_CHOICE = False
+#: Whether *On launch* is offered. Off for the 0.28.0 release, before the
+#: Start page existed to read it; on since R8.
+SHOW_STARTUP_CHOICE = True
 
 
 class PreferencesDialog(QDialog):
@@ -65,12 +66,9 @@ class PreferencesDialog(QDialog):
         self.startup.addItem("Start page", "start")
         self.startup.addItem("Reopen what was open", "reopen")
         self.startup.setToolTip(
-            "What Evans shows when it opens (the Start page arrives with the "
-            "projects)")
+            "What Evans shows when it opens: the Start page, or the project "
+            "and workspace that were open last time")
         self._add(general, "On launch", self.startup, "On launch")
-        # Nothing reads startup/show until the Start page (Phase 8 R8):
-        # keep the control and its key, but do not offer a choice that does
-        # nothing. R8 shows the row again.
         general.setRowVisible(self.startup, SHOW_STARTUP_CHOICE)
         self.autosave = QCheckBox("Keep copies of unsaved work")
         self.autosave.setToolTip(

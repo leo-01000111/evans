@@ -471,7 +471,10 @@ class CellLibrary:
                  uniform: bool):
         """Output ``j`` of every call, shaped as the input."""
         if not uniform:
-            return Cell(values, rows=shape[0])
+            out = Cell(values, rows=shape[0])
+            if not values and shape != (0, 0):
+                out.empty_dims = tuple(shape)
+            return out
         if not values:
             return np.zeros(shape)
         kind = None

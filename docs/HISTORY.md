@@ -1091,6 +1091,37 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       a fill loop that passes the array to a MATLAB function or a library
       function off the list copies once per call (correct, quadratic again);
       a thread reading the workspace while a loop runs could see writes land.
+- [x] **Array writes, what was left (2026-11-29)** (tests at the end of
+      `tests/golden/test_array_writes.py`). *Growth:* `a(end+1) = v`, `a(n) = v`
+      past the end and `a(1, n) = v` on an owned row or column keep the vector in
+      a buffer with spare room (it doubles when full) and hold a view of the first
+      `n` elements (`_grow` in `matlab_runtime.py`), so growing is a write, not a
+      copy. The buffer is registered as owned like any array a write makes, so
+      `share()` and every other drop of ownership cover it: a copy `b = a`, a cell
+      or struct holding `a`, a capture and a slice never see later growth (the
+      next write copies the view to an exact-size array). The new elements are
+      zeroed, not read from stale memory. Growing 20 000 elements: about 1.1 s
+      before, 0.36 s after (a bare loop of that length is 0.07 s); 80 000 elements
+      1.6 s. Cells already grew in amortised time (a Python list). Only a value of
+      the vector's own class goes this way (a double into a double or complex
+      vector, an `int8` into an `int8` one, a logical, a single); anything else
+      (class changes, ranges, matrices) takes the general route. *Library calls:*
+      `reshape`, the flips, `circshift`, `repmat`, `sort`, `find`, `diff`, `var`,
+      `std`, `median`, `inv`, `det`, `polyval`, `conv`, `interp1`, `cat` and about
+      forty more pure functions joined `_KEEPS_NOTHING`, so a fill loop that calls
+      them no longer copies the array at every write; they keep nothing they are
+      given and read no workspace (a result that is a view is dropped from
+      ownership where it is stored, by `share()`). A call to a MATLAB (user)
+      function still copies once per call: its parameter is a second holder that
+      may keep the array, so that stays open in the roadmap. *Threads:* nothing
+      reads the workspace from another thread. The only threads in `evans.ui` are
+      the assistant's request (it gets a context built on the UI thread before
+      it starts), the report and live-preview builds (they compile a file already
+      written) and the completion list (it reads the `f_*` method names, not the
+      workspace); the interpreter itself runs on the UI thread, and every turn
+      the event loop gets while a loop runs (poll, pause) already drops the owned
+      arrays. So the readers that exist (workspace pane, plots, debugger) see the
+      arrays between statements; no lock or snapshot is needed. **M**
 - [x] **`varargout` in a function file fails**: `function varargout = f()` with
       `varargout{1} = …` gives "Too many output arguments" for `[a, b] = f()`.
       Found 2026-11-11 while checking the site's claims. **S–M** *Done 2026-11-11:
@@ -1189,6 +1220,11 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `string(d, fmt)` and `char(d, fmt)` print in `fmt` (`'yyyy-MM-dd'`);
       durations take the same, in `_Vec` (`lib_dates.py`). Test in
       `tests/golden/test_confident_liars.py`; pages `string` and `datetime` revised.
+- [x] **`char(d)` of a datetime or duration array was a cell** (found 2026-11-29): fixed
+      2026-11-29. It is a char matrix, one row per element padded with blanks, as
+      `char` of a cell is (`_Vec.ml_char` in `lib_dates.py`; `cellstr` still gives the
+      cell). `string(d)` of an array was already a string array of the same size.
+      Test at the end of `tests/golden/test_confident_liars.py`; page `string` revised.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
@@ -2118,6 +2154,42 @@ Professional users need this before Evans can be used for paid work.
       arithmetic between them is still an error. `-struct(...)`, `1:{2}` and
       `v(struct(...))` (step 3) and the unsavable types in `save` (a clear
       "Cannot save variable" error) were already fixed. **S**
+- [x] **The rest of the empty-cell sizes, 2026-11-29** (Phase 6; tests at the end of
+      `tests/golden/test_confident_liars.py`). `repmat`, `cat`, `sort`, `circshift`,
+      `flip`/`fliplr`/`flipud`, `cellfun`/`arrayfun` with `'UniformOutput', false`
+      and the indexing of an N-D empty (`n3(:, :, 1)` is 2×0, `n3(:)` 0×1) keep the
+      size of an empty cell (`Cell.empty_dims`; an N-D empty reports
+      `(n1, n2·n3…)` to 2-D code). `[cell(2, 0), {1}]`, `[{1}, cell(2, 0)]`,
+      `[cell(0, 3); {1, 2}]` and `cat(2, cell(2, 0), {1})` stop with "Dimensions of
+      arrays being concatenated are not consistent." where they answered 1×1; a
+      0×0 cell and `[]` still join as nothing. **Found on the way, worse than the
+      empties:** `repmat({1, 2}, 2, 2)` answered a numeric 2×4 matrix,
+      `sort({'b', 'a'})` a char array and `circshift({1, 2, 3}, 1)` a double array,
+      so a cell lost its type; `repmat(struct(...), 1, 3)` an object array. Now
+      they are cell, string and struct arrays (`_remap_cells`: the numeric
+      function is given each element's position, then the elements are picked by
+      the positions it returns); `[B, I] = sort(C)` and `'descend'` work on a
+      cellstr, a cell with a non-text element stops with "Input argument must be a
+      cell array of character vectors.". Pages `repmat`, `sort`, `circshift`,
+      `cat`, `cellfun` and `arrayfun` are revised. **S**
+- [x] **The empty-cell size and `save`'s unsavable variables, 2026-11-29** (Phase 6;
+      tests at the end of `tests/golden/test_confident_liars.py` and in
+      `test_matlab_library.py`). `cell(2, 0)` keeps its 2×0 through transpose
+      (`0×2`), `[c, c]` (`2×0`), `[c; c]` (`4×0`), `reshape` and indexing such as
+      `c(:, [])` and `c(:)`, in `size`, `isempty`, `numel` and the display
+      (`Cell.empty_dims`; `_empty_cat_dims` for concatenation). `save` with no
+      variable list, a wildcard or several names writes every variable it can and
+      prints one warning per skipped one ("Variable 'f' of class 'function_handle'
+      was not saved…"); a single variable named on its own still stops with "Cannot
+      save variable". A function defined in a script is not counted as a variable.
+      Page `save` is revised. **S**
+- [x] **`bode`, `nyquist` and `nichols` with outputs crashed on a MIMO model** (found
+      2026-11-29): fixed 2026-11-29. `[m, p, w] = bode(G, w)` is `ny×nu×N`, one
+      response per input/output pair on one frequency grid (with no `w`, the widest
+      of the pairs' own grids), the same for `nyquist`'s `re`/`im` and `nichols`.
+      Plotting a MIMO model now says "plotting a MIMO model is not supported in
+      Evans" instead of a Python error (the plot itself is open in Phase 4). Pages
+      `bode`, `nyquist` and `nichols` are revised. **S**
 
 ---
 
@@ -2848,3 +2920,83 @@ What is missing is what ties it together:
     open; the Files tab, the title mark and the installer's `.evproj` association were
     not checked by eye in the running app or an installed build (tests only; R9's
     hardening pass covers the by-eye check).
+
+- [x] **R8 — Start page.** *sonnet.* **M** Needs R7.
+  - **Where it lives.** A fourth page in the `WorkspaceStack`, reached from a
+    **Start** button at the top of the rail (house icon; add `workspace-start` to
+    `ui/iconset.py`'s SVGs) with shortcut Ctrl+0. Implement it by adding
+    `START = "Start"` as the **first** member of `Workspace` and replacing the
+    index arithmetic in `Workspace.shortcut` with an explicit table (Start Ctrl+0,
+    Analyse Ctrl+1, Model Ctrl+2, Console Ctrl+3). Then grep for every
+    `list(Workspace)`, `for ... in Workspace` and `Workspace(saved)` and check each
+    (the rail builds buttons in enum order, which is what is wanted; the View menu
+    lists them; `restore_layout` reads a saved name). Start has no side panel, no
+    undo stack and an empty bottom bar.
+  - **Content** (`ui/start_page.py`), one scrollable column, at most 880 px wide,
+    centred:
+    - a title row: the Evans plate and the version (`evans.__version__`, read, not
+      copied);
+    - **Begin with a transfer function:** two fields, numerator and denominator
+      (the same parser the Loop tab's block editor uses in *Coefficients* mode),
+      and an *Analyse* button that sets G through `change_loop` and goes to
+      Analyse. A parse error shows under the field in the hold colour, saying what
+      is wrong and giving an example (`1` and `1 2 4`);
+    - **Projects:** *New project…*, *Open project…*, then up to eight recent
+      projects (name, folder in the muted colour, a mark if the folder is gone);
+    - **Recent files:** up to eight models and scripts (`RecentFiles`);
+    - **Examples:** one card per example model (`evans.examples.examples()`):
+      title, the one-line summary, and a small picture of the diagram. Render the
+      picture once per example with the canvas's existing diagram export
+      (`ui/sim/export.py`) into a `QPixmap` at 240×120 in the current theme, cached
+      in memory; if rendering fails show the card without a picture. Clicking
+      opens the example as *File ▸ Examples* does (`open_example`);
+    - **Preset plants:** the seven presets as a row of buttons; each loads the
+      plant and goes to Analyse;
+    - a line of links: Documentation, Keyboard shortcuts, What is new (the
+      changelog's section for this version).
+    Cards are rectangles with the 2 px frame; nothing floats, nothing is centred
+    except the column itself. It must fit 1280×720 without horizontal scrolling
+    and stack to one column under 900 px.
+  - **Turn the *On launch* preference back on:** it is hidden until this package
+    (`ui/preferences.py`, `SHOW_STARTUP_CHOICE = False`, set 2026-11-19 for the
+    0.28.0 release); set it to True and drop the test that asserts it is hidden.
+  - **When it shows.** At launch: if `startup/show` is `start` (default), or
+    nothing was open last time, show Start; with `reopen`, reopen the last project
+    or the last workspace. Files given on the command line skip it.
+    `evans/app.py` decides after `restore_layout`.
+  - Tests (`tests/golden/test_start_ui.py`): a valid and an invalid transfer
+    function; every example card opens its example; a missing recent project is
+    marked and removed when clicked; Ctrl+0 to Ctrl+3; the startup preference both
+    ways; `tests/test_startup_budget.py` still inside its budget (render the
+    example pictures lazily, after the window is shown, if it is not).
+  **Built 2026-11-29** (`ui/start_page.py`; `Workspace.START` and the explicit shortcut
+  table in `ui/workspace.py`; `MainWindow.begin_with`, `apply_preset`,
+  `apply_startup`, `open_documentation`; `scene_pixmap` in `ui/sim/export.py`;
+  `RecentFiles.stored` and `remove`, `persist.last_project`; tests
+  `tests/golden/test_start_ui.py`). Decisions taken while building, and what is left:
+  - **The icons are files**, not entries in `iconset.py`: `ui/icons/workspace-start.svg`.
+  - **Start is added to the stack last**, so Analyse stays the page the stack and the
+    rail open on; the rail still builds its buttons in enum order, Start first.
+  - **Every `Workspace` loop was checked.** The side-panel dictionary has no Start entry
+    (`MainWindow.side_panel` is None there; the View menu's *Side panel* is greyed;
+    *Cedric* from Start moves to Analyse first). The file actions (New, Open, Save)
+    behave as on Analyse. A project's saved workspace is not restored if it is Start.
+    The tests that looped over every workspace for its panel now loop over the ones
+    that have one (`PANELLED`, `win._side_panels`).
+  - **Coefficients accept spaces or commas.** The block editor's *Coefficients* mode
+    wants commas, but the spec's example is `1 2 4`; the Start page splits on both.
+    It also refuses an improper G (numerator of higher degree) and a zero denominator,
+    each with a message under its field. *Analyse* changes G only (the presets also
+    reset K2, as they do from the Plant menu).
+  - **Recent projects are read unpruned** (`RecentFiles.stored`), because `paths()` forgets
+    a missing file and the page must show it marked. A click on a missing one removes it.
+  - **Reopen** needed to know the last project, which nothing stored: `startup/lastProject`
+    is written on a clean quit and cleared when none is open. With a reopened project and
+    no workspace of its own, Analyse is shown, never Start.
+  - **The example pictures** are drawn by a throwaway `SimCanvas` and `scene_pixmap`, one
+    per turn of the event loop after the page is first shown, cached per example and theme
+    ground. The startup budget is unchanged: the budget script never shows Start.
+  - **Preferences:** `SHOW_STARTUP_CHOICE` is True; the test that asserted the row hidden
+    now asserts it shown.
+  - Not checked by eye (offscreen has no fonts or focus ring): see the Start page item in
+    R9's hand check.

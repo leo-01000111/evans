@@ -286,11 +286,19 @@ class _Vec:
             raise MatlabError("The format must be a character vector.")
         return type(self)(self.a, self._check_format(str(a[0]))).texts()
 
-    def ml_char(self, lib, *a):
+    def ml_cellstr(self, lib, *a):
         t = self._texts_in(a)
         return t[0] if len(t) == 1 else Cell(t, rows=len(t))
 
-    ml_cellstr = ml_char
+    def ml_char(self, lib, *a):
+        """A char matrix, one row per element, padded with blanks."""
+        t = self._texts_in(a)
+        if len(t) == 1:
+            return t[0]
+        if not t:
+            return ""
+        width = max(len(x) for x in t)
+        return _mr.CharMatrix([x.ljust(width) for x in t])
 
     def ml_string(self, lib, *a):
         """A string (array), as ``string(d)`` and ``string(d, fmt)``."""

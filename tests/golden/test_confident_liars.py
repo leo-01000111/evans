@@ -1114,3 +1114,193 @@ def test_string_of_a_datetime_is_a_string_in_the_format_given(it):
     assert str(val(it, "a")) == "31-Jan-2024"
     assert str(val(it, "b")) == "2024-01-31"
     assert val(it, "c") == "2024-01-31"
+
+
+# ──────────────────────────────────────────────────────────────
+#  Empty cells keep their size; char of datetimes; MIMO frequency outputs
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("code, shape", [
+    ("cell(2, 0)'", [0, 2]),
+    ("[cell(2, 0), cell(2, 0)]", [2, 0]),
+    ("[cell(2, 0); cell(2, 0)]", [4, 0]),
+    ("[cell(0, 3); cell(0, 3)]", [0, 3]),
+    ("[cell(0, 3), cell(0, 3)]", [0, 6]),
+    ("reshape(cell(2, 0), 0, 2)", [0, 2]),
+    ("reshape(cell(2, 0), [0 5])", [0, 5]),
+    ("c(:, [])", [2, 0]),
+    ("c(1, :)", [1, 0]),
+    ("c(:)", [0, 1]),
+])
+def test_an_empty_cell_keeps_its_size_through_operations(it, code, shape):
+    """``cell(2, 0)'`` and ``[c, c]`` were 0×0; MATLAB gives 0×2 and 2×0."""
+    run(it, f"c = cell(2, 0); s = size({code}); e = isempty({code}); "
+            f"n = numel({code});")
+    assert np.ravel(val(it, "s")).tolist() == shape
+    assert bool(val(it, "e")) and val(it, "n") == 0
+
+
+def test_a_transposed_empty_cell_prints_its_size(it):
+    results = it.run_script("c = cell(2, 0); d = c'", "matlab")
+    assert "0×2 empty cell array" in results[-1].output
+
+
+def test_char_of_a_datetime_array_is_a_padded_char_matrix(it):
+    """``char(d)`` of an array was a cell; MATLAB has one row per element."""
+    run(it, "d = [datetime(2024,1,31) datetime(2024,2,1)]; "
+            "x = char(d); s = size(x); k = class(x); y = string(d); "
+            "sy = size(y); t = [seconds(5) minutes(2)]; z = char(t); "
+            "sz = size(z);")
+    assert val(it, "k") == "char"
+    assert _numbers(val(it, "s")).tolist() == [2, 11]
+    assert _numbers(val(it, "sy")).tolist() == [1, 2]
+    assert _numbers(val(it, "sz")).tolist() == [2, 7]
+    assert val(it, "z").rows == ["5 sec  ", "120 sec"]
+    run(it, "one = char(datetime(2024,1,31));")
+    assert val(it, "one") == "31-Jan-2024"
+
+
+@pytest.mark.parametrize("fn", ["bode", "nyquist", "nichols"])
+def test_frequency_outputs_of_a_mimo_model_are_ny_nu_n(it, fn):
+    """``[m, p] = bode(G, w)`` of a 2×2 model crashed; MATLAB: 2×2×N."""
+    run(it, "G = ss([-1 0; 0 -2], eye(2), eye(2), 0); w = [1 2 3]; "
+            f"[m, p, ww] = {fn}(G, w); sm = size(m); sp = size(p); "
+            f"H = freqresp(G, w);")
+    assert _numbers(val(it, "sm")).tolist() == [2, 2, 3]
+    assert _numbers(val(it, "sp")).tolist() == [2, 2, 3]
+    assert _numbers(val(it, "ww")).ravel().tolist() == [1, 2, 3]
+    m, p = np.asarray(val(it, "m")), np.asarray(val(it, "p"))
+    h = np.asarray(val(it, "H"))
+    if fn == "bode":
+        assert m == pytest.approx(np.abs(h))
+        assert m[0, 1, :] == pytest.approx(0.0)
+        assert m[1, 1, :] == pytest.approx(1 / np.sqrt(4 + np.array([1, 4, 9])))
+    elif fn == "nyquist":
+        assert m == pytest.approx(h.real)
+        assert p == pytest.approx(h.imag)
+
+
+@pytest.mark.parametrize("fn", ["bode", "nyquist", "nichols"])
+def test_plotting_a_mimo_frequency_response_is_refused_clearly(it, fn):
+    run(it, "G = ss([-1 0; 0 -2], eye(2), eye(2), 0);")
+    msg = error_of(it, f"{fn}(G)")
+    assert "MIMO" in msg and "not supported" in msg
+    run(it, f"[m, p, w] = {fn}(G); sm = size(m);")     # no automatic grid
+    assert _numbers(val(it, "sm")).tolist()[:2] == [2, 2]
+
+
+# ──────────────────────────────────────────────────────────────
+#  Empty cells keep their size, the rest (2026-11-29): repmat, cat, sort,
+#  circshift, flip, cellfun/arrayfun, N-D empties and mismatched joins
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("code, shape", [
+    ("repmat(c, 2, 3)", [4, 0]),
+    ("repmat(c, 1, 1)", [2, 0]),
+    ("repmat(d, 2, 2)", [0, 6]),
+    ("repmat(cell(0, 0), 2, 3)", [0, 0]),
+    ("repmat({1}, 0, 2)", [0, 2]),
+    ("repmat(c, [2 3])", [4, 0]),
+    ("cat(1, c, c)", [4, 0]),
+    ("cat(2, c, c)", [2, 0]),
+    ("cat(1, d, d)", [0, 3]),
+    ("cat(2, d, d)", [0, 6]),
+    ("sort(c)", [2, 0]),
+    ("sort(d)", [0, 3]),
+    ("sort(c, 2, 'descend')", [2, 0]),
+    ("circshift(c, 1)", [2, 0]),
+    ("circshift(d, [1 1])", [0, 3]),
+    ("circshift(c, 1, 2)", [2, 0]),
+    ("flip(c)", [2, 0]),
+    ("fliplr(c)", [2, 0]),
+    ("flipud(c)", [2, 0]),
+    ("flip(d)", [0, 3]),
+    ("cellfun(@(x) x, c, 'UniformOutput', false)", [2, 0]),
+    ("cellfun(@numel, d, 'UniformOutput', false)", [0, 3]),
+    ("arrayfun(@(x) {x}, zeros(2, 0), 'UniformOutput', false)", [2, 0]),
+    ("n3(:, :, 1)", [2, 0]),
+    ("n3(1, :, :)", [1, 0, 3]),
+    ("n3(:, :, [1 3])", [2, 0, 2]),
+    ("n3(:, :)", [2, 0]),
+    ("n3(:)", [0, 1]),
+    ("cat(3, c, c)", [2, 0, 2]),
+    ("permute(n3, [2 1 3])", [0, 2, 3]),
+    ("cell(0, 0)(:)", [0, 1]),
+])
+def test_an_empty_cell_keeps_its_size_in_the_rest_of_the_functions(
+        it, code, shape):
+    run(it, "c = cell(2, 0); d = cell(0, 3); n3 = cell(2, 0, 3); "
+            f"q = {code}; s = size(q); e = isempty(q); n = numel(q);")
+    assert np.ravel(val(it, "s")).tolist() == shape
+    assert bool(val(it, "e")) and val(it, "n") == 0
+
+
+@pytest.mark.parametrize("code", [
+    "[cell(2, 0), {1}]", "[{1}, cell(2, 0)]", "[cell(2, 0); {1}]",
+    "[cell(0, 3), {1}]", "[cell(0, 3); {1, 2}]", "[cell(2, 0), {1, 2}]",
+    "cat(2, cell(2, 0), {1})", "cat(1, cell(2, 0), {1})",
+    "[cell(2, 0), {1; 2; 3}]",
+])
+def test_joining_empty_cells_of_different_sizes_is_an_error(it, code):
+    """MATLAB: "Dimensions of arrays being concatenated are not consistent."
+    (It used to drop the empty cell and answer 1×1.)"""
+    assert "not consistent" in error_of(it, f"q = {code};")
+
+
+@pytest.mark.parametrize("code, shape", [
+    ("[cell(2, 0), {1; 2}]", [2, 1]),
+    ("[cell(1, 0), {1}]", [1, 1]),
+    ("[cell(0, 0), {1}]", [1, 1]),
+    ("[cell(0, 3); {1, 2, 3}]", [1, 3]),
+    ("[{1}, []]", [1, 1]),
+    ("[cell(2, 0), cell(2, 0), {1; 2}]", [2, 1]),
+])
+def test_joining_empty_cells_that_fit_is_not_an_error(it, code, shape):
+    run(it, f"q = {code}; s = size(q);")
+    assert np.ravel(val(it, "s")).tolist() == shape
+
+
+def test_repmat_of_a_cell_is_a_cell(it):
+    """``repmat({1, 2}, 2, 2)`` came back a numeric 2×4 matrix."""
+    run(it, "q = repmat({1, 'a'}, 2, 2); k = class(q); s = size(q); "
+            "w = q{2, 4};")
+    assert val(it, "k") == "cell"
+    assert np.ravel(val(it, "s")).tolist() == [2, 4]
+    assert val(it, "w") == "a"
+    run(it, "t = repmat(struct('a', 1), 1, 3); k2 = class(t); n = numel(t);")
+    assert val(it, "k2") == "struct" and val(it, "n") == 3
+    run(it, "u = repmat(\"ab\", 2, 2); k3 = class(u); s3 = size(u);")
+    assert val(it, "k3") == "string"
+    assert np.ravel(val(it, "s3")).tolist() == [2, 2]
+
+
+def test_sort_of_a_cellstr_sorts_it(it):
+    """``sort({'b', 'a'})`` came back a char array of 'a', 'b'."""
+    run(it, "[s, i] = sort({'b', 'a', 'c', 'a'}); k = class(s); "
+            "t = sort({'b'; 'a'}, 'descend'); [~, j] = sort({'b', 'a', "
+            "'c', 'a'}, 'descend'); m = sort({'b', 'a'; 'a', 'z'});")
+    assert val(it, "k") == "cell"
+    assert list(val(it, "s")) == ["a", "a", "b", "c"]
+    assert np.ravel(val(it, "i")).tolist() == [2, 4, 1, 3]
+    assert list(val(it, "t")) == ["b", "a"]
+    assert np.ravel(val(it, "j")).tolist() == [3, 1, 2, 4]
+    assert list(val(it, "m")) == ["a", "b", "a", "z"]       # column by column
+    assert "character vectors" in error_of(it, "sort({1, 2})")
+
+
+def test_circshift_of_a_cell_is_a_cell(it):
+    """``circshift({1, 2, 3}, 1)`` came back a numeric array."""
+    run(it, "q = circshift({1, 2, 3}, 1); k = class(q); "
+            "r = circshift({1, 2; 3, 4}, 1, 2);")
+    assert val(it, "k") == "cell"
+    assert [float(v) for v in val(it, "q")] == [3, 1, 2]
+    assert [float(v) for v in val(it, "r")] == [2, 4, 1, 3]   # column-major
+
+
+def test_an_empty_cell_prints_its_size_after_repmat_and_cellfun(it):
+    results = it.run_script("c = cell(2, 0); a = repmat(c, 1, 3); "
+                            "b = cellfun(@(x) x, c, 'UniformOutput', false)",
+                            "matlab")
+    assert "2×0 empty cell array" in results[-1].output
+    results = it.run_script("a", "matlab")
+    assert "2×0 empty cell array" in results[-1].output

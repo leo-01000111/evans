@@ -20,20 +20,20 @@ finished before then, with its notes, moved to `docs/HISTORY.md`, part 4 and par
 
 Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
-## At a glance (2026-11-28)
+## At a glance (2026-11-29)
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | the tag, after Phase 8's R8 and R9 |
-| Phase 0, silent wrong answers | 2 | array writes, what is left; `ode45` events |
+| 1.0 | 1 | the tag, after Phase 8's R9 |
+| Phase 0, silent wrong answers | 4 | a char 0 vanishing, empties dropped in a join; array writes; `ode45` events |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 16 | |
+| Phase 4, other people's MATLAB code | 15 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
-| Phase 6, platform and trust | 16 | the edge probe's findings; the 23 corpus errors |
+| Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
-| Phase 8, interface rework | 4 | R8 (blocks 1.0) |
+| Phase 8, interface rework | 3 | R9 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
 
 ---
@@ -46,8 +46,8 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 added 2026-11-16). The packages are tracked where they live; only the tag is an item
 here.
 
-- **Phase 8's open packages:** R8 (Start page), R9 (hardening, documentation,
-  release). R7 (projects) is done.
+- **Phase 8's open package:** R9 (hardening, documentation, release). R7 (projects)
+  and R8 (the Start page) are done.
 - [ ] **Tag 1.0,** after which versions follow the policy below.
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
@@ -127,17 +127,33 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 2 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 4 open**
 
 Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
 answers became the reference corpus (Phase 6), which found 32; all were fixed
 2026-11-18.
 
-- [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11): growing
-      (`a(end+1) = v`) still reallocates each time; a fill loop that passes the array
-      to a MATLAB function, or to a library function off the owned list, copies once per
-      call (correct, but quadratic again); a thread reading the workspace while a loop
-      runs could see writes land. **M**
+- [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11; growth,
+      the library list and the thread question were done 2026-11-29, see history):
+      a fill loop that passes the array to a MATLAB (user) function copies once per
+      call (correct, but quadratic again). It is not safe to avoid in general:
+      the function's parameter is a second holder, and it may keep the array
+      (global, persistent, a returned value, a closure, a container), so only an
+      analysis of the function body could allow it. Growing a char vector
+      (`s(end+1) = 'c'`) is still quadratic: a char vector is a Python `str`,
+      which cannot be written in place. Growing a matrix by a row or a column
+      (`A(end+1, :) = r`) and a column by `a(k, 1)` still reallocate (the vector
+      case `a(end+1) = v`, `a(n) = v` and `a(1, n) = v` is amortised). **M**
+- [ ] **A char 0 vanishes when indexed** (found 2026-11-29 while testing growth):
+      `t = 'ab'; t(5) = 'e'; z = t(3)` gives `''` where MATLAB gives `char(0)`, and
+      `double(t(3))` is empty instead of 0 (`double(t)` is right). Cause: indexing
+      a char vector goes through `np.array(list(x))`, a `<U1` array, and NumPy
+      strips trailing NUL characters. **S**
+- [ ] **A numeric empty with a size is dropped when joined** (found 2026-11-29):
+      `[zeros(2, 0), 1]` and `[zeros(0, 3); 1]` answer `1` where MATLAB stops with
+      "Dimensions of arrays being concatenated are not consistent." (cells stop
+      since 2026-11-29). Cause: the numeric branch of `Runtime.concat` skips every
+      empty block, not only 0×0. **S**
 - [ ] **`ode45` events, mass matrices and Jacobians** (found writing the help pages,
       2026-11-24): the `Events`, `Mass` and `Jacobian` options are not supported.
       Since 2026-11-27 a set option is named in a warning instead of being dropped
@@ -368,7 +384,7 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 16 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 15 open**
 
 Everything planned here was built 2026-11-09 to 2026-11-11 (history, part 4). These
 are the parts the done items left out. Names that are simply missing are listed on the
@@ -403,16 +419,13 @@ Phase 6.
 - [ ] **Path and temporary-folder functions** (left from the help-page crashes,
       2026-11-28): `genpath`, `path`, `pathsep`, `tempdir` and `tempname` are not
       there. New functions, not bugs (page `addpath`). **S**
-- [ ] **`bode`, `nyquist` and `nichols` with outputs crash on a MIMO model** (found
-      2026-11-29, fixing the `ny×nu×N` shape): `[m, p] = bode(ss([-1 0;0 -2], eye(2),
-      eye(2), 0), [1 2 3])` stops with a Python `ValueError: cannot reshape array of
-      size 1 into shape (2, 2)`. MATLAB gives `2×2×3` arrays. Cause: `api.bode`,
-      `api.nyquist` and `api.nichols` (`core/freqresp.py`) are SISO. The outputs
-      could be built from the same loop as `f_freqresp`. **S**
-- [ ] **`char(d)` of a datetime or duration array is a cell** (found 2026-11-29):
-      `char([datetime(2024,1,31) datetime(2024,2,1)])` returns a 2×1 cell of
-      texts; MATLAB's is a padded char matrix (`CharMatrix`, as `char` of a cell
-      gives). `_Vec.ml_char` in `lib_dates.py`. **S**
+- [ ] **`bode`, `nyquist` and `nichols` cannot plot a MIMO model** (found 2026-11-29,
+      fixing the MIMO outputs): `bode(G)` of a 2×2 model stops with "plotting a MIMO
+      model is not supported in Evans". MATLAB draws an ny×nu grid of panels (one
+      curve per input/output pair; `nyquist` and `nichols` likewise). With outputs,
+      `[m, p, w] = bode(G, w)` works and is `ny×nu×N`. Evans has no multi-panel
+      figure for this yet, and a system cannot be indexed (`G(1,2)` is "Indexing
+      into a system is not supported"), so there is no way to plot one pair. **M**
 
 ## Phase 5 — Hardware, identification, symbolic leftovers ○ **Not started; 4 open**
 
@@ -429,7 +442,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 16 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 17 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -561,13 +574,19 @@ that still differ, and fixing one means taking it off that list.
       - `categorical` (496): part of the tables work in Phase 4.
       - Time delays, `'InputDelay'` (445) and `'OutputDelay'` (453): a feature
         of its own.
-- [ ] **An empty cell loses its size** (found 2026-11-29, closing `cell(2, 0)`):
-      `cell(2, 0)` is now 2×0, but `c'`, `[c, c]` and most functions that build
-      a new cell give 0×0 (MATLAB: 0×2, 2×0). Cause: the size of an empty cell
-      is kept in `Cell.empty_dims` and only `cell(...)` sets it. **S**
-      Also: `save` of a function handle, table, datetime, duration, map or LTI
-      model stops with "Cannot save variable" (clear words, fixed earlier), where
-      MATLAB saves them; the whole `save` is abandoned, not just that variable.
+- [ ] **N-D cells and empties, what is left** (from the empty-cell work, 2026-11-29):
+      `[c, c]` of two N-D empty cells (`cell(2, 0, 3)`) is 2×0 where MATLAB says
+      2×0×6, and `cell(2, 0, 3)'` answers 0×2 where MATLAB stops ("Transpose on
+      ND array is not defined"). `repmat`, `circshift`, `sort` and the flips of an
+      N-D cell or struct array stop with "not supported in Evans" (they answered
+      with a wrong numeric array before); `repmat` of a cell into a third
+      dimension is the same. **S**
+- [ ] **`save` writes only numbers, text, cells and structs** (found 2026-11-29): a
+      function handle, table, datetime, duration, map or LTI model is skipped
+      with a warning per variable ("Variable 'f' of class 'function_handle' was
+      not saved…"; a single variable named on its own still stops with "Cannot
+      save variable"). MATLAB saves them all; the files `save` writes cannot hold
+      them yet. **M**
 - [ ] **Char matrices, what is left** (from the silent-wrong-answers fixes,
       2026-11-18): `strvcat` (a missing function, left for after the feature
       freeze) and char matrices inside other functions. `char(a, b)` was fixed
@@ -630,7 +649,7 @@ it.
 - [ ] **An extension mechanism:** user toolboxes on the path, and a place to share
       them. **L**
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R7 done; 4 open (R8, R9 and two leftovers); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 3 open (R9 and two leftovers); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -727,59 +746,13 @@ Still open, ask Leon before building (none of them blocks packages R0 to R9):
 
 ### 8.3 Packages
 
-Order: R7 (done) → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
+Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/HISTORY.md`, part 6).
 
 - [x] **R7 — Projects as folders.** Done 2026-11-28; the spec and what was found
   building it are in `docs/HISTORY.md`, part 6.
 
-- [ ] **R8 — Start page.** *sonnet.* **M** Needs R7.
-  - **Where it lives.** A fourth page in the `WorkspaceStack`, reached from a
-    **Start** button at the top of the rail (house icon; add `workspace-start` to
-    `ui/iconset.py`'s SVGs) with shortcut Ctrl+0. Implement it by adding
-    `START = "Start"` as the **first** member of `Workspace` and replacing the
-    index arithmetic in `Workspace.shortcut` with an explicit table (Start Ctrl+0,
-    Analyse Ctrl+1, Model Ctrl+2, Console Ctrl+3). Then grep for every
-    `list(Workspace)`, `for ... in Workspace` and `Workspace(saved)` and check each
-    (the rail builds buttons in enum order, which is what is wanted; the View menu
-    lists them; `restore_layout` reads a saved name). Start has no side panel, no
-    undo stack and an empty bottom bar.
-  - **Content** (`ui/start_page.py`), one scrollable column, at most 880 px wide,
-    centred:
-    - a title row: the Evans plate and the version (`evans.__version__`, read, not
-      copied);
-    - **Begin with a transfer function:** two fields, numerator and denominator
-      (the same parser the Loop tab's block editor uses in *Coefficients* mode),
-      and an *Analyse* button that sets G through `change_loop` and goes to
-      Analyse. A parse error shows under the field in the hold colour, saying what
-      is wrong and giving an example (`1` and `1 2 4`);
-    - **Projects:** *New project…*, *Open project…*, then up to eight recent
-      projects (name, folder in the muted colour, a mark if the folder is gone);
-    - **Recent files:** up to eight models and scripts (`RecentFiles`);
-    - **Examples:** one card per example model (`evans.examples.examples()`):
-      title, the one-line summary, and a small picture of the diagram. Render the
-      picture once per example with the canvas's existing diagram export
-      (`ui/sim/export.py`) into a `QPixmap` at 240×120 in the current theme, cached
-      in memory; if rendering fails show the card without a picture. Clicking
-      opens the example as *File ▸ Examples* does (`open_example`);
-    - **Preset plants:** the seven presets as a row of buttons; each loads the
-      plant and goes to Analyse;
-    - a line of links: Documentation, Keyboard shortcuts, What is new (the
-      changelog's section for this version).
-    Cards are rectangles with the 2 px frame; nothing floats, nothing is centred
-    except the column itself. It must fit 1280×720 without horizontal scrolling
-    and stack to one column under 900 px.
-  - **Turn the *On launch* preference back on:** it is hidden until this package
-    (`ui/preferences.py`, `SHOW_STARTUP_CHOICE = False`, set 2026-11-19 for the
-    0.28.0 release); set it to True and drop the test that asserts it is hidden.
-  - **When it shows.** At launch: if `startup/show` is `start` (default), or
-    nothing was open last time, show Start; with `reopen`, reopen the last project
-    or the last workspace. Files given on the command line skip it.
-    `evans/app.py` decides after `restore_layout`.
-  - Tests (`tests/golden/test_start_ui.py`): a valid and an invalid transfer
-    function; every example card opens its example; a missing recent project is
-    marked and removed when clicked; Ctrl+0 to Ctrl+3; the startup preference both
-    ways; `tests/test_startup_budget.py` still inside its budget (render the
-    example pictures lazily, after the window is shown, if it is not).
+- [x] **R8 — Start page.** Done 2026-11-29; the spec and what was found building it
+  are in `docs/HISTORY.md`, part 6.
 
 - [ ] **R9 — Hardening, documentation, release.** *sonnet; haiku for the sweeps.* **M**
   - **Hand check on a real screen,** Windows first, Day and Night, at 1280×720 and
@@ -806,6 +779,17 @@ Order: R7 (done) → R8 → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
     tab on a short canvas (R6b); the search field beside the menus at 1280 px and
     while the window is dragged narrow, its opening animation, and a click on the
     field and on the open palette over the caption (R6c).
+  - **The Start page (R8), by eye, in the real window** (offscreen has no fonts and
+    no focus ring): at 1280×720 the column is centred, nothing scrolls sideways and
+    the example cards read as 2 px frames with their pictures; narrow the window
+    under 900 px of page width and see one column; Day and Night (the pictures are
+    redrawn in the new theme; the error text under a bad transfer function is in the
+    hold colour and legible); Tab runs numerator, denominator, Analyse, the project
+    buttons, the recent rows, each example card, the presets and the links, with a
+    visible focus frame on the cards (drawn in `paintEvent`); Ctrl+0 from each
+    workspace; a vanished recent project marked and removed on click; the first
+    pictures appearing a moment after the page, not holding up the window; the
+    *On launch* choice in a real quit and relaunch, with a project open.
   - **Contrast and colour.** Measure text contrast for `ink_muted` on `ground` and
     on `surface` in both themes (target 4.5:1) and the plot line colours against
     the plot background (3:1); check that curves in a Compare set differ by line

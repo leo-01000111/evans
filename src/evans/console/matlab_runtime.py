@@ -353,6 +353,8 @@ class Cell(list):
         n = len(self)
         if not n and self.empty_dims is not None:
             return self.empty_dims
+        if not n and self.nd is not None:       # cell(2, 0, 3): 2×0, as 2-D code sees it
+            return (self.nd[0], math.prod(self.nd[1:]))
         if self.nd is not None and n and math.prod(self.nd) == n:
             return (self.nd[0], n // self.nd[0])
         if not n:
@@ -1004,6 +1006,79 @@ def _poke(a: np.ndarray, key: tuple, value) -> bool:
         return False
     a[at] = value
     return True
+
+
+def _grow(a, key: tuple, value):
+    """
+    ``a(k) = v`` with ``k`` past the end of ``a``, an owned vector (a row, or a
+    column of two or more), and ``v`` one element of ``a``'s own class: the
+    loop that grows a result by one each time. The vector lives in a buffer
+    with room to spare and ``a`` is a view of its first elements, so growing
+    is a write (the buffer doubles when it is full) instead of a copy of the
+    whole vector. The buffer is registered as owned like any array an
+    assignment makes, so ``share()`` and the rest drop it the same way, and
+    a second holder's write then copies the view. None, with ``a`` untouched,
+    for anything else, which takes the general route.
+    """
+    if not isinstance(a, np.ndarray):
+        return None
+    column = a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1
+    if a.ndim != 1 and not column:
+        return None
+    n = a.shape[0]
+    if len(key) == 1:
+        k = _resolve(key[0], n)
+    elif len(key) == 2 and not column and _subscript(
+            _resolve(key[0], 1), 1) == 0:
+        k = _resolve(key[1], n)
+    else:
+        return None
+    t = type(k)
+    if t is int:
+        top = k
+    elif (t is float or t is np.float64) and k.is_integer():
+        top = int(k)
+    else:
+        return None
+    if top <= n or top > 2 ** 40:
+        return None
+    t = type(value)
+    dt = a.dtype
+    if dt == np.float64 or dt == np.complex128:
+        if t in _REAL and not (t is int and abs(value) > 2 ** 53):
+            x = value
+        elif t is complex and dt == np.complex128:
+            x = value
+        else:
+            x = None
+    else:
+        x = None
+    if x is None:
+        if isinstance(value, np.generic) and value.dtype == dt:
+            x = value
+        elif dt == np.bool_ and t is bool:
+            x = value
+        elif isinstance(value, np.ndarray) and value.size == 1                 and value.dtype == dt:
+            x = value.reshape(-1)[0]
+        else:
+            return None
+    root = _root(a)
+    buf = None
+    if (root is not a and root.dtype == dt and root.ndim == a.ndim
+            and root.shape[1:] == a.shape[1:] and root.flags.c_contiguous
+            and a.__array_interface__["data"][0]
+            == root.__array_interface__["data"][0]
+            and root.shape[0] >= top):
+        buf = root
+    if buf is None:
+        cap = root.shape[0] if (root is not a and root.ndim == a.ndim) else n
+        buf = np.zeros((max(top, 2 * cap, 16),) + a.shape[1:], dtype=dt)
+        buf[:n] = a
+        _take(buf)
+    out = buf[:top]
+    out[n:top - 1] = 0
+    out[top - 1] = x
+    return out
 
 
 def _own(obj):
@@ -2551,16 +2626,24 @@ class Runtime:
                 shape = shape[:-1]
             if len(shape) > 2:
                 out.nd = shape
+            elif not picked and shape != (0, 0):
+                out.empty_dims = shape
             return out
         if len(args) == 1:
             if args[0] is COLON:
-                return kind(c, rows=len(c))
+                out = kind(c, rows=len(c))
+                if not len(c):
+                    out.empty_dims = (0, 1)           # c(:) is a column
+                return out
             idx = np.atleast_1d(self._indices(args[0], len(c))).tolist()
             column = n == 1 and r > 1
             return kind((c[i] for i in idx), rows=len(idx) if column else 1)
         rows, cols = self._cell_subscripts(c, args)
-        return kind((c[i + j * r] for j in cols for i in rows),
-                    rows=len(rows))
+        out = kind((c[i + j * r] for j in cols for i in rows),
+                   rows=len(rows))
+        if not len(out) and (len(rows), len(cols)) != (0, 0):
+            out.empty_dims = (len(rows), len(cols))
+        return out
 
     def _indices(self, arg, n: int):
         """1-based MATLAB index → 0-based numpy index, checked."""
@@ -2834,6 +2917,10 @@ class Runtime:
             value = value.copy()            # a(2:5) = a(1:4)
         if in_place and _poke(obj, key, value):
             return obj
+        if in_place:
+            grown = _grow(obj, key, value)
+            if grown is not None:
+                return grown
         result = self._assign_array(obj, key, value, in_place)
         # The result is the variable's alone — obj's copy, a new array, or
         # obj itself if it was owned — unless it somehow shares memory with
@@ -3117,17 +3204,34 @@ class Runtime:
             # [a, b; c] joins the cells' tables side by side, then stacks
             # the rows; a value that is not a cell joins as one element.
             grid: list[list] = []
+            stacked = []                    # (rows, columns) of each row
             for row in rows:
-                parts = [x.grid() if isinstance(x, Cell) else [[x]]
-                         for x in row if not isinstance(x, Cell) or x]
+                parts = []
+                for x in row:
+                    if isinstance(x, Cell):
+                        if x or x.dims != (0, 0):   # a 0×0 cell is nothing
+                            parts.append((*x.dims, x.grid()))
+                    elif isinstance(x, np.ndarray) and x.shape == (0, 0):
+                        continue                    # [c, []] is c
+                    else:
+                        parts.append((1, 1, [[x]]))
                 if not parts:
                     continue
-                if len({len(p) for p in parts}) > 1:
+                if len({p[0] for p in parts}) > 1:
                     raise MatlabError("Dimensions of arrays being "
                                       "concatenated are not consistent.")
-                grid += [sum((p[i] for p in parts), [])
-                         for i in range(len(parts[0]))]
-            return Cell.from_grid(grid)
+                stacked.append((parts[0][0], sum(p[1] for p in parts)))
+                grid += [sum((p[2][i] for p in parts), [])
+                         for i in range(parts[0][0])]
+            if len({c for _, c in stacked}) > 1:
+                raise MatlabError("Dimensions of arrays being concatenated "
+                                  "are not consistent.")
+            out = Cell.from_grid(grid)
+            if not out and stacked:
+                shape = (sum(r for r, _ in stacked), stacked[0][1])
+                if shape != (0, 0):
+                    out.empty_dims = shape
+            return out
         if any(isinstance(x, (Struct, StructArray)) for x in flat):
             # [s; t] stacks and [s, t] joins, as with cells; [] joins as
             # nothing, so s = []; s = [s, t] grows a struct array.
@@ -3645,8 +3749,11 @@ class Runtime:
             return a.T
         if isinstance(a, (Cell, StructArray)):
             r, c = a.dims
-            return type(a)((a[i + j * r] for i in range(r)
-                            for j in range(c)), rows=c)
+            out = type(a)((a[i + j * r] for i in range(r)
+                           for j in range(c)), rows=c)
+            if not len(a) and (r, c) != (0, 0):
+                out.empty_dims = (c, r)
+            return out
         return a
 
     def ctranspose(self, a):
@@ -3803,6 +3910,36 @@ class Runtime:
             and (value is None or _is_number(value) or isinstance(
                 value, (str, np.ndarray, Struct, StructArray, Cell)))
         }
+
+
+def _remap_cells(name: str, x, fn):
+    """
+    A cell or struct array rearranged the way ``fn`` rearranges an array of
+    positions: ``circshift``, ``repmat``, ``sort`` and the flips of a cell
+    give the numeric function the position of each element, then pick the
+    elements by the positions it comes back with. An empty result keeps its
+    size (``repmat(cell(2, 0), 2, 3)`` is 4×0).
+    """
+    if x.nd is not None:
+        raise MatlabError(f"{name} of an N-D cell or struct array is not "
+                          f"supported in Evans.")
+    r, c = x.dims
+    pos = np.arange(r * c, dtype=float).reshape((r, c), order="F")
+    out = np.asarray(fn(pos))
+    if out.ndim == 0:
+        out = out.reshape(1, 1)
+    elif out.ndim == 1:
+        out = out.reshape(1, -1)
+    elif out.ndim > 2:
+        raise MatlabError(f"{name} of a cell or struct array along a third "
+                          f"dimension is not supported in Evans.")
+    items = [x[int(p)] for p in out.reshape(-1, order="F")]
+    if isinstance(x, StrArray):
+        return _strarray(items, out.shape[0]) if items else StrArray()
+    result = type(x)(items, rows=out.shape[0])
+    if not items and out.shape != (0, 0):
+        result.empty_dims = out.shape
+    return result
 
 
 def _cat_cells(dim: int, parts) -> Cell:
@@ -4031,6 +4168,11 @@ _KEEPS_NOTHING = frozenset("""
     zeros ones eye rand randn randi linspace
     double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical
     num2str int2str mat2str sprintf fprintf disp
+    reshape fliplr flipud flip circshift repmat sort find cummax cummin diff
+    var std median mode range histc unique ismember setdiff union intersect
+    trace det inv rank polyval polyfit conv interp1 cross kron trapz cumtrapz
+    sub2ind ind2sub isspace isletter isdigit strcmp strcmpi nnz fix
+    floor ceil triu tril diag cat horzcat vertcat numel cumsum isequal
 """.split())
 
 #: Text functions that give a string back when they are given one.
@@ -5010,6 +5152,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_repmat(self, x, m, *more):
         sizes = self._sizes((m,) + more)
+        if isinstance(x, (Cell, StructArray, Struct, Str)):
+            if isinstance(x, Struct):
+                x = StructArray([x])
+            elif isinstance(x, Str):
+                x = StrArray([x])
+            if len(sizes) > 2:
+                raise MatlabError("repmat of a cell or struct array along a "
+                                  "third dimension is not supported in "
+                                  "Evans.")
+            return _remap_cells("repmat", x, lambda P: np.tile(
+                P, (max(int(sizes[0]), 0), max(int(sizes[1]), 0))))
         if len(sizes) > 2 or _is_nd(x):
             n_dims = max(len(sizes), len(_dims_of(x)))
             base = _padded(x, n_dims)
@@ -5059,6 +5212,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, Cell):
             out = Cell(x, rows=dims[0])
             out.nd = tuple(dims) if len(dims) > 2 else None
+            if not len(x) and len(dims) == 2 and tuple(dims) != (0, 0):
+                out.empty_dims = (dims[0], dims[1])
             return out
         out = _as2d(x).reshape(-1, order="F").reshape(dims, order="F")
         if len(dims) > 2:
@@ -5140,10 +5295,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, CharMatrix):
             return CharMatrix([r[::-1] for r in x.rows] if cols
                               else x.rows[::-1])
-        if isinstance(x, (Cell, StructArray)) and x.nd is None:
-            g = x.grid()
-            return type(x).from_grid([r[::-1] for r in g] if cols
-                                     else g[::-1])
+        if isinstance(x, (Cell, StructArray)):
+            return _remap_cells(
+                "fliplr" if cols else "flipud", x,
+                (lambda P: P[:, ::-1]) if cols else (lambda P: P[::-1, :]))
         return None
 
     def f_fliplr(self, x):
@@ -5529,6 +5684,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         if isinstance(x, Str):
             return (x, 1.0) if nargout >= 2 else x     # one string
+        if isinstance(x, Cell):
+            return self._sort_cellstr(x, args, nargout)
         if type(x) is str:
             # A char vector sorts by character code and stays text.
             if len(x) < 2:
@@ -5576,6 +5733,38 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if was_row:
             values, index = values.reshape(-1), index.reshape(-1)
         return (values, index) if nargout >= 2 else values
+
+    def _sort_cellstr(self, x, args: tuple, nargout: int):
+        """``sort`` of a cell array of char vectors (or a string array):
+        by character code, the cell shape kept, ``[s, i] = sort(c)`` too."""
+        if not all(isinstance(v, str) for v in x):
+            raise MatlabError("Input argument must be a cell array of "
+                              "character vectors.", "MATLAB:sort:cellNotStr")
+        modes = [m for m in args if isinstance(m, str)]
+        dims = [d for d in args if not isinstance(d, str)]
+        for m in modes:
+            if m.lower() not in ("ascend", "descend"):
+                raise MatlabError("Sorting direction must be 'ascend' or "
+                                  "'descend'.", "MATLAB:sort:sortDirection")
+        sign = -1.0 if modes and modes[0].lower().startswith("desc") else 1.0
+        rank = {w: float(i) for i, w in enumerate(sorted({str(v) for v in x}))}
+        keys = np.array([rank[str(v)] for v in x]) * sign
+        found = []
+
+        def order(P):
+            k = keys[P.astype(int)] if P.size else P
+            _, index = self.f_sort(k, *dims, nargout=2)
+            index = np.asarray(index, float).reshape(P.shape)
+            found.append(index)
+            d = dim_arg(dims[0]) if dims else (2 if P.shape[0] == 1 else 1)
+            if d > 2:
+                return P
+            return np.take_along_axis(P, index.astype(int) - 1, d - 1)
+
+        out = _remap_cells("sort", x, order)
+        if nargout >= 2:
+            return out, _normalise(found[0])
+        return out
 
     @_nargout
     def f_unique(self, x, *options, nargout=1):
@@ -6571,22 +6760,39 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 if not k.startswith("_") and k not in ("nargin", "nargout")
                 and v is not None and (_is_number(v) or isinstance(
                     v, (str, np.ndarray, Struct, StructArray, Cell)))}
-            lookup, base = scope, {}
+            unsaveable = {
+                k: v for k, v in scope.items()
+                if not k.startswith("_") and k not in ("nargin", "nargout")
+                and k not in workspace and v is not None}
         else:
             workspace = self.rt.workspace()
-            lookup, base = self.rt.ns, self.rt.base
+            base = self.rt.base
+            unsaveable = {
+                k: v for k, v in self.rt.ns.items()
+                if not k.startswith("_") and k not in workspace
+                and v is not base.get(k, object())}
         chosen: dict[str, Any] = {}
-        for pattern in names[1:] or ["*"]:
+        skipped: dict[str, Any] = {}
+        patterns = names[1:] or ["*"]
+        for pattern in patterns:
             hits = [k for k in workspace if fnmatch.fnmatchcase(k, pattern)]
-            if not hits and not any(c in pattern for c in "*?["):
-                value = lookup.get(pattern, workspace)
-                if value is not workspace and value is not None                         and not pattern.startswith("_")                         and value is not base.get(pattern, object()):
-                    raise MatlabError(
-                        f"Cannot save variable '{pattern}': Evans cannot "
-                        f"write a value of class '{self.f_class(value)}' "
-                        f"to a MAT-file.")
+            bad = [k for k in unsaveable if fnmatch.fnmatchcase(k, pattern)]
+            if not hits and not bad and not any(c in pattern for c in "*?["):
                 raise MatlabError(f"Variable '{pattern}' not found.")
+            if bad and not hits and len(patterns) == 1                     and not any(c in pattern for c in "*?["):
+                # One variable asked for by name, and it cannot be written.
+                raise MatlabError(
+                    f"Cannot save variable '{pattern}': Evans cannot "
+                    f"write a value of class "
+                    f"'{self.f_class(unsaveable[pattern])}' to a MAT-file.")
             chosen.update((k, workspace[k]) for k in hits)
+            skipped.update((k, unsaveable[k]) for k in bad)
+        for k, v in skipped.items():
+            if getattr(v, "_ml_function", False)                     and getattr(v, "__name__", None) == k:
+                continue                    # a function defined in a script
+            print(f"Warning: Variable '{k}' of class '{self.f_class(v)}' "
+                  f"was not saved: Evans cannot write a value of this "
+                  f"class to a MAT-file.")
         if ascii_:
             rows = [np.atleast_2d(np.asarray(v, float)) for v in
                     chosen.values()]
@@ -6934,6 +7140,43 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """A SISO response as MATLAB's ``ny × nu × N`` (``1×1×N``)."""
         return _nd(np.asarray(x).reshape(1, 1, -1))
 
+    @staticmethod
+    def _is_mimo(sys) -> bool:
+        return getattr(sys, "ninputs", 1) * getattr(sys, "noutputs", 1) != 1
+
+    @staticmethod
+    def _no_mimo_plot(name, systems) -> None:
+        if any(_Library._is_mimo(g) for g in systems):
+            raise MatlabError(f"{name}: plotting a MIMO model is not "
+                              f"supported in Evans; ask for the outputs "
+                              f"([mag, phase] = {name}(G, w)) or use a "
+                              f"SISO model.")
+
+    @staticmethod
+    def _mimo_freq(sys, w, fetch):
+        """
+        The responses of every input/output pair of a MIMO model as
+        ``ny × nu × N`` arrays, on one frequency grid. ``fetch(siso, w)``
+        gives ``(a, b, omega)`` for one pair; with no ``w`` the widest of
+        the pairs' own grids is used for all.
+        """
+        ny, nu = sys.noutputs, sys.ninputs
+        subs = [[sys[i, j] for j in range(nu)] for i in range(ny)]
+        if w is None:
+            grids = [np.asarray(fetch(g, None)[2], float)
+                     for row in subs for g in row]
+            grids = [g[g > 0] for g in grids]
+            w = np.unique(max(grids, key=lambda g: g.max() / g.min()))
+        w = np.atleast_1d(np.asarray(w, float)).reshape(-1)
+        a = np.empty((ny, nu, len(w)))
+        b = np.empty((ny, nu, len(w)))
+        for i in range(ny):
+            for j in range(nu):
+                x, y, _ = fetch(subs[i][j], w)
+                a[i, j, :] = np.asarray(x).reshape(-1)
+                b[i, j, :] = np.asarray(y).reshape(-1)
+        return _nd(a), _nd(b), w
+
     @_named
     @_nargout
     def f_bode(self, *args, nargout=1, names=None):
@@ -6942,6 +7185,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("bode needs a system.")
         w = self._freq_grid(rest)
         if nargout == 0:
+            self._no_mimo_plot("bode", systems)
             if w is None and len(systems) > 1:
                 # One frequency axis spanning every system's own range.
                 grids = [np.asarray(api.bode(g, plot=False)[2])
@@ -6958,6 +7202,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     _apply_options(spec, options, systems)
                 self._label(spec, labels)
             return None
+        if self._is_mimo(systems[0]):
+            def one(g, grid):
+                m, p, om = api.bode(g, w=grid, plot=False)
+                return np.asarray(m), np.asarray(p), om
+            mag, phase, omega = self._mimo_freq(systems[0], w, one)
+            out = (mag, phase, omega)
+            return out[:nargout] if nargout >= 2 else out[0]
         mag, phase, omega = api.bode(systems[0], w=w, plot=False)
         if options is not None and str(options.get(
                 "PhaseMatching", "off")).lower() == "on":
@@ -6994,6 +7245,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         _need_system("nyquist", args, systems)
         w = self._freq_grid(rest)
         if nargout == 0:
+            self._no_mimo_plot("nyquist", systems)
             api.nyquist(*systems, w=w)
             spec = self.rt.figures.current
             if spec is not None:
@@ -7002,6 +7254,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                         options.get("Grid", "off")).lower() == "on":
                     spec.extra["grid"] = "on"         # the M-circles
             return None
+        if self._is_mimo(systems[0]):
+            def one(g, grid):
+                d = api.nyquist(g, w=grid, plot=False)
+                return d.H_pos.real, d.H_pos.imag, d.omega
+            out = self._mimo_freq(systems[0], w, one)
+            return out[:nargout] if nargout >= 2 else out[0]
         data = api.nyquist(systems[0], w=w, plot=False)
         out = (self._siso_nd(data.H_pos.real), self._siso_nd(data.H_pos.imag),
                np.asarray(data.omega))
@@ -7014,6 +7272,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_nichols(self, *args, nargout=1, names=None):
         systems, labels, rest, _ = self._systems(args, names)
         _need_system("nichols", args, systems)
+        if nargout == 0:
+            self._no_mimo_plot("nichols", systems)
+        elif self._is_mimo(systems[0]):
+            def one(g, grid):
+                d = api.nichols(g, w=grid, plot=False)
+                return 10 ** (np.asarray(d.mag_dB) / 20), d.phase_deg, d.omega
+            out = self._mimo_freq(systems[0], self._freq_grid(rest), one)
+            return out[:nargout] if nargout >= 2 else out[0]
         data = api.nichols(*systems, w=self._freq_grid(rest),
                            plot=(nargout == 0))
         if nargout == 0:
