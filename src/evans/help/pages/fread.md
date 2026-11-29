@@ -12,9 +12,11 @@ Read binary data from an open file.
 
 ## Description
 
-`fread` reads bytes as unsigned 8-bit integers by default, or values of `precision`: `'int16'`, `'uint32'`, `'single'`, `'double'`, `'char'` and the rest. They come back as doubles in a column, or shaped by `sizeA` as in [fscanf](fscanf). `machinefmt` is `'ieee-le'` or `'ieee-be'`, else the file's own from [fopen](fopen).
+`fread` reads bytes as unsigned 8-bit integers by default, or values of `precision`: `'int16'`, `'uint32'`, `'single'`, `'double'`, `'char'` and the rest. `sizeA` is a count, `Inf` for everything to the end of the file, or `[m n]`; the values come back in a column, or shaped as in [fscanf](fscanf). `machinefmt` is `'ieee-le'` or `'ieee-be'`, else the file's own from [fopen](fopen).
 
-Evans does not support a non-zero skip value or the `'=>'` output-class form.
+The class of the result follows MATLAB. A plain `'int16'` gives doubles. `'*int16'` (or `'int16=>int16'`) keeps the stored class, so `fread(fid, Inf, '*uint8')` is a `uint8` column; `'uint8=>char'` and `'*char'` give text; `'int16=>int32'` and the like convert to the class after the arrow.
+
+Evans does not support a non-zero skip value.
 
 ## Example
 

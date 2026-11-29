@@ -765,23 +765,38 @@ _MACHINE = {"n": "=", "native": "=", "l": "<", "ieee-le": "<", "b": ">",
             "ieee-be.l64": ">"}
 
 
+_CLASS_OF = {"u1": "uint8", "i1": "int8", "u2": "uint16", "i2": "int16",
+             "u4": "uint32", "i4": "int32", "u8": "uint64", "i8": "int64",
+             "f4": "single", "f8": "double"}
+_OUTPUT_CLASSES = frozenset(_CLASS_OF.values()) | {"char"}
+
+
 def _precision(text: str, fn: str):
-    """'int16', '*char', 'uint8=>char' → (dtype code, output is char)."""
+    """
+    'int16', '*char', 'uint8=>char', '*uint8' → (dtype code, output class).
+
+    The class is None for a bare precision (read as double), else the class
+    MATLAB gives: ``'*T'`` is ``'T=>T'`` (``'*char'`` and ``'*uchar'``
+    differ: the first is text, the second ``uint8``).
+    """
     p = text.strip().lower()
     out = None
     if p.startswith("*"):
-        p = p[1:]
-        out = p
+        p = p[1:].strip()
+        out = "char" if p in ("char", "char*1") else None
     elif "=>" in p:
         p, out = (s.strip() for s in p.split("=>", 1))
     if p not in _PRECISION:
         raise MatlabError(f"{fn}: the precision '{text}' is not supported in "
                           f"Evans.")
-    if out not in (None, "double", "char"):
-        raise MatlabError(
-            f"{fn}: Evans keeps the numbers it reads as double; use "
-            f"'{p}' (or '{p}=>double') rather than '{text}'.")
-    return _PRECISION[p], out == "char"
+    if text.strip().startswith("*") and out is None:
+        out = _CLASS_OF[_PRECISION[p]]
+    if out == "double":
+        out = None
+    if out is not None and out not in _OUTPUT_CLASSES:
+        raise MatlabError(f"{fn}: the output class '{out}' of the precision "
+                          f"'{text}' is not supported in Evans.")
+    return _PRECISION[p], out
 
 
 def _machine(fmt) -> str:
@@ -1628,7 +1643,8 @@ class FileLibrary:
         machine = _machine(rest.pop(0)) if rest else f.machine
         if rest:
             raise MatlabError("Too many input arguments.")
-        code, as_char = _precision(precision, "fread")
+        code, out_class = _precision(precision, "fread")
+        as_char = out_class == "char"
         dtype = np.dtype(machine + code if code[1] != "1" else code)
         limit = _limit(sizeA)
         n = dtype.itemsize
@@ -1644,6 +1660,8 @@ class FileLibrary:
             out = np.zeros((0, 1) if sizeA is None else (0, 0))
         else:
             out = _shape_output(values.tolist(), sizeA)
+        if out_class not in (None, "char") and not isinstance(out, str):
+            out = getattr(self, "f_" + out_class)(out)
         return (out, count)[:nargout] if nargout >= 2 else out
 
     def f_fwrite(self, fid, A, precision="uint8", skip=0, machinefmt=None):

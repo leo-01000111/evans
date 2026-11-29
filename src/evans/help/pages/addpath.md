@@ -24,7 +24,7 @@ A folder that does not exist is not added: `addpath('no_such_folder')` prints "W
 Limits of Evans:
 
 - `addpath` returns nothing: `x = addpath('lib')` gives `x = []`, not the old path.
-- Subfolders are not added; `genpath`, `path` and `pathsep` do not exist in Evans.
+- Subfolders are not added by `addpath(folder)`; use `addpath(genpath(folder))` for a whole tree. [path](path) shows or sets the path and [pathsep](pathsep) is the separator.
 
 ## Example
 
@@ -43,4 +43,4 @@ myfn(2)
 
 ## See also
 
-[cd](cd) · [pwd](pwd) · [which](which) · [exist](exist)
+[cd](cd) · [pwd](pwd) · [which](which) · [exist](exist) · [path](path) · [genpath](genpath) · [pathsep](pathsep) · [run](run)
