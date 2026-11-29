@@ -7,6 +7,32 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.32.1 - 2026-11-29
+
+### Added
+
+- Preferences ▸ Appearance ▸ *Reduce motion* makes the search field open and
+  close without its animation.
+- A "Known limitations" section in the README and on the site's known-issues
+  page: what MATLAB code Evans does not run yet, and the three small numeric
+  differences from MATLAB's recorded answers.
+
+### Changed
+
+- Comparison plots tell curves apart by line style as well as colour from the
+  second curve on (solid, dash, dot, dash-dot…), and Day's amber plot line is
+  darker (`#a17f09`, 3.46:1 on the plot background, was 2.73:1).
+- The classic analysis tabs (System, Time, Frequency, Stability, Performance,
+  Design) draw their groups as the design system's cards.
+
+### Fixed
+
+- Wrong answers: a `char(0)` inside text vanished when indexed
+  (`t(5) = 'e'; t(3)`); `[zeros(2,0), 1]` and `[zeros(1,0); 5]` quietly
+  dropped the empty block, where MATLAB stops with "Dimensions of arrays being
+  concatenated are not consistent."; `zeros(1,0)`, an empty `find` on a row
+  and `x(x > 9)` of a row are 1×0, not 0×0.
+
 ## 0.32.0 - 2026-11-29
 
 ### Added
