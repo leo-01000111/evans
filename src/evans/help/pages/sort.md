@@ -24,6 +24,8 @@ A cell array of char vectors (or a string array) is sorted by character code and
 
 Complex values are ordered by magnitude, and values of equal magnitude by their angle from -pi to pi, as in MATLAB: `sort([-3 1+1i 2])` is `[1+1i 2 -3]`.
 
+`sort` of a char matrix sorts each column by character code and stays text.
+
 ## Example
 
 ```matlab

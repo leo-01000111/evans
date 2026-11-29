@@ -460,33 +460,6 @@ for bugs.
       2. Shared argument handling: a `dim` helper (positive whole number or
          `'all'`) and a size-argument helper (`zeros([])`, `zeros([1;2;3])`),
          used by every function that takes them.
-      3. The rest by area (signal, control, linear algebra, text), as batches.
-      *Steps 1 and 2 done 2026-11-28* (`docs/HISTORY.md`, part 4, Phase 6): the
-      generic layer in `friendly()` (`Evans:invalidInputType`,
-      `Evans:invalidInputValue`), `dim_arg()` and the size helper. Probe after:
-      **153 functions leak, 880 raw errors (330 distinct)**, was 320 and 1,931
-      (1,148); **948 generic (748 distinct, in 230 functions)**, listed apart.
-      *Step 3 done 2026-11-28* (history, part 4, Phase 6): **no raw errors left**
-      (was 880, 330 distinct, in 153 functions); 848 generic (673 distinct, in
-      208 functions). Wrong answers found on the way are fixed (`ss(3)` was a
-      number, `norm(x, 'abc')`, `struct('a')`, `v({1})`, `'abc' + {1}`, `~{1}`).
-      **Next, step 4:** review the generic list, function by function, for
-      inputs MATLAB accepts (text as character codes, complex where the real
-      part is used, `det` of complex was one); then make a clean probe run a
-      release check (a slow test over every function, or a step before
-      tagging). Step 3's list was, by cause: an attribute missing on the wrong type
-      (58 distinct: `pole`, `damp`, `tfdata`, `zpkdata`, `isstable`, `stepinfo`,
-      `freqresp` given a non-system, and `fieldnames`, `logical`, `duration`), numpy dtype errors on text or cell input
-      (`UFuncTypeError`, `add.reduce` on `<U` dtypes: `sum('abc')` should be 294,
-      48 together), "Number of samples, -N, must be non-negative" (15,
-      the colormaps `jet`, `parula`… and `peaks` given a negative size), broadcast and index errors from vectors where a
-      scalar was meant (31), `ss(sys)`/`tf(sys)` type errors from python-control
-      (18), "Input z must be at least a (2, 2) shaped array" (10, `contour`, `contourf`),
-      `SVD did not converge` on NaN input (7, `svd`, `rank`, `pinv`…) and "embedded null character" (7,
-      `fileread`, `readmatrix` and the other file readers). By input, text (`'abc'`) still gives the most
-      raw errors (81 lines), then NaN (43) and `{1,'a'}` (34). The generic list is
-      also worth a pass: where MATLAB accepts the input (text as character codes,
-      complex where the real part is used), the function needs its real answer.
 - [ ] **Docs kept current by tests.** Close the gaps the tests leave: every
       callable name has a help page or is on a shrinking allowed list
       (`docs/HELP_GAPS.md` ranks the 191 without one); every module under

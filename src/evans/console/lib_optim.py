@@ -176,6 +176,13 @@ def _truthy(v) -> bool:
         return False
 
 
+
+def _poly_vec(p) -> np.ndarray:
+    """A polynomial's coefficients as one real or complex vector."""
+    a = np.asarray(p)
+    return a.astype(complex if np.iscomplexobj(a) else float).reshape(-1)
+
+
 class OptimOptions(Struct):
     """What ``optimoptions`` returns: a struct of the options set."""
 
@@ -1382,20 +1389,20 @@ class OptimLibrary:
 
     @staticmethod
     def _op_strip(p):
-        p = np.asarray(p, float).reshape(-1)
+        p = _poly_vec(p)
         nz = np.nonzero(p)[0]
         return p[nz[0]:] if nz.size else np.zeros(1)
 
     @staticmethod
     def _op_deriv(p):
-        p = np.asarray(p, float).reshape(-1)
+        p = _poly_vec(p)
         if p.size <= 1:
             return np.zeros(1)
         return p[:-1] * np.arange(p.size - 1, 0, -1)
 
     @staticmethod
     def _op_poly_out(p):
-        return _scalar(float(p[0])) if p.size == 1 else p
+        return _scalar(p[0].item()) if p.size == 1 else p
 
     @_nargout
     def f_polyder(self, u, v=None, nargout=1):
@@ -1408,8 +1415,8 @@ class OptimLibrary:
                 raise MatlabError("polyder with two outputs needs two "
                                   "polynomials, [q, d] = polyder(b, a).")
             return self._op_poly_out(self._op_strip(self._op_deriv(u)))
-        a = np.asarray(u, float).reshape(-1)
-        b = np.asarray(v, float).reshape(-1)
+        a = _poly_vec(u)
+        b = _poly_vec(v)
         if nargout < 2:
             return self._op_poly_out(self._op_strip(self._op_deriv(np.convolve(a, b))))
         # d/dx (a/b) = (a' b - a b') / b²
@@ -1421,9 +1428,11 @@ class OptimLibrary:
         return self._op_poly_out(self._op_strip(q)), self._op_poly_out(self._op_strip(d))
 
     def f_polyint(self, p, k=0):
-        p = np.asarray(p, float).reshape(-1)
-        out = np.concatenate([p / np.arange(p.size, 0, -1),
-                              [float(_scalar(k))]])
+        p = _poly_vec(p)
+        kv = np.asarray(_scalar(k))
+        if kv.size != 1 or kv.dtype.kind not in "fcib":
+            raise MatlabError("Constant of integration must be a scalar.")
+        out = np.concatenate([p / np.arange(p.size, 0, -1), kv.reshape(1)])
         return self._op_poly_out(out)
 
     @staticmethod
