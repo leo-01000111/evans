@@ -116,6 +116,33 @@ def _no_modal_dialogs():
         setattr(owner, name, original)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _hide_stray_windows():
+    """
+    After each test file, hide the windows it left on screen and collect.
+
+    Many tests show a widget and never close it. Shown and unreachable, it
+    is painted by any later ``processEvents`` until the garbage collector
+    happens to run inside that very paint, frees the widget under it, and
+    the process dies with an access violation in pyqtgraph's ``AxisItem``
+    paint (it did, at 99 % of the suite, in ``test_update.py``). A hidden
+    widget is never painted, and collecting here frees what is garbage at a
+    moment when nothing is being drawn. Windows still in use are only
+    hidden; a test that needs one shown shows it.
+    """
+    yield
+    import sys
+    widgets = sys.modules.get("PySide6.QtWidgets")
+    if widgets is None or widgets.QApplication.instance() is None:
+        return
+    for window in widgets.QApplication.topLevelWidgets():
+        if window.isVisible():
+            window.hide()
+    window = None                       # no reference kept past the collect
+    import gc
+    gc.collect()
+
+
 def pytest_sessionfinish(session, exitstatus):
     session.config._evans_exitstatus = int(exitstatus)
 

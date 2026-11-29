@@ -744,6 +744,7 @@ class SimTab(QWidget, GuardedPanel):
             window.close()
         docked, self._scope_docked = self._scope_docked, {}
         for key, view in docked.items():
+            view.hide()
             view.setParent(None)
             self.side_panel.remove_tab(self._dock_key(key))
             view.deleteLater()

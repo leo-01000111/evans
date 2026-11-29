@@ -366,6 +366,10 @@ class LTIViewer(QWidget, GuardedPanel):
             item = self._plot_lay.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                # Hidden first: unparented while shown, it is a window with a
+                # show still queued, and it came up as a stray top-level plot
+                # until the deferred delete ran (never, in the test suite).
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
 

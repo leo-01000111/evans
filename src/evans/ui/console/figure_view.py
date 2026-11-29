@@ -136,6 +136,7 @@ class FigureView(QWidget):
         self.saved = False
         _clear_layout(self.layout())
         if self._overlay is not None:
+            self._overlay.hide()
             self._overlay.setParent(None)
             self._overlay.deleteLater()
             self._overlay = None
@@ -1259,6 +1260,7 @@ def _clear_layout(layout) -> None:
         item = layout.takeAt(0)
         widget = item.widget()
         if widget is not None:
+            widget.hide()
             widget.setParent(None)
             widget.deleteLater()
         elif item.layout() is not None:
