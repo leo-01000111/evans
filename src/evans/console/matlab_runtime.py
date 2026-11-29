@@ -1006,6 +1006,79 @@ def _poke(a: np.ndarray, key: tuple, value) -> bool:
     return True
 
 
+def _grow(a, key: tuple, value):
+    """
+    ``a(k) = v`` with ``k`` past the end of ``a``, an owned vector (a row, or a
+    column of two or more), and ``v`` one element of ``a``'s own class: the
+    loop that grows a result by one each time. The vector lives in a buffer
+    with room to spare and ``a`` is a view of its first elements, so growing
+    is a write (the buffer doubles when it is full) instead of a copy of the
+    whole vector. The buffer is registered as owned like any array an
+    assignment makes, so ``share()`` and the rest drop it the same way, and
+    a second holder's write then copies the view. None, with ``a`` untouched,
+    for anything else, which takes the general route.
+    """
+    if not isinstance(a, np.ndarray):
+        return None
+    column = a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1
+    if a.ndim != 1 and not column:
+        return None
+    n = a.shape[0]
+    if len(key) == 1:
+        k = _resolve(key[0], n)
+    elif len(key) == 2 and not column and _subscript(
+            _resolve(key[0], 1), 1) == 0:
+        k = _resolve(key[1], n)
+    else:
+        return None
+    t = type(k)
+    if t is int:
+        top = k
+    elif (t is float or t is np.float64) and k.is_integer():
+        top = int(k)
+    else:
+        return None
+    if top <= n or top > 2 ** 40:
+        return None
+    t = type(value)
+    dt = a.dtype
+    if dt == np.float64 or dt == np.complex128:
+        if t in _REAL and not (t is int and abs(value) > 2 ** 53):
+            x = value
+        elif t is complex and dt == np.complex128:
+            x = value
+        else:
+            x = None
+    else:
+        x = None
+    if x is None:
+        if isinstance(value, np.generic) and value.dtype == dt:
+            x = value
+        elif dt == np.bool_ and t is bool:
+            x = value
+        elif isinstance(value, np.ndarray) and value.size == 1                 and value.dtype == dt:
+            x = value.reshape(-1)[0]
+        else:
+            return None
+    root = _root(a)
+    buf = None
+    if (root is not a and root.dtype == dt and root.ndim == a.ndim
+            and root.shape[1:] == a.shape[1:] and root.flags.c_contiguous
+            and a.__array_interface__["data"][0]
+            == root.__array_interface__["data"][0]
+            and root.shape[0] >= top):
+        buf = root
+    if buf is None:
+        cap = root.shape[0] if (root is not a and root.ndim == a.ndim) else n
+        buf = np.zeros((max(top, 2 * cap, 16),) + a.shape[1:], dtype=dt)
+        buf[:n] = a
+        _take(buf)
+    out = buf[:top]
+    out[n:top - 1] = 0
+    out[top - 1] = x
+    return out
+
+
 def _own(obj):
     """A copy of a container to write into, unmarked (see :func:`share`)."""
     obj = copy.copy(obj)
@@ -2840,6 +2913,10 @@ class Runtime:
             value = value.copy()            # a(2:5) = a(1:4)
         if in_place and _poke(obj, key, value):
             return obj
+        if in_place:
+            grown = _grow(obj, key, value)
+            if grown is not None:
+                return grown
         result = self._assign_array(obj, key, value, in_place)
         # The result is the variable's alone — obj's copy, a new array, or
         # obj itself if it was owned — unless it somehow shares memory with
@@ -4059,6 +4136,11 @@ _KEEPS_NOTHING = frozenset("""
     zeros ones eye rand randn randi linspace
     double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical
     num2str int2str mat2str sprintf fprintf disp
+    reshape fliplr flipud flip circshift repmat sort find cummax cummin diff
+    var std median mode range histc unique ismember setdiff union intersect
+    trace det inv rank polyval polyfit conv interp1 cross kron trapz cumtrapz
+    sub2ind ind2sub isspace isletter isdigit strcmp strcmpi nnz fix
+    floor ceil triu tril diag cat horzcat vertcat numel cumsum isequal
 """.split())
 
 #: Text functions that give a string back when they are given one.
