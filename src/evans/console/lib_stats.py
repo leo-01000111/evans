@@ -318,15 +318,168 @@ class StatsLibrary:
             return ss / (n if (w == 1 or n == 1) else n - 1)
         return _columns(v, x, dim)
 
+    # ── range, rms, bounds, vecnorm, normalize, rescale ─────────
+
+    def _real_numeric(self, name: str, x) -> np.ndarray:
+        if isinstance(x, (str, Cell, Struct, StructArray)):
+            raise MatlabError(f"{name}: Invalid data type. Argument must be "
+                              f"numeric or logical.", "Evans:invalidInputType")
+        a = np.asarray(x)
+        return a.astype(float) if a.dtype == bool else a
+
+    def f_range(self, x, *args):
+        """``range(x)``: largest minus smallest value, NaN skipped."""
+        x = self._real_numeric("range", x)
+        if x.size == 0:
+            return np.zeros((0, 0))
+        rest, _omit = self._nan_flag("range", args, 1)
+        top, low = self._quiet(np.nanmax), self._quiet(np.nanmin)
+        return self._reduce(lambda a, axis=None: top(a, axis=axis)
+                            - low(a, axis=axis), x, *rest)
+
+    def f_rms(self, x, *args):
+        """``rms(x)``: root mean square along a dimension, 'all' or vecdim."""
+        x = self._real_numeric("rms", x)
+        rest, omit = self._nan_flag("rms", args, 1)
+        mean = self._quiet(np.nanmean if omit else np.mean)
+        return self._reduce(lambda a, axis=None: np.sqrt(
+            mean(np.abs(a) ** 2, axis=axis)), x, *rest)
+
+    @_nargout
+    def f_bounds(self, x, *args, nargout=1):
+        """``[lo, hi] = bounds(A)``: smallest and largest value, NaN skipped."""
+        x = self._real_numeric("bounds", x)
+        if x.size == 0:
+            return (np.zeros((0, 0)),) * 2 if nargout >= 2                 else np.zeros((0, 0))
+        rest, _omit = self._nan_flag("bounds", args, 1)
+        low = self._reduce(self._quiet(np.nanmin), x, *rest)
+        if nargout < 2:
+            return low
+        return low, self._reduce(self._quiet(np.nanmax), x, *rest)
+
+    def f_vecnorm(self, x, p=2, dim=None):
+        """``vecnorm(A, p, dim)``: the p-norm of each column (or row)."""
+        x = self._real_numeric("vecnorm", x)
+        if isinstance(p, str) or _numel(p) != 1 or np.iscomplexobj(p) \
+                or not float(np.asarray(p).reshape(-1)[0]) > 0:
+            raise MatlabError("vecnorm: P must be a positive real scalar or "
+                              "Inf.", "Evans:invalidInputValue")
+        p = float(np.asarray(p).reshape(-1)[0])
+
+        def fn(a, axis=None):
+            m = np.abs(a)
+            if np.isinf(p):
+                return np.max(m, axis=axis)
+            if p == 1:
+                return np.sum(m, axis=axis)
+            if p == 2:
+                return np.sqrt(np.sum(m * m, axis=axis))
+            return np.sum(m ** p, axis=axis) ** (1 / p)
+        return self._reduce(fn, x, dim)
+
+    def f_normalize(self, x, *args):
+        """
+        ``normalize(A)`` (z-scores), ``normalize(A, dim)`` and the methods
+        ``'zscore'``, ``'range'`` (``[a b]``), ``'center'``, ``'scale'`` and
+        ``'norm'`` (``p``), along the first non-singleton dimension.
+        """
+        self._real_numeric("normalize", x)
+        A = _matrix(x)
+        args = list(args)
+        dim = None
+        if args and not isinstance(args[0], str):
+            dim = dim_arg(args.pop(0))
+        method, param = "zscore", None
+        if args:
+            method = args.pop(0)
+            if not isinstance(method, str):
+                raise MatlabError("normalize: the method must be text.",
+                                  "Evans:invalidInputType")
+            method = method.lower()
+            if args and not isinstance(args[0], str):
+                param = args.pop(0)
+        if args or method not in ("zscore", "range", "center", "scale",
+                                  "norm"):
+            raise MatlabError(f"normalize: Evans supports the methods "
+                              f"'zscore', 'range', 'center', 'scale' and "
+                              f"'norm'; '{method}' is not one of them.")
+        if param is not None and method not in ("range", "norm"):
+            raise MatlabError(f"normalize: the method '{method}' takes no "
+                              f"parameter.")
+        axis = dim - 1 if dim is not None else (1 if A.shape[0] == 1 else 0)
+        if axis >= 2:                         # size 1 there
+            return _out(np.zeros(A.shape) if method == "center"
+                        else np.full(A.shape, np.nan))
+        if method == "zscore":
+            with np.errstate(all="ignore"):
+                out = (A - A.mean(axis=axis, keepdims=True)) \
+                    / A.std(axis=axis, ddof=1, keepdims=True)
+        elif method == "center":
+            out = A - A.mean(axis=axis, keepdims=True)
+        elif method == "scale":
+            with np.errstate(all="ignore"):
+                out = A / A.std(axis=axis, ddof=1, keepdims=True)
+        elif method == "norm":
+            q = 2.0 if param is None else float(np.asarray(param).reshape(-1)[0])
+            if not q > 0:
+                raise MatlabError("normalize: the norm type must be a "
+                                  "positive scalar or Inf.")
+            m = np.abs(A)
+            n = (np.max(m, axis=axis, keepdims=True) if np.isinf(q)
+                 else np.sum(m ** q, axis=axis, keepdims=True) ** (1 / q))
+            with np.errstate(all="ignore"):
+                out = A / n
+        else:                                            # range
+            lo, hi = 0.0, 1.0
+            if param is not None:
+                ab = np.asarray(param, float).reshape(-1)
+                if ab.size != 2 or not ab[0] < ab[1]:
+                    raise MatlabError("normalize: the range must be a "
+                                      "two-element increasing vector [a b].")
+                lo, hi = float(ab[0]), float(ab[1])
+            mn = A.min(axis=axis, keepdims=True)
+            mx = A.max(axis=axis, keepdims=True)
+            with np.errstate(all="ignore"):
+                out = lo + (A - mn) / (mx - mn) * (hi - lo)
+        return _out(out)
+
+    def f_rescale(self, x, lower=0.0, upper=1.0):
+        """``rescale(A, l, u)``: map the smallest value to ``l``, the
+        largest to ``u``, linearly."""
+        self._real_numeric("rescale", x)
+        for v in (lower, upper):
+            if isinstance(v, str) or _numel(v) != 1 or np.iscomplexobj(v):
+                raise MatlabError("rescale: the bounds must be real scalars.",
+                                  "Evans:invalidInputType")
+        lo = float(np.asarray(lower).reshape(-1)[0])
+        hi = float(np.asarray(upper).reshape(-1)[0])
+        if not lo <= hi:
+            raise MatlabError("rescale: the lower bound must not exceed the "
+                              "upper bound.", "Evans:invalidInputValue")
+        A = np.asarray(x, float)
+        if A.size == 0:
+            return _out(A) if A.ndim == 2 else A
+        mn, mx = np.nanmin(A), np.nanmax(A)
+        if mx == mn:
+            return _out(np.where(np.isnan(A), np.nan, lo))
+        return _out(lo + (A - mn) / (mx - mn) * (hi - lo))
+
     @_nargout
     def f_mode(self, x, dim=None, nargout=1):
         """``mode(x)``, ``[M, F] = mode(x)``: the smallest of tied values."""
         if nargout > 2:
             raise MatlabError("mode: Evans does not support the third output "
                               "C.")
-        if isinstance(dim, str):
+        if isinstance(dim, str) and dim.lower() != "all":
             raise MatlabError(f"mode: Evans does not support the option "
                               f"'{dim}'.")
+        if dim is not None:
+            dim = dim_arg(dim, all_ok=True, vector_ok=True)
+            if isinstance(dim, tuple):       # a dimension past 2 has size 1
+                dim = tuple(d for d in dim if d <= 2)
+                dim = dim if len(dim) > 1 else (dim[0] if dim else 1)
+            if dim == "all" or isinstance(dim, tuple):
+                x, dim = _matrix(x).reshape(-1, 1, order="F"), None
 
         def pick(col):
             col = col[~np.isnan(col)]

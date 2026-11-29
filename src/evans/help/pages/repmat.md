@@ -14,7 +14,7 @@ Tile an array: repeat it a number of times down and across.
 
 With a scalar `A`, `repmat(7, 3)` is a 3-by-3 matrix of sevens, the same as `7*ones(3)`.
 
-Text is repeated across only: `repmat('ab', 1, 3)` is `'ababab'`. Evans has no text with several rows, so `repmat('ab', 2, 1)` stops with an error; use a cell array for a list of texts.
+Text is repeated like a matrix of characters: `repmat('ab', 1, 3)` is `'ababab'`, and `repmat('ab', 2, 1)` is a 2-by-2 char array with two rows `'ab'`.
 
 `repmat(A, m, n, p)` and `repmat(A, [m n p])` tile into a third dimension as well.
 

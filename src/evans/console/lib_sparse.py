@@ -32,6 +32,7 @@ import scipy.sparse.linalg as spla
 from . import matlab_runtime as _mr
 from .matlab_runtime import (
     COLON,
+    CharMatrix,
     Deferred,
     MatlabError,
     Runtime,
@@ -691,6 +692,15 @@ class SparseLibrary:
             order = np.lexsort((m.row, m.col))
             vals = m.data[order]
             vals = vals[vals != 0]
+        elif isinstance(a, (str, CharMatrix)):
+            # text stays text: the characters that are not code 0, one a row
+            codes = (a.codes() if isinstance(a, CharMatrix) else
+                     np.array([[float(ord(c)) for c in a]]))
+            chars = [chr(int(c)) for c in codes.reshape(-1, order="F")
+                     if c != 0]
+            if not chars:
+                return np.zeros((0, 1))
+            return chars[0] if len(chars) == 1 else CharMatrix(chars)
         else:
             arr = np.asarray(dense(a) if a is not None else []).reshape(
                 -1, order="F")

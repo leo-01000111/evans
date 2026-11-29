@@ -28,7 +28,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 12 | |
+| Phase 4, other people's MATLAB code | 13 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
@@ -360,13 +360,21 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 12 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 13 open**
 
 Everything planned here was built 2026-11-09 to 2026-11-11 (history, part 4). These
 are the parts the done items left out. Names that are simply missing are listed on the
 "Not in Evans" help page (`console/matlab_names.py`), and the corpus's list is in
 Phase 6.
 
+- [ ] **Control and data functions the probe met** (found by the edge probe, 2026-11-29;
+      each is missing, on the "Not in Evans" page): `lyap`, `care`, `dare` (scipy has
+      the solvers; the work is MATLAB's argument forms and `[X, L, G]` outputs),
+      `sigma` (singular values over frequency, a plot as well), `residue`, `zp2tf`,
+      `tf2zp` (each a few lines over `numpy`/`scipy.signal`), `accumarray` and `histc`
+      (the data ones: `accumarray` has many forms, `histc` is `histcounts` with MATLAB's
+      edge rules). Under the feature freeze none is started. **M** (the control ones S
+      each, `accumarray` M)
 - [ ] `eval` inside a function reads variables but cannot set them, and `evalin` takes
       `'base'` only (the verification kit needs both). **M**
 - [ ] Integer types: integer-valued `containers.Map` keys (still stored as
@@ -493,22 +501,27 @@ for bugs.
       in numpy's `ufunc` message; `max(A, [], 'omitnan')` was refused (the flag
       is accepted; `'includenan'` says it is not supported).
       **Left, by area** (MATLAB's behaviour uncertain, or a missing feature, not a
-      crash): *elementwise*: `sqrt('a')`, `exp`, `sin`, `cos`, `sign`, `log`,
-      `angle` of char are refused (decided in 0.30.x from the recording; check
-      against R2023a at the school computer), `char(NaN)` and `char(65+1i)`,
-      `atan2`/`hypot` of char. *Reductions*: `max`/`min` with a vector `dim`
-      (`max(A, [], [1 2])`), `'includenan'`, `mode(x, 'all')`, `cumsum(...,
-      'reverse')`, `max(A, 'omitnan')` (the text is read as a second array),
-      `nonzeros('abc')` (MATLAB keeps char). *Linear algebra*: `linspace` with
-      vector endpoints, `logspace` with a complex end point. *Missing functions*
-      the review met: `and`, `colon`, `cummax`, `cummin`, `range`, `rms`, `bounds`,
-      `normalize`, `rescale`, `vecnorm`, `accumarray`, `histc`, `lyap`, `care`,
-      `dare`, `sigma`, `residue`, `zp2tf`, `tf2zp`, `sec`, `csc`, `cot`, `asinh`,
-      `acosh`, `atanh`, `sind`, `cosd`, `expm1`, `log1p`. *Text*: `repmat` of a
-      char with a row count (needs char matrices). *Control*: `inv` of a MIMO
-      `tf` goes through state space (the result is a `tf` again, fine, but a `zpk`
-      comes back as `tf`). Each is a small item for the help-page batches or a
-      later function batch; under the feature freeze none is started.
+      crash; the cases where MATLAB accepts an input and Evans erred were fixed
+      2026-11-29, see below): *elementwise*: `sqrt('a')`, `exp`, `sin`, `cos`,
+      `sign`, `log`, `angle` of char are refused (decided in 0.30.x from the
+      recording; check against R2023a at the school computer), `char(NaN)` and
+      `char(65+1i)`, `atan2`/`hypot` of char. *Linear algebra*: `logspace` with a
+      complex end point. *Missing functions* the review met: `and`, `colon`
+      (the rest are in the Phase 4 item "Control and data functions the probe
+      met"). *Control*: `inv` of a MIMO `tf` goes through state space (the result
+      is a `tf` again, fine, but a `zpk` comes back as `tf`). Each is a small item
+      for the help-page batches or a later function batch; under the feature
+      freeze none is started.
+      *Tier 2 done 2026-11-29* (history, part 4, Phase 6): `max`/`min` with a
+      vector `dim` and `'includenan'` (and `max(NaN, 1)` was NaN, MATLAB 1),
+      `cumsum`/`cumprod` with `'reverse'`/`'forward'`, new `cummax`/`cummin`,
+      `mode(x, 'all')` and a vector `dim`, `linspace` with vector end points,
+      `repmat` of char with a row count, `nonzeros` of text, `asin(2)`/`acos(2)`
+      (were NaN, MATLAB complex), and the new functions `range`, `rms`, `bounds`,
+      `vecnorm`, `normalize`, `rescale`, `sec`, `csc`, `cot`, `asinh`, `acosh`,
+      `atanh`, `sind`, `cosd`, `tand`, `expm1`, `log1p`. Probe: 764 functions, 0 raw
+      errors, 852 generic (685 distinct, in 216 functions), was 745 functions and
+      859 (686, 215).
       **What stays open here:** the "left" list above, and re-running the probe at
       each release (the test does it).
 - [ ] **Docs kept current by tests.** Close the gaps the tests leave: every
