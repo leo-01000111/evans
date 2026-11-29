@@ -103,7 +103,7 @@ The bottom bar shows the internal-stability verdict and the headline margins on 
 on Console. An undefined quantity shows as an em dash with a tooltip explaining why, so a
 phase margin that does not exist reads differently from `nan`. Every workspace has a side
 panel (`Ctrl+\`), and Cedric is its last tab. The menus are File, Edit, View and Help;
-the settings (theme, title bar, block boxes, autosave, updates) are in Edit ▸ Preferences.
+the settings (theme, title bar, block boxes, reduced motion, autosave, updates) are in Edit ▸ Preferences.
 
 The analysis pane grid holds one, two or four panes, with seventeen contents each, all
 reading the same live architecture, so one edit moves every visible view at once. A fresh
@@ -314,7 +314,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-6435 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+6445 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -390,8 +390,7 @@ the command window, the apps and packaging. The interface plan followed in eight
 The application had grown to 28 modules and 8 tabs while keeping the layout of a 6-tab
 viewer, and its minimum window size had reached 2038 × 643, wider than a 1920 monitor,
 because the Model toolbar was one unbreakable row and a tab bar is as wide as its widest
-tab. One item of it is left: moving the classic analysis tabs onto the shared design
-system. The icon set is in, 53 pictograms in `src/evans/ui/icons/` drawn in the theme's
+tab. The classic analysis tabs sit on the shared design system too. The icon set is in, 53 pictograms in `src/evans/ui/icons/` drawn in the theme's
 ink ([contact sheet](docs/icons-sheet.png)). Then came the roadmap's phases and the
 interface rework that blocks 1.0.
 
@@ -410,6 +409,32 @@ which for PySide6 plus scipy plus sympy takes several seconds before the window 
 It produces two entry points over one bundle, `Evans.exe` and `Evans-check.exe`.
 The second exists because a windowed executable on Windows has no stdout, so `--check`
 there would set an exit code and print nothing.
+
+## Known limitations
+
+These are known and written down, not hidden. None of them gives a silent wrong
+answer: a missing feature stops with an error that names it. They are fixed in
+1.x releases, not before 1.0. The [roadmap](docs/ROADMAP.md) has each in full.
+
+- **`categorical` arrays** are not supported (MATLAB answers, Evans stops with an
+  error).
+- **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
+- **Three answers differ from MATLAB within a tolerance**, because MATLAB's own
+  value is approximate (0.01 to 1.2 %): `ode45` steps, `margin` and `allmargin`
+  (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and
+  `stepinfo` (read off a sampled response; its peak time is 1.1 % off).
+- **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
+  (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
+- **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property
+  validation, `dynamicprops`, `@Class` or `+pkg` folders.
+- **`eval`** inside a function reads variables but cannot set them, and `evalin`
+  takes `'base'` only.
+- **`.mat` v7.3** files from MATLAB: tables, function handles and classes in them
+  are skipped with a warning.
+- **Tables and dates:** no time zones, `stack`/`unstack`, `retime` or
+  `synchronize`.
+- **Sparse:** no function handles as `A` in the iterative solvers and `eigs`,
+  and no `lsqr`, `ilu` or `ichol`.
 
 ## Not included
 

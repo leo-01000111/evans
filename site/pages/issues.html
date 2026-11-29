@@ -12,7 +12,7 @@
       <div class="card">
         <h2>On this page</h2>
         <dl class="ref-index">
-          <dt>Known</dt><dd><a href="#bugs">bugs</a><a href="#gaps">not supported yet</a></dd>
+          <dt>Known</dt><dd><a href="#bugs">bugs</a><a href="#gaps">not supported yet</a><a href="#limitations">known limitations</a></dd>
           <dt>Feedback</dt><dd><a href="#report">report an issue</a></dd>
         </dl>
       </div>
@@ -43,6 +43,23 @@
           <li><strong>Symbolic maths:</strong> symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>.</li>
           <li><strong>Command line:</strong> Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for after 1.0.</li>
           <li><strong>Platforms:</strong> no Linux build yet, and the builds are not code-signed yet, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="proj-section" id="limitations">
+      <div class="card prose notes">
+        <h2>Known limitations</h2>
+        <p>Known and written down for 1.0, not hidden. None gives a silent wrong answer: a missing feature stops with an error that names it. They are fixed in 1.x releases.</p>
+        <ul>
+          <li><strong><code>categorical</code> arrays</strong> are not supported.</li>
+          <li><strong>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays</strong> of a model are not supported.</li>
+          <li><strong>Three answers differ from MATLAB within a tolerance</strong>, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off).</li>
+          <li><strong>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn.</strong> Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
+          <li><strong><code>classdef</code>:</strong> no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code>, <code>@Class</code> or <code>+pkg</code> folders.</li>
+          <li><strong><code>eval</code></strong> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
+          <li><strong>MATLAB-written <code>.mat</code> v7.3 files:</strong> tables, function handles and classes in them are skipped with a warning.</li>
+          <li><strong>Tables and dates:</strong> no time zones, <code>stack</code>/<code>unstack</code>, <code>retime</code> or <code>synchronize</code>. <strong>Sparse:</strong> no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>
         </ul>
       </div>
     </section>
