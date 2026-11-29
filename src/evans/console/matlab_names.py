@@ -14,9 +14,9 @@ from __future__ import annotations
 #: group → names, as MATLAB spells them.
 NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     "Arrays and indexing": (
-        "accumarray", "bsxfun", "colon", "cummax", "cummin", "histc",
-        "mat2cell", "mink", "maxk", "issorted", "bounds",
-        "normalize", "rescale", "histcounts2", "histogram2", "vander", "hilb", "invhilb",
+        "accumarray", "bsxfun", "colon", "histc",
+        "mat2cell", "mink", "maxk", "issorted",
+        "histcounts2", "histogram2", "vander", "hilb", "invhilb",
         "toeplitz", "hankel", "pascal", "rosser", "wilkinson", "gallery",
         "hadamard", "compan", "blkdiag", "shiftdim",
         "swapbytes",
@@ -91,7 +91,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "linkage", "cluster", "dbscan",
     ),
     "Statistics and distributions": (
-        "mad", "range", "iqr", "zscore", "histfit", "normfit", "normrnd",
+        "mad", "iqr", "zscore", "histfit", "normfit", "normrnd",
         "unifrnd", "unifpdf", "unifcdf", "exprnd", "exppdf", "expcdf",
         "poissrnd", "binornd", "binopdf", "binocdf", "chi2pdf", "chi2cdf",
         "tpdf", "tcdf", "fpdf", "fcdf", "gampdf", "gamcdf", "betapdf",
@@ -103,7 +103,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "movvar", "movmin", "movmax", "movmad", "movprod", "movfun",
     ),
     "Signal processing": (
-        "conv2", "filter2", "fft2", "ifft2", "fftn", "ifftn", "unwrap", "peak2peak", "rms", "snr",
+        "conv2", "filter2", "fft2", "ifft2", "fftn", "ifftn", "unwrap", "peak2peak", "snr",
         "sinad", "thd", "bandpass", "lowpass", "highpass", "bandstop",
         "envelope", "medfilt1", "sgolay", "sgolayfilt", "buttord", "cheb1ord", "ellipord", "besself",
         "firls", "firpm", "remez", "kaiserord", "tf2zp", "zp2tf", "tf2sos",

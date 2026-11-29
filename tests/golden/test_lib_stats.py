@@ -606,3 +606,143 @@ def test_reductions_take_the_nan_flags(it):
     assert val(it, "d") == 4 and val(it, "e") == pytest.approx(math.sqrt(2))
     assert val(it, "f") == 0 and math.isnan(val(it, "g"))
     assert math.isnan(val(it, "h")) and val(it, "k") == pytest.approx(8 / 3)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Edge probe, tier 2: options and functions MATLAB has
+# ──────────────────────────────────────────────────────────────
+
+def test_max_and_min_over_several_dimensions_and_includenan(it):
+    run(it, "A = [1 5 3; 4 2 9]; a = max(A, [], [1 2]); b = min(A, [], [2 1]); "
+            "c = max(A, [], 'all'); d = max([4 NaN; 1 5], [], 'includenan'); "
+            "e = max(cat(3, A, 2*A), [], [1 3]); "
+            "f = max([4 NaN; 1 5], [], 2, 'includenan');")
+    assert val(it, "a") == 9 and val(it, "b") == 1 and val(it, "c") == 9
+    d = np.ravel(val(it, "d"))
+    assert d[0] == 4 and np.isnan(d[1])
+    assert np.ravel(val(it, "e")).tolist() == [8, 10, 18]
+    f = np.ravel(val(it, "f"))
+    assert np.isnan(f[0]) and f[1] == 5
+    assert "vecdim" in error_of(it, "[m, i] = max([1 2; 3 4], [], [1 2]);")
+
+
+def test_cumulative_functions_reverse_and_forward(it):
+    run(it, "A = [1 5 3; 4 2 9]; a = cumsum(A, 2, 'reverse'); "
+            "b = cumsum([1 2 3], 'reverse'); c = cumprod(A, 1, 'reverse'); "
+            "d = cumsum(A, 2, 'forward'); e = cumsum([1; 2; 3], 'reverse'); "
+            "f = cummax([1 3 2 5 4]); g = cummin([4 2 NaN 1; 3 5 1 0], 2); "
+            "h = cummax(A, 'reverse'); k = cummax([NaN 2 1]); m = cummax(3);")
+    assert np.asarray(val(it, "a")).tolist() == [[9, 8, 3], [15, 11, 9]]
+    assert np.ravel(val(it, "b")).tolist() == [6, 5, 3]
+    assert np.asarray(val(it, "c")).tolist() == [[4, 10, 27], [4, 2, 9]]
+    assert np.asarray(val(it, "d")).tolist() == [[1, 6, 9], [4, 6, 15]]
+    assert np.asarray(val(it, "e")).tolist() == [[6], [5], [3]]
+    assert np.ravel(val(it, "f")).tolist() == [1, 3, 3, 5, 5]
+    assert np.asarray(val(it, "g")).tolist() == [[4, 2, 2, 1], [3, 3, 1, 0]]
+    assert np.asarray(val(it, "h")).tolist() == [[4, 5, 9], [4, 2, 9]]
+    k = np.ravel(val(it, "k"))
+    assert np.isnan(k[0]) and k[1:].tolist() == [2, 2]
+    assert val(it, "m") == 3
+    assert "Dimension argument" in error_of(it, "cumsum([1 2], 'sideways')")
+
+
+def test_mode_all_and_vecdim(it):
+    run(it, "a = mode([1 2 2 3 3], 'all'); b = mode([1 2; 2 1], 'all'); "
+            "c = mode([1 2; 2 1], [1 2]); d = mode([1 2; 2 1], 2); "
+            "[m, f] = mode([4 4; 4 5], 'all');")
+    assert val(it, "a") == 2 and val(it, "b") == 1 and val(it, "c") == 1
+    assert np.ravel(val(it, "d")).tolist() == [1, 1]
+    assert val(it, "m") == 4 and val(it, "f") == 3
+
+
+def test_linspace_with_vector_end_points(it):
+    run(it, "a = linspace([1; 2], [5; 6], 3); b = linspace(0, [1 2], 3);")
+    assert np.asarray(val(it, "a")).tolist() == [[1, 3, 5], [2, 4, 6]]
+    assert np.asarray(val(it, "b")).tolist() == [[0, 0.5, 1], [0, 1, 2]]
+    assert "same length" in error_of(it, "linspace([1 2], [1 2 3], 3)")
+
+
+def test_repmat_of_text_with_rows(it):
+    run(it, "a = repmat('ab', 2, 1); b = repmat('ab', 2, 3); "
+            "c = repmat(['ab'; 'cd'], 1, 2); d = repmat('ab', 1, 2); "
+            "s = size(b);")
+    assert list(val(it, "a").rows) == ["ab", "ab"]
+    assert list(val(it, "b").rows) == ["ababab", "ababab"]
+    assert list(val(it, "c").rows) == ["abab", "cdcd"]
+    assert val(it, "d") == "abab"
+    assert np.ravel(val(it, "s")).tolist() == [2, 6]
+
+
+def test_nonzeros_of_text_keeps_the_text(it):
+    run(it, "a = nonzeros('a b'); b = nonzeros('x'); c = nonzeros(['a ';'b ']);")
+    assert list(val(it, "a").rows) == ["a", " ", "b"]
+    assert val(it, "b") == "x"
+    assert list(val(it, "c").rows) == ["a", "b", " ", " "]
+
+
+def test_range_rms_bounds(it):
+    run(it, "a = range([1 5 3; 4 2 9]); b = range([1 NaN 7]); "
+            "c = rms([3 4]); d = rms([1 2; 3 4], 'all'); e = rms([1 2; 3 4], 2); "
+            "f = rms([1 NaN]); g = rms([1 NaN 7], 'omitnan'); "
+            "[lo, hi] = bounds([4 NaN 1 9]); h = rms(3 + 4i); k = range([]);")
+    assert np.ravel(val(it, "a")).tolist() == [3, 3, 6]
+    assert val(it, "b") == 6
+    assert val(it, "c") == pytest.approx(math.sqrt(12.5))
+    assert val(it, "d") == pytest.approx(math.sqrt(7.5))
+    assert np.ravel(val(it, "e")) == pytest.approx([math.sqrt(2.5),
+                                                    math.sqrt(12.5)])
+    assert math.isnan(val(it, "f"))
+    assert val(it, "g") == pytest.approx(math.sqrt(25))
+    assert val(it, "lo") == 1 and val(it, "hi") == 9
+    assert val(it, "h") == pytest.approx(5)
+    assert np.size(val(it, "k")) == 0
+
+
+def test_vecnorm_normalize_rescale(it):
+    run(it, "a = vecnorm([3 4; 6 8]); b = vecnorm([3 4; 6 8], 1, 2); "
+            "c = vecnorm([3 4; 6 8], Inf); d = normalize([1 2 3 4]); "
+            "e = normalize([1 2 3 4], 'range'); "
+            "f = normalize([1 2; 3 6], 'range', [-1 1]); "
+            "g = normalize([1 2; 3 6], 2, 'center'); "
+            "h = rescale([1 2 3]); k = rescale([1 2 3], -1, 1); m = rescale(5); "
+            "n = normalize([3 4], 'norm');")
+    assert np.ravel(val(it, "a")) == pytest.approx([math.sqrt(45), math.sqrt(80)])
+    assert np.ravel(val(it, "b")).tolist() == [7, 14]
+    assert np.ravel(val(it, "c")).tolist() == [6, 8]
+    z = np.array([1, 2, 3, 4.0])
+    assert np.ravel(val(it, "d")) == pytest.approx((z - 2.5) / z.std(ddof=1))
+    assert np.ravel(val(it, "e")) == pytest.approx([0, 1 / 3, 2 / 3, 1])
+    assert np.asarray(val(it, "f")).tolist() == [[-1, -1], [1, 1]]
+    assert np.asarray(val(it, "g")).tolist() == [[-0.5, 0.5], [-1.5, 1.5]]
+    assert np.ravel(val(it, "h")).tolist() == [0, 0.5, 1]
+    assert np.ravel(val(it, "k")).tolist() == [-1, 0, 1]
+    assert val(it, "m") == 0
+    assert np.ravel(val(it, "n")) == pytest.approx([0.6, 0.8])
+    assert "methods" in error_of(it, "normalize([1 2], 'robust')")
+
+
+def test_elementary_functions_added_by_the_probe(it):
+    run(it, "a = sec(0); b = csc(pi/2); c = cot(pi/4); d = asinh(1); "
+            "e = acosh(0.5); f = acosh(-2); g = atanh(2); h = atanh(-2); "
+            "k = sind([0 30 90 180 270 360 -30]); m = cosd([0 60 90 180 270]); "
+            "n = tand([0 45 90 135 180 270]); p = expm1(1e-10); "
+            "q = log1p(1e-10); r = log1p(-2);")
+    assert val(it, "a") == 1 and val(it, "b") == 1
+    assert val(it, "c") == pytest.approx(1)
+    assert val(it, "d") == pytest.approx(math.asinh(1))
+    assert val(it, "e") == pytest.approx(complex(0, math.pi / 3))
+    assert val(it, "f") == pytest.approx(complex(1.3169578969, math.pi))
+    assert val(it, "g") == pytest.approx(complex(0.5493061443, math.pi / 2))
+    assert val(it, "h") == pytest.approx(complex(-0.5493061443, math.pi / 2))
+    k = np.ravel(val(it, "k"))
+    assert k == pytest.approx([0, .5, 1, 0, -1, 0, -.5], abs=1e-15)
+    assert k[3] == 0 and k[5] == 0          # exact at multiples of 180
+    m = np.ravel(val(it, "m"))
+    assert m[2] == 0 and m[4] == 0          # exact at odd multiples of 90
+    n = np.ravel(val(it, "n"))
+    assert n[0] == 0 and n[2] == math.inf and n[4] == 0
+    assert n[1] == pytest.approx(1) and n[3] == pytest.approx(-1)
+    assert val(it, "p") == pytest.approx(1e-10, rel=1e-12)
+    assert val(it, "q") == pytest.approx(1e-10, rel=1e-12)
+    assert val(it, "r") == pytest.approx(complex(0, math.pi))
+    assert "real" in error_of(it, "sind(1+1i)")

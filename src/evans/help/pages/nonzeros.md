@@ -8,7 +8,7 @@ The nonzero elements as a column.
 
 ## Description
 
-Column by column, the way MATLAB lists them.
+Column by column, the way MATLAB lists them. Text keeps its class: `nonzeros('a b')` is a char column holding `a`, a space and `b` (a space is not a zero; only the character with code 0 is dropped).
 
 ## Example
 

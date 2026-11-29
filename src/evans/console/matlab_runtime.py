@@ -4572,6 +4572,87 @@ def _real_only(name: str, a, b):
     return a
 
 
+def _asin(x):
+    """``asin``: past [-1, 1] the answer is complex, ``asin(2)`` is
+    ``1.5708 - 1.3170i`` (numpy gives NaN)."""
+    a = np.asarray(x)
+    if np.iscomplexobj(a):
+        return np.arcsin(a)
+    a = a.astype(float)
+    out = np.arcsin(np.where(np.abs(a) > 1, np.nan, a))
+    far = np.abs(a) > 1
+    if not far.any():
+        return out
+    return np.where(far, np.sign(a) * (math.pi / 2
+                                       - 1j * np.arccosh(np.abs(a))), out)
+
+
+def _acos(x):
+    """``acos``: ``acos(2)`` is ``0 + 1.3170i``, as MATLAB's."""
+    a = np.asarray(x)
+    if np.iscomplexobj(a):
+        return np.arccos(a)
+    a = a.astype(float)
+    far = np.abs(a) > 1
+    if not far.any():
+        return np.arccos(a)
+    return math.pi / 2 - _asin(a)
+
+
+def _acosh(x):
+    """``acosh``: below 1 the answer is complex."""
+    a = np.asarray(x)
+    if not np.iscomplexobj(a) and np.any(a < 1):
+        a = a.astype(complex)
+    return np.arccosh(a)
+
+
+def _atanh(x):
+    """``atanh``: past [-1, 1] the answer is complex."""
+    a = np.asarray(x)
+    if not np.iscomplexobj(a) and np.any(np.abs(a) > 1):
+        a = a.astype(complex)
+    return np.arctanh(a)
+
+
+def _sind(x):
+    """``sind``: exact at multiples of 180 degrees."""
+    a = _real_degrees("sind", x)
+    out = np.sin(np.deg2rad(np.remainder(a, 360)))
+    return np.where(np.remainder(a, 180) == 0, 0.0, out)
+
+
+def _cosd(x):
+    """``cosd``: exact at odd multiples of 90 degrees."""
+    a = _real_degrees("cosd", x)
+    out = np.cos(np.deg2rad(np.remainder(a, 360)))
+    return np.where(np.remainder(a + 90, 180) == 0, 0.0, out)
+
+
+def _tand(x):
+    """``tand``: ``tand(90)`` is ``Inf``, ``tand(180)`` is 0."""
+    a = _real_degrees("tand", x)
+    r = np.remainder(a, 180)
+    out = np.tan(np.deg2rad(np.where(r == 90, 0.0, r)))
+    return np.where(r == 90, np.where(np.remainder(a, 360) == 90, np.inf,
+                                      -np.inf), np.where(r == 0, 0.0, out))
+
+
+def _real_degrees(name: str, x):
+    a = np.asarray(x)
+    if np.iscomplexobj(a):
+        raise MatlabError(f"{name}: Invalid data type. Argument must be "
+                          f"real.", "Evans:invalidInputType")
+    return a.astype(float)
+
+
+def _log1p(x):
+    a = np.asarray(x)
+    if np.iscomplexobj(a) or np.any(a < -1):
+        return np.log(1 + a.astype(complex))
+    return np.log1p(a)
+
+
 def _deg2rad(x):
     """``deg2rad``: complex input is scaled too, as MATLAB's is."""
     return np.asarray(x) * (math.pi / 180) if np.iscomplexobj(x) \
@@ -5487,6 +5568,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return float(out[0]) if np.size(out) == 1 else out
 
     def f_linspace(self, a, b, n=100):
+        if _numel(a) > 1 or _numel(b) > 1:
+            # Vector end points: one row of n points per pair.
+            A, B = np.asarray(a, float).reshape(-1), np.asarray(b, float).reshape(-1)
+            if A.size != B.size and 1 not in (A.size, B.size):
+                raise MatlabError("Inputs must be scalars or vectors of "
+                                  "the same length.")
+            A, B = np.broadcast_arrays(A, B)
+            return _normalise(np.linspace(A, B, max(int(n), 1), axis=1))
         return np.linspace(float(a), float(b), int(n))
 
     def f_logspace(self, a, b, n=50):
@@ -5515,11 +5604,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return _nd(np.tile(base, reps))
         m, n = sizes
         if isinstance(x, str):
-            if int(m) != 1:
-                raise MatlabError("repmat: Evans has no multi-row text "
-                                  "(char matrices) yet; repmat(text, 1, n) "
-                                  "works, or use a cell array.")
-            return x * int(n)
+            if int(m) < 1:
+                return ""
+            if int(m) == 1:
+                return x * max(int(n), 0)
+            return CharMatrix([x * max(int(n), 0)] * int(m))
+        if isinstance(x, CharMatrix):
+            rows = [r * max(int(n), 0) for r in x.rows] * max(int(m), 0)
+            return CharMatrix(rows) if len(rows) > 1 else (
+                rows[0] if rows else "")
         return _normalise_row(np.tile(_as2d(x), (int(m), int(n))), True)
 
     def f_reshape(self, x, *dims):
@@ -5713,8 +5806,19 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     f_sin = _ew(np.sin)
     f_cos = _ew(np.cos)
     f_tan = _ew(np.tan)
-    f_asin = _ew(np.arcsin)
-    f_acos = _ew(np.arccos)
+    f_asin = _ew(_asin)
+    f_acos = _ew(_acos)
+    f_asinh = _ew(np.arcsinh)
+    f_acosh = _ew(_acosh)
+    f_atanh = _ew(_atanh)
+    f_sec = _ew(lambda x: 1 / np.cos(x))
+    f_csc = _ew(lambda x: 1 / np.sin(x))
+    f_cot = _ew(lambda x: 1 / np.tan(x))
+    f_sind = _ew(_sind)
+    f_cosd = _ew(_cosd)
+    f_tand = _ew(_tand)
+    f_expm1 = _ew(np.expm1)
+    f_log1p = _ew(_log1p)
     f_atan = _ew(np.arctan)
     f_atan2 = _ew(np.arctan2)
     f_sinh = _ew(np.sinh)
@@ -5916,23 +6020,53 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         axis = self._nd_axis(a, dim)
         return a.copy() if axis >= a.ndim else fn(a, axis=axis)
 
-    def f_cumsum(self, x, dim=None):
+    def _cum(self, name, fn, x, args):
+        """``cumsum(x, dim, 'reverse')`` and the like: ``fn`` running along
+        ``dim`` (or the first non-singleton one), backwards for
+        ``'reverse'``, forwards for ``'forward'`` (the default)."""
+        dim, reverse = None, False
+        for arg in args:
+            word = arg.lower() if isinstance(arg, str) else None
+            if word in ("reverse", "forward"):
+                reverse = word == "reverse"
+            elif dim is None:
+                dim = arg                  # other text: dim_arg refuses it
+            else:
+                raise MatlabError(f"Too many input arguments to {name}.")
         a = np.asarray(x)
-        if a.ndim > 2:
-            return self._cumulative_nd(np.cumsum, a, dim)
-        if dim is not None:
-            return _normalise_row(self._cumulative(np.cumsum, a, dim), True)
-        return np.cumsum(a, axis=self._axis(a, dim) or 0) if a.ndim > 1 \
-            else np.cumsum(a)
+        if reverse:
+            axis = (dim_arg(dim) - 1 if dim is not None
+                    else self._nd_axis(a, None) if a.ndim > 2
+                    else (-1 if a.ndim <= 1 or a.shape[0] == 1 else 0))
+            if a.ndim == 1 or (a.ndim == 2 and dim is None
+                               and a.shape[0] == 1):
+                axis = -1
+            if axis >= max(a.ndim, 2) or (axis >= a.ndim and a.ndim > 2):
+                return a.copy()
+            if axis >= a.ndim:                   # a vector, dim past it
+                return a.copy()
+            out = np.flip(fn(np.flip(a, axis), axis=axis), axis)
+            return out
+        return self._cumulative_dispatch(fn, a, dim)
 
-    def f_cumprod(self, x, dim=None):
-        a = np.asarray(x)
+    def _cumulative_dispatch(self, fn, a, dim):
         if a.ndim > 2:
-            return self._cumulative_nd(np.cumprod, a, dim)
+            return self._cumulative_nd(fn, a, dim)
         if dim is not None:
-            return _normalise_row(self._cumulative(np.cumprod, a, dim), True)
-        return np.cumprod(a, axis=self._axis(a, dim) or 0) if a.ndim > 1 \
-            else np.cumprod(a)
+            return _normalise_row(self._cumulative(fn, a, dim), True)
+        return fn(a, axis=self._axis(a, dim) or 0) if a.ndim > 1             else fn(a)
+
+    def f_cumsum(self, x, *args):
+        return self._cum("cumsum", np.cumsum, x, args)
+
+    def f_cumprod(self, x, *args):
+        return self._cum("cumprod", np.cumprod, x, args)
+
+    def f_cummax(self, x, *args):
+        return self._cum("cummax", _cum_extreme(np.maximum), x, args)
+
+    def f_cummin(self, x, *args):
+        return self._cum("cummin", _cum_extreme(np.minimum), x, args)
 
     @staticmethod
     def _cumulative(fn, a: np.ndarray, dim) -> np.ndarray:
@@ -5976,61 +6110,93 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return bool(out)
         return out
 
-    def _extreme(self, pick, arg, x, other, dim, nargout):
+    @staticmethod
+    def _arg_index(key, arg, axis, include):
+        """Index of the extreme along ``axis``: NaN never wins, unless
+        ``include`` ('includenan'), when the first NaN does."""
+        if key.dtype.kind != "f":
+            return arg(key, axis=axis)
+        nan = np.isnan(key)
+        idx = arg(np.where(nan, -np.inf if arg is np.argmax else np.inf,
+                           key), axis=axis)
+        if include:
+            idx = np.where(nan.any(axis=axis), np.argmax(nan, axis=axis), idx)
+        return idx
+
+    def _extreme_vecdim(self, arg, a, dims, include):
+        """``max(A, [], [1 2])``: the extreme over several dimensions at once."""
+        axes = tuple(d - 1 for d in dims)
+        if a.ndim <= axes[-1]:
+            a = a.reshape(a.shape + (1,) * (axes[-1] + 1 - a.ndim))
+        k = len(axes)
+        moved = np.moveaxis(a, axes, tuple(range(a.ndim - k, a.ndim)))
+        flat = moved.reshape(moved.shape[:a.ndim - k] + (-1,))
+        key = np.abs(flat) if np.iscomplexobj(flat) else flat
+        idx = self._arg_index(key, arg, -1, include)
+        vals = np.take_along_axis(flat, np.expand_dims(idx, -1), -1)[..., 0]
+        return _nd(np.expand_dims(vals, axes))
+
+    def _extreme(self, pick, arg, x, other, dim, nargout, include=False):
         if other is not None and _numel(other) > 0:
+            if not include:                  # NaN is skipped: max(NaN, 1) is 1
+                pick = np.fmax if pick is np.maximum else np.fmin
             out = pick(np.asarray(x), np.asarray(other))
             return _scalar(out) if np.ndim(out) == 0 else out
         a = np.asarray(x)
         if dim is not None:
-            dim = dim_arg(dim, all_ok=True)
+            dim = dim_arg(dim, all_ok=True, vector_ok=True)
             if dim == "all":             # max(A, [], 'all'): every element
                 return self._extreme(pick, arg, a.reshape(-1, order="F"),
-                                     None, None, nargout)
+                                     None, None, nargout, include)
+            if isinstance(dim, tuple):
+                if nargout >= 2:
+                    raise MatlabError("[M, I] = max(A, [], vecdim) is not "
+                                      "supported in Evans yet; use one "
+                                      "dimension or 'all'.")
+                if a.size == 0:
+                    return np.zeros((0, 0))
+                return self._extreme_vecdim(arg, a, dim, include)
         if a.size == 0:
             return np.zeros((0, 0))
         if np.iscomplexobj(a):
             key = np.abs(a)
         else:
             key = a
-        if key.dtype.kind == "f":
-            # NaN never wins (an all-NaN column gives NaN, from the first)
-            key = np.where(np.isnan(key),
-                           -np.inf if arg is np.argmax else np.inf, key)
         if a.ndim > 2:
             axis = self._nd_axis(a, dim)
             if axis >= a.ndim:                     # size 1 there: a itself
                 return (a, np.ones(a.shape)) if nargout >= 2 else a
-            idx = np.expand_dims(arg(key, axis=axis), axis)
+            idx = np.expand_dims(self._arg_index(key, arg, axis, include),
+                                 axis)
             values = _nd(np.take_along_axis(a, idx, axis))
             return (values, _nd(idx + 1.0)) if nargout >= 2 else values
         if dim is not None:
             a, key = _as2d(a), _as2d(key)
             if dim > 2:                            # size 1 there: a itself
                 out = _normalise(a)
-                return (out, _normalise(np.ones(a.shape))) if nargout >= 2 \
-                    else out
+                return (out, _normalise(np.ones(a.shape))) if nargout >= 2                     else out
         elif a.ndim <= 1 or a.shape[0] == 1:
             flat, k = a.reshape(-1), key.reshape(-1)
-            i = int(arg(np.where(np.isnan(k), -np.inf if arg is np.argmax
-                                 else np.inf, k)))
+            i = int(self._arg_index(k, arg, 0, include))
             value = _scalar(flat[i])
             return (value, i + 1) if nargout >= 2 else value
         axis = (int(dim) - 1) if dim is not None else 0
-        idx = arg(key, axis=axis)
+        idx = self._arg_index(key, arg, axis, include)
         values = np.take_along_axis(a, np.expand_dims(idx, axis), axis)
         values = _normalise(values)
-        return (values, _normalise(np.asarray(idx + 1, float))) \
-            if nargout >= 2 else values
+        return (values, _normalise(np.asarray(idx + 1, float)))             if nargout >= 2 else values
 
     @_nargout
     def f_max(self, x, other=None, dim=None, *flags, nargout=1):
-        other, dim = _nan_flags("max", other, dim, flags)
-        return self._extreme(np.maximum, np.argmax, x, other, dim, nargout)
+        other, dim, include = _nan_flags("max", other, dim, flags)
+        return self._extreme(np.maximum, np.argmax, x, other, dim, nargout,
+                             include)
 
     @_nargout
     def f_min(self, x, other=None, dim=None, *flags, nargout=1):
-        other, dim = _nan_flags("min", other, dim, flags)
-        return self._extreme(np.minimum, np.argmin, x, other, dim, nargout)
+        other, dim, include = _nan_flags("min", other, dim, flags)
+        return self._extreme(np.minimum, np.argmin, x, other, dim, nargout,
+                             include)
 
     @_nargout
     def f_sort(self, x, *args, nargout=1):
@@ -8408,21 +8574,37 @@ def _escapes(text: str) -> str:
                                                    "\\" + m.group(1)), text)
 
 
+def _cum_extreme(pick):
+    """A running maximum/minimum along ``axis``; NaN is skipped, a leading
+    NaN stays NaN until a number comes (MATLAB's ``cummax``)."""
+    fn = np.fmax if pick is np.maximum else np.fmin
+
+    def run(a, axis=-1):
+        a = np.asarray(a)
+        if a.dtype.kind not in "biufc":
+            raise MatlabError("Invalid data type. Argument must be numeric "
+                              "or logical.", "Evans:invalidInputType")
+        if a.ndim == 0:
+            return a
+        return fn.accumulate(a, axis=axis)
+    return run
+
+
 def _nan_flags(name: str, other, dim, flags: tuple):
-    """``max``/``min`` option text: ``'omitnan'`` is what they do anyway;
-    ``'includenan'`` is not supported. Returns ``other`` and ``dim`` with
-    the options taken out."""
+    """``max``/``min`` option text: ``'omitnan'`` is what they do by
+    default, ``'includenan'`` lets a NaN win. Returns ``other``, ``dim``
+    with the options taken out, and whether NaN is included."""
+    words = ("omitnan", "includenan", "omitmissing", "includemissing")
     given = [a for a in (other, dim, *flags) if isinstance(a, str)
-             and a.lower() in ("omitnan", "includenan", "omitmissing",
-                               "includemissing")]
-    if any(g.lower() in ("includenan", "includemissing") for g in given):
-        raise MatlabError(f"{name}: the 'includenan' option is not "
-                          f"supported in Evans yet.")
+             and a.lower() in words]
+    include = False
+    for g in given:                     # the last one wins
+        include = g.lower() in ("includenan", "includemissing")
     if isinstance(other, str) and other in given:
         other = None
     if isinstance(dim, str) and dim in given:
         dim = None
-    return other, dim
+    return other, dim, include
 
 
 def _mat2str_number(v, precision) -> str:

@@ -28,7 +28,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 12 | |
+| Phase 4, other people's MATLAB code | 13 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 7, scope decisions | 7 | nothing decided yet |
 | Phase 8, interface rework | 1 | R9 (blocks 1.0) |
@@ -349,9 +349,17 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 12 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 13 open**
 
 
+- [ ] **Control and data functions the probe met** (found by the edge probe, 2026-11-29;
+      each is missing, on the "Not in Evans" page): `lyap`, `care`, `dare` (scipy has
+      the solvers; the work is MATLAB's argument forms and `[X, L, G]` outputs),
+      `sigma` (singular values over frequency, a plot as well), `residue`, `zp2tf`,
+      `tf2zp` (each a few lines over `numpy`/`scipy.signal`), `accumarray` and `histc`
+      (the data ones: `accumarray` has many forms, `histc` is `histcounts` with MATLAB's
+      edge rules). Under the feature freeze none is started. **M** (the control ones S
+      each, `accumarray` M)
 - [ ] Integer types: integer-valued `containers.Map` keys (still stored as
       doubles), integer N-D arrays. **S–M**
 - [ ] `containers.Map`: `copy`, `Map` arrays, key types other than text and double. **S**
