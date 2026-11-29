@@ -21,7 +21,7 @@
     <section class="proj-section" id="bugs">
       <div class="card prose notes">
         <h2>Known bugs</h2>
-        <p>Each is on the <a href="@@repo@@/blob/main/docs/ROADMAP.md">roadmap</a>, with what fixing it involves.</p>
+        <p>Each is on the <a href="@@repo@@/blob/main/docs/ROADMAPv2.md">roadmap</a>, with what fixing it involves.</p>
         <ul>
           <li><strong>Growing an array with <code>a(end+1) = v</code> in a loop is slow</strong>, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
           <li><strong><code>ode45</code> does not support the <code>Events</code>, <code>Mass</code> and <code>Jacobian</code> options.</strong> It warns when one is set and solves without it, so an event does not stop the run.</li>

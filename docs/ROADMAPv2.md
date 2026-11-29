@@ -1,9 +1,12 @@
 # Evans roadmap, v2 (after 1.0)
 
 The plan after 1.0. Written 2026-11-29 from every item still open in `docs/ROADMAP.md`
-(v1), which was the road to 1.0. At the 1.0 tag, v1 moves to `docs/HISTORY.md` and this
-file becomes `docs/ROADMAP.md`. What was built, and why, is in `docs/HISTORY.md`; where
-the code is, in `docs/CODEMAP.md`. The appendix maps every v1 item to its place here.
+(v1), which was the road to 1.0. The same day v1 was trimmed to what blocks 1.0.0
+(R9 and the tag); everything else lives here. At the 1.0 tag, v1 moves to
+`docs/HISTORY.md` and this file becomes `docs/ROADMAP.md`. What was built, and why, is in
+`docs/HISTORY.md`; where the code is, in `docs/CODEMAP.md`. The appendix maps every v1
+item to its place here; v1's text before the trim is in git (the commit before "Roadmap
+trimmed to the road to 1.0").
 
 ## What Evans is after 1.0
 
@@ -48,10 +51,47 @@ What carries over from 1.0, unchanged:
 
 Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
+## Standing decisions carried over from v1
+
+These bind the work in every phase below. They were *Decided* in v1 and are not reopened
+in a coding session.
+
+- **Interface (Leon, 2026-11-16, v1 8.1).** Analyse, Model and Console stay three
+  separate workspaces on the rail, no merged shell. Each has one right-hand side panel
+  with tabs and **Cedric is always its last tab** (Analyse: Loop, Design, Cedric; Model:
+  Properties, Cedric; Console: Workspace, History, Cedric). "Loop" is the loop editor in
+  the Analyse panel; "Model" means only the block-diagram workspace. There is no Apps
+  menu: Control System Designer and PID Tuner are the Design tab, and the LTI Viewer
+  dissolved into the panes (`ltiview`, `sisotool` and `pidtuner` still work typed at the
+  console). The menu bar is File, Edit, View, Help. The stability lamp and margins live in
+  the per-workspace bottom bar. Search (Ctrl+K) ranks the current workspace's actions
+  first and does not filter; other workspaces' actions come under "Go to". The scope opens
+  in its own window by default, with Dock and Undock and a preference. Projects are
+  folders of ordinary files with a small `.evproj` file; working without one stays
+  possible. The design system (`ui/theme.py`, `ui/design.py`, the Holding Point system:
+  no new colours, no rounded corners, no gradients) is untouched.
+- **Rules for every UI package (v1 8.2).** One package per session; the area's tests,
+  `ruff check .`, then the full suite once before the commit. Anything that asks the user
+  goes through a small method tests can patch (offscreen Qt fails on an unanswered modal).
+  Persisted settings go through `ui/persist.py`; a renamed key is migrated, never dropped;
+  window layout keys live in `MainWindow._settings()` and preferences in
+  `persist.settings()`. Labels in sentence case, no emoji or pictograms, shortcuts through
+  `keys.label(...)`, an accessible name on every new control. Colours and spacing only
+  from `theme.tokens()` and `ui/design.py`; computing panels use `GuardedPanel`. The
+  minimum window must still fit 1280x720 (`tests/golden/test_ui_layout.py`). Side-panel
+  content that can grow goes in a `QScrollArea`; a test that changes the shared window
+  puts it back. Never hold a stale `CourseArchitecture`: `MainWindow._new_session` shows
+  every holder to refresh. A test is updated to new behaviour, never deleted to get green.
+  A changed command updates its help page, and a new package gets a `docs/CODEMAP.md`
+  line.
+- **The corpus's open findings do not block 1.0** (*Decided 2026-11-29*, confirmed by
+  Leon). They ship as the README's and the site's *Known limitations* and are fixed in
+  1.x; each minor release in the plan below removes what it fixed from that list.
+
 ## At a glance (2026-11-29)
 
-*At the 1.0 tag, `tests/test_roadmap_counts.py` will be pointed at this file. Until
-then it checks v1 only, so keep these counts right by hand.*
+*`tests/test_roadmap_counts.py` checks this file's counts as well as v1's: each phase
+heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
@@ -601,11 +641,13 @@ its items; the recommendation is one line.
 ## Appendix: the v1 to v2 map
 
 Every open `[ ]` item in v1 (`docs/ROADMAP.md` on 2026-11-29), one row each, in v1's
-order. v1 has **98** such lines, plus the one Phase 4 item added on 2026-11-29 by the
-edge-probe batch, so **99 rows**. Nested items (the seven limits-tuning parts) are rows
-of their own, as the count includes them.
+order. v1 had **98** such lines, plus the one Phase 4 item added on 2026-11-29 by the
+edge-probe batch, so **99 rows**; row 100 is the Cedric item added later that day, which
+this file already carried as 4.0. Nested items (the seven limits-tuning parts) are rows
+of their own, as the count includes them. Checked again on 2026-11-29 before v1 was
+trimmed: 100 open lines in v1, 100 rows here.
 
-Summary: 95 rows land in v2; 3 are done at 1.0 (the 1.0 section's two items and R9);
+Summary: 96 rows land in v2; 3 are done at 1.0 (the 1.0 section's two items and R9);
 1 is proposed to close outright (the active-pane marker) and one part of another row is
 proposed to close (git status in the file browser). Closures are for Leon to approve;
 nothing has been moved in `docs/HISTORY.md`.
@@ -711,3 +753,4 @@ nothing has been moved in `docs/HISTORY.md`.
 | 97 | Disturbance rejection, noise-gain cap | Phase 8.4, limits | 2.7 | merged with Ms |
 | 98 | Limits search on a worker thread | Phase 8.4, limits | 2.4 | |
 | 99 | Remember the ticked limits in the project | Phase 8.4, limits | 2.9 | merged with snapshots |
+| 100 | Cedric cannot see inside subsystems (added 2026-11-29, before the v1 trim) | Phase 2, engine | 4.0 | already in this file as 4.0 when v1 was trimmed |
