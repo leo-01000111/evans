@@ -1189,6 +1189,11 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `string(d, fmt)` and `char(d, fmt)` print in `fmt` (`'yyyy-MM-dd'`);
       durations take the same, in `_Vec` (`lib_dates.py`). Test in
       `tests/golden/test_confident_liars.py`; pages `string` and `datetime` revised.
+- [x] **`char(d)` of a datetime or duration array was a cell** (found 2026-11-29): fixed
+      2026-11-29. It is a char matrix, one row per element padded with blanks, as
+      `char` of a cell is (`_Vec.ml_char` in `lib_dates.py`; `cellstr` still gives the
+      cell). `string(d)` of an array was already a string array of the same size.
+      Test at the end of `tests/golden/test_confident_liars.py`; page `string` revised.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
@@ -2118,6 +2123,24 @@ Professional users need this before Evans can be used for paid work.
       arithmetic between them is still an error. `-struct(...)`, `1:{2}` and
       `v(struct(...))` (step 3) and the unsavable types in `save` (a clear
       "Cannot save variable" error) were already fixed. **S**
+- [x] **The empty-cell size and `save`'s unsavable variables, 2026-11-29** (Phase 6;
+      tests at the end of `tests/golden/test_confident_liars.py` and in
+      `test_matlab_library.py`). `cell(2, 0)` keeps its 2×0 through transpose
+      (`0×2`), `[c, c]` (`2×0`), `[c; c]` (`4×0`), `reshape` and indexing such as
+      `c(:, [])` and `c(:)`, in `size`, `isempty`, `numel` and the display
+      (`Cell.empty_dims`; `_empty_cat_dims` for concatenation). `save` with no
+      variable list, a wildcard or several names writes every variable it can and
+      prints one warning per skipped one ("Variable 'f' of class 'function_handle'
+      was not saved…"); a single variable named on its own still stops with "Cannot
+      save variable". A function defined in a script is not counted as a variable.
+      Page `save` is revised. **S**
+- [x] **`bode`, `nyquist` and `nichols` with outputs crashed on a MIMO model** (found
+      2026-11-29): fixed 2026-11-29. `[m, p, w] = bode(G, w)` is `ny×nu×N`, one
+      response per input/output pair on one frequency grid (with no `w`, the widest
+      of the pairs' own grids), the same for `nyquist`'s `re`/`im` and `nichols`.
+      Plotting a MIMO model now says "plotting a MIMO model is not supported in
+      Evans" instead of a Python error (the plot itself is open in Phase 4). Pages
+      `bode`, `nyquist` and `nichols` are revised. **S**
 
 ---
 

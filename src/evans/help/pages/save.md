@@ -19,7 +19,7 @@ The default is a version 5 MAT-file. `-v7.3` writes an HDF5 MAT-file instead, an
 
 `-ascii` writes the numeric variables as plain text, eight significant digits in exponent form, with the variables stacked as rows. No `.mat` is added then, and `load` reads such a file back as a matrix.
 
-Limits: function handles, tables and other objects cannot be saved: `save` stops with "Cannot save variable 'f': Evans cannot write a value of class 'function_handle' to a MAT-file." A string in double quotes is saved as a character vector, so it loads back as `char`.
+Limits: function handles, tables, systems and other objects cannot be saved. When `save` has no variable list, or a list of several names or a wildcard, it saves every variable it can and prints one warning for each it skipped, as in "Warning: Variable 'f' of class 'function_handle' was not saved: Evans cannot write a value of this class to a MAT-file." When the one variable you asked for by name is unsavable, `save` stops with "Cannot save variable 'f': Evans cannot write a value of class 'function_handle' to a MAT-file." A string in double quotes is saved as a character vector, so it loads back as `char`.
 
 ## Example
 
