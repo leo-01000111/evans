@@ -23,6 +23,7 @@ from .matlab_runtime import (
     MatlabError,
     Str,
     StrArray,
+    Struct,
     _as_array,
     _normalise,
     _number,
@@ -314,7 +315,7 @@ class TypesLibrary:
         0, as MATLAB's does: ``isreal(complex(1, 0))`` is false.
         """
         for v in (a, b):
-            if v is not None and (isinstance(v, (str, Str, StrArray, Cell))
+            if v is not None and (isinstance(v, (str, Str, StrArray, Cell, Struct))
                                   or np.iscomplexobj(v)):
                 raise MatlabError("Input A and B must be real numeric "
                                   "values." if b is not None else

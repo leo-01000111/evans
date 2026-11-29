@@ -12,6 +12,8 @@ Format values into text and return it, without printing.
 
 Use it to build a plot title or legend entry that includes a number, or a label you print later with [disp](disp). For a single number with default formatting, [num2str](num2str) is shorter.
 
+`Inf`, `-Inf` and `NaN` are written as such by every numeric conversion (`%d`, `%f`, `%g`, `%e`: `sprintf('%d', Inf)` is `Inf`), padded with blanks to the width; `+` gives `+Inf`.
+
 ## Example
 
 ```matlab

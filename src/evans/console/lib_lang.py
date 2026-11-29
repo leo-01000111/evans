@@ -39,7 +39,9 @@ def _caller_frame():
     like ``<console>`` or ``<model.m>``) rather than Evans' own.
     """
     frame = sys._getframe(2)
-    while frame is not None and not frame.f_code.co_filename.startswith("<"):
+    while frame is not None and (
+            not frame.f_code.co_filename.startswith("<")
+            or frame.f_code.co_filename.startswith("<frozen")):
         frame = frame.f_back
     return frame
 

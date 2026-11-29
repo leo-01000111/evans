@@ -31,6 +31,7 @@ from .matlab_runtime import (
     COLON,
     Cell,
     MatlabError,
+    Str,
     _as2d,
     _as_array,
     _nargout,
@@ -1146,6 +1147,9 @@ class DateLibrary:
             num = np.mod(np.floor(serial) - 2, 7) + 1
         long_names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday",
                       "Friday", "Saturday"]
+        if form is not None and not isinstance(form, (str, Str)):
+            raise MatlabError("Invalid weekday format. Use 'short' or "
+                              "'long'.")
         short = str(form or "short").lower() != "long"
         names = [("" if np.isnan(n) else (long_names[int(n) - 1][:3] if short
                   else long_names[int(n) - 1])) for n in num.reshape(-1)]

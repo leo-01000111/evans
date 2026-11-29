@@ -49,7 +49,8 @@ them (grep, go-to-definition), don't read them whole.**
 - **A console command** (`foo(...)`): `grep -n "def foo\b" src/evans/console/lib_*.py`;
   its help page is `src/evans/help/pages/foo.md`; its tests `tests/golden/test_lib_<group>.py`.
   `python tools/probe_edges.py foo` calls it with awkward inputs and lists the raw
-  Python errors that reach the user.
+  Python errors that reach the user. A run over every function (about 10 s) is part of the
+  suite (`tests/golden/test_edge_probe.py`), so a new function that leaks one fails it.
 - **A MATLAB language feature** (indexing, `end`, cells, errors): `matlab.py` translates it,
   `matlab_runtime.py` runs it; tests in `tests/golden/test_matlab*.py` and
   `test_confident_liars.py`. `test_matlab_reference.py` replays MATLAB R2023a's

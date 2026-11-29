@@ -4404,6 +4404,27 @@ def _lti_norm(sys, p) -> float:
         return float(ctl.norm(sys, 2 if p == 2 else "inf"))
 
 
+def _lti_inverse(sys):
+    """``inv(sys)``: the model of the inverse system. A transfer function
+    (or zero-pole-gain model) with one input and output swaps its numerator
+    and denominator; the rest go through state space, which needs an
+    invertible ``D`` (MATLAB's own condition)."""
+    if sys.ninputs != sys.noutputs:
+        raise MatlabError("Model must have the same number of inputs and "
+                          "outputs.")
+    if isinstance(sys, ctl.TransferFunction) and sys.ninputs == 1:
+        return 1 / sys
+    ss = sys if isinstance(sys, ctl.StateSpace) else ctl.ss(sys)
+    d = np.asarray(ss.D, dtype=float)
+    if np.linalg.matrix_rank(d) < d.shape[0]:
+        raise MatlabError("The D matrix of the model must be invertible "
+                          "to compute its inverse.")
+    di = np.linalg.inv(d)
+    a, b, c = (np.asarray(m, dtype=float) for m in (ss.A, ss.B, ss.C))
+    out = ctl.StateSpace(a - b @ di @ c, b @ di, -di @ c, di, ss.dt)
+    return out if isinstance(sys, ctl.StateSpace) else ctl.tf(out)
+
+
 def _text_to_double(x):
     """One value of ``str2double``: text read as a real or complex number,
     with commas as thousands separators; ``NaN`` for anything else."""
@@ -4455,6 +4476,14 @@ def _sign(x):
 def _angle(z):
     """``angle(z)``: one input, unlike numpy's (whose second is degrees)."""
     return np.angle(z)
+
+
+def _real_only(name: str, a, b):
+    """``a``, after checking neither of ``mod``/``rem``'s arguments is complex."""
+    if np.iscomplexobj(a) or np.iscomplexobj(b):
+        raise MatlabError(f"{name}: Invalid data type. Argument must be "
+                          f"real.", "Evans:invalidInputType")
+    return a
 
 
 def _deg2rad(x):
@@ -4929,6 +4958,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return "  ".join(_num2str(v, spec) for v in values)
 
     def f_int2str(self, x):
+        if type(x) is str:                      # int2str('a') is '97'
+            x = _char_codes(x)
         a = np.atleast_1d(np.asarray(x, float))
         # round half away from zero, as MATLAB does (not half to even)
         a = np.sign(a) * np.floor(np.abs(a) + 0.5)
@@ -4936,7 +4967,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             a = a.reshape(1, -1)
         if a.ndim == 2 and a.size > 1:
             return _num2str_matrix(a, negative_pad=False)
-        return str(int(a.reshape(-1)[0])) if a.size else ""
+        if not a.size:
+            return ""
+        v = float(a.reshape(-1)[0])
+        return str(int(v)) if math.isfinite(v) else (
+            "NaN" if math.isnan(v) else "Inf" if v > 0 else "-Inf")
 
     def f_mat2str(self, x, precision=15) -> str:
         if isinstance(precision, str) or _numel(precision) != 1 \
@@ -4957,14 +4992,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, (bool, np.bool_)):
             return "true" if x else "false"
         if _is_number(x):
-            return f"{x:.{precision}g}"
+            return _mat2str_number(x, precision)
         raw = np.asarray(x)
         if raw.dtype == bool:
             def word(v):
                 return "true" if v else "false"
         else:
             def word(v):
-                return f"{v:.{precision}g}"
+                return _mat2str_number(v, precision)
         a = _as2d(x)
         rows = [" ".join(word(v) for v in row) for row in a]
         text = ";".join(rows)
@@ -5613,10 +5648,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     f_isnan = _ew(np.isnan, text=True)
     f_isinf = _ew(np.isinf, text=True)
     f_isfinite = _ew(np.isfinite, text=True)
-    f_mod = _ew(lambda a, b: np.where(np.asarray(b) == 0, a, np.mod(a, b)),
-                 text=True)
-    f_rem = _ew(lambda a, b: np.where(np.asarray(b) == 0, np.nan,
-                                      np.fmod(a, b)), text=True)
+    f_mod = _ew(lambda a, b: np.where(
+        np.asarray(b) == 0, a, np.mod(_real_only("mod", a, b), b)), text=True)
+    f_rem = _ew(lambda a, b: np.where(
+        np.asarray(b) == 0, np.nan, np.fmod(_real_only("rem", a, b), b)),
+        text=True)
     f_mag2db = _ew(lambda m: 20 * np.log10(m))
     f_db = f_mag2db
     f_db2mag = _ew(lambda d: 10 ** (np.asarray(d) / 20))
@@ -5627,9 +5663,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     del _name, _fn
 
     def f_round(self, x, digits=0):
+        if type(x) is str:                      # round('a') is 97
+            x = _char_codes(x)
         a = np.asarray(x, dtype=complex if np.iscomplexobj(x) else float)
         scale = 10.0 ** int(digits)
-        out = np.sign(a.real) * np.floor(np.abs(a.real) * scale + 0.5) / scale
+
+        def half_away(v):
+            return np.sign(v) * np.floor(np.abs(v) * scale + 0.5) / scale
+        out = (half_away(a.real) + 1j * half_away(a.imag)
+               if np.iscomplexobj(a) else half_away(a))
         return _scalar(out) if out.ndim == 0 else out
 
     def f_isreal(self, x):
@@ -5864,6 +5906,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             key = np.abs(a)
         else:
             key = a
+        if key.dtype.kind == "f":
+            # NaN never wins (an all-NaN column gives NaN, from the first)
+            key = np.where(np.isnan(key),
+                           -np.inf if arg is np.argmax else np.inf, key)
         if a.ndim > 2:
             axis = self._nd_axis(a, dim)
             if axis >= a.ndim:                     # size 1 there: a itself
@@ -5891,11 +5937,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             if nargout >= 2 else values
 
     @_nargout
-    def f_max(self, x, other=None, dim=None, nargout=1):
+    def f_max(self, x, other=None, dim=None, *flags, nargout=1):
+        other, dim = _nan_flags("max", other, dim, flags)
         return self._extreme(np.maximum, np.argmax, x, other, dim, nargout)
 
     @_nargout
-    def f_min(self, x, other=None, dim=None, nargout=1):
+    def f_min(self, x, other=None, dim=None, *flags, nargout=1):
+        other, dim = _nan_flags("min", other, dim, flags)
         return self._extreme(np.minimum, np.argmin, x, other, dim, nargout)
 
     @_nargout
@@ -5910,6 +5958,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return (x, 1.0) if nargout >= 2 else x     # one string
         if isinstance(x, Cell):
             return self._sort_cellstr(x, args, nargout)
+        if isinstance(x, CharMatrix):
+            # A char matrix sorts its columns by character code.
+            codes = np.array([[float(ord(c)) for c in r] for r in x.rows])
+            out = self.f_sort(codes, *args, nargout=max(nargout, 1))
+            vals = np.asarray(out[0] if nargout >= 2 else out)
+            text = CharMatrix(["".join(chr(int(v)) for v in row)
+                               for row in vals])
+            return (text, out[1]) if nargout >= 2 else text
         if type(x) is str:
             # A char vector sorts by character code and stays text.
             if len(x) < 2:
@@ -6136,6 +6192,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     # ── linear algebra and polynomials ──────────────────────────
 
     def f_inv(self, a):
+        if _is_lti(a):
+            return _lti_inverse(a)
         a = _as2d(a)
         try:
             return _normalise(np.linalg.inv(a))
@@ -6200,7 +6258,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return _normalise(np.kron(_as2d(a), _as2d(b)))
 
     def f_roots(self, p):
-        return np.roots(np.asarray(p, float).reshape(-1)).reshape(-1, 1)
+        a = np.asarray(p)
+        a = a.astype(complex if np.iscomplexobj(a) else float).reshape(-1)
+        return np.roots(a).reshape(-1, 1)
 
     def f_poly(self, r):
         # A vector of roots, row or column (roots returns a column), or a
@@ -8262,6 +8322,38 @@ def _escapes(text: str) -> str:
                                                    "\\" + m.group(1)), text)
 
 
+def _nan_flags(name: str, other, dim, flags: tuple):
+    """``max``/``min`` option text: ``'omitnan'`` is what they do anyway;
+    ``'includenan'`` is not supported. Returns ``other`` and ``dim`` with
+    the options taken out."""
+    given = [a for a in (other, dim, *flags) if isinstance(a, str)
+             and a.lower() in ("omitnan", "includenan", "omitmissing",
+                               "includemissing")]
+    if any(g.lower() in ("includenan", "includemissing") for g in given):
+        raise MatlabError(f"{name}: the 'includenan' option is not "
+                          f"supported in Evans yet.")
+    if isinstance(other, str) and other in given:
+        other = None
+    if isinstance(dim, str) and dim in given:
+        dim = None
+    return other, dim
+
+
+def _mat2str_number(v, precision) -> str:
+    """One number of ``mat2str``: ``Inf`` and ``NaN`` as MATLAB spells
+    them, a complex one as ``1+2i``."""
+    if isinstance(v, (complex, np.complexfloating)):
+        im = _mat2str_number(v.imag, precision)
+        sign = "" if im.startswith("-") else "+"
+        return f"{_mat2str_number(v.real, precision)}{sign}{im}i"
+    v = float(v)
+    if math.isnan(v):
+        return "NaN"
+    if math.isinf(v):
+        return "Inf" if v > 0 else "-Inf"
+    return f"{v:.{precision}g}"
+
+
 def _sprintf(fmt: str, args: tuple) -> str:
     """MATLAB's sprintf: escapes, vector arguments, and format recycling."""
     fmt = _escapes(fmt)
@@ -8329,6 +8421,14 @@ def _convert(m: re.Match, value) -> str:
         value = int(value)
     if isinstance(value, complex):
         value = value.real
+    if not math.isfinite(value):
+        # MATLAB writes Inf and NaN as such (C's printf says inf and nan),
+        # padded with blanks only, even under the 0 flag.
+        text = "NaN" if math.isnan(value) else "Inf" if value > 0 else "-Inf"
+        if "+" in flags and text == "Inf":
+            text = "+Inf"
+        return ("%" + flags.replace("0", "").replace("+", "").replace(
+            " ", "") + width + "s") % text
     if conv in "diouxX":
         if float(value).is_integer() and math.isfinite(value):
             code = "d" if conv in "diu" else conv

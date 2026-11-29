@@ -20,7 +20,7 @@ Smallest element of a vector, the smallest of each column of a matrix, or the sm
 
 `min(A, [], dim)` works along dimension `dim`: `1` down the columns, `2` along each row (the result is then a column vector).
 
-`NaN` elements are ignored. Complex elements are compared by magnitude. `min(A, [], 'all')` looks at every element; its second output is then a linear index.
+`NaN` elements are ignored, along a row or a column as well as in a vector; `'omitnan'` (after the dimension, `min(A, [], 2, 'omitnan')`) says so and changes nothing. `'includenan'` is not supported. Complex elements are compared by magnitude. `min(A, [], 'all')` looks at every element; its second output is then a linear index.
 
 ## Example
 

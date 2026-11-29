@@ -485,23 +485,51 @@ for bugs.
       (was 880, 330 distinct, in 153 functions); 848 generic (673 distinct, in
       208 functions). Wrong answers found on the way are fixed (`ss(3)` was a
       number, `norm(x, 'abc')`, `struct('a')`, `v({1})`, `'abc' + {1}`, `~{1}`).
-      **Next, step 4:** review the generic list, function by function, for
-      inputs MATLAB accepts (text as character codes, complex where the real
-      part is used, `det` of complex was one); then make a clean probe run a
-      release check (a slow test over every function, or a step before
-      tagging). Step 3's list was, by cause: an attribute missing on the wrong type
-      (58 distinct: `pole`, `damp`, `tfdata`, `zpkdata`, `isstable`, `stepinfo`,
-      `freqresp` given a non-system, and `fieldnames`, `logical`, `duration`), numpy dtype errors on text or cell input
-      (`UFuncTypeError`, `add.reduce` on `<U` dtypes: `sum('abc')` should be 294,
-      48 together), "Number of samples, -N, must be non-negative" (15,
-      the colormaps `jet`, `parula`… and `peaks` given a negative size), broadcast and index errors from vectors where a
-      scalar was meant (31), `ss(sys)`/`tf(sys)` type errors from python-control
-      (18), "Input z must be at least a (2, 2) shaped array" (10, `contour`, `contourf`),
-      `SVD did not converge` on NaN input (7, `svd`, `rank`, `pinv`…) and "embedded null character" (7,
-      `fileread`, `readmatrix` and the other file readers). By input, text (`'abc'`) still gives the most
-      raw errors (81 lines), then NaN (43) and `{1,'a'}` (34). The generic list is
-      also worth a pass: where MATLAB accepts the input (text as character codes,
-      complex where the real part is used), the function needs its real answer.
+      *Step 4, first half done 2026-11-29* (history, part 4, Phase 6): **the release
+      check.** `tests/golden/test_edge_probe.py::test_the_probe_finds_no_raw_errors_in_any_function`
+      runs the probe over every function (730 functions, 18,956 calls, **about 10
+      s**, so it is in the normal suite, not a separate step) and fails on any raw
+      Python error, with the MATLAB line that reproduces it. A new function that
+      leaks one fails the suite; no step before tagging is needed. The probe now
+      reads **0 raw errors** (3 on the day's first run: `complex(struct)`,
+      `weekday` with a vector format, and `eval('abc')` under `python -m pytest`,
+      where `_caller_frame` took `<frozen runpy>` for MATLAB code); **847 generic
+      (674 distinct, in 211 functions)**, was 860 (682, 211) at the start of the day.
+      *Second half, the generic list reviewed* (about 160 functions with a
+      non-struct, non-cell input; the struct and cell cases are errors in MATLAB
+      too). Most of what is left is MATLAB's own error as well (`hann('abc')`,
+      `jet(NaN)`, `title(NaN)`, `tril(3, 'abc')`, a `dim` of `'all'` for
+      `cumsum`, `sort`, `fft`, `diff`). The cases where MATLAB answers were fixed,
+      with wrong answers found on the way (tests at the end of
+      `tests/golden/test_confident_liars.py`): `sprintf('%d', Inf)` was `inf`
+      (and `mat2str([1 Inf NaN])` was `[1 inf nan]`, `mat2str(1+2i)` was
+      `(1+2j)`); `min`/`max` of a matrix returned NaN where a column or row had
+      one (`min([4 NaN; 1 5])` was `[1 NaN]`); `round(2.5+3.5i)` dropped the
+      imaginary part; `polyder` and `polyint` dropped it too; `roots(2+1i)` and
+      `polyder(2+1i)` errored; `int2str(NaN)`, `int2str('a')` errored;
+      `sort(['b';'a'])` did not sort; `inv(tf(...))` and `inv(ss(...))` ended in
+      numpy's dtype error (now the inverse model); `mod`/`rem` of complex ended
+      in numpy's `ufunc` message; `max(A, [], 'omitnan')` was refused (the flag
+      is accepted; `'includenan'` says it is not supported).
+      **Left, by area** (MATLAB's behaviour uncertain, or a missing feature, not a
+      crash): *elementwise*: `sqrt('a')`, `exp`, `sin`, `cos`, `sign`, `log`,
+      `angle` of char are refused (decided in 0.30.x from the recording; check
+      against R2023a at the school computer), `char(NaN)` and `char(65+1i)`,
+      `atan2`/`hypot` of char. *Reductions*: `max`/`min` with a vector `dim`
+      (`max(A, [], [1 2])`), `'includenan'`, `mode(x, 'all')`, `cumsum(...,
+      'reverse')`, `max(A, 'omitnan')` (the text is read as a second array),
+      `nonzeros('abc')` (MATLAB keeps char). *Linear algebra*: `linspace` with
+      vector endpoints, `logspace` with a complex end point. *Missing functions*
+      the review met: `and`, `colon`, `cummax`, `cummin`, `range`, `rms`, `bounds`,
+      `normalize`, `rescale`, `vecnorm`, `accumarray`, `histc`, `lyap`, `care`,
+      `dare`, `sigma`, `residue`, `zp2tf`, `tf2zp`, `sec`, `csc`, `cot`, `asinh`,
+      `acosh`, `atanh`, `sind`, `cosd`, `expm1`, `log1p`. *Text*: `repmat` of a
+      char with a row count (needs char matrices). *Control*: `inv` of a MIMO
+      `tf` goes through state space (the result is a `tf` again, fine, but a `zpk`
+      comes back as `tf`). Each is a small item for the help-page batches or a
+      later function batch; under the feature freeze none is started.
+      **What stays open here:** the "left" list above, and re-running the probe at
+      each release (the test does it).
 - [ ] **Docs kept current by tests.** Close the gaps the tests leave: every
       callable name has a help page or is on a shrinking allowed list
       (`docs/HELP_GAPS.md` ranks the 191 without one); every module under
