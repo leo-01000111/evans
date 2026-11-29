@@ -135,6 +135,16 @@
       },
       "x": 880,
       "y": 300
+    },
+    {
+      "id": "both",
+      "type": "Scope",
+      "params": {
+        "n_inputs": 2,
+        "title": "Windup and anti-windup"
+      },
+      "x": 1100,
+      "y": 150
     }
   ],
   "connections": [
@@ -193,6 +203,14 @@
     {
       "src": "G_a.out",
       "dst": "e_a.in2"
+    },
+    {
+      "src": "G_w.out",
+      "dst": "both.in1"
+    },
+    {
+      "src": "G_a.out",
+      "dst": "both.in2"
     }
   ],
   "annotations": [
