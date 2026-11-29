@@ -19,6 +19,10 @@ is on `main` but not released yet goes under Unreleased.
   `'reverse'`; `mode(x, 'all')`; `linspace` with vector end points;
   `repmat` of text to several rows.
 - `docs/ROADMAPv2.md`, the plan after 1.0, for review.
+- `help` lists the commands and `help name` shows one page's summary;
+  `help_fm` still works.
+- The four examples open a Scope when run; the windup example shows both
+  loops on one scope.
 
 ### Changed
 
@@ -38,6 +42,18 @@ is on `main` but not released yet goes under Unreleased.
   error, as did the same pattern in four other places.
 - Wrong answers: `max(NaN, 1)` was NaN where MATLAB skips the NaN and gives 1;
   `asin(2)` and `acos(2)` were NaN where MATLAB gives a complex result.
+- Wrong reading: a log frequency axis could be labelled "(x1000)" while its
+  ticks showed the real values. Plot axes no longer add a scale prefix.
+- A console plot opened as a strip about 40 px tall; the figure area now
+  takes a readable share unless you have dragged it.
+- The Analyse pane's response menu cut its text mid-word; it ends in "…" and
+  shows the full name as a tooltip.
+- Search (Ctrl+K) listed unrelated presets and recent files; a match must now
+  be close to what you typed.
+- The *Satellite* preset was the same plant as *Double integrator* and is
+  gone.
+- A recent file whose folder was briefly unreachable (an unplugged drive, a
+  cloud folder still syncing) was dropped from the recent list for good.
 - The Known limitations list names the three optimisation probes whose MATLAB
   answers are being recorded again.
 

@@ -26,6 +26,7 @@
         <h3>Added</h3>
         <ul>
           <li>19 functions: <code>range</code>, <code>rms</code>, <code>bounds</code>, <code>vecnorm</code>, <code>normalize</code>, <code>rescale</code>, <code>cummax</code>, <code>cummin</code>, <code>sec</code>, <code>csc</code>, <code>cot</code>, <code>asinh</code>, <code>acosh</code>, <code>atanh</code>, <code>sind</code>, <code>cosd</code>, <code>tand</code>, <code>expm1</code> and <code>log1p</code>.</li>
+          <li><code>help</code> lists the commands; the examples open a Scope when run.</li>
           <li><code>max</code>/<code>min</code> over several dimensions and with <code>'includenan'</code>; <code>cumsum</code> with <code>'reverse'</code>; <code>mode(x, 'all')</code>; <code>linspace</code> with vector end points.</li>
         </ul>
         <h3>Changed</h3>
@@ -36,6 +37,8 @@
         <h3>Fixed</h3>
         <ul>
           <li>A small window flashed up each time the Start page opened; changing the theme afterwards raised an error.</li>
+          <li>Wrong reading: a log frequency axis could be labelled &ldquo;(x1000)&rdquo; while its ticks showed the real values.</li>
+          <li>Console plots opened as a thin strip; the response menu cut its text; search listed unrelated items; a recent file in a briefly unreachable folder was forgotten; the duplicate <em>Satellite</em> preset is gone.</li>
           <li>Wrong answers: <code>max(NaN, 1)</code> was NaN, and <code>asin(2)</code> and <code>acos(2)</code> were NaN instead of complex.</li>
         </ul>
       </div>
