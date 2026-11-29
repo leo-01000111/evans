@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -135,3 +135,26 @@ def test_a_dragged_figure_share_is_left_alone(app):
         assert window._console_split.sizes()[1] < 100
     finally:
         _close(window)
+
+
+def test_pane_header_combos_elide_with_their_icons(app):
+    """The real pane (icons in both combos, stylesheet on) at 2x2 width."""
+    from evans.ui import theme_qt
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.panes import AnalysisPane
+    theme_qt.apply(app)
+    pane = AnalysisPane(CourseArchitecture(), key="step")
+    pane.setFixedWidth(420)
+    pane.show()
+    app.processEvents()
+    for combo in (pane._picker, pane._source):
+        shown = combo.shown_text()
+        option = QStyleOptionComboBox()
+        combo.initStyleOption(option)
+        room = combo.style().subControlRect(
+            QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
+            combo).width() - option.iconSize.width() - 4
+        assert combo.fontMetrics().horizontalAdvance(shown) <= room
+        assert shown.endswith("…") or shown == combo.currentText()
+        assert combo.toolTip() == combo.currentText()
+    pane.close()
