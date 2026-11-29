@@ -10,10 +10,10 @@ import pytest
 
 pytest.importorskip("PySide6", reason="Qt not available")
 
-from PySide6.QtCore import QSettings
 
 from evans.sim.model import FORMAT, LEGACY_FORMATS, SimModel
 from evans.ui import persist
+from evans.ui.persist import open_settings
 
 
 def test_a_model_saved_before_the_rename_still_opens(tmp_path):
@@ -37,17 +37,42 @@ def test_a_file_of_another_format_is_still_refused():
 
 def test_settings_are_carried_over_once_and_never_overwritten():
     stores = {("EvansTestOld", "Old"): ("EvansTestNew", "New")}
-    old, new = QSettings("EvansTestOld", "Old"), QSettings("EvansTestNew", "New")
+    old, new = open_settings("EvansTestOld", "Old"), open_settings("EvansTestNew", "New")
     old.clear(); new.clear()
     try:
         old.setValue("appearance/theme", "night")
         old.sync()
         assert persist.migrate_legacy_settings(stores) == 1
-        assert QSettings("EvansTestNew", "New").value("appearance/theme") == "night"
+        assert open_settings("EvansTestNew", "New").value("appearance/theme") == "night"
         # Already migrated: a later change under the new name is kept.
         new.setValue("appearance/theme", "day")
         new.sync()
         assert persist.migrate_legacy_settings(stores) == 0
-        assert QSettings("EvansTestNew", "New").value("appearance/theme") == "day"
+        assert open_settings("EvansTestNew", "New").value("appearance/theme") == "day"
     finally:
         old.clear(); new.clear()
+
+
+def test_settings_land_in_the_scratch_folder_not_the_registry():
+    """
+    The suite's settings are INI files in a per-run folder. A plain
+    ``QSettings(org, app)`` would ignore that and write the registry, which
+    every pytest process on the machine shares.
+    """
+    import tempfile
+    from pathlib import Path
+
+    from PySide6.QtCore import QSettings
+
+    from evans.ui.mainwindow import MainWindow
+
+    scratch = Path(QSettings(
+        QSettings.Format.IniFormat, QSettings.Scope.UserScope, "x", "y"
+    ).fileName()).parent.parent
+    for store in (persist.settings(),
+                  open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP),
+                  QSettings()):
+        assert store.format() == QSettings.Format.IniFormat
+        assert Path(store.fileName()).is_relative_to(scratch.parent)
+    assert Path(tempfile.gettempdir()).resolve() in Path(
+        persist.settings().fileName()).resolve().parents

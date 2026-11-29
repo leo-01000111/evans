@@ -2200,6 +2200,14 @@ Professional users need this before Evans can be used for paid work.
       was not saved…"); a single variable named on its own still stops with "Cannot
       save variable". A function defined in a script is not counted as a variable.
       Page `save` is revised. **S**
+- [x] **UI tests shared one registry key across processes** (found and fixed 2026-11-29;
+      Phase 6, Tools; test at the end of `tests/golden/test_rename.py`).
+      `QSettings(org, app)` always uses the native format (the Windows registry) and
+      ignores `QSettings.setDefaultFormat`, so the INI redirect in `conftest.py` did
+      not cover the layout and history stores: two pytest runs at once cleared each
+      other's saved layout. Every store is now built by `persist.open_settings`, which
+      honours a default format when one is set (the app never sets one, so it is
+      unchanged); the suite sets INI in a per-run folder. **S**
 - [x] **`bode`, `nyquist` and `nichols` with outputs crashed on a MIMO model** (found
       2026-11-29): fixed 2026-11-29. `[m, p, w] = bode(G, w)` is `ny×nu×N`, one
       response per input/output pair on one frequency grid (with no `w`, the widest

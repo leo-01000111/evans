@@ -29,11 +29,14 @@ def _scratch_persistence(tmp_path_factory):
     except ImportError:                      # no Qt: nothing to redirect
         yield
         return
-    # Every QSettings in Evans is built with the default format, so an INI
+    # ``QSettings(org, app)`` ignores the default format, so Evans builds
+    # its stores with ``persist.open_settings``, which honours it; an INI
     # store in this run's own temporary folder isolates all of them: two
     # test runs at once (two sessions, or CI and a local run) no longer
     # share the registry keys and clear each other's saved layout.
     from PySide6.QtCore import QSettings
+
+    from evans.ui.persist import open_settings
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
                       str(tmp_path_factory.mktemp("qsettings")))
@@ -46,10 +49,10 @@ def _scratch_persistence(tmp_path_factory):
     from evans.ui.sim.sim_tab import SimTab
     for holder in (MainWindow, SimTab):
         holder.SETTINGS_ORG, holder.SETTINGS_APP = "EvansTest", "LayoutTest"
-    QSettings("EvansTest", "LayoutTest").clear()
+    open_settings("EvansTest", "LayoutTest").clear()
     yield
     persist.settings().clear()
-    QSettings("EvansTest", "LayoutTest").clear()
+    open_settings("EvansTest", "LayoutTest").clear()
 
 
 @pytest.fixture(scope="session", autouse=True)
