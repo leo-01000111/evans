@@ -2815,3 +2815,83 @@ What is missing is what ties it together:
     open; the Files tab, the title mark and the installer's `.evproj` association were
     not checked by eye in the running app or an installed build (tests only; R9's
     hardening pass covers the by-eye check).
+
+- [x] **R8 — Start page.** *sonnet.* **M** Needs R7.
+  - **Where it lives.** A fourth page in the `WorkspaceStack`, reached from a
+    **Start** button at the top of the rail (house icon; add `workspace-start` to
+    `ui/iconset.py`'s SVGs) with shortcut Ctrl+0. Implement it by adding
+    `START = "Start"` as the **first** member of `Workspace` and replacing the
+    index arithmetic in `Workspace.shortcut` with an explicit table (Start Ctrl+0,
+    Analyse Ctrl+1, Model Ctrl+2, Console Ctrl+3). Then grep for every
+    `list(Workspace)`, `for ... in Workspace` and `Workspace(saved)` and check each
+    (the rail builds buttons in enum order, which is what is wanted; the View menu
+    lists them; `restore_layout` reads a saved name). Start has no side panel, no
+    undo stack and an empty bottom bar.
+  - **Content** (`ui/start_page.py`), one scrollable column, at most 880 px wide,
+    centred:
+    - a title row: the Evans plate and the version (`evans.__version__`, read, not
+      copied);
+    - **Begin with a transfer function:** two fields, numerator and denominator
+      (the same parser the Loop tab's block editor uses in *Coefficients* mode),
+      and an *Analyse* button that sets G through `change_loop` and goes to
+      Analyse. A parse error shows under the field in the hold colour, saying what
+      is wrong and giving an example (`1` and `1 2 4`);
+    - **Projects:** *New project…*, *Open project…*, then up to eight recent
+      projects (name, folder in the muted colour, a mark if the folder is gone);
+    - **Recent files:** up to eight models and scripts (`RecentFiles`);
+    - **Examples:** one card per example model (`evans.examples.examples()`):
+      title, the one-line summary, and a small picture of the diagram. Render the
+      picture once per example with the canvas's existing diagram export
+      (`ui/sim/export.py`) into a `QPixmap` at 240×120 in the current theme, cached
+      in memory; if rendering fails show the card without a picture. Clicking
+      opens the example as *File ▸ Examples* does (`open_example`);
+    - **Preset plants:** the seven presets as a row of buttons; each loads the
+      plant and goes to Analyse;
+    - a line of links: Documentation, Keyboard shortcuts, What is new (the
+      changelog's section for this version).
+    Cards are rectangles with the 2 px frame; nothing floats, nothing is centred
+    except the column itself. It must fit 1280×720 without horizontal scrolling
+    and stack to one column under 900 px.
+  - **Turn the *On launch* preference back on:** it is hidden until this package
+    (`ui/preferences.py`, `SHOW_STARTUP_CHOICE = False`, set 2026-11-19 for the
+    0.28.0 release); set it to True and drop the test that asserts it is hidden.
+  - **When it shows.** At launch: if `startup/show` is `start` (default), or
+    nothing was open last time, show Start; with `reopen`, reopen the last project
+    or the last workspace. Files given on the command line skip it.
+    `evans/app.py` decides after `restore_layout`.
+  - Tests (`tests/golden/test_start_ui.py`): a valid and an invalid transfer
+    function; every example card opens its example; a missing recent project is
+    marked and removed when clicked; Ctrl+0 to Ctrl+3; the startup preference both
+    ways; `tests/test_startup_budget.py` still inside its budget (render the
+    example pictures lazily, after the window is shown, if it is not).
+  **Built 2026-11-29** (`ui/start_page.py`; `Workspace.START` and the explicit shortcut
+  table in `ui/workspace.py`; `MainWindow.begin_with`, `apply_preset`,
+  `apply_startup`, `open_documentation`; `scene_pixmap` in `ui/sim/export.py`;
+  `RecentFiles.stored` and `remove`, `persist.last_project`; tests
+  `tests/golden/test_start_ui.py`). Decisions taken while building, and what is left:
+  - **The icons are files**, not entries in `iconset.py`: `ui/icons/workspace-start.svg`.
+  - **Start is added to the stack last**, so Analyse stays the page the stack and the
+    rail open on; the rail still builds its buttons in enum order, Start first.
+  - **Every `Workspace` loop was checked.** The side-panel dictionary has no Start entry
+    (`MainWindow.side_panel` is None there; the View menu's *Side panel* is greyed;
+    *Cedric* from Start moves to Analyse first). The file actions (New, Open, Save)
+    behave as on Analyse. A project's saved workspace is not restored if it is Start.
+    The tests that looped over every workspace for its panel now loop over the ones
+    that have one (`PANELLED`, `win._side_panels`).
+  - **Coefficients accept spaces or commas.** The block editor's *Coefficients* mode
+    wants commas, but the spec's example is `1 2 4`; the Start page splits on both.
+    It also refuses an improper G (numerator of higher degree) and a zero denominator,
+    each with a message under its field. *Analyse* changes G only (the presets also
+    reset K2, as they do from the Plant menu).
+  - **Recent projects are read unpruned** (`RecentFiles.stored`), because `paths()` forgets
+    a missing file and the page must show it marked. A click on a missing one removes it.
+  - **Reopen** needed to know the last project, which nothing stored: `startup/lastProject`
+    is written on a clean quit and cleared when none is open. With a reopened project and
+    no workspace of its own, Analyse is shown, never Start.
+  - **The example pictures** are drawn by a throwaway `SimCanvas` and `scene_pixmap`, one
+    per turn of the event loop after the page is first shown, cached per example and theme
+    ground. The startup budget is unchanged: the budget script never shows Start.
+  - **Preferences:** `SHOW_STARTUP_CHOICE` is True; the test that asserted the row hidden
+    now asserts it shown.
+  - Not checked by eye (offscreen has no fonts or focus ring): see the Start page item in
+    R9's hand check.
