@@ -25,7 +25,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 1 | the tag, after Phase 8's R9 |
-| Phase 0, silent wrong answers | 4 | a char 0 vanishing, empties dropped in a join; array writes; `ode45` events |
+| Phase 0, silent wrong answers | 2 | array writes; `ode45` events |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -136,7 +136,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 4 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 2 open**
 
 Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
 answers became the reference corpus (Phase 6), which found 32; all were fixed
@@ -153,16 +153,6 @@ answers became the reference corpus (Phase 6), which found 32; all were fixed
       which cannot be written in place. Growing a matrix by a row or a column
       (`A(end+1, :) = r`) and a column by `a(k, 1)` still reallocate (the vector
       case `a(end+1) = v`, `a(n) = v` and `a(1, n) = v` is amortised). **M**
-- [ ] **A char 0 vanishes when indexed** (found 2026-11-29 while testing growth):
-      `t = 'ab'; t(5) = 'e'; z = t(3)` gives `''` where MATLAB gives `char(0)`, and
-      `double(t(3))` is empty instead of 0 (`double(t)` is right). Cause: indexing
-      a char vector goes through `np.array(list(x))`, a `<U1` array, and NumPy
-      strips trailing NUL characters. **S**
-- [ ] **A numeric empty with a size is dropped when joined** (found 2026-11-29):
-      `[zeros(2, 0), 1]` and `[zeros(0, 3); 1]` answer `1` where MATLAB stops with
-      "Dimensions of arrays being concatenated are not consistent." (cells stop
-      since 2026-11-29). Cause: the numeric branch of `Runtime.concat` skips every
-      empty block, not only 0×0. **S**
 - [ ] **`ode45` events, mass matrices and Jacobians** (found writing the help pages,
       2026-11-24): the `Events`, `Mass` and `Jacobian` options are not supported.
       Since 2026-11-27 a set option is named in a warning instead of being dropped

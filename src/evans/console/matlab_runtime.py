@@ -1259,8 +1259,8 @@ def _normalise(a):
         if isinstance(v, np.generic):
             return v if _nt.is_typed(v) else v.item()
         return v
-    if a.ndim == 2 and a.shape[0] == 1:
-        return a.reshape(-1)
+    if a.ndim == 2 and a.shape[0] == 1 and a.shape[1]:
+        return a.reshape(-1)            # a 1×0 stays 2-D: it is not 0×0
     return a
 
 
@@ -1336,6 +1336,11 @@ def _shape(x) -> tuple[int, int]:
 def _numel(x) -> int:
     r, c = _shape(x)
     return r * c
+
+
+def _is_0x0(x) -> bool:
+    """``[]`` itself: the only empty a join skips whatever its neighbours."""
+    return _shape(x) == (0, 0)
 
 
 def _scalar(value):
@@ -2557,10 +2562,9 @@ class Runtime:
                                          for a in args):
             return x
         if isinstance(x, str):
-            chars = np.array(list(x))
-            picked = self.index(chars, args)
-            return "".join(np.atleast_1d(picked)) if isinstance(
-                picked, np.ndarray) else str(picked)
+            # Index the positions, not a <U1 array: NumPy strips NULs.
+            picked = self.index(np.arange(1.0, len(x) + 1), args)
+            return "".join(x[int(i) - 1] for i in np.atleast_1d(picked))
         a = _as_array(x)
         if a.ndim == 0:
             a = a.reshape(1)
@@ -2574,6 +2578,9 @@ class Runtime:
             out = flat[idx]
             if np.isscalar(idx) or np.ndim(idx) == 0:
                 return _scalar(out)
+            if not out.size and a.size and (a.ndim == 1 or (
+                    a.ndim == 2 and a.shape[0] == 1))                     and _shape(arg) != (0, 0):
+                return out.reshape(1, 0)    # a row picked by a mask: 1×0
             if a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1:
                 return out.reshape(-1, 1)
             return out
@@ -3278,7 +3285,7 @@ class Runtime:
         cls = _nt.dominant(flat)
         for row in rows:
             parts = [_as2d(_nt.cast(x, cls) if cls else x)
-                     for x in row if _numel(x) > 0]
+                     for x in row if not _is_0x0(x)]
             if not parts:
                 continue
             try:
@@ -3295,13 +3302,13 @@ class Runtime:
                               "not consistent.") from None
         if not cls:
             out = _float_array(out)
-        if out.shape[0] == 1:
+        if out.shape[0] == 1 and out.shape[1]:
             return out.reshape(-1)
         return out
 
     def cat_arrays(self, dim: int, parts):
         """``cat(dim, parts…)`` for numeric and logical values."""
-        arrs = [x for x in parts if _numel(x) > 0]
+        arrs = [x for x in parts if not _is_0x0(x)]
         if not arrs:
             return np.zeros((0, 0))
         n = max(dim, *(len(_dims_of(x)) for x in arrs))
@@ -4007,7 +4014,7 @@ def _broadcast_nd(a, b, op):
 
 
 def _normalise_row(a: np.ndarray, was_row: bool):
-    if was_row and a.ndim == 2 and a.shape[0] == 1:
+    if was_row and a.ndim == 2 and a.shape[0] == 1 and a.shape[1]:
         return a.reshape(-1)
     return a
 
@@ -5790,6 +5797,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return tuple(_normalise(o) for o in out[:nargout])
         if column:
             idx = idx.reshape(-1, 1)
+        elif not idx.size and a.size > 1:
+            return idx.reshape(1, 0)         # no hit in a row: 1×0
         return idx
 
     @staticmethod

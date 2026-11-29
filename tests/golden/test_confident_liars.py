@@ -1304,3 +1304,91 @@ def test_an_empty_cell_prints_its_size_after_repmat_and_cellfun(it):
     assert "2×0 empty cell array" in results[-1].output
     results = it.run_script("a", "matlab")
     assert "2×0 empty cell array" in results[-1].output
+
+
+# ── 2026-11-29, Phase 0: a char 0 and sized empties in a join ─────────
+
+def test_a_char_zero_survives_indexing(it):
+    """``t = 'ab'; t(5) = 'e'; t(3)`` came back empty, not ``char(0)``."""
+    run(it, "t = 'ab'; t(5) = 'e'; z = t(3); n = numel(z); d = double(z); "
+            "w = t(3:4); dw = double(w); dt = double(t); L = length(t); "
+            "u = [t char(0)]; Lu = length(u); c = char([65 0 66]); "
+            "dc = double(c); lc = length(c); dd = double(t(2:3));")
+    assert val(it, "n") == 1
+    assert float(val(it, "d")) == 0
+    assert np.ravel(val(it, "dw")).tolist() == [0, 0]
+    assert np.ravel(val(it, "dt")).tolist() == [97, 98, 0, 0, 101]
+    assert val(it, "L") == 5
+    assert val(it, "Lu") == 6
+    assert np.ravel(val(it, "dc")).tolist() == [65, 0, 66]
+    assert val(it, "lc") == 3
+    assert np.ravel(val(it, "dd")).tolist() == [98, 0]
+
+
+def test_a_sized_numeric_empty_in_a_join_must_agree(it):
+    """``[zeros(2, 0), 1]`` answered 1; the row counts differ."""
+    msg = "Dimensions of arrays being concatenated are not consistent."
+    assert msg in error_of(it, "x = [zeros(2, 0), 1]")
+    assert msg in error_of(it, "x = [zeros(0, 3); 1]")
+    assert msg in error_of(it, "x = [zeros(0, 3), 1]")
+    assert msg in error_of(it, "x = horzcat(zeros(2, 0), 1)")
+    assert msg in error_of(it, "x = vertcat(zeros(0, 3), 1)")
+    assert msg in error_of(it, "x = cat(2, zeros(2, 0), 1)")
+
+
+def test_numeric_empties_that_agree_still_join(it):
+    run(it, "a = [zeros(2, 0), ones(2, 1)]; b = [zeros(0, 3); ones(1, 3)]; "
+            "c = [zeros(1, 0), 5]; d = [[], 1, []]; e = [1, 2; []]; "
+            "f = [[], 3]; g = horzcat([], 4); sa = size(a); sb = size(b);")
+    assert np.ravel(val(it, "sa")).tolist() == [2, 1]
+    assert np.ravel(val(it, "sb")).tolist() == [1, 3]
+    assert val(it, "c").tolist() == [5]
+    assert val(it, "d").tolist() == [1]
+    assert np.ravel(val(it, "e")).tolist() == [1, 2]
+    assert np.ravel(val(it, "f")).tolist() == [3]
+    assert np.ravel(val(it, "g")).tolist() == [4]
+
+
+# ── 2026-11-29, Phase 0: a 1×0 is not a 0×0 ───────────────────────────
+
+def test_a_one_by_zero_keeps_its_size(it):
+    """``zeros(1, 0)`` and a row picked by an empty mask were 0×0."""
+    run(it, "x = [1 2 3]; a = zeros(1, 0); b = ones(1, 0); c = nan(1, 0); "
+            "d = rand(1, 0); e = true(1, 0); f = repmat(1, 1, 0); "
+            "g = reshape([], 1, 0); h = x(x > 9); i = find(x > 9); "
+            "j = x(1, []); k = x(1:0); l = x([]); m = find([0; 0]); "
+            "n = find(5 > 9); o = [h, []]; p = [h, 4];")
+    for name in "abcdefghijk":
+        assert eval_size(it, name) == [1, 0], name
+    assert eval_size(it, "l") == [0, 0]
+    assert eval_size(it, "m") == [0, 1]
+    assert eval_size(it, "n") == [0, 0]
+    assert eval_size(it, "o") == [1, 0]
+    assert np.ravel(val(it, "p")).tolist() == [4]
+
+
+def eval_size(it, name):
+    run(it, f"zz = size({name});")
+    return np.ravel(val(it, "zz")).tolist()
+
+
+def test_a_one_by_zero_in_a_vertical_join_stops(it):
+    msg = "Dimensions of arrays being concatenated are not consistent."
+    assert msg in error_of(it, "x = [zeros(1, 0); 5]")
+    assert msg in error_of(it, "x = vertcat(zeros(1, 0), 5)")
+    assert msg in error_of(it, "x = [1 2 3]; y = [x(x > 9); 5]")
+    run(it, "a = [zeros(1, 0); zeros(1, 0)]; s = size(a); "
+            "b = [zeros(1, 0), 2]; c = [1:0, 2]; d = [zeros(1, 0); []];")
+    assert np.ravel(val(it, "s")).tolist() == [2, 0]
+    assert np.ravel(val(it, "b")).tolist() == [2]
+    assert np.ravel(val(it, "c")).tolist() == [2]
+
+
+def test_nd_cat_skips_only_a_zero_by_zero(it):
+    msg = "Dimensions of arrays being concatenated are not consistent."
+    assert msg in error_of(it, "x = cat(3, zeros(2, 0), ones(2, 1))")
+    assert msg in error_of(it, "x = cat(1, zeros(1, 0), 5)")
+    run(it, "a = cat(3, [], ones(2)); b = cat(1, zeros(0, 3), ones(1, 3)); "
+            "sa = size(a); sb = size(b);")
+    assert np.ravel(val(it, "sa")).tolist() == [2, 2]
+    assert np.ravel(val(it, "sb")).tolist() == [1, 3]
