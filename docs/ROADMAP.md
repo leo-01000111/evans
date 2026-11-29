@@ -495,9 +495,7 @@ for bugs.
       inputs MATLAB accepts (text as character codes, complex where the real
       part is used, `det` of complex was one); then make a clean probe run a
       release check (a slow test over every function, or a step before
-      tagging). Still open from the runtime: `if struct('a',1)` runs silently,
-      `diff(x, n, dim)` does not take `dim`, and an empty cell is always 0×0
-      (`cell(2, 0)`). Step 3's list was, by cause: an attribute missing on the wrong type
+      tagging). Step 3's list was, by cause: an attribute missing on the wrong type
       (58 distinct: `pole`, `damp`, `tfdata`, `zpkdata`, `isstable`, `stepinfo`,
       `freqresp` given a non-system, and `fieldnames`, `logical`, `duration`), numpy dtype errors on text or cell input
       (`UFuncTypeError`, `add.reduce` on `<U` dtypes: `sum('abc')` should be 294,
@@ -510,11 +508,6 @@ for bugs.
       raw errors (81 lines), then NaN (43) and `{1,'a'}` (34). The generic list is
       also worth a pass: where MATLAB accepts the input (text as character codes,
       complex where the real part is used), the function needs its real answer.
-      Found on the way, in the runtime rather than a library function (not counted
-      by the probe): `v({1})` indexes with the cell's content and `'abc' + {1}` adds
-      it (MATLAB errors on both), `~{1}` is 0 and `if struct('a',1)` runs silently;
-      `-struct(...)`, `1:{2}` and `v(struct(...))` show Python's words. `diff(x, n,
-      dim)` does not take `dim`, and an empty cell is always 0×0 (`cell(2, 0)`).
 - [ ] **Docs kept current by tests.** Close the gaps the tests leave: every
       callable name has a help page or is on a shrinking allowed list
       (`docs/HELP_GAPS.md` ranks the 191 without one); every module under
@@ -576,13 +569,13 @@ that still differ, and fixing one means taking it off that list.
       - `categorical` (496): part of the tables work in Phase 4.
       - Time delays, `'InputDelay'` (445) and `'OutputDelay'` (453): a feature
         of its own.
-      - Found on the way: `ss(A, B, C, 0)` with a scalar `0` for a `D` of
-        several outputs is refused ("cannot reshape array"); MATLAB expands it.
-- [ ] **Comparing two integer classes is refused** (found 2026-11-28):
-      `int16(2) > int8(1)` stops with "Binary operator '+' not supported for integer
-      classes …", naming `+` for a comparison. MATLAB's relational operators accept
-      mixed integer classes, as far as its documentation says; check against MATLAB
-      before changing `Runtime._compare` (it calls `numtypes.check_pair`). **S**
+- [ ] **An empty cell loses its size** (found 2026-11-29, closing `cell(2, 0)`):
+      `cell(2, 0)` is now 2×0, but `c'`, `[c, c]` and most functions that build
+      a new cell give 0×0 (MATLAB: 0×2, 2×0). Cause: the size of an empty cell
+      is kept in `Cell.empty_dims` and only `cell(...)` sets it. **S**
+      Also: `save` of a function handle, table, datetime, duration, map or LTI
+      model stops with "Cannot save variable" (clear words, fixed earlier), where
+      MATLAB saves them; the whole `save` is abandoned, not just that variable.
 - [ ] **Char matrices, what is left** (from the silent-wrong-answers fixes,
       2026-11-18): `strvcat` (a missing function, left for after the feature
       freeze) and char matrices inside other functions. `char(a, b)` was fixed
@@ -596,9 +589,6 @@ that still differ, and fixing one means taking it off that list.
       - `fread(fid, Inf, '*uint8')` is refused.
       - (`save` inside a function, `toc(t0)`, `[c{:}]` of structs and
         `d.bytes / 1e6` on an empty `dir` were fixed 2026-11-28.)
-      - `save` of a string, function handle, table, datetime, duration,
-        map or LTI model fails with "Variable 'x' not found" instead of
-        saying the type cannot be saved (`verif/built/interop_build_report.json`).
 
 **Help coverage**
 

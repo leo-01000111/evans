@@ -11,7 +11,7 @@ State-space model from the matrices A, B, C and D, or a state-space realisation 
 
 ## Description
 
-`sys = ss(A, B, C, D)` builds the continuous-time model `dx/dt = A x + B u`, `y = C x + D u`. `A` must be square, with one row per state. `B` needs that many rows and `C` that many columns; a vector given the wrong way round is transposed to fit. `ss(A, B, C)` takes `D` as zeros of the right size.
+`sys = ss(A, B, C, D)` builds the continuous-time model `dx/dt = A x + B u`, `y = C x + D u`. `A` must be square, with one row per state. `B` needs that many rows and `C` that many columns; a vector given the wrong way round is transposed to fit. `ss(A, B, C)` takes `D` as zeros of the right size, and a scalar `D` such as `0` is expanded to that size (one row per output, one column per input).
 
 `sys = ss(A, B, C, D, Ts)` builds the discrete-time model `x[k+1] = A x[k] + B u[k]`, `y[k] = C x[k] + D u[k]` with sample time `Ts` seconds, as in MATLAB: the matrices are already the discrete ones and are kept as given. `Ts = -1` leaves the sample time unspecified. To discretise a continuous model, use `c2d(ss(A, B, C, D), Ts)`; see [c2d](c2d).
 

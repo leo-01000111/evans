@@ -1014,3 +1014,61 @@ def test_a_cell_is_not_read_as_its_contents(it, code, words):
     """``v({1})`` indexed with 1, ``'abc' + {1}`` added 1 and ``~{1}`` was
     0: numpy read the cell as the array of its contents."""
     assert words in error_of(it, code)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Runtime leftovers of the edge probe (2026-11-29)
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("source", [
+    "if struct('a',1), disp(1), end",
+    "while struct('a',1), break, end",
+    "x = struct('a',1) && 1;",
+    "x = 0 || struct('a',1);",
+])
+def test_a_struct_is_not_a_condition(it, source):
+    """MATLAB cannot convert a struct to logical; Evans ran the branch."""
+    assert "Conversion to logical from struct" in error_of(it, source)
+
+
+def test_diff_takes_a_dimension(it):
+    run(it, "A = [1 2; 4 8; 9 9]; a = diff(A, 1, 2); b = diff(A, 1, 1);"
+            " c = diff([1 4 9 16], 2, 2); d = diff([1 4 9], 1, 3);")
+    assert val(it, "a").tolist() == [[1], [4], [0]]
+    assert val(it, "b").tolist() == [[3, 6], [5, 1]]
+    assert np.ravel(val(it, "c")).tolist() == [2, 2]
+    assert np.size(val(it, "d")) == 0
+
+
+@pytest.mark.parametrize("call, shape", [
+    ("cell(2, 0)", [2, 0]), ("cell(0, 3)", [0, 3]), ("cell(0)", [0, 0]),
+    ("cell(2, 3)", [2, 3]),
+])
+def test_an_empty_cell_keeps_its_size(it, call, shape):
+    run(it, f"s = size({call}); e = isempty({call});")
+    assert np.ravel(val(it, "s")).tolist() == shape
+    assert bool(val(it, "e")) == (0 in shape)
+
+
+def test_an_empty_cell_prints_its_size(it):
+    results = it.run_script("c = cell(2, 0)", "matlab")
+    assert "2×0 empty cell array" in results[0].output
+
+
+def test_relational_operators_take_two_integer_classes(it):
+    run(it, "a = int16(2) > int8(1); b = int8([1 2 3]) == int16([1 5 3]);"
+            " c = int64(9007199254740993) > uint64(9007199254740992);"
+            " d = int8(-1) < uint8(1);")
+    assert bool(val(it, "a"))
+    assert val(it, "b").tolist() == [True, False, True]
+    assert bool(val(it, "c")) and bool(val(it, "d"))
+    # Arithmetic between two integer classes is still an error.
+    assert "integer classes" in error_of(it, "int16(2) + int8(1)")
+
+
+def test_ss_expands_a_scalar_d(it):
+    run(it, "G = ss([1 0;0 2], [1;1], [1 0;0 1], 0); [a,b,c,d] = ssdata(G);"
+            " H = ss(1, [1 1], [1;1], 0); [~,~,~,e] = ssdata(H);")
+    assert val(it, "d").shape == (2, 1)
+    assert val(it, "e").shape == (2, 2)
+    assert not np.any(val(it, "e"))
