@@ -956,3 +956,52 @@ def test_limits_are_shaded_on_the_step_plot(app, win):
     assert tuner._viewer.zones == []
     for key in tuner._limit_checks:
         tuner.set_limit(key, None)
+
+
+def test_a_drag_moves_the_curves_in_place_and_recomputes_boundedly(app, win):
+    import pyqtgraph as pg
+
+    designer = _designer(app, win)
+    slider = designer._gain_slider
+    slider.setValue(0)
+    _settle(app, 5)
+    pane = win._grid.panes[0]                   # the step response
+    pane.content.refresh()                      # a full draw to start from
+    def curves():
+        return [i for w in pane.content.findChildren(pg.PlotWidget)
+                for i in w.getPlotItem().listDataItems()]
+    items = curves()
+    widgets = pane.content.findChildren(pg.PlotWidget)
+    assert items and widgets
+
+    full_draws = []
+    original = type(pane.content)._draw
+    type(pane.content)._draw = lambda self: (full_draws.append(1),
+                                             original(self))[1]
+    live_flags = []
+    real_after = win._after_loop_change
+    win._after_loop_change = lambda live=False: (live_flags.append(live),
+                                                 real_after(live))[1]
+    try:
+        slider.setSliderDown(True)
+        for ticks in range(10, 210, 5):         # forty moves in one turn
+            slider.setValue(ticks)
+        _wait(app, 3 * APPLY_INTERVAL_MS)
+        during = list(live_flags)
+        assert curves() == items, "the curves were rebuilt during the drag"
+        assert pane.content.findChildren(pg.PlotWidget) == widgets
+        assert not full_draws, "a full redraw ran during the drag"
+        assert 1 <= len(during) <= 3 and all(during), during
+        slider.setSliderDown(False)             # release: the full redraw
+        _settle(app, 5)
+    finally:
+        type(pane.content)._draw = original
+        win._after_loop_change = real_after
+    assert live_flags[-1] is False
+    assert full_draws, "no full redraw on release"
+    # The final state is what a direct set gives.
+    assert _k2_gain(win) == pytest.approx(10.0 ** (slider.value() / 100.0),
+                                          rel=1e-6)
+    T = win._arch.get_closed_loop_tf("r", "y")
+    drawn = pane.content.collection.get("T").tf
+    assert float(ctl.dcgain(drawn)) == pytest.approx(float(ctl.dcgain(T)))
