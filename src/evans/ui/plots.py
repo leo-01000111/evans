@@ -53,6 +53,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtWidgets import QAbstractGraphicsShapeItem
 
+from ..core.viewer import num
 from . import theme
 
 # ──────────────────────────────────────────────────────────────
@@ -875,7 +876,8 @@ def _free(placed, x: float, y: float, w: float, h: float) -> bool:
 
 def separate_labels(plot: PlotItem, labels: list):
     """
-    Stop text ``labels`` (bottom-left anchored) from overlapping.
+    Stop text ``labels`` (bottom-left anchored) from overlapping, across
+    every label in ``labels`` (give it all the plot's, not one curve's).
 
     Sorted by x, each label takes the first of the offsets 0, +h, -h, +2h,
     -2h, ... (h: its height) that clears every label already placed and stays
@@ -897,16 +899,20 @@ def separate_labels(plot: PlotItem, labels: list):
         if not (px > 0 and py > 0):
             return
         (x_lo, x_hi), (y_lo, y_hi) = vb.viewRange()
-        key = (round(px, 9), round(py, 9), round(y_lo, 6), round(y_hi, 6))
+        key = (round(px, 9), round(py, 9), round(x_lo, 6), round(x_hi, 6),
+               round(y_lo, 6), round(y_hi, 6))
         if key == last[0]:
             return
         last[0] = key
         busy[0] = True
         try:
             placed: list[tuple[float, float, float, float]] = []
-            for item, x, y0 in base:
+            for item, x0, y0 in base:
                 rect = item.boundingRect()
                 w, h = rect.width() * px, rect.height() * py
+                # Keep the label inside the view horizontally too: a marker
+                # near the right edge gets its text pulled left.
+                x = max(x_lo, min(x0, x_hi - w))
 
                 steps = [0]
                 for k in range(1, len(base) + 1):
@@ -919,7 +925,8 @@ def separate_labels(plot: PlotItem, labels: list):
                                if _free(placed, x, c, w, h)), y0))
                 placed.append((x, y, x + w, y + h))
                 cur = item.pos()
-                if abs(cur.y() - y) > 1e-12 * max(1.0, abs(y)):
+                if (abs(cur.y() - y) > 1e-12 * max(1.0, abs(y))
+                        or abs(cur.x() - x) > 1e-12 * max(1.0, abs(x))):
                     item.setPos(x, y)
         finally:
             busy[0] = False
@@ -1019,7 +1026,7 @@ def _num(v: float, digits: int = 4) -> str:
     """Compact number with a typographic minus, no trailing noise."""
     if abs(v) < 10 ** (-digits - 1):
         v = 0.0
-    return f"{v:.{digits}g}".replace("-", "−")
+    return num(v, f".{digits}g").replace("-", "−")
 
 
 def _cplx(re: float, im: float) -> str:
@@ -1037,9 +1044,9 @@ def format_curve_point(quantity: str, x: float, y: float,
     ``x``/``y`` are raw data values (ω in rad/s on Bode, never log₁₀).
     """
     if quantity == "bode_mag":
-        return f"ω = {_num(x)} rad/s, |L| = {y:.2f} dB".replace("-", "−")
+        return f"ω = {_num(x)} rad/s, |L| = {num(y, '.2f')} dB".replace("-", "−")
     if quantity == "bode_phase":
-        return f"ω = {_num(x)} rad/s, phase = {y:.1f}°".replace("-", "−")
+        return f"ω = {_num(x)} rad/s, phase = {num(y, '.1f')}°".replace("-", "−")
     if quantity == "time":
         return f"t = {_num(x)} s, y = {_num(y)}"
     if quantity == "nyquist":
@@ -1047,7 +1054,7 @@ def format_curve_point(quantity: str, x: float, y: float,
         return f"{head}Re = {_num(x)}, Im = {_num(y)}"
     if quantity == "nichols":
         head = f"ω = {_num(param)} rad/s, " if param is not None else ""
-        return f"{head}phase = {x:.1f}°, |L| = {y:.2f} dB".replace("-", "−")
+        return f"{head}phase = {x:.1f}°, |L| = {num(y, '.2f')} dB".replace("-", "−")
     if quantity == "rlocus":
         head = f"K = {_num(param)}, " if param is not None else ""
         return f"{head}s = {_cplx(x, y)}"

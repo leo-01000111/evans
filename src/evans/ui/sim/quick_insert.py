@@ -4,7 +4,7 @@ Quick insert: a small field over a short list of block types, on the canvas.
 Double-click on empty canvas, start typing with the canvas focused, or drop a
 wire on empty canvas, and this opens where you are. Type a few letters of a
 block's name, Up and Down to move, Enter to insert, Esc (or a click elsewhere)
-to close. Matching is :func:`evans.ui.search.score`, the command palette's.
+to close. Matching is the command palette's (``evans.ui.search``).
 
 The popup only chooses a type; where the block goes, and the wire, are the
 canvas's business (``SimCanvas.open_quick_insert``).
@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from ...sim.block import by_category, create
 from .. import theme
 from ..design import NORMAL, TIGHT
-from ..search import score
+from ..search import Entry, _best
 
 #: Spec: 220 px wide, at most eight block types.
 WIDTH = 220
@@ -82,12 +82,11 @@ def rank(query: str, need: str | None = None, limit: int = ROWS) -> list[str]:
         return [row[0] for row in pool[:limit]]
     scored = []
     for name, category, _description, _i, _o in pool:
-        value = score(query, name)
+        # The command palette's matcher, so "gai" lists Gain and not every
+        # type whose letters g, a, i appear somewhere in order.
+        value = _best(Entry(name, name, "Blocks", keywords=(category,)), query)
         if value is None:
-            value = score(query, f"{category} {name}")
-            if value is None:
-                continue
-            value -= 20.0           # a category match ranks under a name match
+            continue
         scored.append((-value, name))
     scored.sort()
     return [name for _value, name in scored[:limit]]
