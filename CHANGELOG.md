@@ -7,6 +7,40 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.33.0 - 2026-11-29
+
+### Added
+
+- `ode45`, `ode23`, `ode15s` and `ode23s` take the `Events`, `Mass` and
+  `Jacobian` options: `[t, y, te, ye, ie] = ode45(...)` returns the events,
+  a terminal event stops the integration there and `direction` filters
+  crossings (`sol.xe`, `sol.ye`, `sol.ie` too); a constant, `M(t)` or
+  `M(t, y)` mass matrix is solved as `y' = M \ f` (a singular one says the
+  problem is a DAE, which Evans does not solve); the stiff solvers use a given
+  Jacobian.
+- New functions, each with a help page: `genpath`, `path`, `pathsep`,
+  `filesep`, `tempdir`, `tempname`, `mfilename`, `matlabroot`, `version`,
+  `ver`, `lastwarn`, `getReport`, `assignin` (`'base'`), `run` and
+  `nargout`. `nargin('f')` and `nargout(@f)` work inside a function, negative
+  for `varargin`; `run` changes into the script's folder and back.
+- `fread` precision strings: `'*uint8'`, `'uint8=>char'`, `'int16=>int32'`,
+  `'*char'`, keeping the class.
+- The edge probe runs over every console function as part of the tests, so a
+  raw Python error reaching the user fails the build.
+
+### Fixed
+
+- Wrong answers: `min` and `max` of a matrix returned NaN along a row or
+  column that had one (`min([4 NaN; 1 5])` was `[1 NaN]`); `round` of a
+  complex number dropped its imaginary part; `polyder` and `polyint` dropped
+  complex coefficients; `sort` of a char matrix left it unsorted;
+  `sprintf('%d', Inf)` and `mat2str` wrote `inf`, `nan` and `j` where MATLAB
+  writes `Inf`, `NaN` and `i`.
+- `inv` of a transfer function or state-space model gives the inverse model
+  instead of a numpy error; `max`/`min` take `'omitnan'` after `dim`;
+  `int2str` of NaN, Inf and text works; `mod` and `rem` of complex numbers say
+  "Argument must be real."; `warning(id, fmt, ...)` takes an identifier.
+
 ## 0.32.1 - 2026-11-29
 
 ### Added
