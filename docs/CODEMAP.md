@@ -31,6 +31,14 @@ them (grep, go-to-definition), don't read them whole.**
 | `evans.ui.diagram` | the fixed course-architecture diagram | `fixed_diagram.py` |
 | `evans.ui.assistant` | Cedric's panel (the last side-panel tab of every workspace), what he reads (`sources.py`) and the Ask Cedric buttons | `panel.py` |
 
+## Tools (`tools/`)
+
+| Script | What it does |
+|---|---|
+| `build_examples.py` | rebuilds the `.evx` examples under File > Examples |
+| `probe_edges.py` | calls every console function with awkward inputs (see below) |
+| `capture_screenshots.py` | regenerates the screenshots from real windows, Day and Night, on throwaway INI settings (the user's settings stay as they are): `docs/theme-day.png` and `docs/theme-night.png` (README and the site) plus Start, Model and Console under `docs/screenshots/`. `python tools/capture_screenshots.py [--out DIR] [--only NAME ...]`; run it at every release; tested by `tests/test_capture_tool.py` |
+
 ## Large files: search, don't read
 
 | File | Lines | Holds |

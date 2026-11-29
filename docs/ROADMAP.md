@@ -309,8 +309,9 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     page one; the shortcuts already list Ctrl+0), the issues page (*Known
     limitations*), `docs/CODEMAP.md` (Preferences' list), and R0 to R8 are in
     `docs/HISTORY.md` part 6. **Not done: new screenshots** (`docs/theme-day.png`,
-    `docs/theme-night.png`, the site's) need a real screen. The site has no separate
-    page on projects: they are a section of the tour.
+    `docs/theme-night.png`; the site copies those two) need a real screen: run
+    `python tools/capture_screenshots.py` (`--out DIR` for a dry run). The site has no
+    separate page on projects: they are a section of the tour.
   - **Release notes:** a section in `CHANGELOG.md` and in
     `site/pages/patch-notes.html` (`tests/test_changelog.py`). The 0.28.0 notes
     already told a returning user where the three apps went, the new menu layout,
