@@ -27,6 +27,7 @@ Every shortcut in the menus, and the few keys that belong to one widget. Press C
 - Ctrl+2: Model
 - Ctrl+K / Ctrl+Shift+P: Search…
 - Ctrl+\: Side panel
+- Ctrl+0: Start
 
 ## Help
 

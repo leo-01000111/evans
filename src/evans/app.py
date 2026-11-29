@@ -155,8 +155,13 @@ def main() -> None:
     win = MainWindow(arch)
     # A saved layout comes back; a first launch opens the 2x2 grid (step,
     # Bode, root locus, metrics) rather than one lonely step response.
-    if not win.restore_layout():
+    restored = win.restore_layout()
+    if not restored:
         win.set_pane_layout(4)
+    # Start (the default), or what was open last time; a file named on the
+    # command line skips it.
+    files = _file_arguments(app.arguments()[1:])
+    win.apply_startup(files_given=bool(files), restored=restored)
     win.show()
     win.raise_()
     splash.finish(win)
@@ -168,7 +173,7 @@ def main() -> None:
 
     # `Evans.exe model.evx`: the file association, or a drop on the exe.
     # A project's .evproj, or its folder, opens the project (open_recent).
-    for path in _file_arguments(app.arguments()[1:]):
+    for path in files:
         win.open_recent(path)
     # The same on a Mac, where Finder sends an event instead.
     finder_files.set_target(win.open_recent)

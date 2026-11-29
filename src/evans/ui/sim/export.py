@@ -11,8 +11,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QMarginsF, QRectF, QSize, QSizeF
-from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter
+from PySide6.QtCore import QMarginsF, QRectF, QSize, QSizeF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QPageLayout,
+    QPageSize,
+    QPainter,
+    QPixmap,
+)
 
 from .. import theme
 
@@ -46,6 +53,26 @@ def export_scene(scene, path) -> Path:
         for item in selected:
             item.setSelected(True)
     return path
+
+
+def scene_pixmap(scene, size: QSize) -> QPixmap:
+    """
+    The whole diagram fitted into ``size`` pixels, in the current theme's
+    colours on its ground, aspect kept and centred; for a thumbnail. The
+    selection is left alone (a scene nobody has touched has none).
+    """
+    source = scene.itemsBoundingRect().adjusted(-MARGIN, -MARGIN,
+                                                MARGIN, MARGIN)
+    if source.isEmpty():
+        source = QRectF(0, 0, 200, 100)
+    image = QImage(size, QImage.Format_ARGB32)
+    image.fill(QColor(theme.tokens().ground))
+    painter = QPainter(image)
+    painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+    scene.render(painter, QRectF(0, 0, size.width(), size.height()), source,
+                 Qt.KeepAspectRatio)
+    painter.end()
+    return QPixmap.fromImage(image)
 
 
 def _ground(painter: QPainter, rect: QRectF) -> None:

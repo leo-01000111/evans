@@ -1,5 +1,5 @@
 """
-Workspaces: three destinations instead of eight peers.
+Workspaces: destinations instead of eight peers (and a Start page).
 
 The eight tabs were never siblings. Six of them were *views of one
 architecture* that change together; one was a block-diagram editor with its
@@ -8,7 +8,8 @@ workbench with its own model. A tab bar says "these are alternatives to one
 another", and they are not — you use the Simulink editor *to produce*
 something the analysis views look at.
 
-So: **Analyse**, **Model**, **Console**, on a rail down the left side, with
+So: **Analyse**, **Model**, **Console** (and **Start**, the page to begin
+from), on a rail down the left side, with
 the panels living inside whichever one they belong to. Switching is a
 ``QStackedWidget`` page change, so nothing is torn down: a running simulation,
 a console session and a half-configured analysis all survive being navigated
@@ -36,19 +37,24 @@ from .design import NORMAL, TIGHT
 
 
 class Workspace(str, Enum):
-    """The three destinations, in rail order."""
+    """The four destinations, in rail order. Start is the page you begin from."""
 
+    START = "Start"
     ANALYSE = "Analyse"
     MODEL = "Model"
     CONSOLE = "Console"
 
     @property
     def shortcut(self) -> str:
-        return f"Ctrl+{list(Workspace).index(self) + 1}"
+        # An explicit table, not the enum order: moving a member must not
+        # silently move a shortcut people have learnt.
+        return _SHORTCUTS[self]
 
     @property
     def description(self) -> str:
         return {
+            Workspace.START: "Begin a loop, open a project, a recent file "
+                             "or an example",
             Workspace.ANALYSE: "The current control system: responses, "
                                "margins, stability, design",
             Workspace.MODEL: "The block-diagram editor and its simulation",
@@ -68,6 +74,14 @@ class Workspace(str, Enum):
         the keyboard shortcut teaches something instead.
         """
         return self.shortcut.replace("Ctrl+", "⌘" if keys.is_mac() else "⌃")
+
+
+_SHORTCUTS = {
+    Workspace.START: "Ctrl+0",
+    Workspace.ANALYSE: "Ctrl+1",
+    Workspace.MODEL: "Ctrl+2",
+    Workspace.CONSOLE: "Ctrl+3",
+}
 
 
 class NavigationRail(QFrame):
