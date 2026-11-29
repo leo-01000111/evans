@@ -353,6 +353,8 @@ class Cell(list):
         n = len(self)
         if not n and self.empty_dims is not None:
             return self.empty_dims
+        if not n and self.nd is not None:       # cell(2, 0, 3): 2×0, as 2-D code sees it
+            return (self.nd[0], math.prod(self.nd[1:]))
         if self.nd is not None and n and math.prod(self.nd) == n:
             return (self.nd[0], n // self.nd[0])
         if not n:
@@ -1004,6 +1006,79 @@ def _poke(a: np.ndarray, key: tuple, value) -> bool:
         return False
     a[at] = value
     return True
+
+
+def _grow(a, key: tuple, value):
+    """
+    ``a(k) = v`` with ``k`` past the end of ``a``, an owned vector (a row, or a
+    column of two or more), and ``v`` one element of ``a``'s own class: the
+    loop that grows a result by one each time. The vector lives in a buffer
+    with room to spare and ``a`` is a view of its first elements, so growing
+    is a write (the buffer doubles when it is full) instead of a copy of the
+    whole vector. The buffer is registered as owned like any array an
+    assignment makes, so ``share()`` and the rest drop it the same way, and
+    a second holder's write then copies the view. None, with ``a`` untouched,
+    for anything else, which takes the general route.
+    """
+    if not isinstance(a, np.ndarray):
+        return None
+    column = a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1
+    if a.ndim != 1 and not column:
+        return None
+    n = a.shape[0]
+    if len(key) == 1:
+        k = _resolve(key[0], n)
+    elif len(key) == 2 and not column and _subscript(
+            _resolve(key[0], 1), 1) == 0:
+        k = _resolve(key[1], n)
+    else:
+        return None
+    t = type(k)
+    if t is int:
+        top = k
+    elif (t is float or t is np.float64) and k.is_integer():
+        top = int(k)
+    else:
+        return None
+    if top <= n or top > 2 ** 40:
+        return None
+    t = type(value)
+    dt = a.dtype
+    if dt == np.float64 or dt == np.complex128:
+        if t in _REAL and not (t is int and abs(value) > 2 ** 53):
+            x = value
+        elif t is complex and dt == np.complex128:
+            x = value
+        else:
+            x = None
+    else:
+        x = None
+    if x is None:
+        if isinstance(value, np.generic) and value.dtype == dt:
+            x = value
+        elif dt == np.bool_ and t is bool:
+            x = value
+        elif isinstance(value, np.ndarray) and value.size == 1                 and value.dtype == dt:
+            x = value.reshape(-1)[0]
+        else:
+            return None
+    root = _root(a)
+    buf = None
+    if (root is not a and root.dtype == dt and root.ndim == a.ndim
+            and root.shape[1:] == a.shape[1:] and root.flags.c_contiguous
+            and a.__array_interface__["data"][0]
+            == root.__array_interface__["data"][0]
+            and root.shape[0] >= top):
+        buf = root
+    if buf is None:
+        cap = root.shape[0] if (root is not a and root.ndim == a.ndim) else n
+        buf = np.zeros((max(top, 2 * cap, 16),) + a.shape[1:], dtype=dt)
+        buf[:n] = a
+        _take(buf)
+    out = buf[:top]
+    out[n:top - 1] = 0
+    out[top - 1] = x
+    return out
 
 
 def _own(obj):
@@ -2551,11 +2626,13 @@ class Runtime:
                 shape = shape[:-1]
             if len(shape) > 2:
                 out.nd = shape
+            elif not picked and shape != (0, 0):
+                out.empty_dims = shape
             return out
         if len(args) == 1:
             if args[0] is COLON:
                 out = kind(c, rows=len(c))
-                if not len(c) and c.empty_dims is not None:
+                if not len(c):
                     out.empty_dims = (0, 1)           # c(:) is a column
                 return out
             idx = np.atleast_1d(self._indices(args[0], len(c))).tolist()
@@ -2840,6 +2917,10 @@ class Runtime:
             value = value.copy()            # a(2:5) = a(1:4)
         if in_place and _poke(obj, key, value):
             return obj
+        if in_place:
+            grown = _grow(obj, key, value)
+            if grown is not None:
+                return grown
         result = self._assign_array(obj, key, value, in_place)
         # The result is the variable's alone — obj's copy, a new array, or
         # obj itself if it was owned — unless it somehow shares memory with
@@ -3123,19 +3204,33 @@ class Runtime:
             # [a, b; c] joins the cells' tables side by side, then stacks
             # the rows; a value that is not a cell joins as one element.
             grid: list[list] = []
+            stacked = []                    # (rows, columns) of each row
             for row in rows:
-                parts = [x.grid() if isinstance(x, Cell) else [[x]]
-                         for x in row if not isinstance(x, Cell) or x]
+                parts = []
+                for x in row:
+                    if isinstance(x, Cell):
+                        if x or x.dims != (0, 0):   # a 0×0 cell is nothing
+                            parts.append((*x.dims, x.grid()))
+                    elif isinstance(x, np.ndarray) and x.shape == (0, 0):
+                        continue                    # [c, []] is c
+                    else:
+                        parts.append((1, 1, [[x]]))
                 if not parts:
                     continue
-                if len({len(p) for p in parts}) > 1:
+                if len({p[0] for p in parts}) > 1:
                     raise MatlabError("Dimensions of arrays being "
                                       "concatenated are not consistent.")
-                grid += [sum((p[i] for p in parts), [])
-                         for i in range(len(parts[0]))]
+                stacked.append((parts[0][0], sum(p[1] for p in parts)))
+                grid += [sum((p[2][i] for p in parts), [])
+                         for i in range(parts[0][0])]
+            if len({c for _, c in stacked}) > 1:
+                raise MatlabError("Dimensions of arrays being concatenated "
+                                  "are not consistent.")
             out = Cell.from_grid(grid)
-            if not out:
-                out.empty_dims = _empty_cat_dims(rows)
+            if not out and stacked:
+                shape = (sum(r for r, _ in stacked), stacked[0][1])
+                if shape != (0, 0):
+                    out.empty_dims = shape
             return out
         if any(isinstance(x, (Struct, StructArray)) for x in flat):
             # [s; t] stacks and [s, t] joins, as with cells; [] joins as
@@ -3817,20 +3912,34 @@ class Runtime:
         }
 
 
-def _empty_cat_dims(rows: list[list]) -> tuple[int, int] | None:
-    """The size of ``[c, c; c, c]`` when every cell is empty: 0×0 cells
-    take no part, the others must agree as MATLAB asks (else 0×0)."""
-    stacked = []
-    for row in rows:
-        ds = [x.dims for x in row if isinstance(x, Cell) and x.dims != (0, 0)]
-        if not ds:
-            continue
-        if len({d[0] for d in ds}) > 1:
-            return None
-        stacked.append((ds[0][0], sum(d[1] for d in ds)))
-    if not stacked or len({d[1] for d in stacked}) > 1:
-        return None
-    return (sum(d[0] for d in stacked), stacked[0][1])
+def _remap_cells(name: str, x, fn):
+    """
+    A cell or struct array rearranged the way ``fn`` rearranges an array of
+    positions: ``circshift``, ``repmat``, ``sort`` and the flips of a cell
+    give the numeric function the position of each element, then pick the
+    elements by the positions it comes back with. An empty result keeps its
+    size (``repmat(cell(2, 0), 2, 3)`` is 4×0).
+    """
+    if x.nd is not None:
+        raise MatlabError(f"{name} of an N-D cell or struct array is not "
+                          f"supported in Evans.")
+    r, c = x.dims
+    pos = np.arange(r * c, dtype=float).reshape((r, c), order="F")
+    out = np.asarray(fn(pos))
+    if out.ndim == 0:
+        out = out.reshape(1, 1)
+    elif out.ndim == 1:
+        out = out.reshape(1, -1)
+    elif out.ndim > 2:
+        raise MatlabError(f"{name} of a cell or struct array along a third "
+                          f"dimension is not supported in Evans.")
+    items = [x[int(p)] for p in out.reshape(-1, order="F")]
+    if isinstance(x, StrArray):
+        return _strarray(items, out.shape[0]) if items else StrArray()
+    result = type(x)(items, rows=out.shape[0])
+    if not items and out.shape != (0, 0):
+        result.empty_dims = out.shape
+    return result
 
 
 def _cat_cells(dim: int, parts) -> Cell:
@@ -4059,6 +4168,11 @@ _KEEPS_NOTHING = frozenset("""
     zeros ones eye rand randn randi linspace
     double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical
     num2str int2str mat2str sprintf fprintf disp
+    reshape fliplr flipud flip circshift repmat sort find cummax cummin diff
+    var std median mode range histc unique ismember setdiff union intersect
+    trace det inv rank polyval polyfit conv interp1 cross kron trapz cumtrapz
+    sub2ind ind2sub isspace isletter isdigit strcmp strcmpi nnz fix
+    floor ceil triu tril diag cat horzcat vertcat numel cumsum isequal
 """.split())
 
 #: Text functions that give a string back when they are given one.
@@ -5038,6 +5152,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_repmat(self, x, m, *more):
         sizes = self._sizes((m,) + more)
+        if isinstance(x, (Cell, StructArray, Struct, Str)):
+            if isinstance(x, Struct):
+                x = StructArray([x])
+            elif isinstance(x, Str):
+                x = StrArray([x])
+            if len(sizes) > 2:
+                raise MatlabError("repmat of a cell or struct array along a "
+                                  "third dimension is not supported in "
+                                  "Evans.")
+            return _remap_cells("repmat", x, lambda P: np.tile(
+                P, (max(int(sizes[0]), 0), max(int(sizes[1]), 0))))
         if len(sizes) > 2 or _is_nd(x):
             n_dims = max(len(sizes), len(_dims_of(x)))
             base = _padded(x, n_dims)
@@ -5170,10 +5295,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, CharMatrix):
             return CharMatrix([r[::-1] for r in x.rows] if cols
                               else x.rows[::-1])
-        if isinstance(x, (Cell, StructArray)) and x.nd is None:
-            g = x.grid()
-            return type(x).from_grid([r[::-1] for r in g] if cols
-                                     else g[::-1])
+        if isinstance(x, (Cell, StructArray)):
+            return _remap_cells(
+                "fliplr" if cols else "flipud", x,
+                (lambda P: P[:, ::-1]) if cols else (lambda P: P[::-1, :]))
         return None
 
     def f_fliplr(self, x):
@@ -5559,6 +5684,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         if isinstance(x, Str):
             return (x, 1.0) if nargout >= 2 else x     # one string
+        if isinstance(x, Cell):
+            return self._sort_cellstr(x, args, nargout)
         if type(x) is str:
             # A char vector sorts by character code and stays text.
             if len(x) < 2:
@@ -5606,6 +5733,38 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if was_row:
             values, index = values.reshape(-1), index.reshape(-1)
         return (values, index) if nargout >= 2 else values
+
+    def _sort_cellstr(self, x, args: tuple, nargout: int):
+        """``sort`` of a cell array of char vectors (or a string array):
+        by character code, the cell shape kept, ``[s, i] = sort(c)`` too."""
+        if not all(isinstance(v, str) for v in x):
+            raise MatlabError("Input argument must be a cell array of "
+                              "character vectors.", "MATLAB:sort:cellNotStr")
+        modes = [m for m in args if isinstance(m, str)]
+        dims = [d for d in args if not isinstance(d, str)]
+        for m in modes:
+            if m.lower() not in ("ascend", "descend"):
+                raise MatlabError("Sorting direction must be 'ascend' or "
+                                  "'descend'.", "MATLAB:sort:sortDirection")
+        sign = -1.0 if modes and modes[0].lower().startswith("desc") else 1.0
+        rank = {w: float(i) for i, w in enumerate(sorted({str(v) for v in x}))}
+        keys = np.array([rank[str(v)] for v in x]) * sign
+        found = []
+
+        def order(P):
+            k = keys[P.astype(int)] if P.size else P
+            _, index = self.f_sort(k, *dims, nargout=2)
+            index = np.asarray(index, float).reshape(P.shape)
+            found.append(index)
+            d = dim_arg(dims[0]) if dims else (2 if P.shape[0] == 1 else 1)
+            if d > 2:
+                return P
+            return np.take_along_axis(P, index.astype(int) - 1, d - 1)
+
+        out = _remap_cells("sort", x, order)
+        if nargout >= 2:
+            return out, _normalise(found[0])
+        return out
 
     @_nargout
     def f_unique(self, x, *options, nargout=1):

@@ -23,13 +23,16 @@ import numpy as np
 
 from . import matlab_runtime as _mr  # noqa: F401
 from .matlab_runtime import (
+    Cell,
     MatlabError,
     Struct,
+    StructArray,
     _as2d,
     _float_array,
     _nargout,
     _normalise,
     _numel,
+    _remap_cells,
     _shape,
     dim_arg,
 )
@@ -1102,6 +1105,9 @@ class StatsLibrary:
         return _out(np.tril(_matrix(a), int(k)))
 
     def f_circshift(self, a, k, dim=None):
+        if isinstance(a, (Cell, StructArray)):
+            return _remap_cells("circshift", a,
+                                lambda P: self.f_circshift(P, k, dim))
         text = isinstance(a, str)
         A = np.array([ord(c) for c in a]).reshape(1, -1) if text else \
             _as2d(np.asarray(a))

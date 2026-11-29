@@ -16,6 +16,8 @@ Sort the elements of a vector, or each column of a matrix, in ascending or desce
 
 `sort(A, 'descend')` sorts from largest to smallest. `'ascend'` is the default and can be given explicitly. Any other text stops with "Sorting direction must be 'ascend' or 'descend'." A char vector is sorted by character code and stays text: `sort('cab')` is `'abc'`.
 
+A cell array of char vectors (or a string array) is sorted by character code and stays a cell array: `sort({'b', 'a'})` is `{'a', 'b'}`, `'descend'` and `dim` work, and `[B, I] = sort(C)` returns the order. A cell holding anything but text stops with "Input argument must be a cell array of character vectors." An empty cell keeps its size.
+
 `[B, I] = sort(A)` also returns the index vector, so that `B` equals `A(I)` for a vector. Equal elements keep their original order.
 
 `sort(A, dim)` sorts along dimension `dim`: `1` sorts each column, `2` sorts each row.
