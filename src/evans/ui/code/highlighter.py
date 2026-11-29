@@ -174,7 +174,7 @@ def syntax_formats(tokens: theme.Tokens | None = None) -> dict[
         str, QTextCharFormat]:
     """The character format for each span kind, in the given theme."""
     t = tokens or theme.tokens()
-    amber = "#f5c518" if t.is_night else "#b8900a"
+    amber = "#f5c518" if t.is_night else "#a17f09"
 
     def fmt(colour: str, bold: bool = False,
             italic: bool = False) -> QTextCharFormat:

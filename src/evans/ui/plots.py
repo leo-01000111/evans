@@ -85,7 +85,7 @@ pg.AxisItem.getSIPrefixEnableRanges = _prefix_ranges
 
 #: Thin yellow lines vanish on the Day surface (1.3:1), so on Day the
 #: "highlight" series is a darker amber of the same hue. Night uses ``signal``.
-_DAY_AMBER = "#b8900a"
+_DAY_AMBER = "#a17f09"
 
 
 def role_colours(t: theme.Tokens | None = None) -> dict[str, str]:
@@ -117,7 +117,7 @@ def role_colour(role: str) -> str:
 
 #: Series order: ink, highlight, danger, ok, muted ink. Blue is reserved for
 #: reference lines and never colours a data series. Beyond five, the same
-#: colours come round again in a dashed line (see :func:`curve_pen`) — the
+#: colours come round again with another dash (see :func:`curve_pen`) — the
 #: brand has no sixth hue, and a dash survives greyscale printing.
 _PALETTE_ROLES = ("data", "highlight", "danger", "ok", "muted")
 
@@ -707,14 +707,26 @@ def freq_region(plot: PlotItem, omega_lo: float, omega_hi: float,
 COLORS: list[str] = _palette()
 _listen()
 
-STYLES = [Qt.SolidLine, Qt.DashLine, Qt.DotLine, Qt.DashDotLine]
+#: One dash pattern per series, so a curve is told apart by more than its
+#: colour (WCAG 1.4.1; decided 2026-11-29, assumptions.md): curve 1 solid,
+#: every later one its own pattern. Six patterns against five colours: the
+#: counts share no factor, so no (colour, pattern) pair repeats before the
+#: thirtieth curve.
+STYLES = [Qt.SolidLine, Qt.DashLine, Qt.DotLine, Qt.DashDotLine,
+          Qt.DashDotDotLine, Qt.CustomDashLine]
+
+#: The sixth pattern, in units of the pen width: a long dash and a short gap.
+CUSTOM_DASH = [8.0, 3.0]
 
 
 def curve_pen(idx: int, width: float = 2.0) -> pg.mkPen:
-    """Pen for series ``idx``: ink, highlight, hold, ok, muted, then dashed."""
+    """Pen for series ``idx``: palette colour ``idx`` and dash pattern ``idx``."""
     color = COLORS[idx % len(COLORS)]
-    style = STYLES[(idx // len(COLORS)) % len(STYLES)]
-    return mkPen(color=color, width=width, style=style)
+    style = STYLES[idx % len(STYLES)]
+    pen = mkPen(color=color, width=width, style=style)
+    if style == Qt.CustomDashLine:
+        pen.setDashPattern(CUSTOM_DASH)
+    return pen
 
 
 # ──────────────────────────────────────────────────────────────
