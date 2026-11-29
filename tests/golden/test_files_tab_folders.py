@@ -56,7 +56,7 @@ def test_a_folder_with_files_still_opens_and_closes(app, tmp_path):
     panel = _panel(app, tmp_path)
     index = _index(panel, tmp_path, "full")
     panel.model.fetchMore(panel.model.index(str(tmp_path / "full")))
-    _settle(app)                          # read, as by the time of a click
+    _settle(app, 100)                     # read, as by the time of a click
     panel.tree.expand(index)
     _settle(app)
     assert panel.tree.isExpanded(index)
