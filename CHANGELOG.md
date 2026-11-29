@@ -70,6 +70,16 @@ is on `main` but not released yet goes under Unreleased.
 - An empty folder in the Files tab, once opened, could not be closed again.
 - Opening a file Evans cannot read showed a Python codec error; it now says
   which kind of file it is and how to reveal it.
+- Switching the response in the LTI Viewer (and replacing a plot in a pane,
+  a console figure or a scope) briefly left the old plot as a window of its
+  own; it now goes away cleanly.
+- Characteristic labels on a plot comparing several curves overlapped or ran
+  off the edge; they are kept apart and inside the plot. A value that rounds
+  to zero no longer prints as "−0.0".
+- Quick insert on the Model canvas matched scattered letters ("gai" listed
+  SignalBuilder); it matches as search (Ctrl+K) does.
+- The Live tab's toolbar hid Save behind an empty, unclickable overflow box
+  at narrow widths; it now has a "More" menu like the Model toolbar.
 - The *Satellite* preset was the same plant as *Double integrator* and is
   gone.
 - A recent file whose folder was briefly unreachable (an unplugged drive, a
