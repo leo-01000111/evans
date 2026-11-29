@@ -696,8 +696,20 @@ class SimTab(QWidget, GuardedPanel):
     def _dock_title(view: ScopeView) -> str:
         return f"Scope: {view.title}"
 
+    #: What a docked scope asks of the panel at least (px).
+    DOCKED_SCOPE_WIDTH = 420
+
     def _show_docked(self, key: str) -> None:
         self.side_panel.set_open(True)
+        view = self._scope_docked.get(key)
+        if view is not None:
+            # The panel's own width is for the inspector; a plot needs more.
+            # Its page scrolls sideways when it has less, so clipped is the
+            # fallback, not the first thing the student sees.
+            margin = 2 * TIGHT + 24
+            self.side_panel.ensure_width(max(
+                self.DOCKED_SCOPE_WIDTH,
+                view.minimumSizeHint().width() + margin))
         self.side_panel.set_current(self._dock_key(key))
 
     def _retitle_docked(self, key: str) -> None:
