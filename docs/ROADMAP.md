@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
-| Phase 4, other people's MATLAB code | 15 | |
+| Phase 4, other people's MATLAB code | 12 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
@@ -384,7 +384,7 @@ Plot functions: `console/lib_plot.py`; 2-D drawn by pyqtgraph
       A fix to the output of existing commands, but it touches both renderers, so the
       2026-11-26 hold applies until Leon says it is a bug fix. **M**
 
-## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 15 open**
+## Phase 4 — Running other people's MATLAB code ◐ **Core done 2026-11-09; 12 open**
 
 Everything planned here was built 2026-11-09 to 2026-11-11 (history, part 4). These
 are the parts the done items left out. Names that are simply missing are listed on the
@@ -393,9 +393,6 @@ Phase 6.
 
 - [ ] `eval` inside a function reads variables but cannot set them, and `evalin` takes
       `'base'` only (the verification kit needs both). **M**
-- [ ] `nargin(fn)` is not reachable inside a function, where `nargin` is the call's own
-      count. **S**
-- [ ] `run('file.m')`, including scripts named with dots (`C.3.2.m`). **S**
 - [ ] Integer types: integer-valued `containers.Map` keys (still stored as
       doubles), integer N-D arrays. **S–M**
 - [ ] `containers.Map`: `copy`, `Map` arrays, key types other than text and double. **S**
@@ -416,9 +413,6 @@ Phase 6.
       writers follow MATLAB's documented layout and are untested there (the
       verification kit covers both, Phase 6). **S**
 - [ ] `msgbox` waits until closed, unlike MATLAB's. **S**
-- [ ] **Path and temporary-folder functions** (left from the help-page crashes,
-      2026-11-28): `genpath`, `path`, `pathsep`, `tempdir` and `tempname` are not
-      there. New functions, not bugs (page `addpath`). **S**
 - [ ] **`bode`, `nyquist` and `nichols` cannot plot a MIMO model** (found 2026-11-29,
       fixing the MIMO outputs): `bode(G)` of a 2×2 model stops with "plotting a MIMO
       model is not supported in Evans". MATLAB draws an ny×nu grid of panels (one
@@ -593,11 +587,16 @@ that still differ, and fixing one means taking it off that list.
       2026-11-28. **S–M**
 - [ ] **Found while dry-running the kit inside Evans (2026-11-14).** The harness is
       ordinary MATLAB, and Evans could not run it: **M**
-      - Missing: `mfilename`, `tempdir`, `filesep`, `setappdata`/`getappdata`,
-        `onCleanup`, `evalc`, `assignin`, `lastwarn`, `getReport`, `path`/`pathsep`,
-        `matlabroot`, `zip`, `findall`, `allchild`, `version`, `ver`.
-      - `evalin` beyond `'base'` and `eval` assigning inside a function (Phase 4).
-      - `fread(fid, Inf, '*uint8')` is refused.
+      - Missing, still: `setappdata`/`getappdata`, `onCleanup`, `evalc`, `zip`,
+        `findall`, `allchild`. (Done 2026-11-29: `mfilename`, `tempdir`,
+        `filesep`, `assignin` for `'base'`, `lastwarn`, `getReport` (basic),
+        `path`/`pathsep`, `matlabroot`, `version`, `ver`.)
+      - `evalin` beyond `'base'`, `assignin('caller', ...)` from inside a function,
+        and `eval` assigning inside a function (Phase 4): Evans has no caller
+        frame whose variables it can write.
+      - `getReport` is the basic `Error: message` form: no stack, since Evans
+        keeps none; `warning` does not yet honour `warning('off', id)` and
+        `lastwarn` only sees the script's own `warning(...)` calls.
       - (`save` inside a function, `toc(t0)`, `[c{:}]` of structs and
         `d.bytes / 1e6` on an empty `dir` were fixed 2026-11-28.)
 

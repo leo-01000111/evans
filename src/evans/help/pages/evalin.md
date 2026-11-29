@@ -20,4 +20,4 @@ evalin('base', 'k + 1')
 
 ## See also
 
-[eval](eval) · [feval](feval)
+[assignin](assignin) · [eval](eval) · [feval](feval)
