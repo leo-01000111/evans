@@ -382,8 +382,9 @@ Not promised: the wording of error messages and warnings, how plots look
 
 ## Status
 
-[`docs/ROADMAP.md`](docs/ROADMAP.md) is what is left: every open item, what blocks
-1.0, the stability policy and the decisions that stand.
+[`docs/ROADMAP.md`](docs/ROADMAP.md) is the road to 1.0: what blocks it, the stability
+policy and the decisions that stand. [`docs/ROADMAPv2.md`](docs/ROADMAPv2.md) is
+everything planned after 1.0.
 
 [`docs/HISTORY.md`](docs/HISTORY.md) is what was built and why. The engine plan came
 first, in eight phases: correctness, the classical half, modern control, the simulator,
@@ -415,7 +416,7 @@ there would set an exit code and print nothing.
 
 These are known and written down, not hidden. None of them gives a silent wrong
 answer: a missing feature stops with an error that names it. They are fixed in
-1.x releases, not before 1.0. The [roadmap](docs/ROADMAP.md) has each in full.
+1.x releases, not before 1.0. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
 
 - **`categorical` arrays** are not supported (MATLAB answers, Evans stops with an
   error).
