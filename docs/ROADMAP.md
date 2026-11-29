@@ -357,6 +357,23 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         no arrow (or collapses), and a folder with files still toggles both ways.
       - Checked by Leon: project folder and `.evproj` drops open the project;
         `.evx` and `.m` drops open where they belong.
+      - **Opening a `.mlx` from the Files tab shows a raw Python error**
+        ("Open error: 'utf-8' codec can't decode byte 0xd9 in position 14"). Cause: the
+        Files tab's open (`ProjectFilesPanel.open_requested` → `MainWindow.open_recent`)
+        sends every non-model file to the plain-text script editor; a `.mlx` is a zip.
+        Evans can read it (`console/live/mlx.py`, `read_mlx`), so route `.mlx` (and
+        `.livem`) to the Live tab. Any file Evans cannot open says so in words,
+        never a codec message; check the same path for drops and Recent files.
+      - **Model scripts in a project should be trusted once per project, not at run
+        time** (Leon). Today each script a model runs (on open / before run) asks for
+        trust when the model runs. In a project, ask once, when a model first needs a
+        script inside the project folder ("Trust the scripts in Lab-EvansProject?"),
+        remember it per project folder (in the project's state or settings), and run
+        the project's scripts without asking after that; scripts outside the folder
+        still ask as today. Not automatic trust: a downloaded project must ask once.
+      - **The Model workspace needs a Files tab** (Leon): the same project file tree
+        as the Console's Files tab, in the Model side panel, with models opening on
+        the canvas and scripts in the Console.
 
 ## After 1.0
 
