@@ -7,6 +7,40 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.34.0 - 2026-11-29
+
+### Added
+
+- 19 functions, each with a help page: `range`, `rms`, `bounds`, `vecnorm`,
+  `normalize`, `rescale`, `cummax`, `cummin`, `sec`, `csc`, `cot`, `asinh`,
+  `acosh`, `atanh`, `sind`, `cosd`, `tand`, `expm1` and `log1p`.
+- Calling forms MATLAB accepts: `max`/`min` over several dimensions
+  (`max(A, [], [1 2])`) and with `'includenan'`; `cumsum` and `cumprod` with
+  `'reverse'`; `mode(x, 'all')`; `linspace` with vector end points;
+  `repmat` of text to several rows.
+- `docs/ROADMAPv2.md`, the plan after 1.0, for review.
+
+### Changed
+
+- The Start page is redesigned: it fills the window up to 1360 px; the
+  transfer function is typed as a fraction beside *Analyse*, with the preset
+  plants as small chips under it; recent projects and files are one-line rows
+  with the folder shortened in the middle; the examples are a gallery whose
+  pictures show the diagram's blocks and wires, sharp on high-density screens.
+- Growing a matrix by a row or a column, or a column vector, takes linear
+  time; growing text is much faster; passing an array to your own function no
+  longer copies it unless the function writes to it.
+
+### Fixed
+
+- A small window flashed up for a moment each time the Start page opened.
+- Changing the theme after the Start page had drawn its pictures raised an
+  error, as did the same pattern in four other places.
+- Wrong answers: `max(NaN, 1)` was NaN where MATLAB skips the NaN and gives 1;
+  `asin(2)` and `acos(2)` were NaN where MATLAB gives a complex result.
+- The Known limitations list names the three optimisation probes whose MATLAB
+  answers are being recorded again.
+
 ## 0.33.0 - 2026-11-29
 
 ### Added
