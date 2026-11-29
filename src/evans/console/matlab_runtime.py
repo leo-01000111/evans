@@ -6392,11 +6392,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def _ode(self, solver, method, refine, f, tspan, y0, options, nargout):
         """
-        Solve ``y' = f(t, y)`` with scipy's solver of the same family.
+        Solve ``y' = M(t, y) \\ f(t, y)`` with scipy's solver of the same
+        family.
 
         With a two-element ``tspan`` the output is the solver's own steps,
         each refined with interpolated points (four for ode45, as MATLAB's
         Refine does); with more, the solution at exactly those times.
+        ``Events`` stop or mark the solution, ``Mass`` is divided out of the
+        right-hand side and ``Jacobian`` goes to the stiff solvers.
         """
         from scipy.integrate import solve_ivp
         ts = np.asarray(tspan, float).reshape(-1)
@@ -6407,10 +6410,43 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         start = start.astype(complex if np.iscomplexobj(start) else float)
         n = start.size
 
+        def state_of(y):
+            return _scalar(y[0]) if n == 1 else y.reshape(-1, 1).copy()
+
+        mass = self._option(options, "Mass", None)
+        mass_fn = mass is not None and not isinstance(mass, np.ndarray) \
+            and not np.isscalar(mass)
+        state_dep = str(self._option(options, "StateDependence",
+                                     "weak")).lower()
+
+        def mass_at(t, y):
+            if not mass_fn:
+                m = np.asarray(mass, float)
+            else:
+                args = (float(t),) if state_dep == "none" \
+                    else (float(t), state_of(y))
+                m = np.asarray(self.rt.call(mass, args, nargout=1), float)
+            m = np.atleast_2d(m)
+            if m.shape != (n, n):
+                raise MatlabError(
+                    f"{solver}: the mass matrix must be {n}-by-{n}, the "
+                    f"size of y0 squared.")
+            if np.linalg.matrix_rank(m) < n:
+                raise MatlabError(
+                    f"{solver}: the mass matrix is singular, which makes "
+                    f"the problem a differential-algebraic equation. "
+                    f"Evans does not solve DAEs.")
+            return m
+
+        if mass is not None:
+            mass_at(ts[0], start)        # a singular M stops before solving
+
         def rhs(t, y):
-            state = _scalar(y[0]) if n == 1 else y.reshape(-1, 1).copy()
-            out = self.rt.call(f, (float(t), state), nargout=1)
-            return np.asarray(out, dtype=y.dtype).reshape(-1)
+            out = self.rt.call(f, (float(t), state_of(y)), nargout=1)
+            out = np.asarray(out, dtype=y.dtype).reshape(-1)
+            if mass is not None:
+                out = np.linalg.solve(mass_at(t, y), out)
+            return out
 
         kwargs = {"rtol": float(_scalar_of(self._option(options, "RelTol",
                                                           1e-3))),
@@ -6419,7 +6455,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if kwargs["atol"].size == 1:
             kwargs["atol"] = float(kwargs["atol"][0])
         if isinstance(options, Mapping):
-            used = {"reltol", "abstol", "maxstep", "initialstep"}
+            used = {"reltol", "abstol", "maxstep", "initialstep", "events",
+                    "mass", "jacobian", "statedependence", "masssingular"}
             for key, value in options.items():
                 if key.lower() not in used and _numel(value):
                     print(f"Warning: {solver} ignores the '{key}' option: "
@@ -6429,12 +6466,67 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             value = self._option(options, name, None)
             if value is not None:
                 kwargs[key] = float(_scalar_of(value))
+
+        jac = self._option(options, "Jacobian", None)
+        if jac is not None and method in ("BDF", "Radau"):
+            if isinstance(jac, np.ndarray) or np.isscalar(jac):
+                const = np.atleast_2d(np.asarray(jac, float))
+
+                def jac_at(t, y):
+                    return const
+            else:
+                def jac_at(t, y):
+                    out = self.rt.call(jac, (float(t), state_of(y)),
+                                       nargout=1)
+                    return np.atleast_2d(np.asarray(out, float))
+
+            def jacobian(t, y):
+                j = jac_at(t, y)
+                if j.shape != (n, n):
+                    raise MatlabError(f"{solver}: the Jacobian must be "
+                                      f"{n}-by-{n}.")
+                if mass is not None:
+                    j = np.linalg.solve(mass_at(t, y), j)
+                return j
+            kwargs["jac"] = jacobian
+
+        events = self._option(options, "Events", None)
+        event_fns = []
+        if events is not None:
+            def call_events(t, y):
+                out = self.rt.call(events, (float(t), state_of(y)),
+                                   nargout=3)
+                return tuple(np.atleast_1d(np.asarray(o, float)).reshape(-1)
+                             for o in out)
+            value0, terminal, direction = call_events(ts[0], start)
+            if not (terminal.size == direction.size == value0.size):
+                raise MatlabError(
+                    f"{solver}: the Events function must return value, "
+                    f"isterminal and direction of the same length.")
+            cache = {}
+
+            def make(k):
+                def event(t, y):
+                    key = (t, y.tobytes())
+                    if key not in cache:
+                        cache.clear()
+                        cache[key] = call_events(t, y)[0]
+                    return cache[key][k]
+                event.terminal = bool(terminal[k])
+                event.direction = float(np.sign(direction[k]))
+                return event
+            event_fns = [make(k) for k in range(value0.size)]
+            kwargs["events"] = event_fns
         sol = solve_ivp(rhs, (ts[0], ts[-1]), start, method=method,
                         dense_output=True, **kwargs)
         if sol.status < 0:
             print(f"Warning: {solver}: {sol.message}")
+        stopped = sol.status == 1
+        sign = 1.0 if ts[-1] >= ts[0] else -1.0
         if ts.size > 2:
             t = ts
+            if stopped:
+                t = np.append(ts[(ts - sol.t[-1]) * sign < 0], sol.t[-1])
         else:
             steps = sol.t
             fractions = np.arange(1, refine + 1) / refine
@@ -6444,6 +6536,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if ts.size == 2:
             Y[:, ::refine] = sol.y          # the steps themselves, exactly
         Y = np.real_if_close(Y)
+        te = np.zeros((0, 0))
+        ye = np.zeros((0, 0))
+        ie = np.zeros((0, 0))
+        if event_fns:
+            hits = [(tk, yk, k + 1) for k, (tl, yl) in enumerate(
+                zip(sol.t_events, sol.y_events)) for tk, yk in zip(tl, yl)]
+            hits.sort(key=lambda h: sign * h[0])
+            if hits:
+                te = np.array([h[0] for h in hits]).reshape(-1, 1)
+                ye = np.array([h[1] for h in hits]).reshape(-1, n)
+                ie = np.array([float(h[2]) for h in hits]).reshape(-1, 1)
         if nargout == 0:
             spec = FigureSpec("xy", "", "t", "y")
             for row in Y:
@@ -6451,9 +6554,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             self.rt.figures.collect(spec)
             return None
         if nargout == 1:
-            return Struct(solver=solver, x=sol.t,
-                          y=_normalise(np.asarray(sol.y)))
-        return t.reshape(-1, 1), Y.T
+            out = Struct(solver=solver, x=sol.t,
+                         y=_normalise(np.asarray(sol.y)))
+            if event_fns:
+                out["xe"] = te.reshape(1, -1) if te.size else te
+                out["ye"] = ye.T if ye.size else ye
+                out["ie"] = ie.reshape(1, -1) if ie.size else ie
+            return out
+        outputs = (t.reshape(-1, 1), Y.T, te, ye, ie)
+        return outputs[:nargout]
 
     @_nargout
     def f_ode45(self, f, tspan, y0, options=None, *_, nargout=1):

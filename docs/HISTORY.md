@@ -1091,6 +1091,18 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       a fill loop that passes the array to a MATLAB function or a library
       function off the list copies once per call (correct, quadratic again);
       a thread reading the workspace while a loop runs could see writes land.
+- [x] **`ode45` events, mass matrices and Jacobians (2026-11-29)** (found writing the
+      help pages, 2026-11-24; tests at the end of `tests/golden/test_confident_liars.py`).
+      `odeset('Events', @ev)` with `[value, isterminal, direction] = ev(t, y)` now
+      works in `ode45`, `ode23`, `ode15s` and `ode23s`: `[t, y, te, ye, ie]` return the
+      events in time order (columns), a terminal event ends `t`/`y` at the event point
+      (also with a longer `tspan`), `direction` filters, and `sol = ode45(...)` gains
+      `xe`, `ye`, `ie`. `Mass` (constant, `M(t)` with `'StateDependence', 'none'`, or
+      `M(t, y)`) solves `M y' = f`; a singular `M` stops with an error that Evans does
+      not solve DAEs. `Jacobian` (matrix or handle) goes to the stiff solvers
+      (`ode15s`, `ode23s`) and is ignored by `ode45`/`ode23`, as in MATLAB. Other
+      unsupported fields still print the warning. `ode113` and `ode23t` still do not
+      exist. Cause of the old behaviour: `_ode` read four options and warned on the rest.
 - [x] **Array writes, what was left (2026-11-29)** (tests at the end of
       `tests/golden/test_array_writes.py`). *Growth:* `a(end+1) = v`, `a(n) = v`
       past the end and `a(1, n) = v` on an owned row or column keep the vector in

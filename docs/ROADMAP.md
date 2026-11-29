@@ -25,7 +25,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 1 | the tag, after Phase 8's R9 |
-| Phase 0, silent wrong answers | 4 | a char 0 vanishing, empties dropped in a join; array writes; `ode45` events |
+| Phase 0, silent wrong answers | 3 | a char 0 vanishing, empties dropped in a join; array writes |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -118,7 +118,7 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 4 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 3 open**
 
 
 - [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11; growth,
@@ -142,10 +142,6 @@ under rules 1 and 3 from 1.0, as model files and settings do.
       "Dimensions of arrays being concatenated are not consistent." (cells stop
       since 2026-11-29). Cause: the numeric branch of `Runtime.concat` skips every
       empty block, not only 0×0. **S**
-- [ ] **`ode45` events, mass matrices and Jacobians** (found writing the help pages,
-      2026-11-24): the `Events`, `Mass` and `Jacobian` options are not supported.
-      Since 2026-11-27 a set option is named in a warning instead of being dropped
-      silently (page `ode45`). Supporting `Events` is a new feature. **M**
 
 ## Phase 1 — Everyday data work at the console ◐ **Core done 2026-10-28; 6 open**
 

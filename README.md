@@ -171,7 +171,7 @@ Ctrl+C interrupts anything, `while true` included.
 Function files in the script's folder are called the way MATLAB calls them (`cd`, `pwd`,
 `addpath`), and the signal-processing basics are there: `fft`/`ifft`, `filter`, `conv`,
 `butter`/`cheby1`/`ellip`, `freqz`, `findpeaks`, `audioread`/`audiowrite`/`sound`,
-`ode45`, `fzero`, `fminsearch`, `interp1`, `trapz`, `meshgrid`, `save`/`load` of `.mat`
+`ode45` (with events and mass matrices), `fzero`, `fminsearch`, `interp1`, `trapz`, `meshgrid`, `save`/`load` of `.mat`
 files, and real `subplot`, `stem`, `stairs`, `bar` and `histogram`.
 
 Figures go beyond lines: `scatter`, `errorbar`, `area`, `fill`/`patch`, `pie`, `quiver`,
