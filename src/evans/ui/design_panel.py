@@ -10,8 +10,8 @@ drag is one undo step.
 Three rules keep it honest:
 
 - **Live, but throttled.** While a slider or the pole target is held, K₂ is
-  written at most every `APPLY_INTERVAL_MS`; on release it is written once
-  more. Each gesture gets its own merge key, so a drag is one undo step and
+  written at most every `APPLY_INTERVAL_MS` (live: the panes only move their
+  curves); on release it is written once more, in full, markers included. Each gesture gets its own merge key, so a drag is one undo step and
   the next drag is another.
 - **It follows the loop.** When the loop changes from anywhere else (an
   undo, a preset, the Loop tab, the console), `loop_changed` re-reads G, H
@@ -43,7 +43,7 @@ from .apps.pid_tuner import PIDTuner
 from .design import NORMAL, TIGHT
 
 #: At most one write to the loop per this many ms while something is held.
-APPLY_INTERVAL_MS = 50
+APPLY_INTERVAL_MS = 33
 
 #: The three views, in the order the segmented control shows them.
 MODES = ("gain", "compensator", "pid")
@@ -52,7 +52,8 @@ _UNDO_TEXT = {"gain": "Design: gain", "compensator": "Design: compensator",
               "pid": "Design: PID"}
 
 #: ``apply(text, tf, merge_key)``: write ``tf`` into K₂ as one undo step.
-ApplyFn = Callable[[str, ctl.TransferFunction, "str | None"], None]
+#: (undo text, K2, merge key, live): live while the gesture is still going.
+ApplyFn = Callable[[str, ctl.TransferFunction, "str | None", bool], None]
 
 
 def _compensator_of(tf) -> Compensator:
@@ -89,7 +90,7 @@ class DesignPanel(QWidget):
         self._throttle = QTimer(self)
         self._throttle.setSingleShot(True)
         self._throttle.setInterval(APPLY_INTERVAL_MS)
-        self._throttle.timeout.connect(self._flush)
+        self._throttle.timeout.connect(lambda: self._flush(live=True))
 
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -255,7 +256,7 @@ class DesignPanel(QWidget):
         elif not self._throttle.isActive():
             self._throttle.start()
 
-    def _flush(self) -> None:
+    def _flush(self, live: bool = False) -> None:
         what, self._pending = self._pending, None
         if what is None:
             return
@@ -265,7 +266,7 @@ class DesignPanel(QWidget):
         self._applying = what
         try:
             self._apply_fn(_UNDO_TEXT[what], tf,
-                           f"design-{what}/{self._gesture}")
+                           f"design-{what}/{self._gesture}", live)
         finally:
             self._applying = None
 

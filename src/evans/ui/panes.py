@@ -644,10 +644,18 @@ class AnalysisPane(QFrame):
 
     # ── refresh ─────────────────────────────────────────────────
 
-    def refresh(self, arch: CourseArchitecture | None = None) -> None:
+    def refresh(self, arch: CourseArchitecture | None = None, *,
+                live: bool = False) -> None:
+        """
+        Redraw. ``live`` (a slider being dragged): plot panes move their
+        curves in place and the heavy ones (tabs, minimum phase) wait for the
+        release.
+        """
         if arch is not None:
             self._arch = arch
         if self._content is None:
+            return
+        if live and not self._kind.is_plot and self._kind.key != "metrics":
             return
 
         if self._kind.key == "metrics":
@@ -668,7 +676,7 @@ class AnalysisPane(QFrame):
             collection.add(_short(source), source.system(self._arch))
             for name, system in self._compared():
                 collection.add(name, system)
-            self._content.set_collection(collection)
+            self._content.set_collection(collection, live=live)
             return
 
         refresh = getattr(self._content, "refresh", None)
@@ -838,9 +846,10 @@ class PaneGrid(QWidget):
 
     # ── refresh ─────────────────────────────────────────────────
 
-    def refresh(self, arch: CourseArchitecture | None = None) -> None:
+    def refresh(self, arch: CourseArchitecture | None = None, *,
+                live: bool = False) -> None:
         """One architecture edit, every visible pane."""
         if arch is not None:
             self._arch = arch
         for pane in self.panes:
-            pane.refresh(self._arch)
+            pane.refresh(self._arch, live=live)
