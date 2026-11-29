@@ -818,3 +818,32 @@ def _arrow(painter: QPainter, path: QPainterPath, colour: QColor,
     painter.setPen(Qt.NoPen)
     painter.setBrush(QBrush(colour))
     painter.drawPolygon(QPolygonF([tip, left, right]))
+
+
+def add_diagram(scene, model) -> tuple[dict[str, BlockItem], list[WireItem]]:
+    """
+    Put ``model``'s blocks and wires into ``scene``; its notes are left out.
+
+    The canvas adds the notes itself and connects every item's signals; a
+    picture of the diagram (the Start page's example cards) needs neither,
+    so it calls this on a scene of its own, with no view.
+    """
+    blocks: dict[str, BlockItem] = {}
+    wires: list[WireItem] = []
+    for block in model:
+        place = model.placement(block.block_id)
+        item = BlockItem(block, place.x, place.y, place.rotation, place.flip)
+        scene.addItem(item)
+        blocks[block.block_id] = item
+    for conn in model.connections:
+        src_block = blocks.get(conn.src.block)
+        dst_block = blocks.get(conn.dst.block)
+        src = src_block.ports.get((conn.src.port, False)) if src_block else None
+        dst = dst_block.ports.get((conn.dst.port, True)) if dst_block else None
+        if src is None or dst is None:
+            continue
+        wire = WireItem(conn, src, dst, bend=model.bends.get(str(conn)),
+                        label=model.signal_names.get(str(conn.src), ""))
+        scene.addItem(wire)
+        wires.append(wire)
+    return blocks, wires
