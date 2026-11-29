@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -34,6 +33,7 @@ from ...core.tuning import (
     zn_ultimate,
 )
 from .. import theme
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import (
     add_hline,
@@ -76,8 +76,7 @@ class DesignTab(QWidget, GuardedPanel):
         left.setFixedWidth(280)
         left_lay = QVBoxLayout(left)
 
-        grp_type = QGroupBox("Controller type")
-        type_lay = QFormLayout(grp_type)
+        grp_type, type_lay = card_with("Controller type", QFormLayout())
         self._type_combo = QComboBox()
         self._type_combo.addItems(
             ["P", "PI", "PD", "PID (ideal)",
@@ -87,8 +86,7 @@ class DesignTab(QWidget, GuardedPanel):
         left_lay.addWidget(grp_type)
 
         # PID params group
-        self._pid_grp = QGroupBox("PID parameters")
-        pid_lay = QFormLayout(self._pid_grp)
+        self._pid_grp, pid_lay = card_with("PID parameters", QFormLayout())
         self._Kp  = self._spin(1.0,   0.0, 1e6, 0.1)
         self._Ki  = self._spin(0.0,   0.0, 1e6, 0.1)
         self._Kd  = self._spin(0.0,   0.0, 1e6, 0.01)
@@ -100,8 +98,7 @@ class DesignTab(QWidget, GuardedPanel):
         left_lay.addWidget(self._pid_grp)
 
         # Lead/Lag params group
-        self._ll_grp = QGroupBox("Lead/Lag parameters")
-        ll_lay = QFormLayout(self._ll_grp)
+        self._ll_grp, ll_lay = card_with("Lead/Lag parameters", QFormLayout())
         self._ll_K     = self._spin(1.0, 0.0, 1e6, 0.1)
         self._ll_alpha = self._spin(0.1, 1e-4, 100, 0.05)
         self._ll_tau   = self._spin(1.0, 1e-6, 1e6, 0.1)
@@ -119,8 +116,7 @@ class DesignTab(QWidget, GuardedPanel):
         left_lay.addWidget(self._apply_btn)
 
         # Z-N group
-        grp_zn = QGroupBox("Ziegler–Nichols Auto-tune")
-        zn_lay = QVBoxLayout(grp_zn)
+        grp_zn, zn_lay = card_with("Ziegler–Nichols Auto-tune", QVBoxLayout())
         self._zn_step_btn = QPushButton("Reaction-curve method (step)")
         self._zn_ult_btn  = QPushButton("Ultimate-gain method")
         self._zn_type     = QComboBox()
@@ -134,8 +130,7 @@ class DesignTab(QWidget, GuardedPanel):
         left_lay.addWidget(grp_zn)
 
         # Snapshot
-        grp_snap = QGroupBox("Snapshots")
-        snap_lay = QVBoxLayout(grp_snap)
+        grp_snap, snap_lay = card_with("Snapshots", QVBoxLayout())
         self._snap_btn = QPushButton("Snapshot current")
         self._snap_btn.clicked.connect(self._take_snapshot)
         snap_lay.addWidget(self._snap_btn)

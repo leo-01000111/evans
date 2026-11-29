@@ -390,8 +390,7 @@ the command window, the apps and packaging. The interface plan followed in eight
 The application had grown to 28 modules and 8 tabs while keeping the layout of a 6-tab
 viewer, and its minimum window size had reached 2038 × 643, wider than a 1920 monitor,
 because the Model toolbar was one unbreakable row and a tab bar is as wide as its widest
-tab. One item of it is left: moving the classic analysis tabs onto the shared design
-system. The icon set is in, 53 pictograms in `src/evans/ui/icons/` drawn in the theme's
+tab. The classic analysis tabs sit on the shared design system too. The icon set is in, 53 pictograms in `src/evans/ui/icons/` drawn in the theme's
 ink ([contact sheet](docs/icons-sheet.png)). Then came the roadmap's phases and the
 interface rework that blocks 1.0.
 

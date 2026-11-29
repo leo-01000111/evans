@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
@@ -31,6 +30,7 @@ from ...core.timeresp import (
     ramp_response,
     step_response,
 )
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -72,8 +72,7 @@ class TimeTab(QWidget, GuardedPanel):
         ctrl_lay = QVBoxLayout(ctrl)
 
         # Signal selector
-        grp_sig = QGroupBox("Signal")
-        sig_lay = QFormLayout(grp_sig)
+        grp_sig, sig_lay = card_with("Signal", QFormLayout())
         self._in_combo = QComboBox()
         self._in_combo.addItems(["r", "di", "do", "n"])
         self._out_combo = QComboBox()
@@ -83,8 +82,7 @@ class TimeTab(QWidget, GuardedPanel):
         ctrl_lay.addWidget(grp_sig)
 
         # Response type
-        grp_resp = QGroupBox("Response")
-        resp_lay = QFormLayout(grp_resp)
+        grp_resp, resp_lay = card_with("Response", QFormLayout())
         self._resp_combo = QComboBox()
         self._resp_combo.addItems(["Step", "Impulse", "Ramp"])
         self._amp_spin = QDoubleSpinBox()
@@ -96,8 +94,7 @@ class TimeTab(QWidget, GuardedPanel):
         ctrl_lay.addWidget(grp_resp)
 
         # Band overlay
-        grp_band = QGroupBox("Settling band")
-        band_lay = QFormLayout(grp_band)
+        grp_band, band_lay = card_with("Settling band", QFormLayout())
         self._band_2  = QCheckBox("±2%")
         self._band_5  = QCheckBox("±5%")
         self._band_2.setChecked(True)
@@ -107,8 +104,7 @@ class TimeTab(QWidget, GuardedPanel):
         ctrl_lay.addWidget(grp_band)
 
         # Parameter sweep
-        grp_sw = QGroupBox("Parameter sweep")
-        sw_lay = QFormLayout(grp_sw)
+        grp_sw, sw_lay = card_with("Parameter sweep", QFormLayout())
         self._sweep_check = QCheckBox("Enable sweep")
         self._sweep_param = QComboBox()
         self._sweep_param.addItems([
@@ -137,8 +133,7 @@ class TimeTab(QWidget, GuardedPanel):
         right.addWidget(self._plot)
 
         # Metrics table
-        grp_m = QGroupBox("Step Metrics")
-        m_lay = QVBoxLayout(grp_m)
+        grp_m, m_lay = card_with("Step Metrics", QVBoxLayout())
         self._metrics_table = QTableWidget(0, 2)
         self._metrics_table.setHorizontalHeaderLabels(["Metric", "Value"])
         self._metrics_table.horizontalHeader().setStretchLastSection(True)

@@ -775,8 +775,7 @@ The interface plan that followed the v2 plan. It is kept for its principles, its
 information architecture and what was found while building it. Phase 8 (part 6) later
 replaced its docks with side panels and dissolved the three apps into the Design tab and
 the panes; where the two disagree, Phase 8 is what was built. UI-8's last item, moving
-the classic analysis tabs onto the shared design system, is still open (roadmap,
-Phase 8).
+the classic analysis tabs onto the shared design system, was done on 2026-11-29 (part 6).
 
 ### Purpose
 
@@ -964,7 +963,7 @@ One line per phase of the plan (the phase descriptions themselves are in git his
 | UI-5 — Dockable applications | **done** | LTI Viewer, Control System Designer and PID Tuner are tabbed docks in Analyse. Opening one from the console navigates to the workspace its edits land in. One top-level window with all three open. |
 | UI-6 — Simulink ergonomics | **done** | Click-click wiring fixed; `ui/sim/inspector.py` replaces the modal parameter dialog; port hit areas widened without changing the drawn mark; a standing wiring hint; rubber-band selection; align and distribute as one undo step. Wire routing still draws straight lines. |
 | UI-7 — Modern Control regrouping | **done** | The five views renamed to the plan's vocabulary (Model / Structure / Design / Estimation / Discrete), each with a tooltip and accessible name saying what it is for. Control columns scroll instead of dictating width. |
-| UI-8 — Visual polish and hardening | **mostly** | Emoji gone from every button and tab label, enforced by a test. `ui/design.py` primitives used by all new surfaces. Tested at 1280×720, 1366×768 and 1920×1080. Bundled icon set added 2026-10-20 (`ui/iconset.py`, 53 SVGs in the theme's ink, app icon on the window and the exe): on the rail, the Model toolbar, the script and live-script run controls, the figure controls and the pane picker. Still outstanding: retrofitting the six classic analysis tabs onto the design system. |
+| UI-8 — Visual polish and hardening | **done** | Emoji gone from every button and tab label, enforced by a test. `ui/design.py` primitives used by all new surfaces. Tested at 1280×720, 1366×768 and 1920×1080. Bundled icon set added 2026-10-20 (`ui/iconset.py`, 53 SVGs in the theme's ink, app icon on the window and the exe): on the rail, the Model toolbar, the script and live-script run controls, the figure controls and the pane picker. The six classic analysis tabs were retrofitted onto the design system on 2026-11-29 (part 6). |
 
 #### Where it ended up
 
@@ -3012,3 +3011,18 @@ What is missing is what ties it together:
   every plot line colour and of `ink_muted`, the dash patterns),
   `tests/golden/test_search_ui.py` (reduce motion both ways).
 
+
+- [x] **The classic analysis tabs onto the shared design system (2026-11-29).** Last item
+  of UI-8. The six tabs (`ui/tabs/system_tab.py`, `time_tab.py`, `frequency_tab.py`,
+  `stability_tab.py`, `performance_tab.py`, `design_tab.py`) already took plot colours
+  from `role_colour` and had no stylesheet or hex colour of their own; what was left was
+  their 19 `QGroupBox` frames, which were styled by the application stylesheet and not
+  drawn as the design system's DataPlate. Each is now a `design.SectionCard` (new helper
+  `design.card_with(title, layout)` returns the card and the layout to fill, so the
+  forms are unchanged). Nothing else changed: same widgets, same signals, same
+  computations; the Compute and Apply buttons stay plain buttons because `design.py` has
+  no button primitive (decision 10: the design system is not extended here). Group titles
+  keep their capitals ("Steady-State Errors...", "Step Metrics"); lowering them is a text
+  change for another day. `tests/test_tabs_design_system.py` fails if any `ui/tabs/*.py`
+  sets a stylesheet, writes a hex or `rgb()` colour, or uses a `QGroupBox` (no allow-list).
+  Not checked by eye: see the classic tabs in R9's hand check.

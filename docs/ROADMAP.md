@@ -33,7 +33,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
-| Phase 8, interface rework | 2 | R9 (blocks 1.0) |
+| Phase 8, interface rework | 1 | R9 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
 
 ---
@@ -658,7 +658,7 @@ it.
 - [ ] **An extension mechanism:** user toolboxes on the path, and a place to share
       them. **L**
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and one leftover); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -788,6 +788,12 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
     tab on a short canvas (R6b); the search field beside the menus at 1280 px and
     while the window is dragged narrow, its opening animation, and a click on the
     field and on the open palette over the caption (R6c).
+  - **The classic analysis tabs, by eye** (moved onto `design.SectionCard` on
+    2026-11-29): System, Time, Frequency, Stability, Performance and the Design tab
+    in Day and Night. Each control group is a 2 px framed card with a header rule; the
+    280 px left columns (Design) still fit the spin boxes and buttons without a
+    horizontal scrollbar; the hidden PID / Lead-Lag card swaps cleanly; nothing looks
+    like a leftover grey group box.
   - **The Start page (R8), by eye, in the real window** (offscreen has no fonts and
     no focus ring): at 1280×720 the column is centred, nothing scrolls sideways and
     the example cards read as 2 px frames with their pictures; narrow the window
@@ -845,13 +851,6 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
   - **Left for Leon (2026-11-29):** the hand check above on a real screen (plus the
     two by-eye items under *Contrast and colour*), the new screenshots, and the
     release itself (CHANGELOG, patch notes, the 1.0 tag). Nothing else in R9 is open.
-
-**Left over from earlier UI work** (not packages; batch them with R9 or before):
-
-- [ ] **The classic analysis tabs onto the shared design system** (`ui/tabs/*.py` still
-      style themselves; `ui/design.py`'s primitives are used by everything newer). The
-      last item of the UI redesign's UI-8 (history, part 3), and the README's "one item
-      is left". **M**
 
 *Closed 2026-11-29 (assumptions.md, 4):* Reduced motion is a preference, Edit ▸
 Preferences ▸ Appearance ▸ Reduce motion (`persist.reduce_motion`, key
