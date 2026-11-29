@@ -1163,6 +1163,15 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `[s, t]` of two structs gave a cell, not a struct array: `StructArray.from_grid`
       was `Cell`'s classmethod bound to `Cell`. Struct concatenation also skips `[]`
       (`s = []; s = [s, t]`) and refuses mismatched field names as MATLAB does.
+- [x] **`x = s.a` of a struct array stored a Python tuple** (found 2026-11-28):
+      `s = struct('a', {1, 2}); x = s.a` gave `x = (1, 2)`, and an empty struct array
+      `x = ()`. Fixed 2026-11-29: a plain `x = s.a` or `x = c{:}` keeps the first
+      value of the list (`Runtime.first_of_list`, emitted by `Emitter._assign` for a
+      field or brace right side), and stops with MATLAB's "Insufficient number of
+      outputs from right hand side of equal sign to satisfy assignment." when the list
+      is empty. `[s.a]`, `{s.a}`, `f(s.a)` and `[a, b] = s.a` still expand. Test in
+      `tests/golden/test_confident_liars.py`, last section. There is no help page for
+      `struct`, so none was revised.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
