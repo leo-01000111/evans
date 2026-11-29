@@ -158,3 +158,36 @@ def test_pane_header_combos_elide_with_their_icons(app):
         assert shown.endswith("…") or shown == combo.currentText()
         assert combo.toolTip() == combo.currentText()
     pane.close()
+
+
+def test_bode_marker_labels_in_a_pane_do_not_overlap(app):
+    """G = 4/(s^2+2s+4), K = 1: peak, wc and BW all sit near the top."""
+    import control as ctl
+    import pyqtgraph as pg
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.panes import AnalysisPane, Source
+    arch = CourseArchitecture()
+    arch.set_block("G", ctl.tf([4], [1, 2, 4]))
+    arch.set_block("K1", ctl.tf([1], [1]))
+    pane = AnalysisPane(arch, "bode", source=Source.OPEN_LOOP)
+    pane.resize(820, 430)
+    pane.show()
+    for _ in range(10):
+        app.processEvents()
+    checked = 0
+    for widget in pane.content.findChildren(pg.PlotWidget):
+        vb = widget.getPlotItem().getViewBox()
+        px, py = vb.viewPixelSize()
+        boxes = []
+        for item in vb.allChildren():
+            if isinstance(item, pg.TextItem) and item.toPlainText().strip():
+                r = item.boundingRect()
+                x, y = item.pos().x(), item.pos().y()
+                boxes.append((x, y, x + r.width() * px, y + r.height() * py))
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                assert not (a[0] < b[2] and b[0] < a[2]
+                            and a[1] < b[3] and b[1] < a[3]), (a, b)
+        checked += len(boxes)
+    assert checked >= 4          # peak, wc, BW and PM
+    pane.close()
