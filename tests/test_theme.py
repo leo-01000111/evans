@@ -282,3 +282,62 @@ def test_the_stylesheet_never_chains_sub_controls():
         sheet = theme_qt.build_stylesheet(t)
         chained = re.findall(r"::[\w-]+(?::[\w-]+)*::[\w-]+", sheet)
         assert not chained, chained
+
+
+# ── contrast (WCAG 2.1 relative luminance) ──────────────────────
+
+def _luminance(hex_colour: str) -> float:
+    h = hex_colour.lstrip("#")
+    chans = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        chans.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * chans[0] + 0.7152 * chans[1] + 0.0722 * chans[2]
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+@pytest.mark.parametrize("t", [theme.DAY, theme.NIGHT], ids=lambda t: t.name)
+def test_every_plot_line_colour_clears_3_to_1_on_the_plot_background(t):
+    from evans.ui import plots
+    roles = plots.role_colours(t)
+    background = roles["background"]
+    assert background == t.surface
+    for role in plots._PALETTE_ROLES + ("reference",):
+        assert contrast(roles[role], background) >= 3.0, (t.name, role)
+
+
+@pytest.mark.parametrize("t", [theme.DAY, theme.NIGHT], ids=lambda t: t.name)
+def test_muted_text_clears_4_5_to_1_on_ground_and_surface(t):
+    assert contrast(t.ink_muted, t.ground) >= 4.5
+    assert contrast(t.ink_muted, t.surface) >= 4.5
+
+
+def test_the_day_amber_stays_distinct_from_the_other_series():
+    from evans.ui import plots
+    roles = plots.role_colours(theme.DAY)
+    amber = roles["highlight"]
+    for other in ("data", "danger", "ok", "muted"):
+        assert amber != roles[other]
+        # Distinct in luminance or hue; the amber is the only yellow-brown.
+        a, b = amber.lstrip("#"), roles[other].lstrip("#")
+        assert sum(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16))
+                   for i in (0, 2, 4)) > 120, other
+
+
+def test_every_curve_has_its_own_dash_after_the_first(app):
+    """Colour is never the only cue: curve 1 solid, the rest each a pattern."""
+    from PySide6.QtCore import Qt
+
+    from evans.ui import plots
+    first = plots.curve_pen(0)
+    assert first.style() == Qt.SolidLine
+    seen = {(plots.COLORS[i % len(plots.COLORS)], plots.curve_pen(i).style())
+            for i in range(30)}
+    assert len(seen) == 30                        # no colour/dash pair repeats
+    assert len({plots.curve_pen(i).style() for i in range(1, 6)}) == 5
+    assert all(plots.curve_pen(i).style() != Qt.SolidLine for i in range(1, 6))
+    assert plots.curve_pen(5).dashPattern() == plots.CUSTOM_DASH

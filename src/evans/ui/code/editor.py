@@ -340,4 +340,4 @@ class CodeEditor(QPlainTextEdit):
 
 def _amber(t: theme.Tokens) -> str:
     """The signal yellow, darkened on Day where #f5c518 is ~1.3:1."""
-    return "#f5c518" if t.is_night else "#b8900a"
+    return "#f5c518" if t.is_night else "#a17f09"
