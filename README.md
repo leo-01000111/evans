@@ -422,7 +422,12 @@ answer: a missing feature stops with an error that names it. They are fixed in
 - **Three answers differ from MATLAB within a tolerance**, because MATLAB's own
   value is approximate (0.01 to 1.2 %): `ode45` steps, `margin` and `allmargin`
   (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and
-  `stepinfo` (read off a sampled response; its peak time is 1.1 % off).
+  `stepinfo` (read off a sampled response; its peak time is 1.1 % off). The test
+  against MATLAB's recorded answers allows 2 % on exactly these.
+- **Three optimisation probes are not compared yet.** The recorded MATLAB answers
+  for `linprog`, `quadprog` and `intlinprog` were taken with a third-party solver
+  (MOSEK) on the path, so they are not MATLAB's own. They are being re-recorded;
+  until then Evans' answers there are not checked against MATLAB.
 - **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
   (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
 - **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property

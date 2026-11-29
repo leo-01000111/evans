@@ -936,7 +936,9 @@ None open.
 *Answered 2026-11-29 and moved into the items:* the corpus's open findings do not block
 1.0. *Assumed 2026-11-29 (assumptions.md): no. They ship as "Known limitations" in the
 README and on the site's issues page (`categorical`; the `'InputDelay'` and
-`'OutputDelay'` delays; the three tolerance differences; MIMO bode, nyquist and nichols
+`'OutputDelay'` delays; the three tolerance differences (`ode45`, `margin`/`allmargin`, `stepinfo`, 2 % in the
+reference test); the three optimisation probes (`linprog`, `quadprog`, `intlinprog`,
+recorded with MOSEK on the path, awaiting re-recording, not compared yet); MIMO bode, nyquist and nichols
 not drawn; the Phase 4 gaps), and are fixed in 1.x.* **Confirmed by Leon 2026-11-29.**
 
 *Answered 2026-11-20 and moved into the items:* R6d starts with a diagnosis; the

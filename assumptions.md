@@ -22,6 +22,12 @@ and they are fixed in 1.x.
 - All three agents agree. semver's 1.0 promises a stable public API, not
   parity with MATLAB. The project's own rule ("no silent wrong answers") is
   already met, and a clear error is a loud failure.
+- *Correction, 2026-11-29:* the list was incomplete, not wrong. The three tolerance
+  differences are real (`ode45`, `margin`/`allmargin`, `stepinfo`; `LOOSE` in
+  `tests/golden/test_matlab_reference.py`, 2 %). Three more probes (472, 476, 477:
+  `linprog`, `quadprog`, `intlinprog`) are on that test's `KNOWN` list because their
+  recorded MATLAB answers came from MOSEK, not MATLAB's solver; they await
+  re-recording and are not tolerance cases. The README and the site now say so.
 - One agent wants the tolerance differences fixed or listed before the tag. The
   list covers that.
 
