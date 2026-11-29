@@ -74,9 +74,13 @@ as HTML.
 
 ## What it does
 
-Three workspaces sit on a rail down the left, on `Ctrl+1/2/3`. Switching keeps everything
-alive, so a running console session, a half-built diagram and a configured analysis are
-all still there when you come back.
+Three workspaces sit on a rail down the left, on `Ctrl+1/2/3`, under a **Start** page
+(`Ctrl+0`). Switching keeps everything alive, so a running console session, a half-built
+diagram and a configured analysis are all still there when you come back.
+
+Evans opens on the Start page: type a transfer function and press *Analyse*, open a recent
+project or file, open an example model from its picture, or load one of the preset plants.
+Edit ▸ Preferences ▸ On launch can reopen the last project and workspace instead.
 
 | Workspace | What's in it |
 | --- | --- |
