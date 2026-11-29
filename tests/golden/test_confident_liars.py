@@ -803,14 +803,13 @@ def test_findpeaks_takes_vectors_and_known_options_only(it):
     run(it, "[p, l] = findpeaks([1 3 2 5 1], 'MinPeakHeight', 4);")
     assert (val(it, "p"), val(it, "l")) == (5, 4)
 
-
 def test_ode45_says_which_options_it_ignores(it):
-    """An ``Events`` function was dropped without a word."""
+    """An unsupported option (here ``NonNegative``) was dropped silently."""
     results = it.run_script(
         "[t, y] = ode45(@(t, y) -y, [0 1], 1, "
-        "odeset('Events', @(t, y) y - 0.5, 'RelTol', 1e-6));", "matlab")
+        "odeset('NonNegative', 1, 'RelTol', 1e-6));", "matlab")
     out = "".join(r.output or "" for r in results)
-    assert "'Events'" in out and "RelTol" not in out
+    assert "'NonNegative'" in out and "RelTol" not in out
 
 
 def test_nan_and_inf_take_dimensions_and_a_class(it):
@@ -1304,3 +1303,118 @@ def test_an_empty_cell_prints_its_size_after_repmat_and_cellfun(it):
     assert "2×0 empty cell array" in results[-1].output
     results = it.run_script("a", "matlab")
     assert "2×0 empty cell array" in results[-1].output
+
+
+# ──────────────────────────────────────────────────────────────
+#  ODE options: Events, Mass, Jacobian were named in a warning and dropped
+# ──────────────────────────────────────────────────────────────
+
+def test_ode45_terminal_event_stops_at_the_ground(it):
+    """
+    A ball dropped from h = 10 m hits the ground at sqrt(2h/g); the solver
+    ran on to the end of tspan instead, through the floor.
+    """
+    run(it, "g = 9.81; h = 10;\n"
+            "ev = @(t, y) deal(y(1), 1, -1);\n"
+            "opts = odeset('Events', ev, 'RelTol', 1e-9, 'AbsTol', 1e-10);\n"
+            "[t, y, te, ye, ie] = ode45(@(t, y) [y(2); -g], [0 5], "
+            "[h; 0], opts);")
+    want = math.sqrt(2 * 10 / 9.81)
+    assert val(it, "te").ravel() == pytest.approx([want], abs=1e-6)
+    assert val(it, "t")[-1, 0] == pytest.approx(want, abs=1e-6)
+    assert val(it, "y")[-1, 0] == pytest.approx(0, abs=1e-6)
+    assert val(it, "ye").ravel() == pytest.approx([0, -9.81 * want],
+                                                  abs=1e-5)
+    assert val(it, "ie").ravel().tolist() == [1]
+    assert val(it, "te").shape == (1, 1) and val(it, "ye").shape == (1, 2)
+
+
+def test_ode_event_direction_filters_the_crossings(it):
+    """Zeros of sin: all at k*pi, only rising ones at 2*k*pi, falling at odd."""
+    run(it, "f = @(t, y) cos(t);\n"
+            "o0 = odeset('Events', @(t, y) deal(y, 0, 0), 'RelTol', 1e-9, "
+            "'AbsTol', 1e-10);\n"
+            "o1 = odeset('Events', @(t, y) deal(y, 0, 1), 'RelTol', 1e-9, "
+            "'AbsTol', 1e-10);\n"
+            "o2 = odeset('Events', @(t, y) deal(y, 0, -1), 'RelTol', 1e-9, "
+            "'AbsTol', 1e-10);\n"
+            "[~, ~, a] = ode45(f, [0.5 10], sin(0.5), o0);\n"
+            "[~, ~, b] = ode45(f, [0.5 10], sin(0.5), o1);\n"
+            "[~, ~, c] = ode45(f, [0.5 10], sin(0.5), o2);")
+    # y = sin(t): zeros at k*pi, rising at 2*pi, falling at pi and 3*pi
+    assert val(it, "a").ravel() == pytest.approx(
+        [math.pi * k for k in (1, 2, 3)], abs=1e-5)
+    assert val(it, "b").ravel() == pytest.approx([math.pi * 2], abs=1e-5)
+    assert val(it, "c").ravel() == pytest.approx(
+        [math.pi, 3 * math.pi], abs=1e-5)
+
+
+def test_ode45_event_struct_and_empty_outputs(it):
+    run(it, "ev = @(t, y) deal(y(1) - 5, 0, 0);\n"
+            "sol = ode45(@(t, y) 1, [0 3], 0, odeset('Events', ev));\n"
+            "[t, y, te, ye, ie] = ode45(@(t, y) 1, [0 3], 0, "
+            "odeset('Events', ev));\n"
+            "[~, ~, e0] = ode45(@(t, y) 1, [0 3], 0);")
+    assert val(it, "te").size == 0 and val(it, "ie").size == 0
+    assert val(it, "sol").xe.size == 0
+    assert val(it, "e0").size == 0
+
+
+def test_ode45_event_with_tspan_vector_ends_at_the_event(it):
+    run(it, "ev = @(t, y) deal(y - 0.5, 1, 0);\n"
+            "[t, y, te] = ode45(@(t, y) 1, [0 0.25 0.75 1], 0, "
+            "odeset('Events', ev));")
+    assert val(it, "t").ravel() == pytest.approx([0, 0.25, 0.5], abs=1e-6)
+    assert val(it, "te").ravel() == pytest.approx([0.5], abs=1e-6)
+
+
+def test_ode45_mass_matrix_is_divided_out(it):
+    """``M y' = f`` with M = diag([2 1]) is ``y' = [-y1/2; -y2]``."""
+    run(it, "M = diag([2 1]); o = odeset('Mass', M, 'RelTol', 1e-8, "
+            "'AbsTol', 1e-10);\n"
+            "[t, y] = ode45(@(t, y) [-y(1); -y(2)], [0 1], [1; 1], o);\n"
+            "[~, z] = ode45(@(t, y) [-y(1)/2; -y(2)], [0 1], [1; 1], "
+            "odeset('RelTol', 1e-8, 'AbsTol', 1e-10));\n"
+            "w = ode45(@(t, y) -y, [0 1], 1, odeset('Mass', @(t, y) 2));")
+    y = val(it, "y")
+    assert y[-1] == pytest.approx([math.exp(-0.5), math.exp(-1)], abs=1e-6)
+    assert y[-1] == pytest.approx(val(it, "z")[-1], abs=1e-6)
+
+
+def test_ode_time_dependent_mass_function(it):
+    run(it, "o = odeset('Mass', @(t) 1 + t, 'StateDependence', 'none', "
+            "'RelTol', 1e-9, 'AbsTol', 1e-11);\n"
+            "[t, y] = ode45(@(t, y) 1, [0 1], 0, o);")
+    # (1+t) y' = 1  ->  y = ln(1+t)
+    assert val(it, "y")[-1, 0] == pytest.approx(math.log(2), abs=1e-7)
+
+
+def test_ode_singular_mass_is_a_dae_error(it):
+    msg = error_of(it, "ode45(@(t, y) [y(2); y(1)], [0 1], [1; 1], "
+                       "odeset('Mass', [1 0; 0 0]));")
+    assert "differential-algebraic" in msg
+
+
+def test_ode15s_with_a_jacobian_matches_the_analytic_solution(it):
+    """A stiff linear system y' = A y, A = [-1000 0; 1 -1]."""
+    run(it, "A = [-1000 0; 1 -1];\n"
+            "o = odeset('Jacobian', A, 'RelTol', 1e-8, 'AbsTol', 1e-10);\n"
+            "[t, y] = ode15s(@(t, y) A*y, [0 1], [1; 0], o);\n"
+            "o2 = odeset('Jacobian', @(t, y) A, 'RelTol', 1e-8, "
+            "'AbsTol', 1e-10);\n"
+            "[~, y2] = ode23s(@(t, y) A*y, [0 1], [1; 0], o2);\n"
+            "[~, y3] = ode45(@(t, y) A*y, [0 1], [1; 0], o);")
+    c = 1 / 999
+    want = [math.exp(-1000), c * (math.exp(-1) - math.exp(-1000))]
+    assert val(it, "y")[-1] == pytest.approx(want, abs=1e-6)
+    assert val(it, "y2")[-1] == pytest.approx(want, abs=1e-6)
+    assert val(it, "y3")[-1] == pytest.approx(want, abs=1e-3)   # ignored
+
+
+def test_supported_ode_options_print_no_warning(it):
+    results = it.run_script(
+        "o = odeset('Events', @(t, y) deal(y, 0, 0), 'Mass', 1, "
+        "'Jacobian', -1); [t, y] = ode15s(@(t, y) -y, [0 1], 1, o);",
+        "matlab")
+    assert not [r for r in results if r.error]
+    assert all("ignores" not in r.output for r in results)
