@@ -3000,3 +3000,15 @@ What is missing is what ties it together:
     now asserts it shown.
   - Not checked by eye (offscreen has no fonts or focus ring): see the Start page item in
     R9's hand check.
+
+- [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
+  (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
+  became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has
+  its own dash pattern (`plots.STYLES`, six patterns against five colours); Edit ▸
+  Preferences ▸ Appearance ▸ Reduce motion (`appearance/reduceMotion`, off by default)
+  makes the search field instant, and closes the "Reduced motion" leftover; the README and
+  the site's issues page list the known limitations; the stability policy's closing line
+  names the `.evproj` keys and the settings keys. Tests: `tests/test_theme.py` (contrast of
+  every plot line colour and of `ink_muted`, the dash patterns),
+  `tests/golden/test_search_ui.py` (reduce motion both ways).
+

@@ -33,7 +33,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Phase 5, hardware, identification, symbolic | 4 | not started |
 | Phase 6, platform and trust | 17 | the edge probe's findings; the 23 corpus errors |
 | Phase 7, scope decisions | 7 | nothing decided yet |
-| Phase 8, interface rework | 3 | R9 (blocks 1.0) |
+| Phase 8, interface rework | 2 | R9 (blocks 1.0) |
 | Phase 8.4, after 1.0 | 16 | eight items, one of them with seven parts |
 
 ---
@@ -122,8 +122,17 @@ not).
 - Releases that are tagged but fail CI and never ship (0.12.0, 0.17.0, 0.27.0,
   0.28.0, 0.30.0) keep their changelog entry, marked as not released.
 
-The project file (`.evproj`, Phase 8 R7) and the settings keys Phase 8 introduces fall
-under rules 1 and 3 from 1.0, as model files and settings do.
+The project file (`.evproj`, Phase 8 R7) falls under rule 1 and the settings keys under
+rule 3. For the project file that means: the extension, the `"format": "evans-project"`
+tag and the `"loop"` key stay; `version` (now 1) is raised only by a change older
+readers cannot handle, and a newer file is refused with a message, never misread;
+keys a build does not know are kept when it saves; the folder layout (`models/`,
+`scripts/`, `figures/`, `data/`) is only where dialogs start. What a project had open
+is not in the file but in the settings, under `projects/<folder>/state`. The preference
+keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start page),
+`model/scopeOpensIn`, `appearance/reduceMotion`, `search/recent`,
+`analysis/snapshotBar` and `window/integratedTitleBar`; each keeps its meaning in
+1.x, and an unreadable value falls back to its default.
 
 ---
 
@@ -533,8 +542,8 @@ for bugs.
 MATLAB R2023a's answers to the 496 probes in `evans_reference.m`; 424 of 492 usable
 probes agreed on 2026-11-14 and the 32 silent wrong answers among the rest were fixed
 2026-11-18 (history, part 4). Since 2026-11-28 `tests/golden/test_matlab_reference.py`
-replays them all (it skips without the `.mat`); its `KNOWN` list holds the 28 probes
-that still differ, and fixing one means taking it off that list.
+replays them all (it skips without the `.mat`); its `KNOWN` list holds the 6 probes
+that still differ (445, 453, 472, 476, 477, 496), and fixing one means taking it off that list.
 
 - [ ] **Record again at the school computer:** probes 472, 476, 477 with
       MOSEK off the path (check with `which quadprog`); `filtfilt` (460)
@@ -649,7 +658,7 @@ it.
 - [ ] **An extension mechanism:** user toolboxes on the path, and a place to share
       them. **L**
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 3 open (R9 and two leftovers); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and one leftover); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -790,36 +799,52 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
     workspace; a vanished recent project marked and removed on click; the first
     pictures appearing a moment after the page, not holding up the window; the
     *On launch* choice in a real quit and relaunch, with a project open.
-  - **Contrast and colour.** Measure text contrast for `ink_muted` on `ground` and
-    on `surface` in both themes (target 4.5:1) and the plot line colours against
-    the plot background (3:1); check that curves in a Compare set differ by line
-    style as well as colour. Fix in `ui/theme.py` only with Leon's agreement,
-    since it is the design system. *Measured 2026-11-23:* text passes everywhere
-    (`ink_muted` 6.7 to 7.8:1 on both grounds in both themes). Plot lines on the
-    plot background pass except **Day's highlight amber `#b8900a`, 2.73:1** (target
-    3:1); a darker amber (about `#a17f09`) would clear it. Curves 1 to 5 of a
-    Compare set differ by colour only; the dash style starts at the sixth
-    (`plots.STYLES`). Both are Leon's call.
-  - **Sweep for leftovers** (done 2026-11-23, nothing to change): "Model panel",
+  - **Contrast and colour. Done 2026-11-29** (assumptions.md, 2 and 3).
+    *Measured 2026-11-23:* text passes everywhere (`ink_muted` 6.7 to 7.8:1 on both
+    grounds in both themes); plot lines on the plot background (`surface`) passed
+    except Day's highlight amber. *Fixed:* Day's amber `#b8900a` (2.73:1) is now
+    `#a17f09` (3.46:1; one place in `ui/theme.py`, repeated in `plots.py` and the
+    code editor's two). Measured with the WCAG relative-luminance formula against
+    the exact plot background (Day `#f5f5f2`, Night `#17191c`): Day ink 17.03,
+    amber 3.46, danger 5.67, ok 5.82, muted 7.54, reference 6.21; Night ink 14.96,
+    amber 10.80, danger 7.04, ok 8.29, muted 7.20, reference 7.60; `ink_muted` on
+    `ground`/`surface` 6.69/7.54 (Day) and 7.84/7.20 (Night).
+    `tests/test_theme.py` asserts all of it (lines >= 3:1, muted text >= 4.5:1).
+    Compare curves now differ by dash pattern as well as colour: `plots.STYLES` has
+    six patterns (solid, dash, dot, dash-dot, dash-dot-dot, a long custom dash)
+    against five colours, so curve 1 is solid, every later curve has its own
+    pattern, and no colour/pattern pair repeats before the 30th curve. The legend
+    sample draws the curve's own pen, so it matches. *Left for the hand check:*
+    that the amber still reads as distinct from ink and muted grey on a real
+    screen, and that the dotted and dash-dot-dot patterns read at the width the
+    Compare lines have.
+  - **Sweep for leftovers** (done 2026-11-23, run again 2026-11-29: nothing to change;
+    the one hit left is 0.x patch notes' old "Edit-model panel", a release note
+    about a past version): "Model panel",
     "Edit model", "Apply as K", "Apply to Architecture" and "Send to analysis" no
     longer appear in `src/`, `site/`, `README.md`, the help pages or docstrings.
     "LTI Viewer" is the `ltiview` app's name and "Apps" a command-index group, both
     meant; "session" means a console session or a recovery session, as intended.
-    Run it again before the release in case a package adds strings.
-  - **Documentation:** the site's pages that describe the window (screens,
-    workflow, shortcuts), a new page on projects, the README's description of the
-    interface and any count it states (`tests/golden/test_packaging.py`),
-    `docs/CODEMAP.md` (new modules under "Where to look for"), Phase 8's finished
-    packages moved to `docs/HISTORY.md` part 6 (as R0 to R6c were), and new screenshots
-    (`docs/theme-day.png`, `docs/theme-night.png`, the site's).
+    Run it once more before the release in case a package adds strings.
+  - **Documentation. Done 2026-11-29 except the screenshots:** the README's interface
+    text and counts (6443 tests; reduced motion in the settings line; a *Known
+    limitations* section), the site's tour page (a Projects paragraph beside the Start
+    page one; the shortcuts already list Ctrl+0), the issues page (*Known
+    limitations*), `docs/CODEMAP.md` (Preferences' list), and R0 to R8 are in
+    `docs/HISTORY.md` part 6. **Not done: new screenshots** (`docs/theme-day.png`,
+    `docs/theme-night.png`, the site's) need a real screen. The site has no separate
+    page on projects: they are a section of the tour.
   - **Release notes:** a section in `CHANGELOG.md` and in
     `site/pages/patch-notes.html` (`tests/test_changelog.py`). The 0.28.0 notes
     already told a returning user where the three apps went, the new menu layout,
     the moved shortcuts and Cedric on every workspace; this section adds what came
     after: projects, the Start page (Ctrl+0) and R6d.
-  - **The stability policy:** check that its line on the project file and the new
-    settings keys (the 1.0 section above, written 2026-11-19 in place of adding
-    this phase to the old 1.0 proposal) still matches what R7 built.
+  - **The stability policy. Done 2026-11-29:** the 1.0 section's closing line now says
+    what R7 and R8 built (the `.evproj` file's `format`, `version` and unknown keys,
+    the `startup/*`, `projects/*` and `appearance/reduceMotion` settings keys).
+  - **Left for Leon (2026-11-29):** the hand check above on a real screen (plus the
+    two by-eye items under *Contrast and colour*), the new screenshots, and the
+    release itself (CHANGELOG, patch notes, the 1.0 tag). Nothing else in R9 is open.
 
 **Left over from earlier UI work** (not packages; batch them with R9 or before):
 
@@ -827,8 +852,12 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
       style themselves; `ui/design.py`'s primitives are used by everything newer). The
       last item of the UI redesign's UI-8 (history, part 3), and the README's "one item
       is left". **M**
-- [ ] **Reduced motion** is not detected for the search field's animation (R6c; Qt has
-      no portable query). Decide whether a preference is wanted. **S**
+
+*Closed 2026-11-29 (assumptions.md, 4):* Reduced motion is a preference, Edit ▸
+Preferences ▸ Appearance ▸ Reduce motion (`persist.reduce_motion`, key
+`appearance/reduceMotion`, off by default). It makes the search field open and close
+at once. Where the installed Qt has `QAccessibilityHints.motionPreference` (not in
+PySide6 6.10.2) the system's setting is the default.
 
 ### 8.4 After 1.0 (recorded so they are not lost; 16 open)
 
@@ -885,10 +914,13 @@ Order: R7 and R8 (done) → R9 (R6d, added 2026-11-19 after R6c, is done: `docs/
 
 ## Questions for Leon
 
-1. **Does any of the corpus's open findings block 1.0?** The 32 silent wrong
-   answers were all fixed 2026-11-18. Still open: the separate 32 probes where Evans
-   raises an error, the three tolerances, and the dry-run gaps (Phase 6). Do they have
-   to land before 1.0, or can they follow in 1.x?
+None open.
+
+*Answered 2026-11-29 and moved into the items:* the corpus's open findings do not block
+1.0. *Assumed 2026-11-29 (assumptions.md): no. They ship as "Known limitations" in the
+README and on the site's issues page (`categorical`; the `'InputDelay'` and
+`'OutputDelay'` delays; the three tolerance differences; MIMO bode, nyquist and nichols
+not drawn; the Phase 4 gaps), and are fixed in 1.x.* Leon can overturn it.
 
 *Answered 2026-11-20 and moved into the items:* R6d starts with a diagnosis; the
 reference results stay local and are git-ignored (academic licence).
