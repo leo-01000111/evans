@@ -43,6 +43,9 @@ from PySide6.QtWidgets import (
     QMenu,
     QScrollArea,
     QSizePolicy,
+    QStyle,
+    QStyleOptionComboBox,
+    QStylePainter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -286,6 +289,26 @@ class _FitCombo(QComboBox):
             QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(12)
         self.currentIndexChanged.connect(lambda _i: self.updateGeometry())
+        self.currentIndexChanged.connect(
+            lambda _i: self.setToolTip(self.currentText()))
+
+    def shown_text(self) -> str:
+        """The current text as drawn: cut with an ellipsis, not mid-word."""
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        room = self.style().subControlRect(
+            QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
+            self).width()
+        return self.fontMetrics().elidedText(
+            self.currentText(), Qt.ElideRight, max(room, 1))
+
+    def paintEvent(self, event) -> None:          # noqa: N802 (Qt API)
+        painter = QStylePainter(self)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        painter.drawComplexControl(QStyle.CC_ComboBox, option)
+        option.currentText = self.shown_text()
+        painter.drawControl(QStyle.CE_ComboBoxLabel, option)
 
     def sizeHint(self):
         hint = super().sizeHint()

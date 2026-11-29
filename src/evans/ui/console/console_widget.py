@@ -166,7 +166,7 @@ class ConsoleWidget(QWidget):
         self._input = _InputLine()
         self._input.setFont(theme.data_font(10))
         self._input.setPlaceholderText(
-            "G = tf(1, [1 2 1])       — help_fm lists the commands")
+            "G = tf(1, [1 2 1])       — help lists the commands")
         self._input.submitted.connect(self._submit)
         self._input.continued.connect(self._extend)
         self._input.history_move.connect(self._recall)
@@ -465,7 +465,7 @@ class ConsoleWidget(QWidget):
     def _banner(self) -> None:
         self._echo(
             "Evans console — MATLAB. (Python works here too.)\n"
-            "help_fm lists the commands.  's' is the Laplace variable.\n",
+            "help lists the commands.  's' is the Laplace variable.\n",
             "note")
 
     # ── history and completion ──────────────────────────────────

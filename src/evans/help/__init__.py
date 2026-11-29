@@ -161,7 +161,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
                                  "ppval", "interp2", "griddata",
                                  "coeffvalues", "coeffnames", "confint", "interp1",
                                  "trapz", "ode45", "fzero", "fminsearch"),
-    "System": ("who", "whos", "dir", "exist", "datestr", "nchoosek",
+    "System": ("help", "who", "whos", "dir", "exist", "datestr", "nchoosek",
                "dec2bin", "which", "ls", "delete", "copyfile", "movefile",
                "mkdir", "rmdir", "system", "getenv", "setenv", "computer",
                "ispc", "ismac", "isunix", "pause", "clock", "now", "date",

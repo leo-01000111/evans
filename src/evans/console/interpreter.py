@@ -703,7 +703,7 @@ def _runtime_hint(exc: BaseException, namespace: dict[str, Any]) -> str:
                      if n.lower() == name.lower() and n != name]
             if close:
                 return f"  → did you mean '{close[0]}'? Names are case-sensitive."
-            return (f"  → '{name}' is not defined. help_fm lists the "
+            return (f"  → '{name}' is not defined. help lists the "
                     f"available commands.")
     if isinstance(exc, TypeError):
         message = str(exc)
