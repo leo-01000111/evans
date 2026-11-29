@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -28,6 +27,7 @@ from ...core.architecture import CourseArchitecture
 from ...core.stability import root_locus, routh_from_closed_loop
 from ...core.tf_utils import analyse
 from .. import theme
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -65,15 +65,13 @@ class StabilityTab(QWidget, GuardedPanel):
         ctrl.setMaximumWidth(260)
         ctrl_lay = QVBoxLayout(ctrl)
 
-        grp_routh = QGroupBox("Routh–Hurwitz")
-        routh_lay = QFormLayout(grp_routh)
+        grp_routh, routh_lay = card_with("Routh–Hurwitz", QFormLayout())
         self._sym_K = QCheckBox("Symbolic K")
         routh_lay.addRow(self._sym_K)
         routh_lay.addRow(QLabel("(leaves K free in table)"))
         ctrl_lay.addWidget(grp_routh)
 
-        grp_rl = QGroupBox("Root Locus")
-        rl_lay = QFormLayout(grp_rl)
+        grp_rl, rl_lay = card_with("Root Locus", QFormLayout())
         self._rl_kmax = QDoubleSpinBox()
         self._rl_kmax.setRange(0.01, 1e6)
         self._rl_kmax.setValue(20.0)

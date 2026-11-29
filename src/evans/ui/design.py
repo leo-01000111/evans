@@ -234,6 +234,17 @@ class SectionCard(QFrame):
         return widget
 
 
+def card_with(title: str, layout):
+    """A ``SectionCard`` whose body is ``layout`` (a form, a column...).
+
+    Returns ``(card, layout)`` so a panel can fill the layout the way it
+    would have filled a ``QGroupBox``'s.
+    """
+    card = SectionCard(title)
+    card.body.addLayout(layout)
+    return card, layout
+
+
 class MetricLabel(QWidget):
     """
     One number with its name, laid out the same way everywhere.

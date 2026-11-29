@@ -9,7 +9,6 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -23,6 +22,7 @@ from PySide6.QtWidgets import (
 from ...core.architecture import CourseArchitecture
 from ...core.tf_utils import analyse, factored_str
 from .. import theme
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import apply_theme, draw_pz_map, make_plot
 
@@ -79,16 +79,14 @@ class SystemTab(QWidget, GuardedPanel):
         left_lay.addWidget(self._info_label)
 
         # Poles table
-        grp_poles = QGroupBox("Poles")
-        pl_lay = QVBoxLayout(grp_poles)
+        grp_poles, pl_lay = card_with("Poles", QVBoxLayout())
         self._poles_table = _make_table(
             ["Pole", "Re", "Im", "ωn", "ζ", "τ", "Kind"])
         pl_lay.addWidget(self._poles_table)
         left_lay.addWidget(grp_poles)
 
         # Zeros table
-        grp_zeros = QGroupBox("Zeros")
-        zl_lay = QVBoxLayout(grp_zeros)
+        grp_zeros, zl_lay = card_with("Zeros", QVBoxLayout())
         self._zeros_table = _make_table(["Zero", "Re", "Im"])
         zl_lay.addWidget(self._zeros_table)
         left_lay.addWidget(grp_zeros)

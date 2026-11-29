@@ -7,7 +7,6 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QGroupBox,
     QHBoxLayout,
     QPushButton,
     QSplitter,
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (
 from ...core.architecture import CourseArchitecture
 from ...core.freqresp import bode
 from ...core.performance import analyse_performance, waterbed
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import (
     add_hline,
@@ -59,8 +59,7 @@ class PerformanceTab(QWidget, GuardedPanel):
         left.setMaximumWidth(320)
         left_lay = QVBoxLayout(left)
 
-        grp_ess = QGroupBox("Steady-State Errors (unity feedback, unit input)")
-        ess_lay = QVBoxLayout(grp_ess)
+        grp_ess, ess_lay = card_with("Steady-State Errors (unity feedback, unit input)", QVBoxLayout())
         self._ess_table = _make_table(["Metric", "Value"])
         self._ess_table.setMaximumHeight(300)
         ess_lay.addWidget(self._ess_table)

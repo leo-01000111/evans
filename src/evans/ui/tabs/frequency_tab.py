@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -31,6 +30,7 @@ from ...core.architecture import CourseArchitecture
 from ...core.asymptotes import bode_asymptotes
 from ...core.freqresp import bode, nichols, nyquist
 from .. import theme
+from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -77,8 +77,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         ctrl.setMaximumWidth(250)
         ctrl_lay = QVBoxLayout(ctrl)
 
-        grp_sig = QGroupBox("Signal")
-        sig_lay = QFormLayout(grp_sig)
+        grp_sig, sig_lay = card_with("Signal", QFormLayout())
         self._sig_combo = QComboBox()
         self._sig_combo.addItems([
             "Loop L = K₂GH", "Sensitivity S",
@@ -89,8 +88,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         sig_lay.addRow("TF:", self._sig_combo)
         ctrl_lay.addWidget(grp_sig)
 
-        grp_overlay = QGroupBox("Overlays (Bode)")
-        ov_lay = QVBoxLayout(grp_overlay)
+        grp_overlay, ov_lay = card_with("Overlays (Bode)", QVBoxLayout())
         self._ov_S  = QCheckBox("Sensitivity S")
         self._ov_T  = QCheckBox("Compl. sensitivity T")
         self._ov_L  = QCheckBox("Loop L")
@@ -104,8 +102,7 @@ class FrequencyTab(QWidget, GuardedPanel):
             ov_lay.addWidget(cb)
         ctrl_lay.addWidget(grp_overlay)
 
-        grp_nyq = QGroupBox("Chart options")
-        nyq_lay = QVBoxLayout(grp_nyq)
+        grp_nyq, nyq_lay = card_with("Chart options", QVBoxLayout())
         self._nyq_mcircles = QCheckBox("M-circles / M-contours")
         self._nyq_mcircles.setChecked(True)
         self._nyq_mcircles.stateChanged.connect(self._defer_refresh)
@@ -113,8 +110,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         ctrl_lay.addWidget(grp_nyq)
 
         # Template (gabarit) specification — ch.6 25–26/26, ch.7 17/20.
-        grp_tpl = QGroupBox("Templates (gabarits)")
-        tpl_lay = QFormLayout(grp_tpl)
+        grp_tpl, tpl_lay = card_with("Templates (gabarits)", QFormLayout())
         self._tpl_show = QCheckBox("Show forbidden regions")
         self._tpl_show.stateChanged.connect(self._defer_refresh)
         tpl_lay.addRow(self._tpl_show)
