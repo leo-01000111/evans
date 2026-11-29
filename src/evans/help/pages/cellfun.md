@@ -18,6 +18,8 @@ With several cells of the same size, `func` gets one element from each. With sev
 
 `'UniformOutput', false` collects the results in a cell of the same shape instead, so they can be anything.
 
+An empty input gives an empty result of its size: `cellfun(@numel, cell(2, 0))` is a 2-by-0 array, and with `'UniformOutput', false` a 2-by-0 cell.
+
 The old string forms `'isempty'`, `'islogical'`, `'isreal'`, `'length'`, `'ndims'`, `'prodofsize'`, `cellfun('size', C, k)` and `cellfun('isclass', C, name)` work too; any other string names a function.
 
 Evans does not support the `'ErrorHandler'` option; use `try`/`catch` inside the function. An anonymous function `@(x) ...` gives one output only, so for `[a, b] = cellfun(...)` pass a handle to the function itself, such as `@max`.
