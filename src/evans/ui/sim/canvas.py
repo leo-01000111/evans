@@ -36,6 +36,7 @@ from .items import (
     BlockItem,
     PortItem,
     WireItem,
+    add_diagram,
     hover_colour,
     snap,
 )
@@ -140,10 +141,16 @@ class SimCanvas(QGraphicsView):
         self.viewport().setToolTip(HINT)
 
         self._scene.selectionChanged.connect(self._on_selection)
-        theme.notifier().changed.connect(lambda *_: self._scene.update())
+        # Bound methods, not lambdas: Qt drops the connection when the
+        # canvas goes, where a lambda outlived it and touched a deleted scene.
+        theme.notifier().changed.connect(self._redraw_scene)
         from . import shapes
-        shapes.notifier().changed.connect(lambda *_: self._scene.update())
+        shapes.notifier().changed.connect(self._redraw_scene)
         self.rebuild()
+
+    def _redraw_scene(self, *_ignored) -> None:
+        """Repaint in the new theme or block style."""
+        self._scene.update()
 
     # ── run lock ────────────────────────────────────────────────
 
@@ -201,30 +208,17 @@ class SimCanvas(QGraphicsView):
         self._rubber_wire = None
         self._guides = []           # the scene just deleted them
 
-        for block in self.model:
-            place = self.model.placement(block.block_id)
-            item = BlockItem(block, place.x, place.y, place.rotation,
-                             place.flip)
+        blocks, wires = add_diagram(self._scene, self.model)
+        self._blocks.update(blocks)
+        self._wires.extend(wires)
+        for item in self._blocks.values():
             item.moved.connect(self._on_block_moved)
             item.double_clicked.connect(self._edit_params)
             item.guides_changed.connect(self._show_guides)
-            self._scene.addItem(item)
-            self._blocks[block.block_id] = item
-            if block.block_id in selected:
+            if item.block_id in selected:
                 item.setSelected(True)
-
-        for conn in self.model.connections:
-            src = self._port_item(conn.src, is_input=False)
-            dst = self._port_item(conn.dst, is_input=True)
-            if src is None or dst is None:
-                continue
-            wire = WireItem(conn, src, dst,
-                            bend=self.model.bends.get(str(conn)),
-                            label=self.model.signal_names.get(str(conn.src),
-                                                              ""))
+        for wire in self._wires:
             wire.bend_moved.connect(self._on_bend_moved)
-            self._scene.addItem(wire)
-            self._wires.append(wire)
 
         for index, note in enumerate(self.model.annotations):
             item = AnnotationItem(index, note["text"], note["x"], note["y"])

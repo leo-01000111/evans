@@ -68,7 +68,11 @@ class SearchField(QWidget):
             bar.installEventFilter(self)
             bar.geometry_changed.connect(self.place)
             bar.add_client_overlay(self)
-        theme.notifier().changed.connect(lambda *_a: self.update())
+        theme.notifier().changed.connect(self._theme_changed)
+
+    def _theme_changed(self, *_ignored) -> None:
+        # A bound method, not a lambda: Qt drops it with the widget.
+        self.update()
 
     # ── what it says ──
 

@@ -21,7 +21,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import QPlainTextEdit, QTextEdit, QToolButton, QWidget
 
-from .. import theme
+from .. import iconset, theme
 from ..cedric import cedric_icon
 
 #: Buttons kept per widget; older errors lose theirs first.
@@ -48,17 +48,19 @@ def ask_button(parent: QWidget, text: str = "Ask Cedric") -> QToolButton:
     button.setFont(spaced(theme.sign_font(8)))
     button.setProperty("_hp_font", True)       # keep it past the theme's hook
 
-    def restyle(*_ignored) -> None:
+    def restyle(live: QToolButton) -> None:
         t = theme.tokens()
-        button.setIcon(cedric_icon(20, 14))
-        button.setStyleSheet(
+        live.setIcon(cedric_icon(20, 14))
+        live.setStyleSheet(
             f"QToolButton {{ background: {t.plate}; color: {t.on_plate};"
             f" border: 1px solid {t.on_plate}; padding: 1px 6px;"
             f" border-radius: {theme.RADIUS_PLATE}px; }}"
             f"QToolButton::menu-indicator {{ image: none; width: 0; }}")
 
-    restyle()
-    theme.notifier().changed.connect(restyle)
+    restyle(button)
+    # Held weakly: a closure on the app-wide signal outlived the button and
+    # raised "already deleted" on the next theme change.
+    iconset.on_theme_change(button, restyle)
     return button
 
 

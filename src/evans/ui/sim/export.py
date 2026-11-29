@@ -55,24 +55,54 @@ def export_scene(scene, path) -> Path:
     return path
 
 
-def scene_pixmap(scene, size: QSize) -> QPixmap:
+def model_pixmap(model, size: QSize, dpr: float = 1.0,
+                 ground: str | None = None, padding: int = 12) -> QPixmap:
     """
-    The whole diagram fitted into ``size`` pixels, in the current theme's
-    colours on its ground, aspect kept and centred; for a thumbnail. The
-    selection is left alone (a scene nobody has touched has none).
+    A picture of ``model``'s blocks and wires, for a thumbnail.
+
+    The notes (free text, often a title) are left out, so the blocks get the
+    room. ``size`` is in logical pixels and the picture is drawn at ``dpr``
+    device pixels to each, so it is sharp on a high-density screen. The
+    diagram is fitted inside ``padding`` logical pixels, aspect kept and
+    centred, on ``ground`` (the theme's ground by default). No view and no
+    canvas are made: the items go into a scene of their own, which is
+    dropped afterwards.
     """
-    source = scene.itemsBoundingRect().adjusted(-MARGIN, -MARGIN,
-                                                MARGIN, MARGIN)
-    if source.isEmpty():
-        source = QRectF(0, 0, 200, 100)
-    image = QImage(size, QImage.Format_ARGB32)
-    image.fill(QColor(theme.tokens().ground))
-    painter = QPainter(image)
-    painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-    scene.render(painter, QRectF(0, 0, size.width(), size.height()), source,
-                 Qt.KeepAspectRatio)
-    painter.end()
-    return QPixmap.fromImage(image)
+    from PySide6.QtWidgets import QGraphicsScene
+
+    from .items import add_diagram
+    width = max(1, round(size.width() * dpr))
+    height = max(1, round(size.height() * dpr))
+    image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+    image.fill(QColor(ground or theme.tokens().ground))
+    scene = QGraphicsScene()
+    try:
+        add_diagram(scene, model)
+        source = scene.itemsBoundingRect()
+        if not source.isEmpty():
+            pad = padding * dpr
+            target = QRectF(pad, pad, width - 2 * pad, height - 2 * pad)
+            # A small diagram is not blown up past twice its size on screen:
+            # two blocks at 4x read as a cartoon, not a diagram.
+            limit = 2.0 * dpr
+            scale = min(target.width() / source.width(),
+                        target.height() / source.height(), limit)
+            fitted = QSizeF(source.width() * scale, source.height() * scale)
+            target = QRectF(target.center().x() - fitted.width() / 2,
+                            target.center().y() - fitted.height() / 2,
+                            fitted.width(), fitted.height())
+            painter = QPainter(image)
+            painter.setRenderHints(QPainter.Antialiasing
+                                   | QPainter.TextAntialiasing
+                                   | QPainter.SmoothPixmapTransform)
+            scene.render(painter, target, source, Qt.IgnoreAspectRatio)
+            painter.end()
+    finally:
+        scene.clear()
+        scene.deleteLater()
+    picture = QPixmap.fromImage(image)
+    picture.setDevicePixelRatio(dpr)
+    return picture
 
 
 def _ground(painter: QPainter, rect: QRectF) -> None:
