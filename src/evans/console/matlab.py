@@ -1822,7 +1822,12 @@ class _Emitter:
                     self._echo(target, i, s.line)
             return
         target = s.targets[0]
-        self._store(target, self.expr(s.value, nargout=1), i, s.line)
+        value = self.expr(s.value, nargout=1)
+        if isinstance(s.value, (_Field, _CellIndex)):
+            # ``x = s.a`` / ``x = c{:}``: a comma-separated list gives its
+            # first value, and none at all is an error.
+            value = f"{_RT}.first_of_list({value})"
+        self._store(target, value, i, s.line)
         if s.echo:
             self._echo(target, i, s.line)
 

@@ -22,7 +22,7 @@ Bode diagram of a dynamic system: gain in dB and phase in degrees against freque
 
 `bode(sys, opts)` applies options made with [bodeoptions](bodeoptions). Evans uses the title, the axis limits (`XLim`, `YLim`) and phase matching (`PhaseMatching`, `PhaseMatchingFreq`, `PhaseMatchingValue`). The unit options (`FreqUnits`, `MagUnits`) are accepted and have no effect yet.
 
-With output arguments nothing is drawn. `mag` is the gain as an absolute ratio (not in dB), `phase` is in degrees and `w` in rad/s, each a row vector of the same length. MATLAB returns 1-by-1-by-N arrays here; in Evans you can index them directly. Convert the gain with `20*log10(mag)` to compare with the plot. Ask for outputs one system at a time.
+With output arguments nothing is drawn. `mag` is the gain as an absolute ratio (not in dB) and `phase` is in degrees, each 1-by-1-by-N for a single-input, single-output model, as in MATLAB: `squeeze(mag)` gives the vector, and `mag(:)` does too. `w` is in rad/s. A scalar `w` is one frequency. Convert the gain with `20*log10(mag)` to compare with the plot. Ask for outputs one system at a time.
 
 ## Example
 

@@ -20,7 +20,7 @@ The title states the Nyquist count for closing the loop with unity negative feed
 
 `grid on` after the plot replaces the rectangular grid with M-circles, as in MATLAB: the loci of constant closed-loop gain `|L/(1+L)|`, labelled in dB, with 0 dB the vertical line Re = -1/2. The largest circle the curve touches gives the resonant peak of the closed loop.
 
-With output arguments nothing is drawn. `re` and `im` are the real and imaginary parts of the response for positive frequencies and `w` the frequencies, all row vectors. Plot options from [nyquistoptions](nyquistoptions) are accepted: `Grid` set to `'on'` draws the M-circles, and the other options are ignored for now.
+With output arguments nothing is drawn. `re` and `im` are the real and imaginary parts of the response for positive frequencies and `w` the frequencies. `re` and `im` are 1-by-1-by-N for a single-input, single-output model, as in MATLAB; `squeeze` them for vectors. Plot options from [nyquistoptions](nyquistoptions) are accepted: `Grid` set to `'on'` draws the M-circles, and the other options are ignored for now.
 
 ## Example
 

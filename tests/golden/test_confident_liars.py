@@ -1072,3 +1072,45 @@ def test_ss_expands_a_scalar_d(it):
     assert val(it, "d").shape == (2, 1)
     assert val(it, "e").shape == (2, 2)
     assert not np.any(val(it, "e"))
+
+# ──────────────────────────────────────────────────────────────
+#  Comma-separated lists stored whole; bode's shape; string(datetime)
+# ──────────────────────────────────────────────────────────────
+
+def test_x_equals_a_struct_array_field_keeps_the_first_value(it):
+    """``x = s.a`` stored the Python tuple ``(1, 2)``; MATLAB keeps 1, and
+    stops when the list is empty. Lists still expand where they should."""
+    run(it, "s = struct('a', {1, 2}); x = s.a; c = {5, 6}; y = c{:};")
+    assert val(it, "x") == 1
+    assert val(it, "y") == 5
+    msg = error_of(it, "e = struct('a', {}); x = e.a;")
+    assert "Insufficient number of outputs" in msg
+    run(it, "v = [s.a]; w = {s.a}; [p, q] = s.a; m = max(s.a);")
+    assert _numbers(val(it, "v")).tolist() == [1, 2]
+    assert len(val(it, "w")) == 2
+    assert (val(it, "p"), val(it, "q"), val(it, "m")) == (1, 2, 2)
+
+
+def test_bode_magnitude_and_phase_are_ny_nu_n(it):
+    """``[mag, ph] = bode(G, w)`` is ny×nu×N, as ``freqresp`` is: 1×1×3 for
+    a SISO model at three frequencies, not 1×3."""
+    run(it, "G = tf(1, [1 1]); [mag, ph] = bode(G, [0.5 1 2]); "
+            "sm = size(mag); sp = size(ph); sq = size(squeeze(mag)');")
+    assert _numbers(val(it, "sm")).tolist() == [1, 1, 3]
+    assert _numbers(val(it, "sp")).tolist() == [1, 1, 3]
+    assert _numbers(val(it, "sq")).tolist() == [1, 3]
+    assert _numbers(val(it, "mag")).ravel() == pytest.approx(
+        1 / np.sqrt(1 + np.array([0.25, 1, 4])))
+
+
+def test_string_of_a_datetime_is_a_string_in_the_format_given(it):
+    """``string(datetime(2024,1,31))`` was a char, and ``fmt`` was ignored by
+    ``string(d, fmt)`` and ``char(d, fmt)``."""
+    run(it, "d = datetime(2024, 1, 31); a = string(d); "
+            "b = string(d, 'yyyy-MM-dd'); c = char(d, 'yyyy-MM-dd'); "
+            "ka = class(a); kb = class(b); kc = class(c);")
+    assert val(it, "ka") == "string" and val(it, "kb") == "string"
+    assert val(it, "kc") == "char"
+    assert str(val(it, "a")) == "31-Jan-2024"
+    assert str(val(it, "b")) == "2024-01-31"
+    assert val(it, "c") == "2024-01-31"

@@ -1167,6 +1167,28 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `[s, t]` of two structs gave a cell, not a struct array: `StructArray.from_grid`
       was `Cell`'s classmethod bound to `Cell`. Struct concatenation also skips `[]`
       (`s = []; s = [s, t]`) and refuses mismatched field names as MATLAB does.
+- [x] **`x = s.a` of a struct array stored a Python tuple** (found 2026-11-28):
+      `s = struct('a', {1, 2}); x = s.a` gave `x = (1, 2)`, and an empty struct array
+      `x = ()`. Fixed 2026-11-29: a plain `x = s.a` or `x = c{:}` keeps the first
+      value of the list (`Runtime.first_of_list`, emitted by `Emitter._assign` for a
+      field or brace right side), and stops with MATLAB's "Insufficient number of
+      outputs from right hand side of equal sign to satisfy assignment." when the list
+      is empty. `[s.a]`, `{s.a}`, `f(s.a)` and `[a, b] = s.a` still expand. Test in
+      `tests/golden/test_confident_liars.py`, last section. There is no help page for
+      `struct`, so none was revised.
+- [x] **`bode`'s magnitude and phase were 1×N, not 1×1×N** (corpus probes 420 and
+      421): fixed 2026-11-29. `[mag, ph] = bode(G, w)` is now `ny×nu×N` (`1×1×N` for
+      a SISO model), as `freqresp` is; `nyquist`'s `re` and `im` the same, and
+      `nichols` with outputs, which used to fail with "Too many output arguments",
+      returns `[mag, phase, w]` in the same shape. `sigma` is not in Evans, so it
+      has nothing to fix. A scalar `w` (`bode(G, 2)`) crashed with a Python
+      `TypeError`; it is one frequency now. Probes 420 and 421 are off the checker's
+      `KNOWN` list. Pages `bode`, `nyquist` and `nichols` are revised.
+- [x] **`string` of a datetime was a char and ignored its format** (found by the
+      corpus checker, 2026-11-28): fixed 2026-11-29. `string(d)` is a string and
+      `string(d, fmt)` and `char(d, fmt)` print in `fmt` (`'yyyy-MM-dd'`);
+      durations take the same, in `_Vec` (`lib_dates.py`). Test in
+      `tests/golden/test_confident_liars.py`; pages `string` and `datetime` revised.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 
