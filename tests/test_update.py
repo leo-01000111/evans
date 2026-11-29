@@ -343,7 +343,7 @@ def test_the_automatic_check_waits_a_day_and_respects_the_switch(
 
     scheduled = []
     monkeypatch.setattr(QTimer, "singleShot",
-                        lambda ms, fn: scheduled.append(ms))
+                        lambda ms, *_: scheduled.append(ms))
     updater.start()
     assert len(scheduled) == 1                  # never checked: due
 

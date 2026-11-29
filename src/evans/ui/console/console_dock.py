@@ -27,8 +27,8 @@ from PySide6.QtWidgets import (
 )
 
 from ...console import tracer as dbg
-from ...console.dialogs import set_dialog_host
-from ...console.figures import FigureSpec, set_figure_sink
+from ...console.dialogs import release_dialog_host, set_dialog_host
+from ...console.figures import FigureSpec, release_figure_sink, set_figure_sink
 from ...console.interpreter import Interpreter, Result
 from ...console.matlab import looks_like_matlab
 from .. import iconset, theme
@@ -668,10 +668,16 @@ class ConsolePanel(QWidget):
         self.workspace.open_model.connect(self.open_model)
 
         # Plot commands draw into the figure dock from here on.
-        set_figure_sink(self.figures.show_figure)
+        sink = self.figures.show_figure
+        set_figure_sink(sink)
         # ``uigetfile``, ``inputdlg``, ``input`` and the rest ask here.
-        set_dialog_host(QtDialogs(None, console=self.console,
-                                  figures=self.figures))
+        host = QtDialogs(None, console=self.console, figures=self.figures)
+        set_dialog_host(host)
+        # Both are global. Once this console is deleted they would point at
+        # its deleted widgets, so it hands them back as it goes (the lambda
+        # holds no reference to ``self``, which is gone by then).
+        self.destroyed.connect(
+            lambda *_: (release_figure_sink(sink), release_dialog_host(host)))
         # `close all` in a MATLAB script closes the figures drawn so far.
         self.interpreter.close_figures = self.figures.close_all
         # A line typed at the prompt amends the last figure while it is open.

@@ -778,7 +778,7 @@ class LiveScriptEditor(QWidget):
     def eventFilter(self, obj, event) -> bool:         # noqa: N802 (Qt API)
         if obj is getattr(self, "_toolbar", None) and event.type() in (
                 QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
-            QTimer.singleShot(0, self._update_overflow_hint)
+            QTimer.singleShot(0, self, self._update_overflow_hint)
         return super().eventFilter(obj, event)
 
     def _update_overflow_hint(self) -> None:

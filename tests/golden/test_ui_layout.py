@@ -161,6 +161,26 @@ def test_no_single_panel_dictates_the_window_width(win):
     assert not oversized, oversized
 
 
+def test_a_view_replaced_before_its_first_refresh_is_left_alone(app, win,
+                                                                caplog):
+    """
+    A tab queues its first refresh for the next turn of the event loop. A
+    pane flipped past it before then deleted the tab, and the queued refresh
+    still ran, on a deleted widget: an "already deleted" error in the log
+    for each skipped tab, and in the suite an access violation. The timer
+    now belongs to the tab and dies with it.
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    pane = win._grid.panes[0]
+    for key in HOSTED_KINDS:
+        pane.set_kind(key)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    with caplog.at_level("ERROR"):
+        _settle(app)
+    assert "already deleted" not in caplog.text
+
+
 def test_the_analysis_area_gets_the_window(app, win):
     """
     The plan's UI-2 acceptance: ≥ 85 % of the width at 1280 px.
@@ -306,8 +326,11 @@ def test_the_view_menu_toggle_follows_the_workspace(app, win):
     assert win._act_side.shortcut().toString() == "Ctrl+\\"
 
 
-#: The window's minimum in 0.27.0, before the side panels.
-MIN_BEFORE_R2 = (1146, 331)
+#: The window's minimum in 0.27.0, before the side panels. The height was
+#: 331 px measured with Qt's fallback font; with Evans's own typefaces,
+#: which the suite now always loads, the same window (0.33.0, measured
+#: again on 2026-11-30) is 343 px.
+MIN_BEFORE_R2 = (1146, 343)
 
 
 def _open_every_panel(app, win):

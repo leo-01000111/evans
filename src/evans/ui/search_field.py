@@ -140,7 +140,7 @@ class SearchField(QWidget):
         elif obj is not self._window and kind in (
                 QEvent.LayoutRequest, QEvent.Show):
             # The strip lays itself out after this; look again then.
-            QTimer.singleShot(0, self.place)
+            QTimer.singleShot(0, self, self.place)
         return False
 
     def sizeHint(self) -> QSize:                # noqa: N802 (Qt API)

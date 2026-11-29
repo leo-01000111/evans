@@ -158,6 +158,13 @@ def set_dialog_host(host: Dialogs) -> Dialogs:
     return previous
 
 
+def release_dialog_host(host: Dialogs) -> None:
+    """Put the scripted host back if ``host`` is still the one installed."""
+    global _host
+    if _host is host:
+        _host = ScriptedDialogs()
+
+
 def dialog_host() -> Dialogs:
     """The host currently installed."""
     return _host

@@ -341,7 +341,7 @@ class AssistantPanel(QWidget):
 
     def _append(self, widget: QWidget) -> None:
         self._log.insertWidget(self._log.count() - 1, widget)
-        QTimer.singleShot(0, self._scroll_to_end)
+        QTimer.singleShot(0, self, self._scroll_to_end)
 
     def _scroll_to_end(self) -> None:
         bar = self._scroll.verticalScrollBar()

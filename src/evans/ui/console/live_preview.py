@@ -213,7 +213,7 @@ class LivePreview(QWidget):
                 bar.setValue(min(value, bar.maximum()))
         restore()
         # The view lays the new pages out on its next turn as well.
-        QTimer.singleShot(0, restore)
+        QTimer.singleShot(0, self.view, restore)
         if old is not None and old != target:
             try:
                 old.unlink()

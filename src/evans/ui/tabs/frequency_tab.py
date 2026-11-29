@@ -58,7 +58,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         super().__init__(parent)
         self._arch = arch
         self._build_ui()
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     # ── UI ────────────────────────────────────────────────────
 
@@ -192,7 +192,7 @@ class FrequencyTab(QWidget, GuardedPanel):
     # ── Refresh ───────────────────────────────────────────────
 
     def _defer_refresh(self, *_) -> None:
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     @guard("Frequency analysis")
     def refresh(self, arch: CourseArchitecture | None = None) -> None:

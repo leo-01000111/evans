@@ -50,6 +50,15 @@ def _scratch_persistence(tmp_path_factory):
     for holder in (MainWindow, SimTab):
         holder.SETTINGS_ORG, holder.SETTINGS_APP = "EvansTest", "LayoutTest"
     open_settings("EvansTest", "LayoutTest").clear()
+    # Evans's own typefaces, from the first test on, as in the app. Loaded
+    # only by the tests that style the window, they reached every test
+    # after those, and a size check measured with the fallback font passed
+    # alone and failed in the suite.
+    from PySide6.QtWidgets import QApplication
+
+    from evans.ui import theme
+    QApplication.instance() or QApplication([])
+    theme.load_fonts()
     yield
     persist.settings().clear()
     open_settings("EvansTest", "LayoutTest").clear()
@@ -141,6 +150,47 @@ def _hide_stray_windows():
     window = None                       # no reference kept past the collect
     import gc
     gc.collect()
+
+
+@pytest.fixture
+def styled_app():
+    """
+    The application in Evans's own styling for one test, then plain again.
+
+    ``theme_qt.apply`` changes the whole application. Two tests used to call
+    it and leave it on, and every test after them ran styled: the Start
+    column and the Analyse minimum height then failed in the suite and
+    passed alone.
+    """
+    from PySide6.QtWidgets import QApplication
+
+    from evans.ui import theme, theme_qt
+    app = QApplication.instance() or QApplication([])
+    font, style, mode = app.font(), app.style().name(), theme.mode()
+    theme_qt.apply(app)
+    yield app
+    theme.set_mode(mode, persist=False)
+    theme_qt.remove(app, font=font, style=style)
+
+
+@pytest.fixture(autouse=True)
+def _flush_deferred_deletes():
+    """
+    After each test, delete the widgets it handed to ``deleteLater``.
+
+    The suite never runs Qt's event loop, and a ``deleteLater`` waits for
+    that loop: without this, every replaced pane, closed menu and old plot
+    stayed alive as a hidden top-level window (about 57 a test). Every
+    later style change and ``processEvents`` walked all of them, so the
+    suite slowed as it went, and took 74 minutes instead of about 25.
+    Between tests nothing is being drawn, so deleting them here is safe.
+    """
+    yield
+    import sys
+    core = sys.modules.get("PySide6.QtCore")
+    if core is None or core.QCoreApplication.instance() is None:
+        return
+    core.QCoreApplication.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
 
 
 def pytest_sessionfinish(session, exitstatus):

@@ -606,3 +606,32 @@ def apply(app: QApplication) -> None:
     except AttributeError:                       # pragma: no cover
         pass
     restyle()
+
+
+def remove(app: QApplication, *, font, style: str) -> None:
+    """
+    Undo :func:`apply`: plain Qt again, with ``font`` and ``style``.
+
+    For the tests. A test that styles the application and leaves it styled
+    changes every test after it: the stylesheet and the 10 pt face make
+    widgets taller, so size checks passed alone and failed in the suite.
+    """
+    if _state["app"] is not app:
+        return
+    hook = _state["filter"]
+    if hook is not None:
+        app.removeEventFilter(hook)
+        hook.deleteLater()
+    try:
+        theme.notifier().changed.disconnect(restyle)
+    except (RuntimeError, TypeError):
+        pass
+    try:
+        app.styleHints().colorSchemeChanged.disconnect(_on_os_scheme_changed)
+    except (AttributeError, RuntimeError, TypeError):
+        pass
+    _state.update(app=None, filter=None, applying=False)
+    app.setStyleSheet("")
+    app.setStyle(style)
+    app.setPalette(app.style().standardPalette())
+    app.setFont(font)

@@ -171,7 +171,7 @@ class SimCanvas(QGraphicsView):
         """Say why an edit did nothing; ``redraw`` undoes a half-made one."""
         self.status.emit(LOCKED_MESSAGE)
         if redraw:
-            QTimer.singleShot(0, self.rebuild)
+            QTimer.singleShot(0, self, self.rebuild)
 
     # ── model ↔ scene ───────────────────────────────────────────
 

@@ -63,7 +63,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import project as projects
-from ..console.apps import AppRequest, set_app_sink
+from ..console.apps import AppRequest, release_app_sink, set_app_sink
 from ..core.architecture import CourseArchitecture
 from ..core.collection import SnapshotStore, SystemCollection
 from ..core.report import text_report
@@ -185,7 +185,11 @@ class MainWindow(QMainWindow):
         self.set_integrated_title_bar(
             persist.integrated_title_bar(default=winframe.supported()),
             remember=False)
-        set_app_sink(self.open_app)
+        # Global, so handed back as the window goes: ``ltiview`` run after
+        # it is deleted records its request instead of opening into it.
+        sink = self.open_app
+        set_app_sink(sink)
+        self.destroyed.connect(lambda *_: release_app_sink(sink))
 
     # ── Title bar ─────────────────────────────────────────────
 
@@ -244,7 +248,7 @@ class MainWindow(QMainWindow):
                 # Never take the window down with us: stop handling at once,
                 # and put the system caption back once this message is done.
                 frame.enabled = False
-                QTimer.singleShot(0, self._native_frame_failed)
+                QTimer.singleShot(0, self, self._native_frame_failed)
                 return False, 0
             if handled:
                 return True, result
@@ -545,7 +549,7 @@ class MainWindow(QMainWindow):
             self._stack.set_current(Workspace.CONSOLE)
         self._ensure_figure_share()
         # Again once the workspace has been laid out, if it was not yet.
-        QTimer.singleShot(0, self._ensure_figure_share)
+        QTimer.singleShot(0, self, self._ensure_figure_share)
 
     # ── Side panels and Cedric ────────────────────────────────
 
