@@ -90,6 +90,8 @@ class Interpreter:
         #: Set by the UI: the folder of the script being run. A MATLAB script
         #: finds its function files (``name.m``) and data files there.
         self.script_folder: str | None = None
+        #: Set by the UI: the file of the script being run (``mfilename``).
+        self.script_file: str | None = None
         self._matlab = None
         #: Stops and pauses what runs; see :mod:`.tracer`.
         self.tracer = Tracer()
@@ -353,6 +355,7 @@ class Interpreter:
 
         runtime = self._matlab_runtime()
         runtime.begin(folder or self.script_folder, keep_figures=prompt)
+        runtime.script_file = None if prompt else self.script_file
         if prompt:
             self._forget_closed_figures(runtime.figures)
             self._follow_selected_figure(runtime.figures)

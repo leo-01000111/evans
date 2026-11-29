@@ -320,6 +320,10 @@ class MException:
     def wrap(cls, exc: BaseException) -> MException:
         return cls(*friendly(exc))
 
+    def getReport(self, *options) -> str:      # noqa: N802
+        """The basic report: ``Error: message`` (Evans keeps no stack)."""
+        return f"Error: {self.message}"
+
     def __repr__(self) -> str:
         return f"MException: {self.message}"
 
@@ -2075,6 +2079,12 @@ class Runtime:
         #: Compiled name of a function file's chunk -> (file name, MATLAB
         #: line of each Python line, the file's lines): for error reports.
         self.frames: dict[str, tuple[str, list[int], list[str]]] = {}
+        #: The file each of those frames was compiled from (``mfilename``).
+        self.frame_paths: dict[str, str] = {}
+        #: The script open in the editor and running (None at the prompt).
+        self.script_file: str | None = None
+        #: ``lastwarn``: the last warning's message and identifier.
+        self.last_warning: tuple[str, str] = ("", "")
         self._tic = time.perf_counter()
         #: The running script's folder; ``cd`` moves away from it.
         self.script_folder: str | None = None
@@ -2109,7 +2119,8 @@ class Runtime:
 
     # ── names ───────────────────────────────────────────────────
 
-    def lookup(self, name: str, glob: dict, loc: dict, dispatch: bool = True):
+    def lookup(self, name: str, glob: dict, loc: dict, dispatch: bool = True,
+               call: bool = False):
         """
         Resolve a name the script never assigns.
 
@@ -2118,7 +2129,11 @@ class Runtime:
         library (whose ``zeros(3)`` is 3×3, unlike numpy's); then the
         console's commands.
         """
-        if loc is not glob and name in loc:
+        if loc is not glob and name in loc and not (
+                call and name in ("nargin", "nargout")
+                and type(loc[name]) is int):
+            # (inside a function ``nargin`` is the call's count, but
+            # ``nargin('f')`` still asks about a function)
             return loc[name]
         if dispatch and name in self.method_index:
             held = glob.get(name, glob)
@@ -2290,7 +2305,7 @@ class Runtime:
             scope["__ml__"] = self
             for chunk in chunks:
                 code = compile(chunk.python, self._frame_file(
-                    name, chunk, source), "exec")
+                    name, chunk, source, path), "exec")
                 watched.append((code, chunk.lines, True))
                 exec(code, scope)
             fn = scope["__ml_class__"].constructor()
@@ -2300,13 +2315,13 @@ class Runtime:
             scope["__ml__"] = self
             for chunk in functions:
                 code = compile(chunk.python, self._frame_file(
-                    name, chunk, source), "exec")
+                    name, chunk, source, path), "exec")
                 watched.append((code, chunk.lines, True))
                 exec(code, scope)
             main = min(functions, key=lambda c: c.first)
             fn = scope[re.search(r"^def (\w+)\(", main.python, re.M).group(1)]
         else:
-            codes = [compile(c.python, self._frame_file(name, c, source),
+            codes = [compile(c.python, self._frame_file(name, c, source, path),
                              "exec") for c in chunks]
             watched = [(code, c.lines, c.function)
                        for code, c in zip(codes, chunks)]
@@ -2321,13 +2336,16 @@ class Runtime:
         self._watch_file(watched, path)
         return fn
 
-    def _frame_file(self, name: str, chunk, source: str) -> str:
+    def _frame_file(self, name: str, chunk, source: str,
+                    path: str | None = None) -> str:
         """
         The name a file's chunk is compiled under, and the record that lets
         an error in it say which file, which line, and what that line says.
         """
         filename = f"<{name}.m:{chunk.first}>"
         self.frames[filename] = (name, chunk.lines, source.splitlines())
+        if path:
+            self.frame_paths[filename] = path
         return filename
 
     def _watch_file(self, watched: list, path: str) -> None:
@@ -2405,6 +2423,14 @@ class Runtime:
         fn._ml_nargout = True
         self.script_functions.add(fn.__name__)
         return fn
+
+    def function_with(self, outputs: tuple):
+        """The decorator for a translated function that remembers its
+        declared outputs (``nargout('f')`` reads them)."""
+        def decorate(fn):
+            fn._ml_outputs = tuple(outputs)
+            return self.function(fn)
+        return decorate
 
     @staticmethod
     def anon(fn, text: str):
@@ -4607,6 +4633,193 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         gone = {self.rt.resolve(f) for f in folders}
         self.rt.path = [p for p in self.rt.path if p not in gone]
 
+    @_nargout
+    def f_path(self, *args, nargout=0):
+        """``path``, ``path(p)`` and ``path(p1, p2)`` (the folders added with
+        ``addpath``, as one text joined by ``pathsep``)."""
+        if args:
+            joined = os.pathsep.join(_as_text(a) for a in args)
+            folders = []
+            for p in joined.split(os.pathsep):
+                p = self.rt.resolve(p) if p else ""
+                if p and os.path.isdir(p) and p not in folders:
+                    folders.append(p)
+            self.rt.path = folders
+            return None
+        text = os.pathsep.join(self.rt.path)
+        if nargout:
+            return text
+        print("\n\t\tMATLABPATH\n")
+        for folder in self.rt.path:
+            print("\t" + folder)
+        print()
+        return None
+
+    def f_pathsep(self):
+        return os.pathsep
+
+    def f_filesep(self):
+        return os.sep
+
+    def f_genpath(self, folder, *skip):
+        """``genpath(folder)``: the folder and every folder below it, joined
+        by ``pathsep`` with one at the end. Class (``@``), package (``+``),
+        ``private`` and hidden folders are left out, as in MATLAB."""
+        top = self.rt.resolve(folder)
+        if not os.path.isdir(top):
+            return ""
+        skipped = set()
+        if skip:
+            skipped = {s for s in _as_text(skip[0]).split(os.pathsep) if s}
+        found: list[str] = []
+
+        def walk(here: str) -> None:
+            found.append(here)
+            try:
+                names = sorted(e.name for e in os.scandir(here)
+                               if e.is_dir())
+            except OSError:
+                return
+            for n in names:
+                if n[0] in "@+." or n == "private" or n in skipped:
+                    continue
+                walk(os.path.join(here, n))
+
+        walk(top)
+        return "".join(p + os.pathsep for p in found)
+
+    def f_tempdir(self):
+        import tempfile
+        return os.path.join(tempfile.gettempdir(), "")
+
+    def f_tempname(self, folder=None):
+        import tempfile
+        import uuid
+        where = (tempfile.gettempdir() if folder is None
+                 else self.rt.resolve(folder))
+        return os.path.join(where, "tp" + uuid.uuid4().hex[:16])
+
+    def f_matlabroot(self):
+        """Evans' own install folder (there is no MATLAB here)."""
+        return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    @_nargout
+    def f_version(self, *option, nargout=1):
+        from .. import __version__
+        if option:
+            what = _as_text(option[0]).lower()
+            if what == "-release":
+                return __version__
+            if what == "-description":
+                return "Evans"
+            raise MatlabError("Unrecognized option. Use '-release' or "
+                              "'-description'.")
+        return (__version__, "") if nargout >= 2 else __version__
+
+    @_nargout
+    def f_ver(self, name=None, nargout=0):
+        from .. import __version__
+        info = Struct(Name="Evans", Version=__version__, Release="", Date="")
+        if name is not None:
+            if _as_text(name).lower() != "evans":
+                return np.zeros((0, 0))
+            return info
+        if nargout:
+            return info
+        rule = "-" * 72
+        print(f"{rule}\nEvans Version {__version__}\n{rule}")
+        return None
+
+    def f_mfilename(self, option=None):
+        """The running file's name; ``'fullpath'`` adds its folder (no
+        extension), ``'fullpathext'`` keeps the extension. ``''`` at the
+        prompt."""
+        frame = sys._getframe(1)
+        name = path = None
+        while frame is not None:
+            hit = self.rt.frames.get(frame.f_code.co_filename)
+            if hit is not None:
+                name = hit[0]
+                path = self.rt.frame_paths.get(frame.f_code.co_filename)
+                break
+            frame = frame.f_back
+        if name is None and self.rt.script_file:
+            path = self.rt.script_file
+            name = os.path.splitext(os.path.basename(path))[0]
+        if name is None:
+            return ""
+        what = "" if option is None else _as_text(option).lower()
+        if what == "":
+            return name
+        if what not in ("fullpath", "fullpathext"):
+            raise MatlabError("The input must be 'fullpath' or "
+                              "'fullpathext'.")
+        full = path or os.path.join(self.rt.folder, name + ".m")
+        return full if what == "fullpathext" else os.path.splitext(full)[0]
+
+    @_nargout
+    def f_run(self, script, nargout=0):
+        """``run('file.m')``, ``run('folder/file')`` or ``run file``: the
+        script runs in the workspace, from its own folder, and the current
+        folder is restored afterwards (even after an error)."""
+        text = _as_text(script)
+        target = self.rt.resolve(text)
+        found = None
+        if os.path.dirname(text) == "":
+            found = self.rt.find_file(text[:-2] if text.endswith(".m")
+                                      else text)
+        if os.path.isfile(target) and target.lower().endswith(".m"):
+            path = target
+        elif os.path.isfile(target + ".m"):
+            path = target + ".m"
+        elif found:
+            path = found
+        else:
+            raise MatlabError(f"Unable to find file or directory "
+                              f"'{text}'.")
+        fn = self.rt._file_function(os.path.basename(path)[:-2], path)
+        before = self.rt._cwd
+        self.rt._cwd = os.path.dirname(path)
+        try:
+            self.rt.call(fn, (), nargout=0)
+        finally:
+            self.rt._cwd = before
+        return None
+
+    @_nargout
+    def f_lastwarn(self, message=None, identifier="", nargout=0):
+        if message is not None:
+            self.rt.last_warning = (_as_text(message), _as_text(identifier))
+            return None
+        msg, ident = self.rt.last_warning
+        return (msg, ident) if nargout >= 2 else msg
+
+    def f_getReport(self, err, *options):
+        if not isinstance(err, MException):
+            raise MatlabError("getReport needs the error a catch block "
+                              "caught.")
+        return err.getReport(*options)
+
+    def f_assignin(self, workspace, name, value):
+        where = _as_text(workspace).lower()
+        name = _as_text(name)
+        if not re.fullmatch(r"[A-Za-z]\w*", name):
+            raise MatlabError(f"Invalid variable name '{name}'.")
+        if where == "caller":
+            frame = sys._getframe(1)
+            while frame is not None and not frame.f_code.co_filename \
+                    .startswith("<"):
+                frame = frame.f_back
+            if frame is not None and frame.f_locals is not frame.f_globals:
+                raise MatlabError(
+                    "assignin('caller', ...) from inside a function is not "
+                    "supported in Evans; use 'base' (or return the value).")
+        elif where != "base":
+            raise MatlabError("The first input must be 'base' or 'caller' "
+                              "(the name of a workspace).")
+        self.rt.ns[name] = value
+        return None
+
     def f_fullfile(self, *parts):
         return os.path.join(*(_as_text(p) for p in parts)) if parts else ""
 
@@ -4662,8 +4875,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_warning(self, message="", *args):
         if str(message).lower() in ("on", "off", "query"):
             return None
-        print("Warning: " + (self.f_sprintf(message, *args) if args
-                             else str(message)))
+        identifier = ""
+        if args and isinstance(message, str) and _IDENTIFIER.match(message):
+            identifier, message, args = message, args[0], args[1:]
+        text = self.f_sprintf(message, *args) if args else str(message)
+        self.rt.last_warning = (str(text), identifier)
+        print("Warning: " + text)
 
     def f_assert(self, cond, message="Assertion failed.", *args):
         if not Runtime.truth(cond):

@@ -2219,6 +2219,29 @@ Professional users need this before Evans can be used for paid work.
       Plotting a MIMO model now says "plotting a MIMO model is not supported in
       Evans" instead of a Python error (the plot itself is open in Phase 4). Pages
       `bode`, `nyquist` and `nichols` are revised. **S**
+- [x] **Small console gaps closed, 2026-11-29** (Phase 4 and the Phase 6 dry-run
+      list; tests at the end of `tests/golden/test_lang_errors.py`,
+      `test_lib_files.py` and `test_lib_system.py`). `nargin('f')`, `nargin(@f)`
+      and `nargout('f')` / `nargout(@f)` work inside a function, where plain
+      `nargin`/`nargout` is still the call's count (the translator emits
+      `lookup(..., call=True)` for a called `nargin`/`nargout`, and a translated
+      function now remembers its outputs: `Runtime.function_with`); a function
+      without `varargin` no longer reports a negative `nargin` (its catch-all
+      `*_extra` parameter was counted as `varargin`); `varargout` gives a negative
+      `nargout`, an anonymous function 1. `run('file.m')`, `run file`,
+      `run('C.3.2.m')` and `run('sub/x.m')` (changes into the script's folder and
+      back, also after an error). New: `genpath` (skips `@`, `+`, `.` folders and
+      `private`), `path` (read, set, two-argument form), `pathsep`, `filesep`,
+      `tempdir`, `tempname`, `mfilename` (with `'fullpath'` and `'fullpathext'`;
+      the editor's script file reaches the runtime as `Interpreter.script_file`),
+      `matlabroot` (Evans' install folder), `version` and `ver` (Evans' own
+      version), `lastwarn` (`warning` also takes an identifier now),
+      `getReport` (basic), `assignin('base', ...)`. `fread` takes `'*uint8'`,
+      `'uint8=>char'`, `'int16=>int32'` and the rest of MATLAB's precision forms,
+      keeping the class (`fread` joined `numtypes.BUILD`); `fread(fid, Inf,
+      '*uint8')` was refused. Fifteen help pages added; `addpath`, `nargin` and
+      `fread` revised; the names left `matlab_names.py` and the "Not in Evans"
+      page. **S**
 
 ---
 
