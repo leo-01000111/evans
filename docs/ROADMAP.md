@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 1 | R9's hand check on a real screen (Leon) |
+| Phase 8, interface rework (R9) | 2 | slider lag and Cedric's accents; the rest of R9's hand check |
 
 ---
 
@@ -142,7 +142,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9 and Leon's findings); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -329,6 +329,18 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     rest of the hand check is still Leon's.
 
 ---
+
+- [ ] **Findings from Leon's own hand check (2026-11-29).** Fix before the tag. **S–M**
+      - **The gain slider lags and the panes flash while it is dragged:** every tick
+        recomputes and redraws every pane from scratch (seen once as panes left blank
+        mid-drag). Coalesce ticks (latest value, about 30 Hz), update the existing
+        curves in place instead of clearing them, and do the full recompute on release.
+        One Ctrl+Z still undoes the whole drag (confirmed).
+      - **Cedric's conversation needs accents:** it survives workspace switches
+        (confirmed), but the user's questions and Cedric's replies look alike. Mark
+        them apart with the design system's tokens (e.g. the question in the accent
+        colour or on a tinted band with a 2 px accent rule, the reply in ink), in both
+        themes, in the side panel and the Cedric app.
 
 ## After 1.0
 
