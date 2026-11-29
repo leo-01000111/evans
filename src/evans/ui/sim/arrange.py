@@ -13,11 +13,16 @@ diagram shows through it, and comes up to full strength under the mouse.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
+    QMenu,
+    QProxyStyle,
+    QStyle,
+    QToolBar,
     QToolButton,
     QWidget,
 )
@@ -187,10 +192,140 @@ def hidden_actions(bar: QWidget) -> list[str]:
         widget = bar.widgetForAction(action)
         if widget is not None and not widget.isVisible():
             text = action.text() or action.toolTip()
+            if not text and isinstance(widget, QAbstractButton):
+                text = widget.text()
             if not text and hasattr(widget, "findChildren"):
                 # A labelled spin box or combo added as a widget.
                 labels = [w.text() for w in widget.findChildren(QWidget)
                           if hasattr(w, "text") and w.text()]
+                if not widget.findChildren(QWidget):
+                    continue            # a bare spacer between groups
                 text = labels[0] if labels else "setting"
             names.append(text.replace("…", "").replace("&", ""))
     return names
+
+
+class OverflowStyle(QProxyStyle):
+    """A toolbar's style, with room for a labelled "More" button."""
+
+    #: Wide enough for "MORE" in the sign font, with its padding.
+    EXTENT = 64
+
+    def pixelMetric(self, metric, option=None, widget=None):  # noqa: N802
+        if metric == QStyle.PM_ToolBarExtensionExtent:
+            return self.EXTENT
+        return super().pixelMetric(metric, option, widget)
+
+
+def style_overflow_button(bar: QToolBar) -> QToolButton | None:
+    """
+    Turn ``bar``'s overflow button into a visible, labelled "More" button.
+
+    Qt's own is a 10 px chevron, which the application's button style turns
+    into an empty framed box. The button is given the highlight colour and its
+    tooltip is kept by the caller (see :func:`hidden_actions`). Returns the
+    button, or None when the toolbar has none. The style it installs is owned
+    by ``bar`` (no base style is passed: a QProxyStyle takes ownership of its
+    base, and the application's own style would be freed twice at exit).
+    """
+    style = OverflowStyle()
+    style.setParent(bar)
+    bar.setStyle(style)
+    button = bar.findChild(QToolButton, "qt_toolbar_ext_button")
+    if button is None:
+        return None
+    t = theme.tokens()
+    button.setText("More")
+    button.setToolButtonStyle(Qt.ToolButtonTextOnly)
+    button.setStyleSheet(
+        f"QToolButton {{ background: {t.signal}; color: {t.on_signal}; "
+        f"font-weight: 700; padding: 2px 8px; border: none; }}")
+    return button
+
+
+def fill_overflow_menu(bar: QToolBar, menu: QMenu) -> None:
+    """
+    Fill ``menu`` with one entry for each button of ``bar`` that does not fit.
+
+    Qt's own overflow popup moves the hidden widgets into a floating panel,
+    and with the application's button style it opened as nothing at all on the
+    Live toolbar. A button with its own menu (a split Save) becomes a submenu;
+    a checkable one stays checkable.
+    """
+    menu.clear()
+    for action in bar.actions():
+        if action.isSeparator() or not action.isVisible():
+            continue
+        widget = bar.widgetForAction(action)
+        if widget is None or widget.isVisible():
+            continue
+        if not isinstance(widget, QAbstractButton) or not widget.text():
+            continue
+        text = widget.text().replace("&", "")
+        sub = widget.menu() if hasattr(widget, "menu") else None
+        if sub is not None:
+            menu.addMenu(sub).setText(text)
+            continue
+        entry = menu.addAction(text)
+        entry.setToolTip(widget.toolTip())
+        entry.setEnabled(widget.isEnabled())
+        if widget.isCheckable():
+            entry.setCheckable(True)
+            entry.setChecked(widget.isChecked())
+        entry.triggered.connect(lambda _c=False, w=widget: w.click())
+
+
+class _OverflowMenu(QMenu):
+    """The menu of a toolbar's hidden buttons, refilled each time it opens."""
+
+    def __init__(self, bar: QToolBar) -> None:
+        super().__init__(bar)
+        self._bar = bar
+        self.aboutToShow.connect(self.refill)
+
+    def refill(self) -> None:
+        """Match the buttons that are hidden now (never leave it empty)."""
+        fill_overflow_menu(self._bar, self)
+        if self.isEmpty():
+            self.addAction("Nothing is hidden").setEnabled(False)
+
+
+class _OpenMenu(QObject):
+    """
+    Opens ``menu`` under ``button`` when the overflow button is pressed.
+
+    Qt gives the overflow button a menu of its own (empty for a toolbar made
+    of widgets) and replaces any menu set on it, so a click opened nothing.
+    The press is taken here instead, and Qt's panel never opens.
+    """
+
+    def __init__(self, button: QToolButton, menu: _OverflowMenu) -> None:
+        super().__init__(button)
+        self._button = button
+        self._menu = menu
+        button.installEventFilter(self)
+
+    def open(self) -> None:
+        self._menu.popup(self._button.mapToGlobal(
+            self._button.rect().bottomLeft()))
+
+    def eventFilter(self, obj, event) -> bool:       # noqa: N802 (Qt API)
+        kind = event.type()
+        if kind == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
+            self.open()
+            return True
+        if kind == QEvent.MouseButtonRelease:
+            return True
+        if kind == QEvent.KeyPress and event.key() in (
+                Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.open()
+            return True
+        return False
+
+
+def attach_overflow_menu(bar: QToolBar, button: QToolButton) -> _OverflowMenu:
+    """Make ``button`` (the overflow button) open the menu of hidden buttons."""
+    menu = _OverflowMenu(bar)
+    opener = _OpenMenu(button, menu)
+    menu.opener = opener
+    return menu

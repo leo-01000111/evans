@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+import shiboken6
 from PySide6.QtCore import (
     QEvent,
     QObject,
@@ -30,11 +31,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QProgressBar,
-    QProxyStyle,
     QPushButton,
     QSizePolicy,
     QSplitter,
-    QStyle,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -62,7 +61,12 @@ from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
 from ..side_panel import SidePanel
 from ..unsaved import ask_to_save, marked
-from .arrange import ArrangePanel, PropertiesTab, hidden_actions
+from .arrange import (
+    ArrangePanel,
+    OverflowStyle,
+    PropertiesTab,
+    hidden_actions,
+)
 from .canvas import SimCanvas
 from .inspector import BlockInspector
 from .palette import STRIP_WIDTH, PaletteDock
@@ -113,16 +117,7 @@ class _Worker(QObject):
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
-class _OverflowStyle(QProxyStyle):
-    """The toolbar's style, with room for a labelled "More" button."""
-
-    #: Wide enough for "MORE" in the sign font, with its padding.
-    EXTENT = 64
-
-    def pixelMetric(self, metric, option=None, widget=None):  # noqa: N802
-        if metric == QStyle.PM_ToolBarExtensionExtent:
-            return self.EXTENT
-        return super().pixelMetric(metric, option, widget)
+_OverflowStyle = OverflowStyle
 
 
 def _labelled(text: str, control: QWidget) -> QWidget:
@@ -505,6 +500,11 @@ class SimTab(QWidget, GuardedPanel):
 
     def _update_overflow_hint(self) -> None:
         if getattr(self, "_overflow", None) is None:
+            return
+        # Queued by a resize, this can run after the window (and with it the
+        # toolbar) is gone: the Python object outlives its C++ side.
+        if not (shiboken6.isValid(self._toolbar)
+                and shiboken6.isValid(self._overflow)):
             return
         hidden = hidden_actions(self._toolbar)
         self._overflow.setToolTip(
