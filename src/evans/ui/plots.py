@@ -171,6 +171,9 @@ def _style_chrome(plot: PlotItem) -> None:
         axis.setTextPen(mkPen(t.ink_muted))
         axis.setTickPen(mkPen(t.rule, width=theme.STROKE_HAIR))
         axis.setStyle(tickFont=theme.data_font(8))
+        # An automatic SI prefix would append "(x1000)" to a log axis whose
+        # ticks already show the real values, and mislabel linear axes too.
+        axis.enableAutoSIPrefix(False)
         if axis.labelText:
             axis.setLabel(axis.labelText, axis.labelUnits, axis.labelUnitPrefix,
                           **style)

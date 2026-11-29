@@ -397,6 +397,22 @@ def test_every_example_runs_as_it_opens(example):
     assert not [w for w in result.warnings if "unconnected" in w]
 
 
+@pytest.mark.parametrize("example", EXAMPLES, ids=lambda e: e.file)
+def test_every_example_has_a_scope(example):
+    """Run must open a plot: every example carries a Scope that is fed."""
+    model = SimModel.load(example.path)
+    result = simulate(model, t_end=float(model.settings["StopTime"]),
+                      n_points=100)
+    assert result.scopes and all(result.scopes.values())
+
+
+def test_the_pid_example_scopes_both_responses():
+    model = SimModel.load(next(e for e in EXAMPLES
+                               if e.file == "pid_saturation.evx").path)
+    result = simulate(model, t_end=20.0, n_points=100)
+    assert sorted(result.scope_blocks["both"]) == ["G_a.out", "G_w.out"]
+
+
 def test_the_examples_show_what_they_promise():
     by_file = {e.file: SimModel.load(e.path) for e in EXAMPLES}
     m = by_file["pid_saturation.evx"]

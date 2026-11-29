@@ -672,6 +672,7 @@ class _Axes2D:
         if self.right is not None:
             if right.get("ylabel"):
                 plot.setLabel("right", right["ylabel"])
+            plot.getAxis("right").enableAutoSIPrefix(False)
             if right.get("ylim") is not None:
                 self.right.setYRange(*map(float, right["ylim"]), padding=0)
             else:
