@@ -1091,6 +1091,37 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       a fill loop that passes the array to a MATLAB function or a library
       function off the list copies once per call (correct, quadratic again);
       a thread reading the workspace while a loop runs could see writes land.
+- [x] **Array writes, what was left (2026-11-29)** (tests at the end of
+      `tests/golden/test_array_writes.py`). *Growth:* `a(end+1) = v`, `a(n) = v`
+      past the end and `a(1, n) = v` on an owned row or column keep the vector in
+      a buffer with spare room (it doubles when full) and hold a view of the first
+      `n` elements (`_grow` in `matlab_runtime.py`), so growing is a write, not a
+      copy. The buffer is registered as owned like any array a write makes, so
+      `share()` and every other drop of ownership cover it: a copy `b = a`, a cell
+      or struct holding `a`, a capture and a slice never see later growth (the
+      next write copies the view to an exact-size array). The new elements are
+      zeroed, not read from stale memory. Growing 20 000 elements: about 1.1 s
+      before, 0.36 s after (a bare loop of that length is 0.07 s); 80 000 elements
+      1.6 s. Cells already grew in amortised time (a Python list). Only a value of
+      the vector's own class goes this way (a double into a double or complex
+      vector, an `int8` into an `int8` one, a logical, a single); anything else
+      (class changes, ranges, matrices) takes the general route. *Library calls:*
+      `reshape`, the flips, `circshift`, `repmat`, `sort`, `find`, `diff`, `var`,
+      `std`, `median`, `inv`, `det`, `polyval`, `conv`, `interp1`, `cat` and about
+      forty more pure functions joined `_KEEPS_NOTHING`, so a fill loop that calls
+      them no longer copies the array at every write; they keep nothing they are
+      given and read no workspace (a result that is a view is dropped from
+      ownership where it is stored, by `share()`). A call to a MATLAB (user)
+      function still copies once per call: its parameter is a second holder that
+      may keep the array, so that stays open in the roadmap. *Threads:* nothing
+      reads the workspace from another thread. The only threads in `evans.ui` are
+      the assistant's request (it gets a context built on the UI thread before
+      it starts), the report and live-preview builds (they compile a file already
+      written) and the completion list (it reads the `f_*` method names, not the
+      workspace); the interpreter itself runs on the UI thread, and every turn
+      the event loop gets while a loop runs (poll, pause) already drops the owned
+      arrays. So the readers that exist (workspace pane, plots, debugger) see the
+      arrays between statements; no lock or snapshot is needed. **M**
 - [x] **`varargout` in a function file fails**: `function varargout = f()` with
       `varargout{1} = …` gives "Too many output arguments" for `[a, b] = f()`.
       Found 2026-11-11 while checking the site's claims. **S–M** *Done 2026-11-11:
@@ -2123,6 +2154,24 @@ Professional users need this before Evans can be used for paid work.
       arithmetic between them is still an error. `-struct(...)`, `1:{2}` and
       `v(struct(...))` (step 3) and the unsavable types in `save` (a clear
       "Cannot save variable" error) were already fixed. **S**
+- [x] **The rest of the empty-cell sizes, 2026-11-29** (Phase 6; tests at the end of
+      `tests/golden/test_confident_liars.py`). `repmat`, `cat`, `sort`, `circshift`,
+      `flip`/`fliplr`/`flipud`, `cellfun`/`arrayfun` with `'UniformOutput', false`
+      and the indexing of an N-D empty (`n3(:, :, 1)` is 2×0, `n3(:)` 0×1) keep the
+      size of an empty cell (`Cell.empty_dims`; an N-D empty reports
+      `(n1, n2·n3…)` to 2-D code). `[cell(2, 0), {1}]`, `[{1}, cell(2, 0)]`,
+      `[cell(0, 3); {1, 2}]` and `cat(2, cell(2, 0), {1})` stop with "Dimensions of
+      arrays being concatenated are not consistent." where they answered 1×1; a
+      0×0 cell and `[]` still join as nothing. **Found on the way, worse than the
+      empties:** `repmat({1, 2}, 2, 2)` answered a numeric 2×4 matrix,
+      `sort({'b', 'a'})` a char array and `circshift({1, 2, 3}, 1)` a double array,
+      so a cell lost its type; `repmat(struct(...), 1, 3)` an object array. Now
+      they are cell, string and struct arrays (`_remap_cells`: the numeric
+      function is given each element's position, then the elements are picked by
+      the positions it returns); `[B, I] = sort(C)` and `'descend'` work on a
+      cellstr, a cell with a non-text element stops with "Input argument must be a
+      cell array of character vectors.". Pages `repmat`, `sort`, `circshift`,
+      `cat`, `cellfun` and `arrayfun` are revised. **S**
 - [x] **The empty-cell size and `save`'s unsavable variables, 2026-11-29** (Phase 6;
       tests at the end of `tests/golden/test_confident_liars.py` and in
       `test_matlab_library.py`). `cell(2, 0)` keeps its 2×0 through transpose

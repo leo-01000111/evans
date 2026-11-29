@@ -12,6 +12,8 @@ Join arrays along any dimension.
 
 From the third dimension up, `cat` joins numeric, logical and cell arrays. For cells, `cat(3, {1, 2}, {3, 4})` is a 1-by-2-by-2 cell array.
 
+An empty cell takes part with its size: `cat(1, cell(2, 0), cell(2, 0))` is 4-by-0, and joining it with a cell of another size (`[cell(2, 0), {1}]`) stops with "Dimensions of arrays being concatenated are not consistent." Only a 0-by-0 cell, `{}`, joins as nothing.
+
 ## Example
 
 ```matlab

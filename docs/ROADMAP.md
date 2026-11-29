@@ -25,7 +25,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 1 | the tag, after Phase 8's R9 |
-| Phase 0, silent wrong answers | 2 | array writes, what is left; `ode45` events |
+| Phase 0, silent wrong answers | 4 | a char 0 vanishing, empties dropped in a join; array writes; `ode45` events |
 | Phase 1, data work at the console | 6 | |
 | Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
@@ -127,17 +127,33 @@ under rules 1 and 3 from 1.0, as model files and settings do.
 
 ---
 
-## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 2 open**
+## Phase 0 — Silent wrong answers ◐ **Core done 2026-10-27; 4 open**
 
 Tests: `tests/golden/test_confident_liars.py`. The search for more silent wrong
 answers became the reference corpus (Phase 6), which found 32; all were fixed
 2026-11-18.
 
-- [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11): growing
-      (`a(end+1) = v`) still reallocates each time; a fill loop that passes the array
-      to a MATLAB function, or to a library function off the owned list, copies once per
-      call (correct, but quadratic again); a thread reading the workspace while a loop
-      runs could see writes land. **M**
+- [ ] **Array writes, what is left** (from the in-place writes, 2026-11-11; growth,
+      the library list and the thread question were done 2026-11-29, see history):
+      a fill loop that passes the array to a MATLAB (user) function copies once per
+      call (correct, but quadratic again). It is not safe to avoid in general:
+      the function's parameter is a second holder, and it may keep the array
+      (global, persistent, a returned value, a closure, a container), so only an
+      analysis of the function body could allow it. Growing a char vector
+      (`s(end+1) = 'c'`) is still quadratic: a char vector is a Python `str`,
+      which cannot be written in place. Growing a matrix by a row or a column
+      (`A(end+1, :) = r`) and a column by `a(k, 1)` still reallocate (the vector
+      case `a(end+1) = v`, `a(n) = v` and `a(1, n) = v` is amortised). **M**
+- [ ] **A char 0 vanishes when indexed** (found 2026-11-29 while testing growth):
+      `t = 'ab'; t(5) = 'e'; z = t(3)` gives `''` where MATLAB gives `char(0)`, and
+      `double(t(3))` is empty instead of 0 (`double(t)` is right). Cause: indexing
+      a char vector goes through `np.array(list(x))`, a `<U1` array, and NumPy
+      strips trailing NUL characters. **S**
+- [ ] **A numeric empty with a size is dropped when joined** (found 2026-11-29):
+      `[zeros(2, 0), 1]` and `[zeros(0, 3); 1]` answer `1` where MATLAB stops with
+      "Dimensions of arrays being concatenated are not consistent." (cells stop
+      since 2026-11-29). Cause: the numeric branch of `Runtime.concat` skips every
+      empty block, not only 0×0. **S**
 - [ ] **`ode45` events, mass matrices and Jacobians** (found writing the help pages,
       2026-11-24): the `Events`, `Mass` and `Jacobian` options are not supported.
       Since 2026-11-27 a set option is named in a warning instead of being dropped
@@ -558,14 +574,13 @@ that still differ, and fixing one means taking it off that list.
       - `categorical` (496): part of the tables work in Phase 4.
       - Time delays, `'InputDelay'` (445) and `'OutputDelay'` (453): a feature
         of its own.
-- [ ] **An empty cell loses its size in the other functions** (found 2026-11-29,
-      closing `cell(2, 0)`): `cell(2, 0)` keeps its 2×0 through transpose,
-      `[c, c]`, `[c; c]`, `reshape` and `c(:, [])` (history, Phase 6). What is
-      left: functions that build a new cell from an empty one (`repmat`, `cat`,
-      `cellfun`/`arrayfun` with `UniformOutput` false, `sort`, `circshift`, `flip`,
-      `vertcat`/`horzcat` calls) still give 0×0; `[cell(2, 0), {1}]` is 1×1 where
-      MATLAB stops on the size mismatch; an N-D empty (`cell(2, 0, 3)`) has no
-      size of its own. The size lives in `Cell.empty_dims`. **S**
+- [ ] **N-D cells and empties, what is left** (from the empty-cell work, 2026-11-29):
+      `[c, c]` of two N-D empty cells (`cell(2, 0, 3)`) is 2×0 where MATLAB says
+      2×0×6, and `cell(2, 0, 3)'` answers 0×2 where MATLAB stops ("Transpose on
+      ND array is not defined"). `repmat`, `circshift`, `sort` and the flips of an
+      N-D cell or struct array stop with "not supported in Evans" (they answered
+      with a wrong numeric array before); `repmat` of a cell into a third
+      dimension is the same. **S**
 - [ ] **`save` writes only numbers, text, cells and structs** (found 2026-11-29): a
       function handle, table, datetime, duration, map or LTI model is skipped
       with a warning per variable ("Variable 'f' of class 'function_handle' was
