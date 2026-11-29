@@ -30,6 +30,7 @@ import weakref
 from collections.abc import Callable
 from pathlib import Path
 
+import shiboken6
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QGuiApplication,
@@ -89,6 +90,11 @@ from ..code.completion import code_request
 from ..code.latex import labels_in, latex_request
 from ..code.popup import CompletionController
 from ..design import NORMAL, TIGHT
+from ..sim.arrange import (
+    attach_overflow_menu,
+    hidden_actions,
+    style_overflow_button,
+)
 from ..unsaved import ask_to_save, marked
 from . import report_template
 from .figure_view import FigureView
@@ -689,6 +695,10 @@ class LiveScriptEditor(QWidget):
         bar.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         bar.setAccessibleName("Live script toolbar")
         self._toolbar = bar
+        self._overflow = style_overflow_button(bar)
+        if self._overflow is not None:
+            attach_overflow_menu(bar, self._overflow)
+        bar.installEventFilter(self)
         row.addWidget(bar)
 
         def button(text: str, tip: str, slot, icon: str = "") -> QPushButton:
@@ -763,6 +773,23 @@ class LiveScriptEditor(QWidget):
                                        QSizePolicy.Preferred)
         row.addWidget(self._path_label, stretch=1)
         return row
+
+    def eventFilter(self, obj, event) -> bool:         # noqa: N802 (Qt API)
+        if obj is getattr(self, "_toolbar", None) and event.type() in (
+                QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+            QTimer.singleShot(0, self._update_overflow_hint)
+        return super().eventFilter(obj, event)
+
+    def _update_overflow_hint(self) -> None:
+        """The overflow button's tooltip names what does not fit."""
+        button = getattr(self, "_overflow", None)
+        if button is None or not (shiboken6.isValid(button)
+                                  and shiboken6.isValid(self._toolbar)):
+            return
+        hidden = hidden_actions(self._toolbar)
+        button.setToolTip("Not enough room for: " + ", ".join(hidden)
+                          + ". Click to reach them, or widen the window."
+                          if hidden else "")
 
     def _show_unsaved(self) -> None:
         """The file name, marked when the script differs from its file."""

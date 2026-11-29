@@ -36,6 +36,19 @@ from .timeresp import (
 )
 
 
+def num(value: float, spec: str = ".3g") -> str:
+    """
+    ``value`` formatted with ``spec``, a negative zero printed as plain zero.
+
+    ``f"{-0.0004:.1f}"`` is ``"-0.0"``; a label that says "peak -0.0 dB" reads
+    as a sign error, so anything that rounds to zero loses its sign.
+    """
+    text = format(float(value), spec)
+    if text.startswith("-") and float(text) == 0.0:
+        text = text[1:]
+    return text
+
+
 class ResponseKind(str, Enum):
     STEP = "Step"
     IMPULSE = "Impulse"
@@ -220,8 +233,8 @@ def _time(collection: SystemCollection, kind: ResponseKind,
                 idx = int(np.argmax(np.abs(y)))
                 data.marks.append(Mark(
                     entry.name, float(resp.t[idx]), float(y[idx]),
-                    f"peak {y[idx]:.4g} at t={resp.t[idx]:.3g} s",
-                    entry.colour, short=f"pk {y[idx]:.3g}"))
+                    f"peak {num(y[idx], '.4g')} at t={num(resp.t[idx], '.3g')} s",
+                    entry.colour, short=f"pk {num(y[idx], '.3g')}"))
             continue
         _step_marks(data, entry, resp, wanted)
 
@@ -288,32 +301,32 @@ def _step_marks(data: ViewerData, entry: Entry, resp,
     if Characteristic.PEAK in wanted and np.isfinite(metrics.tp):
         data.marks.append(Mark(
             entry.name, metrics.tp, metrics.y_max,
-            f"peak {metrics.y_max:.4g} at t={metrics.tp:.3g} s"
-            + (f"  ({metrics.Mp_pct:.1f}% overshoot)"
+            f"peak {num(metrics.y_max, '.4g')} at t={num(metrics.tp, '.3g')} s"
+            + (f"  ({num(metrics.Mp_pct, '.1f')}% overshoot)"
                if np.isfinite(metrics.Mp_pct) else ""),
             entry.colour,
-            short=(f"Mp {metrics.Mp_pct:.0f}%"
+            short=(f"Mp {num(metrics.Mp_pct, '.0f')}%"
                    if np.isfinite(metrics.Mp_pct) else "peak")))
 
     if Characteristic.SETTLING in wanted and np.isfinite(metrics.ts_2pct):
         idx = int(np.argmin(np.abs(resp.t - metrics.ts_2pct)))
         data.marks.append(Mark(
             entry.name, metrics.ts_2pct, float(y[idx]),
-            f"ts(±2%) = {metrics.ts_2pct:.3g} s", entry.colour,
-            short=f"ts {metrics.ts_2pct:.3g}s"))
+            f"ts(±2%) = {num(metrics.ts_2pct, '.3g')} s", entry.colour,
+            short=f"ts {num(metrics.ts_2pct, '.3g')}s"))
 
     if Characteristic.RISE in wanted and np.isfinite(metrics.tr_1090):
         idx = int(np.argmin(np.abs(resp.t - metrics.tr_1090)))
         data.marks.append(Mark(
             entry.name, metrics.tr_1090, float(y[idx]),
-            f"tr(10–90%) = {metrics.tr_1090:.3g} s", entry.colour,
-            short=f"tr {metrics.tr_1090:.3g}s"))
+            f"tr(10–90%) = {num(metrics.tr_1090, '.3g')} s", entry.colour,
+            short=f"tr {num(metrics.tr_1090, '.3g')}s"))
 
     if Characteristic.STEADY_STATE in wanted and np.isfinite(metrics.y_inf):
         data.marks.append(Mark(
             entry.name, float(resp.t[-1]), metrics.y_inf,
-            f"y∞ = {metrics.y_inf:.4g}", entry.colour, kind="hline",
-            short=f"y∞ {metrics.y_inf:.3g}"))
+            f"y∞ = {num(metrics.y_inf, '.4g')}", entry.colour, kind="hline",
+            short=f"y∞ {num(metrics.y_inf, '.3g')}"))
 
 
 # ──────────────────────────────────────────────────────────────
@@ -350,34 +363,34 @@ def _bode(collection: SystemCollection, kind: ResponseKind,
             if np.isfinite(bd.wc) and bd.wc > 0:
                 data.marks.append(Mark(
                     entry.name, bd.wc, 0.0,
-                    f"ωc = {bd.wc:.4g} rad/s", entry.colour,
-                    short=f"ωc {bd.wc:.3g}"))
+                    f"ωc = {num(bd.wc, '.4g')} rad/s", entry.colour,
+                    short=f"ωc {num(bd.wc, '.3g')}"))
                 data.marks.append(Mark(
                     entry.name, bd.wc, -180.0 + bd.pm_deg,
-                    f"PM = {bd.pm_deg:.1f}° at ωc = {bd.wc:.4g} rad/s",
+                    f"PM = {num(bd.pm_deg, '.1f')}° at ωc = {num(bd.wc, '.4g')} rad/s",
                     entry.colour, panel="phase",
-                    short=f"PM {bd.pm_deg:.0f}°"))
+                    short=f"PM {num(bd.pm_deg, '.0f')}°"))
             if np.isfinite(bd.w180) and bd.w180 > 0 and np.isfinite(bd.gm_dB):
                 data.marks.append(Mark(
                     entry.name, bd.w180, -bd.gm_dB,
-                    f"GM = {bd.gm_dB:.2f} dB at ω180 = {bd.w180:.4g} rad/s",
-                    entry.colour, short=f"GM {bd.gm_dB:.1f} dB"))
+                    f"GM = {num(bd.gm_dB, '.2f')} dB at ω180 = {num(bd.w180, '.4g')} rad/s",
+                    entry.colour, short=f"GM {num(bd.gm_dB, '.1f')} dB"))
 
         if Characteristic.PEAK_GAIN in wanted:
             idx = int(np.argmax(bd.mag_dB))
             data.marks.append(Mark(
                 entry.name, float(bd.omega[idx]), float(bd.mag_dB[idx]),
-                f"peak |G| = {bd.mag_dB[idx]:.2f} dB "
-                f"at ω={bd.omega[idx]:.4g}", entry.colour,
-                short=f"peak {bd.mag_dB[idx]:.1f} dB"))
+                f"peak |G| = {num(bd.mag_dB[idx], '.2f')} dB "
+                f"at ω={num(bd.omega[idx], '.4g')}", entry.colour,
+                short=f"peak {num(bd.mag_dB[idx], '.1f')} dB"))
 
         if Characteristic.BANDWIDTH in wanted:
             w_bw = _bandwidth(bd.omega, bd.mag_dB)
             if np.isfinite(w_bw):
                 data.marks.append(Mark(
                     entry.name, w_bw, bd.mag_dB[0] - 3.0,
-                    f"ω(−3 dB) = {w_bw:.4g} rad/s", entry.colour,
-                    short=f"BW {w_bw:.3g}"))
+                    f"ω(−3 dB) = {num(w_bw, '.4g')} rad/s", entry.colour,
+                    short=f"BW {num(w_bw, '.3g')}"))
     return data
 
 
@@ -431,21 +444,21 @@ def _nyquist_margin_marks(data: ViewerData, entry: Entry, nd) -> None:
         point = nd.H_pos[idx]
         data.marks.append(Mark(
             entry.name, float(point.real), float(point.imag),
-            f"PM = {nd.pm_deg:.1f}° at ωc = {nd.wc:.4g} rad/s",
-            entry.colour, short=f"PM {nd.pm_deg:.0f}°"))
+            f"PM = {num(nd.pm_deg, '.1f')}° at ωc = {num(nd.wc, '.4g')} rad/s",
+            entry.colour, short=f"PM {num(nd.pm_deg, '.0f')}°"))
     if np.isfinite(nd.w180) and nd.w180 > 0 and np.isfinite(nd.gm_dB):
         data.marks.append(Mark(
             entry.name, float(-10 ** (-nd.gm_dB / 20.0)), 0.0,
-            f"GM = {nd.gm_dB:.2f} dB at ω180 = {nd.w180:.4g} rad/s",
-            entry.colour, short=f"GM {nd.gm_dB:.1f} dB"))
+            f"GM = {num(nd.gm_dB, '.2f')} dB at ω180 = {num(nd.w180, '.4g')} rad/s",
+            entry.colour, short=f"GM {num(nd.gm_dB, '.1f')} dB"))
     if np.isfinite(nd.modulus_margin):
         idx = int(np.argmin(np.abs(nd.omega - nd.w_modulus)))
         point = nd.H_pos[idx]
         data.marks.append(Mark(
             entry.name, float(point.real), float(point.imag),
-            f"modulus margin = {nd.modulus_margin:.3g} "
-            f"at ω={nd.w_modulus:.4g}", entry.colour,
-            short=f"|1+L| {nd.modulus_margin:.2f}"))
+            f"modulus margin = {num(nd.modulus_margin, '.3g')} "
+            f"at ω={num(nd.w_modulus, '.4g')}", entry.colour,
+            short=f"|1+L| {num(nd.modulus_margin, '.2f')}"))
 
 
 def _nichols(collection: SystemCollection, kind: ResponseKind,
@@ -461,13 +474,13 @@ def _nichols(collection: SystemCollection, kind: ResponseKind,
             if np.isfinite(bd.wc) and bd.wc > 0:
                 data.marks.append(Mark(
                     entry.name, -180.0 + bd.pm_deg, 0.0,
-                    f"PM = {bd.pm_deg:.1f}° at ωc = {bd.wc:.4g} rad/s",
-                    entry.colour, short=f"PM {bd.pm_deg:.0f}°"))
+                    f"PM = {num(bd.pm_deg, '.1f')}° at ωc = {num(bd.wc, '.4g')} rad/s",
+                    entry.colour, short=f"PM {num(bd.pm_deg, '.0f')}°"))
             if np.isfinite(bd.gm_dB):
                 data.marks.append(Mark(
                     entry.name, -180.0, -bd.gm_dB,
-                    f"GM = {bd.gm_dB:.2f} dB at ω180 = {bd.w180:.4g} rad/s",
-                    entry.colour, short=f"GM {bd.gm_dB:.1f} dB"))
+                    f"GM = {num(bd.gm_dB, '.2f')} dB at ω180 = {num(bd.w180, '.4g')} rad/s",
+                    entry.colour, short=f"GM {num(bd.gm_dB, '.1f')} dB"))
     return data
 
 
@@ -525,6 +538,6 @@ def _rlocus(collection: SystemCollection, kind: ResponseKind,
 
         if np.isfinite(locus.K_marginal):
             data.note = (f"crosses the imaginary axis at "
-                         f"K = {locus.K_marginal:.4g}, "
-                         f"ω = {locus.omega_marginal:.4g} rad/s")
+                         f"K = {num(locus.K_marginal, '.4g')}, "
+                         f"ω = {num(locus.omega_marginal, '.4g')} rad/s")
     return data
