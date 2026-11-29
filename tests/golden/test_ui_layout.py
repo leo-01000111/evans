@@ -16,7 +16,6 @@ import pytest
 pytest.importorskip("PySide6", reason="Qt not available")
 
 import control as ctl
-from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
 from evans.console.apps import AppRequest
@@ -33,6 +32,7 @@ from evans.ui.design import (
 from evans.ui.guard import ErrorBanner
 from evans.ui.mainwindow import MainWindow
 from evans.ui.panes import PANE_KINDS, Source
+from evans.ui.persist import open_settings
 from evans.ui.workspace import Workspace
 
 #: The workspaces with a side panel: every one but Start.
@@ -397,7 +397,7 @@ def scratch_settings(monkeypatch):
     monkeypatch.setattr(MainWindow, "SETTINGS_ORG", "EvansTest")
     monkeypatch.setattr(MainWindow, "SETTINGS_APP", "LayoutTest")
     yield
-    QSettings("EvansTest", "LayoutTest").clear()
+    open_settings("EvansTest", "LayoutTest").clear()
 
 
 def test_layout_is_saved_and_restored(app, win, scratch_settings):
@@ -427,7 +427,7 @@ def test_layout_is_saved_and_restored(app, win, scratch_settings):
 def test_a_corrupt_saved_pane_layout_is_ignored(app, win, scratch_settings):
     """Saved settings outlive the build that wrote them."""
     win.save_layout()
-    settings = QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
+    settings = open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
     settings.setValue("paneKeys", ["no-such-kind", "step"])
     win._grid.set_layout_size(1, ("bode",))
     assert win.restore_layout()
@@ -435,7 +435,7 @@ def test_a_corrupt_saved_pane_layout_is_ignored(app, win, scratch_settings):
 
 
 def test_restore_reports_when_there_is_nothing_saved(win, scratch_settings):
-    QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP).clear()
+    open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP).clear()
     assert win.restore_layout() is False
 
 
@@ -492,7 +492,7 @@ def test_each_side_panel_round_trips_open_tab_and_width(
     sides[Workspace.CONSOLE].set_preferred_width(410)
     _settle(app)
     win.save_layout()
-    settings = QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
+    settings = open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
     assert settings.value("side/analyse/tab") == "design"
     assert int(settings.value("side/console/width")) == 410
 
@@ -512,7 +512,7 @@ def test_each_side_panel_round_trips_open_tab_and_width(
 def test_the_old_dock_keys_are_migrated_once(app, win, scratch_settings):
     """Before R2: modelPanel (the loop dock) and cedricPanel (Cedric's)."""
     win.save_layout()
-    settings = QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
+    settings = open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
     settings.remove("side")
     settings.setValue("modelPanel", "true")
     settings.setValue("cedricPanel", True)
@@ -524,7 +524,7 @@ def test_the_old_dock_keys_are_migrated_once(app, win, scratch_settings):
     console = win.side_panel_of(Workspace.CONSOLE)
     assert (analyse.is_open, analyse.current) == (True, "loop")
     assert (console.is_open, console.current) == (True, "cedric")
-    settings = QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
+    settings = open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
     assert not settings.contains("modelPanel")
     assert not settings.contains("cedricPanel")
 
@@ -535,7 +535,7 @@ def test_a_version_one_window_state_is_ignored(app, win, scratch_settings):
     assert win.restoreState(win.saveState(1), MainWindow.STATE_VERSION) \
         is False
     win.save_layout()
-    settings = QSettings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
+    settings = open_settings(MainWindow.SETTINGS_ORG, MainWindow.SETTINGS_APP)
     settings.setValue("windowState", win.saveState(1))
     assert win.restore_layout()                  # the rest still comes back
 

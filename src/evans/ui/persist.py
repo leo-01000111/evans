@@ -31,6 +31,21 @@ LEGACY_STORES = {
 }
 
 
+def open_settings(org: str, app: str) -> QSettings:
+    """
+    The settings store for ``org`` / ``app``.
+
+    ``QSettings(org, app)`` always uses the native format (the registry on
+    Windows) and ignores :meth:`QSettings.setDefaultFormat`. When a default
+    format has been chosen, as the test suite does to keep its settings in a
+    scratch folder, honour it here; otherwise this is the plain constructor.
+    """
+    fmt = QSettings.defaultFormat()
+    if fmt == QSettings.Format.NativeFormat:
+        return QSettings(org, app)
+    return QSettings(fmt, QSettings.Scope.UserScope, org, app)
+
+
 def migrate_legacy_settings(stores=None) -> int:
     """
     Copy settings saved under the old name into the new one, once.
@@ -41,7 +56,7 @@ def migrate_legacy_settings(stores=None) -> int:
     """
     copied = 0
     for (old_org, old_app), (org, app) in (stores or LEGACY_STORES).items():
-        old, new = QSettings(old_org, old_app), QSettings(org, app)
+        old, new = open_settings(old_org, old_app), open_settings(org, app)
         # On macOS, allKeys() otherwise includes the system-wide preferences
         # (AppleLocale and the rest), so neither store is ever empty: nothing
         # would migrate, and if it did, Apple's keys would come along.
@@ -57,7 +72,7 @@ def migrate_legacy_settings(stores=None) -> int:
 
 
 def settings() -> QSettings:
-    return QSettings(ORG, APP)
+    return open_settings(ORG, APP)
 
 
 def _string_list(value) -> list[str]:

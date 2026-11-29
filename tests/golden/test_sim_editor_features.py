@@ -14,12 +14,13 @@ import pytest
 
 pytest.importorskip("PySide6", reason="Qt not available")
 
-from PySide6.QtCore import QEvent, QPointF, QSettings, Qt
+from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QGraphicsSceneMouseEvent
 
 from evans.sim.linearize import LinearizationError, plant_seen_by
 from evans.sim.model import SimModel
 from evans.sim.solver import simulate
+from evans.ui.persist import open_settings
 from evans.ui.sim.canvas import SimCanvas
 from evans.ui.sim.items import (
     ALIGN_THRESHOLD,
@@ -568,7 +569,7 @@ def test_the_inspector_offers_tune_only_for_a_pid(app):
 def shown_tab(app, monkeypatch):
     monkeypatch.setattr(SimTab, "SETTINGS_ORG", "EvansTest")
     monkeypatch.setattr(SimTab, "SETTINGS_APP", "PaletteTest")
-    QSettings("EvansTest", "PaletteTest").clear()
+    open_settings("EvansTest", "PaletteTest").clear()
     tab = SimTab()
     tab.resize(1200, 700)
     tab.show()
@@ -577,7 +578,7 @@ def shown_tab(app, monkeypatch):
     yield tab
     tab.hide()
     tab.deleteLater()
-    QSettings("EvansTest", "PaletteTest").clear()
+    open_settings("EvansTest", "PaletteTest").clear()
 
 
 def test_collapsing_the_palette_hides_it_and_widens_the_canvas(app, shown_tab):

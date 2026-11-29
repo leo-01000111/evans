@@ -693,7 +693,7 @@ class MainWindow(QMainWindow):
     SETTINGS_APP = "Evans"
 
     def _settings(self) -> QSettings:
-        return QSettings(self.SETTINGS_ORG, self.SETTINGS_APP)
+        return persist.open_settings(self.SETTINGS_ORG, self.SETTINGS_APP)
 
     def save_layout(self) -> None:
         """

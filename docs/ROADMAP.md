@@ -405,7 +405,7 @@ work.
       `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
 - [ ] Simulink hardware blocks (serial in/out) and real-time pacing of a run. **L**
 
-## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 18 open**
+## Phase 6 — Platform and trust ◐ **Core done 2026-11-11; 17 open**
 
 **Distribution** (see the 1.0 decisions above)
 
@@ -547,16 +547,6 @@ for bugs.
 
 **Tools**
 
-- [ ] **UI tests share one registry key across processes** (found 2026-11-29):
-      `tests/golden/test_ui_layout.py`'s `scratch_settings` (and other UI tests)
-      write `QSettings("EvansTest", "LayoutTest")`, which on Windows is one
-      registry key for every process. Two pytest runs at once (a full suite and
-      an agent's run) clear each other's saved layout:
-      `test_layout_is_saved_and_restored` failed in the 0.32.1 full run
-      ("assert ... side_panel_of(Workspace.ANALYSE).is_open") and passed alone and
-      in its file. Fix: point the test settings at a per-run INI folder
-      (`QSettings.setDefaultFormat(IniFormat)` + `setPath(..., tmp_path)`) in
-      `conftest.py`, for every test that touches `QSettings`. **S**
 - [ ] A profiler (`profile on/off/viewer`), `publish` for plain `.m` files to HTML/PDF,
       and git status in the file browser. **M each**
 - [ ] The `B905` audit (`zip(..., strict=True)`, switched off in `pyproject.toml`): a
