@@ -149,6 +149,30 @@ class ProjectFilesPanel(QWidget):
         self.tree.customContextMenuRequested.connect(self._context_menu)
         self.tree.doubleClicked.connect(self._on_double_click)
         self._stack.addWidget(self.tree)
+        #: Folders read and found empty (see ``_on_loaded``).
+        self._empty: set[str] = set()
+        self.model.directoryLoaded.connect(self._on_loaded)
+        self.tree.expanded.connect(self._on_expanded)
+
+    def _on_loaded(self, path: str) -> None:
+        """
+        A folder that turns out empty is closed again and drawn without an
+        arrow. The tree decided the folder had children before it was read
+        (so it showed an arrow); once expanded, an empty one kept the open
+        arrow with nothing to collapse. Laying out again asks the model anew.
+        """
+        index = self._proxy.mapFromSource(self.model.index(path))
+        if not index.isValid() or self._proxy.rowCount(index) > 0:
+            return
+        if self.tree.isExpanded(index):
+            self.tree.collapse(index)
+        self.tree.doItemsLayout()
+
+    def _on_expanded(self, index: QModelIndex) -> None:
+        """Opening a folder already read and found empty closes it again."""
+        path = self.model.filePath(self._proxy.mapToSource(index))
+        if path in self._empty and self._proxy.rowCount(index) == 0:
+            self.tree.collapse(index)
 
     # ── which project ─────────────────────────────────────────
 
