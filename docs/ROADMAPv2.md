@@ -58,7 +58,7 @@ then it checks v1 only, so keep these counts right by hand.*
 | Phase 1, trust | 9 | 1.1, the known wrong results |
 | Phase 2, teaching and analysis | 17 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
-| Phase 4, Simulink for daily use | 24 | 4.1, the speed benchmark |
+| Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 5 | 5.1, TeX text in labels |
 | Phase 6, platform and distribution | 5 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | waits on Q8 |
@@ -267,7 +267,7 @@ sparse.
       `get_workspace` and `help`, with the help pages as tool docs. Driving the running
       window is not planned unless someone asks. After 3.17. **L**
 
-## Phase 4 — Simulink for daily use, speed first **24 open**
+## Phase 4 — Simulink for daily use, speed first **25 open**
 
 Evans runs the shipped examples 10 to 100 times slower than Simulink runs models of
 that size (profiled 2026-11-27, 10 s simulated, RK45: `dc_motor` 0.30 s,
@@ -284,6 +284,17 @@ reusable (subsystems), then the missing blocks and the editor.
 **Done when** the shipped examples run in tens of milliseconds, a subsystem can be
 reused from a file with its own parameters, and the scope does what a daily user
 expects without exporting the data.
+
+- [ ] **4.0 Cedric cannot see inside subsystems** (Leon, 2026-11-29): with the Model
+      workspace inside a subsystem, asking Cedric about it directly gets an answer
+      about the top level only. Cause: `ModelSource.describe` in
+      `ui/assistant/sources.py` lists the root model's blocks and wires; a Subsystem's
+      contents (its `model` parameter) are shortened by `_short` to a 60-character
+      `repr`, and the source is never told which subsystem the canvas shows. Fix:
+      describe the diagram the user is looking at first (its path, blocks, wires and
+      its ports' names), then each subsystem recursively, indented and with a size
+      cap, and say which level is on screen. Test: a model with a nested subsystem,
+      the canvas inside it, and the context naming the inner blocks. **S**
 
 **Speed**
 

@@ -26,7 +26,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 |---|---|---|
 | 1.0 | 2 | ROADMAPv2, then the tag after Phase 8's R9 |
 | Phase 1, data work at the console | 6 | |
-| Phase 2, Simulink for daily use | 27 | the speed benchmark, then the quick speed wins |
+| Phase 2, Simulink for daily use | 28 | Cedric inside subsystems; the speed benchmark, then the quick speed wins |
 | Phase 3, plotting | 6 | TeX text in labels (after the hold) |
 | Phase 4, other people's MATLAB code | 13 | |
 | Phase 5, hardware, identification, symbolic | 4 | not started |
@@ -164,10 +164,21 @@ The functions live in `src/evans/console/lib_*.py`, tests in
       lasts until changed. R7 left it so; with a project open, a console line starts
       in the project folder. **S**
 
-## Phase 2 — Simulink for daily use ◐ **Core done 2026-10-30; 27 open**
+## Phase 2 — Simulink for daily use ◐ **Core done 2026-10-30; 28 open**
 
 Tests: `tests/golden/test_sim_workspace.py`, `test_sim_library.py`,
 `test_sim_editing.py`.
+
+- [ ] **Cedric cannot see inside subsystems** (Leon, 2026-11-29): with the Model
+      workspace inside a subsystem, asking Cedric about it directly gets an answer
+      about the top level only. Cause: `ModelSource.describe` in
+      `ui/assistant/sources.py` lists the root model's blocks and wires; a Subsystem's
+      contents (its `model` parameter) are shortened by `_short` to a 60-character
+      `repr`, and the source is never told which subsystem the canvas shows. Fix:
+      describe the diagram the user is looking at first (its path, blocks, wires and
+      its ports' names), then each subsystem recursively, indented and with a size
+      cap, and say which level is on screen. Test: a model with a nested subsystem,
+      the canvas inside it, and the context naming the inner blocks. **S**
 
 **Engine and blocks**
 
