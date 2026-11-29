@@ -512,3 +512,54 @@ def test_running_an_example_opens_its_scope(app, tab, name):
     _run_for_real(app, tab)
     assert len(tab.scope_windows()) == len(scopes)
     assert all(w.isVisible() for w in tab.scope_windows().values())
+
+
+# ── a docked scope gets room ─────────────────────────────────────
+
+def _shown_tab(app, tab):
+    tab.resize(1500, 900)
+    tab.show()
+    for _ in range(5):
+        app.processEvents()
+
+
+def test_docking_at_the_panels_minimum_width_widens_it_to_fit(app, tab):
+    _shown_tab(app, tab)
+    _run(tab, t_end=20.0)
+    panel = tab.side_panel
+    panel.set_open(True)
+    panel.set_preferred_width(panel.MINIMUM_WIDTH)
+    app.processEvents()
+    view = tab.dock_scope("out")
+    for _ in range(10):
+        app.processEvents()
+    page = panel._pages["scope:out"]
+    assert panel.width() >= tab.DOCKED_SCOPE_WIDTH
+    assert page.horizontalScrollBar().maximum() == 0
+    assert view.width() <= page.viewport().width()
+    plot = view.scope.findChildren(__import__("pyqtgraph").PlotWidget)[0]
+    left = plot.mapTo(page.viewport(), plot.rect().topLeft()).x()
+    assert left >= 0
+    assert left + plot.width() <= page.viewport().width()
+
+
+def test_a_wider_panel_is_not_narrowed_by_a_dock(app, tab):
+    _shown_tab(app, tab)
+    panel = tab.side_panel
+    panel.set_open(True)
+    panel.set_preferred_width(700)
+    app.processEvents()
+    tab.dock_scope("out")
+    assert panel.preferred_width == 700
+
+
+def test_a_docked_scope_follows_the_panel_width(app, tab):
+    _shown_tab(app, tab)
+    _run(tab)
+    view = tab.dock_scope("out")
+    panel = tab.side_panel
+    panel.set_preferred_width(panel.preferred_width + 150)
+    for _ in range(10):
+        app.processEvents()
+    page = panel._pages["scope:out"]
+    assert view.width() >= page.viewport().width() - 16

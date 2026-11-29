@@ -317,7 +317,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-6724 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+6738 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.

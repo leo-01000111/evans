@@ -867,6 +867,12 @@ def place_legend(legend, right: bool, top: bool, gap: int = 10) -> None:
     legend.anchor(itemPos=corner, parentPos=corner, offset=offset)
 
 
+def _free(placed, x: float, y: float, w: float, h: float) -> bool:
+    """Whether the box at (x, y), w by h, clears every box in ``placed``."""
+    return not any(x < px2 and px1 < x + w and y < py2 and py1 < y + h
+                   for px1, py1, px2, py2 in placed)
+
+
 def separate_labels(plot: PlotItem, labels: list):
     """
     Stop text ``labels`` (bottom-left anchored) from overlapping.
@@ -902,19 +908,15 @@ def separate_labels(plot: PlotItem, labels: list):
                 rect = item.boundingRect()
                 w, h = rect.width() * px, rect.height() * py
 
-                def clear(y: float) -> bool:
-                    return not any(
-                        x < px2 and px1 < x + w and y < py2 and py1 < y + h
-                        for px1, py1, px2, py2 in placed)
-
                 steps = [0]
                 for k in range(1, len(base) + 1):
                     steps += [k, -k]
                 candidates = [y0 + k * h for k in steps]
                 inside = [y for y in candidates
                           if y_lo <= y and y + h <= y_hi]
-                y = next((c for c in inside if clear(c)),
-                         next((c for c in candidates if clear(c)), y0))
+                y = next((c for c in inside if _free(placed, x, c, w, h)),
+                         next((c for c in candidates
+                               if _free(placed, x, c, w, h)), y0))
                 placed.append((x, y, x + w, y + h))
                 cur = item.pos()
                 if abs(cur.y() - y) > 1e-12 * max(1.0, abs(y)):

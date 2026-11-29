@@ -139,8 +139,8 @@ def test_a_dragged_figure_share_is_left_alone(app):
 
 def test_pane_header_combos_elide_with_their_icons(app):
     """The real pane (icons in both combos, stylesheet on) at 2x2 width."""
-    from evans.ui import theme_qt
     from evans.core.architecture import CourseArchitecture
+    from evans.ui import theme_qt
     from evans.ui.panes import AnalysisPane
     theme_qt.apply(app)
     pane = AnalysisPane(CourseArchitecture(), key="step")
@@ -164,6 +164,7 @@ def test_bode_marker_labels_in_a_pane_do_not_overlap(app):
     """G = 4/(s^2+2s+4), K = 1: peak, wc and BW all sit near the top."""
     import control as ctl
     import pyqtgraph as pg
+
     from evans.core.architecture import CourseArchitecture
     from evans.ui.panes import AnalysisPane, Source
     arch = CourseArchitecture()
