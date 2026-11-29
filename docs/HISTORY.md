@@ -3284,6 +3284,26 @@ What is missing is what ties it together:
     splitter) is called when a scope docks, with at least `SimTab.DOCKED_SCOPE_WIDTH`
     (420 px) or the scope's own minimum. The view has no fixed width and follows the panel.
 
+- [x] **Findings from Leon's own hand check (2026-11-29), fixed.** Tests in
+  `tests/golden/test_apps_ui.py`, `test_cedric_accents.py` and `test_files_tab_folders.py`.
+  - **The gain slider lagged and the panes flashed.** Ticks were already coalesced (a
+    50 ms timer), but each one rebuilt every pane's plot widgets and the diagram. Now the
+    throttle is 33 ms (`APPLY_INTERVAL_MS`), and a tick during a drag is *live*:
+    `change_loop(..., live=True)` pushes the one merged undo step and calls
+    `PaneGrid.refresh(live=True)`; plot panes move their existing curves with `setData`
+    (`LTIViewer.set_collection(live=True)`, falling back to a full draw when the curves
+    differ), and the tab-based panes, the diagram and the status wait. Markers,
+    asymptote sketches and hover readouts are not updated mid-drag; the release does the
+    full recompute. The locus-target drag goes through the same `DesignPanel` queue.
+  - **Cedric's questions and replies looked alike.** The question is now on a band
+    (the accent `signal` over `surface`, 14 %) with a 2 px accent rule and a small "YOU"
+    label; the reply stays plain ink. `assistant/panel.py` `question_style`; it restyles on
+    a theme change. One panel is both the side-panel tab and the app, so one change.
+  - **An empty folder in the Files tab stayed open.** The tree decides a folder has
+    children before reading it, so an empty one kept the open arrow once expanded.
+    `ProjectFilesPanel._on_loaded` closes a folder found empty and lays the tree out again
+    (no arrow). No stylesheet rule was involved: there is none for `QTreeView::branch`.
+
 - [x] **R9, the parts that needed no screen (2026-11-29).** *Assumed while Leon was away
   (`assumptions.md`); he can overturn any of it.* Day's plot amber `#b8900a` (2.73:1)
   became `#a17f09` (3.46:1 on the Day plot background); every curve after the first has
