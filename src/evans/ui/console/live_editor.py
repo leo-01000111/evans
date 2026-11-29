@@ -427,6 +427,7 @@ class CodeCellWidget(CellWidget):
 
     def _show_figures(self, specs: list[FigureSpec]) -> None:
         for view in self.figure_views:
+            view.hide()
             view.setParent(None)
             view.deleteLater()
         self.figure_views = []
@@ -849,6 +850,7 @@ class LiveScriptEditor(QWidget):
     def _rebuild(self) -> None:
         for widget in self._widgets:
             self._column.removeWidget(widget)
+            widget.hide()
             widget.setParent(None)
             widget.deleteLater()
         self._widgets = []
@@ -1011,6 +1013,7 @@ class LiveScriptEditor(QWidget):
         widget = self.widget_for(cell)
         self._widgets.remove(widget)
         self._column.removeWidget(widget)
+        widget.hide()
         widget.setParent(None)
         widget.deleteLater()
         self._unsaved_check.start()
