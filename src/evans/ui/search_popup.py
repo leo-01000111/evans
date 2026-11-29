@@ -47,7 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import search, theme
+from . import persist, search, theme
 from .design import NORMAL, TIGHT
 from .search import Entry
 
@@ -317,7 +317,7 @@ class SearchPopup(QFrame):
         rect = self._anchor_rect()
         if rect is not None:
             self._field.setFixedHeight(max(16, rect.height() - 2 * FRAME))
-            if self.animate and rect.width() < self._target_width():
+            if self._animating() and rect.width() < self._target_width():
                 self._shown_width = rect.width()
         else:
             self._field.setMinimumHeight(0)
@@ -358,7 +358,7 @@ class SearchPopup(QFrame):
             except RuntimeError:                  # the widget is gone
                 pass
         rect = self._anchor_rect()
-        if self.animate and rect is not None \
+        if self._animating() and rect is not None \
                 and self._plate.width() > rect.width():
             # Back into the field: the list folds away, the input narrows.
             self._closing = True
@@ -377,6 +377,10 @@ class SearchPopup(QFrame):
         self._shown_width = None
         self.hide()
         self.on_open_changed(False)
+
+    def _animating(self) -> bool:
+        """Animate unless a test turned it off or the user chose less motion."""
+        return self.animate and not persist.reduce_motion()
 
     def finish_animation(self) -> None:
         """Jump to the end of the animation now (for tests, and a hurry)."""

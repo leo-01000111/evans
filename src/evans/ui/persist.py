@@ -313,6 +313,35 @@ def set_startup_show(choice: str) -> None:
     settings().setValue(STARTUP_SHOW_KEY, choice)
 
 
+#: Preferences ▸ Appearance ▸ Reduce motion: the search field opens at once,
+#: without growing. Off by default (decided 2026-11-29, assumptions.md); where
+#: the installed Qt reports the system's motion preference (QAccessibilityHints
+#: ``motionPreference``, newer than Qt 6.10) that is the default instead.
+REDUCE_MOTION_KEY = "appearance/reduceMotion"
+
+
+def system_reduces_motion() -> bool:
+    """Whether the operating system asks for less motion; False if Qt cannot say."""
+    try:
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QGuiApplication
+        hints = QGuiApplication.styleHints()
+        pref = getattr(hints.accessibility(), "motionPreference", None)
+        if pref is None:
+            return False
+        return pref() == Qt.MotionPreference.ReducedMotion
+    except (AttributeError, RuntimeError):
+        return False
+
+
+def reduce_motion() -> bool:
+    return _bool(settings().value(REDUCE_MOTION_KEY), system_reduces_motion())
+
+
+def set_reduce_motion(on: bool) -> None:
+    settings().setValue(REDUCE_MOTION_KEY, bool(on))
+
+
 #: Preferences ▸ Model ▸ Scope opens in: its own window (default) or the Model
 #: workspace's side panel (R6 reads this).
 SCOPE_OPENS_IN_KEY = "model/scopeOpensIn"

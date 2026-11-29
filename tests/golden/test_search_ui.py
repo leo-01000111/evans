@@ -605,6 +605,38 @@ def test_the_field_grows_and_shrinks_by_animation(win, app, strip):
         popup.animate = False
 
 
+def test_reduce_motion_opens_the_field_at_once(win, app, strip):
+    from evans.ui import persist
+    assert persist.reduce_motion() is False           # off by default
+    field = win.search_field
+    popup = win.search_popup()
+    popup.animate = True
+    persist.set_reduce_motion(True)
+    try:
+        win.show_search()
+        assert popup.plate.width() == WIDTH           # no growing from the field
+        popup.close_popup(restore_focus=False)
+        _settle(app)
+        assert not popup.isVisible()                  # and no shrinking
+        assert field.isVisible()
+    finally:
+        persist.set_reduce_motion(False)
+        popup.animate = False
+
+
+def test_reduce_motion_is_a_preference_and_a_setting(win, app):
+    from evans.ui import persist
+    from evans.ui.preferences import preferences_dialog
+    dlg = preferences_dialog(win)
+    assert not dlg.reduce_motion.isChecked()
+    dlg.reduce_motion.setChecked(True)
+    assert persist.reduce_motion() is True
+    assert persist.settings().value(persist.REDUCE_MOTION_KEY) is not None
+    dlg.reduce_motion.setChecked(False)
+    assert persist.reduce_motion() is False
+    assert dlg.reduce_motion.accessibleName() == "Reduce motion"
+
+
 def test_a_second_click_on_the_field_closes_the_palette(win, app, strip):
     popup = win.search_popup()
     win.toggle_search()

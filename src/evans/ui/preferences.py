@@ -113,6 +113,12 @@ class PreferencesDialog(QDialog):
         self._add(appearance, "Snapshot bar", self.snapshot_bar,
                   "Snapshot bar")
 
+        self.reduce_motion = QCheckBox("Open the search field at once")
+        self.reduce_motion.setToolTip(
+            "No animation when the search field opens and closes")
+        self._add(appearance, "Reduce motion", self.reduce_motion,
+                  "Reduce motion")
+
         # ── Model ──
         model = self._group(outer, "Model")
         self.scope_in = QComboBox()
@@ -136,6 +142,7 @@ class PreferencesDialog(QDialog):
         self.title_bar.toggled.connect(self._on_title_bar)
         self.classic_boxes.toggled.connect(shapes.set_classic)
         self.snapshot_bar.toggled.connect(window.set_snapshot_bar_visible)
+        self.reduce_motion.toggled.connect(persist.set_reduce_motion)
         self.scope_in.currentIndexChanged.connect(self._on_scope)
 
     # ── building ────────────────────────────────────────────────
@@ -177,6 +184,7 @@ class PreferencesDialog(QDialog):
              persist.integrated_title_bar(default=winframe.supported())),
             (self.classic_boxes, shapes.classic()),
             (self.snapshot_bar, persist.snapshot_bar()),
+            (self.reduce_motion, persist.reduce_motion()),
         ):
             widget.blockSignals(True)
             widget.setChecked(bool(value))

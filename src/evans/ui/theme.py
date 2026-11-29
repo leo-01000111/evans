@@ -320,4 +320,4 @@ def plot_line_highlight() -> str:
     ``signal`` for a *thin line* that stands out: plain sign yellow on Night,
     a darker amber on Day, where #f5c518 on the concrete ground is ~1.3:1.
     """
-    return "#f5c518" if _current.is_night else "#b8900a"
+    return "#f5c518" if _current.is_night else "#a17f09"
