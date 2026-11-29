@@ -3282,3 +3282,5 @@ What is missing is what ties it together:
   change for another day. `tests/test_tabs_design_system.py` fails if any `ui/tabs/*.py`
   sets a stylesheet, writes a hex or `rgb()` colour, or uses a `QGroupBox` (no allow-list).
   Not checked by eye: see the classic tabs in R9's hand check.
+
+- [x] **2026-11-29.** ROADMAP.md trimmed to the road to 1.0; the rest lives in ROADMAPv2.md.

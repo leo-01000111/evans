@@ -61,7 +61,7 @@ _RERECORD = ("waiting to be re-recorded: MOSEK on that computer's path "
              "answered instead of MATLAB's own solver")
 
 #: The probes that still differ, with why (2026-11-28). Only ever remove
-#: entries: each is open in docs/ROADMAP.md, Phase 6.
+#: entries: each is open in docs/ROADMAPv2.md, Phase 1.
 KNOWN: dict[int, str] = {
     445: "MATLAB answers, Evans errors: time delays ('InputDelay')",
     453: "MATLAB answers, Evans errors: time delays ('OutputDelay')",
