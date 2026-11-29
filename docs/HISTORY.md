@@ -2314,6 +2314,28 @@ Professional users need this before Evans can be used for paid work.
       `int2str('a')`, `round('abc')`, `mod`/`rem` of complex (numpy's `ufunc` text;
       now "Argument must be real."), `max(A, [], dim, 'omitnan')`. Pages `inv`, `max`,
       `min`, `sprintf`, `sort`, `polyder` revised. **S**
+- [x] **The edge probe, step 4 (second part): what MATLAB accepts and Evans refused,
+      2026-11-29** (Phase 6; the roadmap item stays open with a shorter "left" list;
+      tests at the end of `tests/golden/test_confident_liars.py` and in
+      `tests/golden/test_lib_stats.py`). `max`/`min` take a vector `dim`
+      (`max(A, [], [1 2])`, the first output only) and `'includenan'` (a NaN wins; its
+      index is the first one). `cumsum`/`cumprod` take `'reverse'`/`'forward'`; new
+      `cummax`/`cummin` (NaN skipped). `mode(x, 'all')` and `mode(x, [1 2])`.
+      `linspace` with vector end points (one row per pair; MATLAB's doc for R2023a
+      was not checked, see the roadmap). `repmat('ab', 2, 1)` is a 2-by-2 char
+      matrix. `nonzeros('a b')` keeps the text. **New functions (19, each with a
+      help page):** `range`, `rms`, `bounds`, `vecnorm`, `normalize` (zscore, range,
+      center, scale, norm), `rescale`, `sec`, `csc`, `cot`, `asinh`, `acosh`,
+      `atanh`, `sind`, `cosd`, `tand` (exact at multiples of 90 degrees), `expm1`,
+      `log1p`, `cummax`, `cummin`. **Wrong answers found:** `max(NaN, 1)` was NaN
+      (MATLAB skips NaN by default: 1; `np.maximum` propagates it, now `np.fmax`,
+      and `'includenan'` keeps the old behaviour); `asin(2)` and `acos(2)` were NaN
+      (MATLAB `1.5708 - 1.3170i` and `0 + 1.3170i`; numpy's real `arcsin` is NaN
+      past 1, now the complex branch MATLAB uses). Pages `max`, `min`, `cumsum`,
+      `mode`, `linspace`, `repmat`, `nonzeros` revised. Probe: 745 functions, 19,348
+      calls to 764 and 19,880; 0 raw errors before and after; generic 859 (686
+      distinct, 215 functions) to 852 (685, 216). The README test count is 6,696.
+      Left: the Phase 4 item "Control and data functions the probe met". **S**
 
 ---
 

@@ -320,11 +320,12 @@ def test_logspace_to_pi_ends_at_pi(it):
     assert np.ravel(val(it, "y")) == pytest.approx([1, 10, 100])
 
 
-def test_repmat_text_refuses_more_than_one_row(it):
-    """Evans has no char matrix; ``'ab'`` for two rows was one row."""
-    assert "multi-row text" in error_of(it, "x = repmat('ab',2,1)")
-    run(it, "x = repmat('ab',1,3);")
-    assert val(it, "x") == "ababab"
+def test_repmat_text_with_rows_is_a_char_matrix(it):
+    """``'ab'`` for two rows was one row (then, for a while, refused);
+    MATLAB: a 2-by-2 char matrix."""
+    run(it, "x = repmat('ab',2,1); y = repmat('ab',1,3);")
+    assert list(val(it, "x").rows) == ["ab", "ab"]
+    assert val(it, "y") == "ababab"
 
 
 def test_clear_with_wildcard_and_regexp(it):
@@ -1545,7 +1546,8 @@ def test_min_and_max_of_a_matrix_skip_nan(it):
     assert np.isnan(c[0]) and c[1] == 5
     assert np.ravel(val(it, "d")).tolist() == [1, 2]
     assert val(it, "e") == 3
-    assert "includenan" in error_of(it, "max([1 NaN], [], 'includenan')")
+    run(it, "[m, i] = max([1 NaN 3], [], 'includenan');")
+    assert np.isnan(val(it, "m")) and val(it, "i") == 2
 
 
 def test_round_of_complex_and_text(it):
@@ -1611,3 +1613,32 @@ def test_mod_and_rem_refuse_complex_in_matlabs_words(it):
     supported"."""
     assert error_of(it, "mod(5+1i, 3)").endswith("Argument must be real.")
     assert error_of(it, "rem(7, 2+1i)").endswith("Argument must be real.")
+
+
+# ──────────────────────────────────────────────────────────────
+#  Edge probe, tier 2: MATLAB answers, Evans said NaN or refused
+# ──────────────────────────────────────────────────────────────
+
+def test_max_of_two_arrays_skips_nan(it):
+    """``max(NaN, 1)`` was NaN. MATLAB skips NaN (``'omitnan'`` is the
+    default for ``max`` and ``min``): 1. ``'includenan'`` brings NaN back."""
+    run(it, "a = max(NaN, 1); b = min([1 NaN], [2 0]); "
+            "c = max(NaN, 1, 'includenan'); d = max([1 NaN], [2 0]);")
+    assert val(it, "a") == 1
+    assert np.ravel(val(it, "b")).tolist() == [1, 0]
+    assert np.isnan(val(it, "c"))
+    assert np.ravel(val(it, "d")).tolist() == [2, 0]
+
+
+def test_asin_and_acos_past_one_are_complex(it):
+    """``asin(2)`` and ``acos(2)`` were NaN. MATLAB: ``1.5708 - 1.3170i``
+    and ``0 + 1.3170i``; the negative side by oddness / ``acos = pi/2 -
+    asin``."""
+    run(it, "a = asin(2); b = acos(2); c = asin(-2); d = acos(-2); "
+            "e = asin([0.5 1]);")
+    assert val(it, "a") == pytest.approx(complex(math.pi / 2, -1.3169578969))
+    assert val(it, "b") == pytest.approx(complex(0, 1.3169578969))
+    assert val(it, "c") == pytest.approx(complex(-math.pi / 2, 1.3169578969))
+    assert val(it, "d") == pytest.approx(complex(math.pi, -1.3169578969))
+    assert np.ravel(val(it, "e")) == pytest.approx([math.asin(0.5),
+                                                    math.pi / 2])

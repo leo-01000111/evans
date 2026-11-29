@@ -9,6 +9,9 @@ Largest element of a vector, the largest of each column of a matrix, or the larg
     M = max(A, B)
     M = max(A, [], dim)
     [M, I] = max(A, [], dim)
+    M = max(A, [], vecdim)
+    M = max(A, [], 'all')
+    M = max(..., nanflag)
 
 ## Description
 
@@ -20,7 +23,7 @@ Largest element of a vector, the largest of each column of a matrix, or the larg
 
 `max(A, [], dim)` works along dimension `dim`: `1` down the columns, `2` along each row (the result is then a column vector).
 
-`NaN` elements are ignored, along a row or a column as well as in a vector; `'omitnan'` (after the dimension, `max(A, [], 2, 'omitnan')`) says so and changes nothing. `'includenan'` is not supported. Complex elements are compared by magnitude. `max(A, [], 'all')` looks at every element; its second output is then a linear index.
+`NaN` elements are ignored by default, in a vector, along a row or a column, and in `max(A, B)` (`max(NaN, 1)` is 1); `'omitnan'` says so and changes nothing. `'includenan'` lets a `NaN` win instead: the result is `NaN` wherever a `NaN` is met, and its index is the first one. Complex elements are compared by magnitude. `max(A, [], 'all')` looks at every element; its second output is then a linear index. `max(A, [], [1 2])` takes the largest over several dimensions at once (only the first output; `[M, I] = max(A, [], vecdim)` is not supported).
 
 ## Example
 

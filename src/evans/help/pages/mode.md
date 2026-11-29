@@ -6,11 +6,13 @@ Most frequent value of a vector, or of each column of a matrix.
 
     M = mode(A)
     M = mode(A, dim)
+    M = mode(A, 'all')
+    M = mode(A, vecdim)
     [M, F] = mode(...)
 
 ## Description
 
-`mode(A)` returns the value that appears most often. When several values tie, it returns the smallest of them. For a matrix it works down each column and returns a row vector; `dim` picks the dimension.
+`mode(A)` returns the value that appears most often. When several values tie, it returns the smallest of them. For a matrix it works down each column and returns a row vector; `dim` picks the dimension; `'all'`, or `[1 2]` for a matrix, takes every element together.
 
 `[M, F] = mode(A)` also returns how many times `M` appears. `NaN` values are ignored; if nothing is left, `M` is `NaN` and `F` is `0`.
 
