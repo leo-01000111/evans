@@ -41,7 +41,7 @@ class PerformanceTab(QWidget, GuardedPanel):
         super().__init__(parent)
         self._arch = arch
         self._build_ui()
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     # ── UI ────────────────────────────────────────────────────
 

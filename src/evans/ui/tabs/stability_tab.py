@@ -47,7 +47,7 @@ class StabilityTab(QWidget, GuardedPanel):
         super().__init__(parent)
         self._arch = arch
         self._build_ui()
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     # ── UI ────────────────────────────────────────────────────
 
@@ -127,7 +127,7 @@ class StabilityTab(QWidget, GuardedPanel):
     # ── Refresh ───────────────────────────────────────────────
 
     def _defer_refresh(self, *_) -> None:
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     @guard("Analysis")
     def refresh(self, arch: CourseArchitecture | None = None) -> None:

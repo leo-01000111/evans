@@ -86,6 +86,18 @@ is on `main` but not released yet goes under Unreleased.
   cloud folder still syncing) was dropped from the recent list for good.
 - The Known limitations list names the three optimisation probes whose MATLAB
   answers are being recorded again.
+- Flipping an analysis pane past a view before it had drawn (Time, Frequency,
+  Stability, Performance, Design) left that view's first refresh queued; it
+  then ran on the deleted view and logged an "already deleted" error, and in
+  the suite it crashed. Every delayed refresh now belongs to its widget and
+  is dropped with it.
+- Plot commands, dialogs and `ltiview`/`sisotool`/`pidtuner` reach the
+  window through globals that kept pointing at a deleted console or window;
+  each hands them back as it is deleted.
+- The test suite ran three times slower than it should (74 minutes): with no
+  event loop running, every widget handed to `deleteLater` stayed alive. It
+  now deletes them after each test and takes about 33 minutes. Tests that
+  style the window no longer leave the styling on for the tests after them.
 
 ## 0.33.0 - 2026-11-29
 

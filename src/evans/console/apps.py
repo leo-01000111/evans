@@ -67,6 +67,13 @@ def set_app_sink(sink: Callable[[AppRequest], Any]) -> Callable:
     return previous
 
 
+def release_app_sink(sink: Callable[[AppRequest], Any]) -> None:
+    """Put the recording sink back if ``sink`` is still the one installed."""
+    global _sink
+    if _sink is sink:
+        _sink = _RecordingSink()
+
+
 def app_sink() -> Callable[[AppRequest], Any]:
     """The sink currently installed."""
     return _sink

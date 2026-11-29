@@ -91,7 +91,7 @@ class AskCedricFloat(QObject):
         kind = event.type()
         if kind in (QEvent.MouseButtonRelease, QEvent.KeyRelease):
             # After Qt has finished updating the selection for this event.
-            QTimer.singleShot(0, self.offer)
+            QTimer.singleShot(0, self, self.offer)
         elif kind == QEvent.FocusOut and obj is self.widget:
             if event.reason() != Qt.PopupFocusReason:
                 self.button.hide()

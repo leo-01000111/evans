@@ -58,7 +58,7 @@ class DesignTab(QWidget, GuardedPanel):
         self._snapshots: list[tuple[str, ctl.TransferFunction]] = []
         self._current_tf: ctl.TransferFunction | None = None
         self._build_ui()
-        QTimer.singleShot(0, self._refresh_from_arch)
+        QTimer.singleShot(0, self, self._refresh_from_arch)
 
     # ── UI ────────────────────────────────────────────────────
 

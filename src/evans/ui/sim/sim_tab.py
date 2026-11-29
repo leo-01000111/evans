@@ -516,7 +516,7 @@ class SimTab(QWidget, GuardedPanel):
         if obj is getattr(self, "_toolbar", None) and \
                 event.type() in (QEvent.Resize, QEvent.Show,
                                  QEvent.LayoutRequest):
-            QTimer.singleShot(0, self._update_overflow_hint)
+            QTimer.singleShot(0, self, self._update_overflow_hint)
         return super().eventFilter(obj, event)
 
     # ── the palette ─────────────────────────────────────────────
@@ -1140,7 +1140,7 @@ class SimTab(QWidget, GuardedPanel):
         if self._fit_pending:
             self._fit_pending = False
             # After this show has laid the canvas out.
-            QTimer.singleShot(0, self._canvas.fit_all)
+            QTimer.singleShot(0, self, self._canvas.fit_all)
 
     # ── model scripts ───────────────────────────────────────────
     #

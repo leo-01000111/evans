@@ -29,10 +29,13 @@ def app():
     app.setOrganizationName("EvansTest")
     app.setApplicationName("theme-tests")
     theme.load_fonts()
+    font, style, mode = app.font(), app.style().name(), theme.mode()
     theme.set_mode(theme.Mode.DAY, persist=False)
     theme_qt.apply(app)
     yield app
-    theme.set_mode(theme.Mode.DAY, persist=False)
+    # Plain again, or every later test file runs in this file's styling.
+    theme.set_mode(mode, persist=False)
+    theme_qt.remove(app, font=font, style=style)
 
 
 class _Recorder:

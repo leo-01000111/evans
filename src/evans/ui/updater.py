@@ -72,7 +72,7 @@ class Updater(QObject):
             return
         if time.time() - persist.update_last_check() < CHECK_INTERVAL_S:
             return
-        QTimer.singleShot(STARTUP_DELAY_MS, lambda: self.check(manual=False))
+        QTimer.singleShot(STARTUP_DELAY_MS, self, lambda: self.check(manual=False))
 
     def check(self, *, manual: bool = True) -> None:
         if self._busy:

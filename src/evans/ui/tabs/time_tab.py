@@ -164,7 +164,7 @@ class TimeTab(QWidget, GuardedPanel):
     # ── Refresh ───────────────────────────────────────────────
 
     def _defer_refresh(self) -> None:
-        QTimer.singleShot(0, self.refresh)
+        QTimer.singleShot(0, self, self.refresh)
 
     @guard("Time response")
     def refresh(self, arch: CourseArchitecture | None = None) -> None:

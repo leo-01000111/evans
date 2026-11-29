@@ -43,6 +43,8 @@
           <li>Console plots opened as a thin strip; the response menu cut its text; search listed unrelated items; a recent file in a briefly unreachable folder was forgotten; the duplicate <em>Satellite</em> preset is gone.</li>
           <li>Old plots no longer flash up as separate windows when a response is switched; plot labels stay apart and inside the plot; &ldquo;&minus;0.0&rdquo; prints as 0.0; quick insert matches as search does; the Live toolbar&rsquo;s overflow is a working &ldquo;More&rdquo; menu.</li>
           <li>Wrong answers: <code>max(NaN, 1)</code> was NaN, and <code>asin(2)</code> and <code>acos(2)</code> were NaN instead of complex.</li>
+          <li>Flipping a pane past a view before it had drawn left a refresh queued for the deleted view, which raised an error; plot commands, dialogs and the apps no longer reach for a console or window that is gone.</li>
+          <li>The test suite takes about 33 minutes again instead of 74.</li>
         </ul>
       </div>
     </section>

@@ -1221,7 +1221,7 @@ class StartPage(QScrollArea):
     def _schedule_pictures(self) -> None:
         if self._pictures_pending and not self._drawing and self.isVisible():
             self._drawing = True
-            QTimer.singleShot(0, self._draw_next_picture)
+            QTimer.singleShot(0, self, self._draw_next_picture)
 
     def _draw_one(self, card: ExampleCard) -> None:
         if not self._listening_to_shapes:

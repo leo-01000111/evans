@@ -125,6 +125,19 @@ def set_figure_sink(sink: Callable[[FigureSpec], Any]) -> Callable:
     return previous
 
 
+def release_figure_sink(sink: Callable[[FigureSpec], Any]) -> None:
+    """
+    Put the recording sink back if ``sink`` is still the one installed.
+
+    A console calls this as it is destroyed, so that plot commands run
+    after it is gone record their figures instead of drawing into a
+    deleted figure area.
+    """
+    global _sink
+    if _sink is sink:
+        _sink = _RecordingSink()
+
+
 def figure_sink() -> Callable[[FigureSpec], Any]:
     """The sink currently installed."""
     return _sink

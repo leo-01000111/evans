@@ -141,15 +141,13 @@ def test_notifiers_after_a_window_closes_raise_nothing(app, monkeypatch):
 
 # ── 6. the Live toolbar's overflow button ────────────────────────
 
-def test_live_toolbar_overflow_is_a_visible_button_that_reaches_the_rest(app):
+def test_live_toolbar_overflow_is_a_visible_button_that_reaches_the_rest(app, styled_app):
     from PySide6.QtWidgets import QToolButton
 
     from evans.console import Interpreter
-    from evans.ui import theme_qt
     from evans.ui.console.live_editor import LiveScriptEditor
     from evans.ui.sim.arrange import hidden_actions
 
-    theme_qt.apply(app)
     editor = LiveScriptEditor(Interpreter())
     editor.resize(380, 500)
     editor.show()
