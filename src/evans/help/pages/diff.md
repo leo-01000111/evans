@@ -6,6 +6,7 @@ Differences between neighbouring elements of a vector, or down each column of a 
 
     D = diff(X)
     D = diff(X, n)
+    D = diff(X, n, dim)
     df = diff(f)
     df = diff(f, x)
     df = diff(f, x, n)
@@ -16,7 +17,7 @@ Differences between neighbouring elements of a vector, or down each column of a 
 
 `diff(X, n)` applies the difference `n` times; `diff(X, 2)` is the second difference, two elements shorter.
 
-Divided by the sample spacing, `diff` gives a finite-difference estimate of the derivative: `diff(y) ./ diff(t)`. Evans does not support the dimension argument `diff(X, n, dim)`.
+Divided by the sample spacing, `diff` gives a finite-difference estimate of the derivative: `diff(y) ./ diff(t)`. `diff(X, n, dim)` takes the differences along dimension `dim`: `diff(X, 1, 2)` goes along each row of a matrix.
 
 For a symbolic expression `f` (see [syms](syms)), `diff(f)` is the exact derivative with respect to the variable closest to `x` alphabetically, so `diff(a*t^2)` differentiates by `t`. `diff(f, x)` names the variable, and `diff(f, x, n)` or `diff(f, n)` is the `n`-th derivative.
 

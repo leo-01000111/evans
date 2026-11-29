@@ -60,6 +60,20 @@ class MatlabError(Exception):
         self.identifier = identifier
 
 
+def _expand_scalar_d(args: list) -> list:
+    """``ss(A, B, C, 0)``: a scalar ``D`` stands for ``ny × nu`` of it."""
+    B, C, D = args[1], args[2], args[3]
+    try:
+        if np.size(D) == 1 and not _is_lti(D):
+            ny, nu = np.atleast_2d(C).shape[0], np.atleast_2d(B).shape[1]
+            if (ny, nu) != (1, 1):
+                return [*args[:3], np.full((ny, nu), np.asarray(D).item()),
+                        *args[4:]]
+    except (TypeError, ValueError, AttributeError):
+        pass
+    return args
+
+
 def too_many_inputs() -> MatlabError:
     return MatlabError("Too many input arguments.", "MATLAB:TooManyInputs")
 
@@ -327,6 +341,8 @@ class Cell(list):
     #: ``rows`` then describe the 2-D view with the trailing dimensions
     #: folded into the columns, which is what 2-D code sees.
     nd: tuple | None = None
+    #: The shape of an empty cell that is not 0×0 (``cell(2, 0)``).
+    empty_dims: tuple[int, int] | None = None
 
     def __init__(self, items=(), rows: int = 1) -> None:
         super().__init__(items)
@@ -335,6 +351,8 @@ class Cell(list):
     @property
     def dims(self) -> tuple[int, int]:
         n = len(self)
+        if not n and self.empty_dims is not None:
+            return self.empty_dims
         if self.nd is not None and n and math.prod(self.nd) == n:
             return (self.nd[0], n // self.nd[0])
         if not n:
@@ -363,6 +381,8 @@ class Cell(list):
         r, c = self.dims
         if self.nd is not None and len(self) == math.prod(self.nd):
             return _nd_cell_text(self)
+        if not len(self) and (r, c) != (0, 0):
+            return f"{r}×{c} empty cell array"
         lines = ("    {" + "    ".join(_brief(v) for v in row) + "}"
                  for row in self.grid())
         return f"{r}×{c} cell array\n" + "\n".join(lines)
@@ -509,6 +529,7 @@ class StructArray(list):
         self.rows = rows
 
     nd = None
+    empty_dims = None
     dims = Cell.dims
     grid = Cell.grid
     from_grid = classmethod(Cell.from_grid.__func__)
@@ -3253,6 +3274,9 @@ class Runtime:
         if isinstance(x, (Cell, StructArray)):
             raise MatlabError("Conversion to logical from cell is not "
                               "possible.")
+        if isinstance(x, Struct):
+            raise MatlabError("Conversion to logical from struct is not "
+                              "possible.")
         return bool(x)
 
     @staticmethod
@@ -3489,6 +3513,18 @@ class Runtime:
                                   "operation.")
             out = [bool(op(x, y)) for x, y in zip(left, right)]
             return out[0] if len(out) == 1 else np.array(out, dtype=bool)
+        if _nt.is_int(a) and _nt.is_int(b) and (
+                _nt.num_class(a) != _nt.num_class(b)):
+            # Relational operators take two integer classes, and compare
+            # the values exactly (as Python ints, past double's 2^53).
+            try:
+                out = op(np.asarray(a).astype(object),
+                         np.asarray(b).astype(object))
+            except ValueError:
+                raise MatlabError("Arrays have incompatible sizes for this "
+                                  "operation.") from None
+            out = np.asarray(out, dtype=bool)
+            return bool(out) if out.ndim == 0 else out
         if _nt.is_typed(a) or _nt.is_typed(b):
             _nt.check_pair(a, b, single=False)
             a, b = _nt.to_double(a), _nt.to_double(b)
@@ -4791,7 +4827,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             out.nd = tuple(sizes)
             return out
         r, c = sizes
-        return Cell((np.zeros((0, 0)) for _ in range(r * c)), rows=r)
+        out = Cell((np.zeros((0, 0)) for _ in range(r * c)), rows=r)
+        if r * c == 0 and (r, c) != (0, 0):
+            out.empty_dims = (r, c)
+        return out
 
     def f_num2cell(self, x):
         a = _as2d(_as_array(x))
@@ -5383,7 +5422,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         axis = dim_arg(dim) - 1
         return A.copy() if axis >= 2 else fn(A, axis=axis)
 
-    def f_diff(self, x, n=1):
+    def f_diff(self, x, n=1, dim=None):
+        if dim is not None:
+            axis = dim_arg(dim) - 1
+            a = np.asarray(x)
+            a = np.atleast_2d(a) if a.ndim < 2 else a
+            if axis >= a.ndim:                 # one element along it
+                return np.zeros(a.shape[:1] + (0,))
+            return np.diff(a, int(n), axis=axis)
         if np.ndim(x) == 0:
             return np.zeros((0, 0))       # diff(5) is [], as MATLAB's
         return np.diff(np.asarray(x), int(n), axis=0 if np.ndim(x) > 1
@@ -6628,6 +6674,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise too_many_inputs()
         if len(positional) == 1 and not _is_lti(positional[0]):
             return _static_gain("ss", positional[0])
+        if len(positional) >= 4:
+            positional = _expand_scalar_d(positional)
         try:
             return api.ss(*positional)
         except api._ss.StateSpaceError as exc:

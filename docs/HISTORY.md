@@ -2085,6 +2085,17 @@ Professional users need this before Evans can be used for paid work.
       set functions keep an integer class. Tests in `tests/golden/test_lib_*.py`
       and `test_console.py`. Left open in Phase 6: `categorical` (496) and the
       time delays (445, 453). **M**
+- [x] **The edge probe's runtime leftovers, 2026-11-29** (Phase 6; tests at the end of
+      `tests/golden/test_confident_liars.py`). `if`, `while`, `&&` and `||` of a
+      struct ran silently; now "Conversion to logical from struct is not
+      possible." `diff(x, n, dim)` takes `dim`. `cell(2, 0)` and `cell(0, 3)` keep
+      their size (and print "2×0 empty cell array"). `ss(A, B, C, 0)` expands a
+      scalar `D` to `ny × nu`. **Comparing two integer classes:** `int16(2) >
+      int8(1)` named the operator `+`; the relational operators now take two
+      integer classes and compare exactly (`int64` against `uint64` past 2^53);
+      arithmetic between them is still an error. `-struct(...)`, `1:{2}` and
+      `v(struct(...))` (step 3) and the unsavable types in `save` (a clear
+      "Cannot save variable" error) were already fixed. **S**
 
 ---
 
