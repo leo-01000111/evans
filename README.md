@@ -207,8 +207,9 @@ sessions, and File ▸ Open recent lists the last scripts and models.
 A project (File ▸ New ▸ Project…) is a folder of ordinary files: `models/`, `scripts/`,
 `figures/` and `data/`, the loop in `loop.json`, and a small `<name>.evproj` that names
 it. Save on Analyse then writes the loop in place, the console starts in the project's
-folder with its scripts on the path, the Console's Files tab shows the folder, and
-reopening the project brings back its scripts, model and layout. Working without a
+folder with its scripts on the path, the Files tab (on Console and on Model) shows the folder, and
+reopening the project brings back its scripts, model and layout. Evans asks once whether to
+trust the scripts in a project before its models run them. Working without a
 project is unchanged.
 
 ### Simulator
@@ -317,7 +318,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-6738 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+6755 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
