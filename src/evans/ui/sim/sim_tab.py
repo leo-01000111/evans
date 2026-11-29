@@ -54,6 +54,7 @@ from ...sim.scripts import (
     path_key,
     run_scripts,
 )
+from ...sim.scripts import resolve as resolve_script
 from ...sim.solver import SimulationError, resolve_solver, simulate
 from ...sim.workspace import resolve_model
 from .. import iconset, keys, persist, theme
@@ -298,6 +299,10 @@ class SimTab(QWidget, GuardedPanel):
         self._script_search = list
         #: Untrusted models whose scripts the user let run this session.
         self._allowed_once: set[str] = set()
+        #: Projects whose scripts the user refused this session.
+        self._project_refused: set[str] = set()
+        #: Projects the user was told this session about their refusal.
+        self._project_told: set[str] = set()
         self._show_unsaved()
 
     def _build_toolbar(self) -> QWidget:
@@ -1160,11 +1165,20 @@ class SimTab(QWidget, GuardedPanel):
 
     def scripts_allowed(self, model: SimModel, when: str) -> bool:
         """
-        Whether ``model``'s scripts due ``when`` may run: yes for a trusted
-        model, else whatever the user answers (asked once a session).
+        Whether ``model``'s scripts due ``when`` may run.
+
+        Scripts inside the open project's folder are trusted once per
+        project (`_project_allows`); any other script follows its model: a
+        trusted model runs, else whatever the user answers (asked once a
+        session).
         """
+        scripts = due(model.scripts, when)
+        inside = [s for s in scripts if self._in_project(model, s)]
+        outside = [s for s in scripts if s not in inside]
+        if inside and not self._project_allows():
+            return False
         if self._is_trusted(model.path) or not needs_trust(
-                model.scripts, when, model.path, []):
+                outside, when, model.path, []):
             return True
         key = path_key(model.path)
         if key in self._allowed_once:
@@ -1175,6 +1189,61 @@ class SimTab(QWidget, GuardedPanel):
         elif answer == "run":
             self._allowed_once.add(key)
         return answer in ("trust", "run")
+
+    def _in_project(self, model: SimModel, script) -> bool:
+        """Whether ``script`` is a file inside the open project's folder."""
+        from ..project_files import current
+        project = current()
+        if project is None or model.path is None:
+            return False
+        found = resolve_script(script, model.path, self._script_search())
+        if found is None:
+            return False
+        try:
+            found.resolve().relative_to(project.root.resolve())
+        except ValueError:
+            return False
+        return True
+
+    def _project_allows(self) -> bool:
+        """
+        The project's scripts may run: remembered in the settings for this
+        folder (so a project shared to another machine asks there), else
+        asked once. A No lasts the session.
+        """
+        from ..project_files import current
+        project = current()
+        if project is None:
+            return False
+        if persist.project_scripts_trusted(project.root):
+            return True
+        key = persist.project_key(project.root)
+        if key in self._project_refused:
+            return False
+        if self._ask_project_trust(project):
+            persist.trust_project_scripts(project.root)
+            return True
+        self._project_refused.add(key)
+        return False
+
+    def _ask_project_trust(self, project) -> bool:
+        """Trust the scripts in ``project``? A method so tests can answer."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Trust the project's scripts?")
+        box.setText(f"Trust the scripts in {project.name}?")
+        box.setInformativeText(
+            "The project's models run their scripts when they open and "
+            "before each run. A script can do anything your account can: "
+            "read and write files, run programs. Trust them only if you "
+            "know where this project came from. Evans asks once per "
+            "project on this computer.")
+        yes = box.addButton("Trust the scripts", QMessageBox.YesRole)
+        no = box.addButton("Don't run them", QMessageBox.RejectRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        box.exec()
+        return box.clickedButton() is yes
 
     def _ask_trust(self, model: SimModel, when: str) -> str:
         """``"run"`` (this session), ``"trust"`` (from now on) or ``"skip"``."""
@@ -1220,10 +1289,14 @@ class SimTab(QWidget, GuardedPanel):
             if when == BEFORE_RUN:
                 raise ScriptError(
                     scripts[0].name,
-                    "not run, since this model is not trusted, so the run "
-                    "stopped; Scripts… runs it, or trust the model to")
-            console.note(f"{model.name}: its scripts on open did not run "
-                         f"(the model is not trusted). Scripts… runs them.")
+                    "not run, since its scripts are not trusted, so the run "
+                    "stopped; Scripts… runs them, or trust them to")
+            # Said once a session, not at every open.
+            told = path_key(model.path)
+            if told not in self._project_told:
+                self._project_told.add(told)
+                console.note(f"{model.name}: its scripts on open did not run "
+                             f"(not trusted). Scripts… runs them.")
             return 0
 
         def warn(text: str) -> None:

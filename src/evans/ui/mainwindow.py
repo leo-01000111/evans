@@ -114,6 +114,13 @@ from .workspace import Workspace, WorkspaceStack
 LOOP_DIAGRAM_SHARE = 45
 
 
+#: Files the Live tab opens (an .mlx is a zip; .livem is Evans' own).
+LIVE_SUFFIXES = frozenset({".mlx", ".livem"})
+#: Files the operating system's default app opens: figures and documents.
+OS_OPENED_SUFFIXES = frozenset({".pdf", ".png", ".svg", ".eps", ".jpg",
+                                ".jpeg"})
+
+
 class MainWindow(QMainWindow):
 
     APP_TITLE = "Evans — Classical & Modern Control"
@@ -266,6 +273,9 @@ class MainWindow(QMainWindow):
         # different model with its own undo stack and file format, not another
         # view of the architecture the other panels share.
         self._sim_tab = SimTab()
+        # The same project tree as the Console's, beside the properties.
+        self._model_files = self._make_files_panel()
+        self._sim_tab.side_panel.add_tab("files", "Files", self._model_files)
         self._sim_tab._canvas.path_changed.connect(
             lambda _path: self._sync_undo_group())
         self._stack.add_page(Workspace.MODEL, self._sim_tab)
@@ -484,18 +494,24 @@ class MainWindow(QMainWindow):
         # first: the side panel is outside the console's own tabs.
         side = SidePanel("console")
         # The open project's folder, first (R7); an empty state without one.
-        self._files = ProjectFilesPanel()
-        self._files.open_requested.connect(lambda p: self.open_recent(p))
-        self._files.created.connect(lambda p: self.open_recent(p))
-        self._files.new_project_requested.connect(lambda: self.new_project())
-        self._files.open_project_requested.connect(
-            lambda: self.open_project_dialog())
+        self._files = self._make_files_panel()
         side.add_tab("files", "Files", self._files)
         side.add_tab("workspace", "Workspace", self._console.workspace)
         side.add_tab("history", "History", self._console.history)
         self._console.side_requested.connect(self._show_console_side)
         self._console_side = side
         return page_with_panel(split, side)
+
+    def _make_files_panel(self) -> ProjectFilesPanel:
+        """A project file tree wired to the window: a file opens where it
+        belongs. The Console and the Model side panels each have one."""
+        panel = ProjectFilesPanel()
+        panel.open_requested.connect(lambda p: self.open_recent(p))
+        panel.created.connect(lambda p: self.open_recent(p))
+        panel.new_project_requested.connect(lambda: self.new_project())
+        panel.open_project_requested.connect(
+            lambda: self.open_project_dialog())
+        return panel
 
     def _show_console_side(self, key: str) -> None:
         self._console_side.set_current(key)
@@ -2105,15 +2121,46 @@ class MainWindow(QMainWindow):
                 return False
             self._stack.set_current(Workspace.MODEL)
             self._sim_tab.load_model(path)
+        elif path.suffix.lower() in LIVE_SUFFIXES:
+            # A live script: read by the Live tab (an .mlx is a zip, which
+            # the plain-text editor cannot decode).
+            if not self._console.live.open(path):
+                return False
+            self.recent_files.add(path)
+            self._stack.set_current(Workspace.CONSOLE)
+            self._console.show_live()
+        elif path.suffix.lower() in OS_OPENED_SUFFIXES:
+            # Figures and documents: the system's own viewer.
+            if not self._open_with_system(path):
+                self._cannot_open(path)
+                return False
         else:
             try:
                 self._console.editor.load_file(path)
-            except (OSError, UnicodeDecodeError) as exc:
-                QMessageBox.critical(self, "Open error", str(exc))
+            except (OSError, UnicodeDecodeError):
+                # Binary or unknown: say so in words, never a codec message.
+                self._cannot_open(path)
                 return False
             self._stack.set_current(Workspace.CONSOLE)
             self._console.show_script()
         return True
+
+    @staticmethod
+    def _open_with_system(path: Path) -> bool:
+        """Hand ``path`` to the operating system's default app."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _cannot_open(self, path: Path) -> None:
+        """Tell the user Evans cannot open ``path``. A method so tests can
+        answer it."""
+        kind = path.suffix.lower() or "such"
+        QMessageBox.information(
+            self, "Cannot open the file",
+            f"Evans cannot open {kind} files; use Reveal in the file "
+            f"manager (right-click the file in the Files tab) to open it "
+            f"with another program.")
 
     # ── Projects (Phase 8, R7) ────────────────────────────────
 
@@ -2207,6 +2254,7 @@ class MainWindow(QMainWindow):
         self._project = opened
         project_files.set_project(opened)
         self._files.set_project(opened)
+        self._model_files.set_project(opened)
         fresh = projects.default_loop()
 
         def load() -> None:
@@ -2240,6 +2288,7 @@ class MainWindow(QMainWindow):
         self._loop_saved = None
         project_files.set_project(None)
         self._files.set_project(None)
+        self._model_files.set_project(None)
         self._console.interpreter.set_project(None)
         self._act_close_project.setEnabled(False)
         self._sync_title()
