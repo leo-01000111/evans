@@ -331,6 +331,7 @@ def test_the_day_amber_stays_distinct_from_the_other_series():
 def test_every_curve_has_its_own_dash_after_the_first(app):
     """Colour is never the only cue: curve 1 solid, the rest each a pattern."""
     from PySide6.QtCore import Qt
+
     from evans.ui import plots
     first = plots.curve_pen(0)
     assert first.style() == Qt.SolidLine
