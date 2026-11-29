@@ -1235,6 +1235,14 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `Runtime.concat` skipped every empty block, not only 0×0 (`_is_0x0`). Now row and
       column counts must agree, `[zeros(2, 0), ones(2, 1)]` is 2×1 and `[zeros(0, 3); 1]`
       stops. `[]` still vanishes. Test at the end of `tests/golden/test_confident_liars.py`.
+- [x] **A 1×0 numeric empty was a 0×0** (found 2026-11-29 fixing the sized-empty join):
+      fixed 2026-11-29. `[zeros(1, 0); 5]` answered `5` (MATLAB stops). A numeric row
+      is a 1-D array and a 1-D empty read as 0×0. `_normalise` and `_normalise_row` now
+      keep a 1×0 as a 2-D array, so `zeros/ones/nan/rand/eye/true/repmat/reshape(1, 0)`
+      and `x(1, [])` are 1×0; a row picked by a mask (`x(x > 9)`) and `find` on a row
+      with no hit are 1×0 too. `x([])` and `find` of a scalar stay 0×0, as in MATLAB.
+      `cat_arrays` (the N-D path) now skips only 0×0 as well. Tests at the end of
+      `tests/golden/test_confident_liars.py`.
 
 ### Phase 1: Everyday data work at the console (core done 2026-10-28)
 

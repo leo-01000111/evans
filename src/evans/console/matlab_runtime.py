@@ -1259,8 +1259,8 @@ def _normalise(a):
         if isinstance(v, np.generic):
             return v if _nt.is_typed(v) else v.item()
         return v
-    if a.ndim == 2 and a.shape[0] == 1:
-        return a.reshape(-1)
+    if a.ndim == 2 and a.shape[0] == 1 and a.shape[1]:
+        return a.reshape(-1)            # a 1×0 stays 2-D: it is not 0×0
     return a
 
 
@@ -2578,6 +2578,9 @@ class Runtime:
             out = flat[idx]
             if np.isscalar(idx) or np.ndim(idx) == 0:
                 return _scalar(out)
+            if not out.size and a.size and (a.ndim == 1 or (
+                    a.ndim == 2 and a.shape[0] == 1))                     and _shape(arg) != (0, 0):
+                return out.reshape(1, 0)    # a row picked by a mask: 1×0
             if a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1:
                 return out.reshape(-1, 1)
             return out
@@ -3299,13 +3302,13 @@ class Runtime:
                               "not consistent.") from None
         if not cls:
             out = _float_array(out)
-        if out.shape[0] == 1:
+        if out.shape[0] == 1 and out.shape[1]:
             return out.reshape(-1)
         return out
 
     def cat_arrays(self, dim: int, parts):
         """``cat(dim, parts…)`` for numeric and logical values."""
-        arrs = [x for x in parts if _numel(x) > 0]
+        arrs = [x for x in parts if not _is_0x0(x)]
         if not arrs:
             return np.zeros((0, 0))
         n = max(dim, *(len(_dims_of(x)) for x in arrs))
@@ -4011,7 +4014,7 @@ def _broadcast_nd(a, b, op):
 
 
 def _normalise_row(a: np.ndarray, was_row: bool):
-    if was_row and a.ndim == 2 and a.shape[0] == 1:
+    if was_row and a.ndim == 2 and a.shape[0] == 1 and a.shape[1]:
         return a.reshape(-1)
     return a
 
@@ -5794,6 +5797,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return tuple(_normalise(o) for o in out[:nargout])
         if column:
             idx = idx.reshape(-1, 1)
+        elif not idx.size and a.size > 1:
+            return idx.reshape(1, 0)         # no hit in a row: 1×0
         return idx
 
     @staticmethod
