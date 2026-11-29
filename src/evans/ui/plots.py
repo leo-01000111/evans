@@ -867,18 +867,28 @@ def place_legend(legend, right: bool, top: bool, gap: int = 10) -> None:
     legend.anchor(itemPos=corner, parentPos=corner, offset=offset)
 
 
+def _free(placed, x: float, y: float, w: float, h: float) -> bool:
+    """Whether the box at (x, y), w by h, clears every box in ``placed``."""
+    return not any(x < px2 and px1 < x + w and y < py2 and py1 < y + h
+                   for px1, py1, px2, py2 in placed)
+
+
 def separate_labels(plot: PlotItem, labels: list):
     """
     Stop text ``labels`` (bottom-left anchored) from overlapping.
 
-    Sorted by x, each label moves up by one text height while it intersects one
-    already placed. Text size is in pixels and positions in data units, so the
-    layout is redone when the view is resized. Returns that relayout function.
+    Sorted by x, each label takes the first of the offsets 0, +h, -h, +2h,
+    -2h, ... (h: its height) that clears every label already placed and stays
+    inside the view; if none stays inside, the first that clears. Text size is
+    in pixels and positions in data units, so the layout is redone whenever the
+    view is resized or re-ranged (not only on resize: the range is fitted after
+    the plot is first shown). Returns that relayout function.
     """
     base = sorted(((lab, lab.pos().x(), lab.pos().y()) for lab in labels),
                   key=lambda t: t[1])
     vb = plot.getViewBox()
     busy = [False]
+    last: list = [None]
 
     def relayout(*_ignored) -> None:
         if busy[0] or len(base) < 2:
@@ -886,17 +896,27 @@ def separate_labels(plot: PlotItem, labels: list):
         px, py = vb.viewPixelSize()
         if not (px > 0 and py > 0):
             return
+        (x_lo, x_hi), (y_lo, y_hi) = vb.viewRange()
+        key = (round(px, 9), round(py, 9), round(y_lo, 6), round(y_hi, 6))
+        if key == last[0]:
+            return
+        last[0] = key
         busy[0] = True
         try:
             placed: list[tuple[float, float, float, float]] = []
-            for item, x, y in base:
+            for item, x, y0 in base:
                 rect = item.boundingRect()
                 w, h = rect.width() * px, rect.height() * py
-                for _ in range(len(base)):
-                    if not any(x < px2 and px1 < x + w and y < py2 and py1 < y + h
-                               for px1, py1, px2, py2 in placed):
-                        break
-                    y += h
+
+                steps = [0]
+                for k in range(1, len(base) + 1):
+                    steps += [k, -k]
+                candidates = [y0 + k * h for k in steps]
+                inside = [y for y in candidates
+                          if y_lo <= y and y + h <= y_hi]
+                y = next((c for c in inside if _free(placed, x, c, w, h)),
+                         next((c for c in candidates
+                               if _free(placed, x, c, w, h)), y0))
                 placed.append((x, y, x + w, y + h))
                 cur = item.pos()
                 if abs(cur.y() - y) > 1e-12 * max(1.0, abs(y)):
@@ -905,6 +925,7 @@ def separate_labels(plot: PlotItem, labels: list):
             busy[0] = False
 
     vb.sigResized.connect(relayout)
+    vb.sigRangeChanged.connect(relayout)
     relayout()
     return relayout
 

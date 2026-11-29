@@ -212,6 +212,21 @@ class SidePanel(QWidget):
         self._width_pending = True
         self._apply_width()
 
+    #: The most of its splitter ``ensure_width`` takes for the panel.
+    MAX_SHARE = 0.6
+
+    def ensure_width(self, width: int) -> None:
+        """
+        Widen the panel to at least ``width`` (never narrower than it is),
+        for a tab that needs room: a docked scope. Capped at a share of the
+        splitter so the canvas beside it keeps most of the page.
+        """
+        total = sum(self._splitter().sizes()) if self._splitter() else 0
+        cap = int(total * self.MAX_SHARE) if total > 0 else int(width)
+        wanted = min(int(width), max(cap, self.MINIMUM_WIDTH))
+        if wanted > self._width:
+            self.set_preferred_width(wanted)
+
     def sizeHint(self) -> QSize:                    # noqa: N802 (Qt API)
         return QSize(self._width, super().sizeHint().height())
 
