@@ -24,7 +24,8 @@ from evans.ui import iconset, theme
 # What the interface asks for. A name here that has no file is a broken icon
 # at run time, so the list is checked rather than trusted.
 REQUIRED = [
-    "workspace-analyse", "workspace-model", "workspace-console",
+    "workspace-start", "workspace-analyse", "workspace-model",
+    "workspace-console",
     "blocks", "run", "stop", "undo", "redo", "fit", "align-row",
     "align-column", "distribute", "ascend", "linearise", "open", "save",
     "pane-step", "pane-impulse", "pane-ramp", "pane-bode", "pane-nyquist",

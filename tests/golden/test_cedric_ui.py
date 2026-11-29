@@ -129,11 +129,11 @@ class TestPanel:
         assert win._act_cedric.shortcut().toString() == "Ctrl+Shift+A"
 
     def test_cedric_is_the_last_tab_everywhere(self, win):
-        for workspace in Workspace:
+        for workspace in win._side_panels:     # Start has no panel
             assert win.side_panel_of(workspace).keys[-1] == "cedric"
 
     def test_ctrl_shift_a_opens_him_in_the_workspace_in_view(self, win, app):
-        for workspace in Workspace:
+        for workspace in win._side_panels:
             win.show_workspace(workspace)
             win._act_cedric.trigger()
             _settle(app)
