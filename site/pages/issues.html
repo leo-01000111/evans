@@ -54,7 +54,8 @@
         <ul>
           <li><strong><code>categorical</code> arrays</strong> are not supported.</li>
           <li><strong>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays</strong> of a model are not supported.</li>
-          <li><strong>Three answers differ from MATLAB within a tolerance</strong>, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off).</li>
+          <li><strong>Three answers differ from MATLAB within a tolerance</strong>, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off). The test against MATLAB's recorded answers allows 2 % on exactly these.</li>
+          <li><strong>Three optimisation probes are not compared yet.</strong> The recorded MATLAB answers for <code>linprog</code>, <code>quadprog</code> and <code>intlinprog</code> were taken with a third-party solver (MOSEK) on the path, so they are not MATLAB's own. They are being re-recorded; until then Evans' answers there are not checked against MATLAB.</li>
           <li><strong>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn.</strong> Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
           <li><strong><code>classdef</code>:</strong> no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code>, <code>@Class</code> or <code>+pkg</code> folders.</li>
           <li><strong><code>eval</code></strong> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
