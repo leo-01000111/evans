@@ -231,6 +231,8 @@ class SimTab(QWidget, GuardedPanel):
         self._scope_windows: dict[str, ScopeWindow] = {}
         #: Each docked Scope block, in a tab of the side panel, by path.
         self._scope_docked: dict[str, ScopeView] = {}
+        #: Scope blocks marked "Open at simulation start" in the run on screen.
+        self._autoopen: list[str] = []
 
         # The inspector, so parameters can be edited with the diagram still
         # visible. They used to be a modal dialog on double-click: you could
@@ -609,6 +611,15 @@ class SimTab(QWidget, GuardedPanel):
         else:
             self.dock_scope(key)
 
+    def open_start_scopes(self) -> None:
+        """
+        Open (or raise) the Scope blocks marked *Open at simulation start*,
+        where ``model/scopeOpensIn`` says. Called when a run starts and again
+        when it ends, so a student pressing Run sees the result.
+        """
+        for key in self._autoopen:
+            self.show_scope(key)
+
     def open_scope_window(self, key: str) -> ScopeWindow:
         """
         Open (or raise) the window of the Scope block at path ``key``. One
@@ -857,6 +868,10 @@ class SimTab(QWidget, GuardedPanel):
         # gets the compiled copy and never touches the workspace.
         compiled = compile_model(self._canvas.root_model().copy(),
                                  self.evaluate)
+        self._autoopen = [
+            str(bid) for bid, plan in compiled.plans.items()
+            if plan.block.type_name == "Scope"
+            and plan.block.params.get("open_at_start")]
         self._worker = _Worker(compiled, options)
         self._thread = QThread(self)
         self._worker.moveToThread(self._thread)
@@ -871,6 +886,7 @@ class SimTab(QWidget, GuardedPanel):
         self._progress.setValue(0)
         self._status.setText("Running…")
         self._lock_model(True)
+        self.open_start_scopes()
         self._saved_switch = sys.getswitchinterval()
         sys.setswitchinterval(RUN_SWITCH_INTERVAL)
         self._thread.start()
@@ -888,6 +904,7 @@ class SimTab(QWidget, GuardedPanel):
         for view in self._scope_docked.values():
             view.show_result(result, model_name)
         self.simulated.emit(result)
+        self.open_start_scopes()
         note = f"Done — {len(result.t)} samples, {result.solver}"
         if result.warnings:
             note += "   ⚠ " + result.warnings[0].splitlines()[0]

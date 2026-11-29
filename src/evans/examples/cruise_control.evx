@@ -81,7 +81,8 @@
       "type": "Scope",
       "params": {
         "n_inputs": 1,
-        "title": "Speed"
+        "title": "Speed",
+        "open_at_start": true
       },
       "x": 660,
       "y": -110

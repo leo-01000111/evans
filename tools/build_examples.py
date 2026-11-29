@@ -37,7 +37,8 @@ def dc_motor() -> SimModel:
     m.add("Saturation", "V", x=STEP, y=0, upper=12.0, lower=-12.0)
     m.add("TransferFcn", "G", x=2 * STEP, y=0, num="0.01",
           den="0.005, 0.06, 0.1001")
-    m.add("Scope", "speed", x=3 * STEP, y=0, title="Speed")
+    m.add("Scope", "speed", x=3 * STEP, y=0, title="Speed",
+          open_at_start=True)
     m.connect("r", "e.in1")
     m.connect("e", "C")
     m.connect("C", "V")
@@ -68,7 +69,8 @@ def cruise_control() -> SimModel:
     m.connect("F", "G")
     m.connect("G", "e.in2")
     m.connect("G", "v")
-    m.add("Scope", "speed_scope", x=3 * STEP, y=-110, title="Speed")
+    m.add("Scope", "speed_scope", x=3 * STEP, y=-110, title="Speed",
+          open_at_start=True)
     m.connect("G", "speed_scope")
     m.signal_names = {"G.out": "speed (m/s)", "F.out": "force (N)"}
     m.annotations.append({
@@ -94,7 +96,8 @@ def inverted_pendulum() -> SimModel:
     m.add("Gain", "Kd", x=2 * STEP, y=180, gain=-10.0)
     m.add("Sum", "tau", x=0, y=180, signs="++")
     m.add("XYGraph", "phase", x=3 * STEP, y=90, title="Phase portrait")
-    m.add("Scope", "angle", x=3 * STEP, y=-90, title="Angle")
+    m.add("Scope", "angle", x=3 * STEP, y=-90, title="Angle",
+          open_at_start=True)
     for name in ("Kp", "Kd", "tau"):
         m.orient(name, flip=True)
     m.connect("th", "mx.in1")
@@ -162,7 +165,7 @@ def pid_saturation() -> SimModel:
     m.connect("u_a", "G_a")
     m.connect("G_a", "e_a.in2")
     m.add("Scope", "both", x=5 * STEP, y=150, n_inputs=2,
-          title="Windup and anti-windup")
+          title="Windup and anti-windup", open_at_start=True)
     m.connect("G_w", "both.in1")
     m.connect("G_a", "both.in2")
     m.signal_names = {"G_w.out": "windup", "G_a.out": "anti-windup"}

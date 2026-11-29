@@ -141,7 +141,8 @@
       "type": "Scope",
       "params": {
         "n_inputs": 2,
-        "title": "Windup and anti-windup"
+        "title": "Windup and anti-windup",
+        "open_at_start": true
       },
       "x": 1100,
       "y": 150
