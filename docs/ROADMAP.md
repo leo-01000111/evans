@@ -55,6 +55,9 @@ here.
       `docs/PROGRESSRULES.md` and `tests/test_roadmap_counts.py` already read both files.
       Waiting for Leon: its 12 questions and the one and a half proposed closures.*
 - [ ] **Tag 1.0,** after which versions follow the policy below.
+      *Release notes drafted 2026-11-30 in `docs/RELEASE-NOTES-1.0-draft.md` for Leon's
+      review; at the tag they become the 1.0.0 section of `CHANGELOG.md` and the site's
+      patch notes, and the draft file goes.*
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
 `tests/golden/test_matlab_reference.py`; it skips where `evans_reference.mat` is
