@@ -5,7 +5,7 @@ Every shortcut in the menus, and the few keys that belong to one widget. Press C
 ## File
 
 - Ctrl+Shift+C: Copy analysis report
-- Ctrl+Shift+E: Export pane as PNG…
+- Ctrl+Shift+E: Export what is shown (the analysis pane, the model diagram or the current figure)
 - Ctrl+N: New
 - Ctrl+O: Open…
 - Ctrl+Q: Quit

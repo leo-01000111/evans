@@ -7,6 +7,14 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed
+
+- Ctrl+Shift+E exports what is on screen: the analysis pane on Analyse, the
+  diagram on Model, the current figure on Console (File ▸ Export ▸ *Export
+  what is shown…*). It used to export the analysis pane from every workspace.
+
 ## 0.34.2 - 2026-11-30
 
 0.34.0 and 0.34.1 were tagged but never published: their CI failed. 0.34.2 is
