@@ -1,7 +1,7 @@
     <section class="proj-hero proj-hero--center">
       <p class="label">Install · v@@version@@</p>
       <h1>Install Evans</h1>
-      <p class="lede">On Windows and on Apple Silicon Macs, download the standalone build: it needs nothing else installed, not even Python. Everywhere else, and wherever you want to change the code, run it from source.</p>
+      <p class="lede">Windows and Apple Silicon Macs: download the standalone build, which includes Python. Linux, Intel Macs, or to change the code: run it from source.</p>
       <div class="cta">
         <a class="hp-btn hp-btn--primary hp-btn--download" href="@@releases@@" data-download data-download-direct data-download-note="download-note">
           <span class="hp-btn__meta" data-download-os hidden></span>
@@ -13,7 +13,7 @@
       <div class="download-note" id="download-note" role="status" hidden></div>
       <div class="support-row">
         <aside class="coffee" aria-label="Support Evans">
-          <p>Evans is free, and stays free. If it saved you an afternoon, you can buy me a coffee.</p>
+          <p>Evans is free. If it saves you time, you can buy me a coffee.</p>
           <a class="hp-btn hp-btn--coffee" href="@@kofi@@" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 10h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"></path><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M8 3v3"></path><path d="M12 3v3"></path></g></svg><span>Buy me a coffee</span></a>
         </aside>
         <a class="hp-btn hp-btn--ghost hp-btn--source" href="#source"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 7L3 12L8 17"></path><path d="M16 7L21 12L16 17"></path><path d="M13.5 5L10.5 19"></path></g></svg><span>Build from source</span></a>
@@ -27,7 +27,7 @@
         <h3 id="installer">The installer (recommended)</h3>
         <ol>
           <li>Open the <a href="@@releases@@">latest release</a> and download <code>Evans-Setup-@@version@@.exe</code> from its Assets list.</li>
-          <li>Run it. It installs for your account only, into <code>%LOCALAPPDATA%\Programs\Evans</code>, so it never asks for administrator rights.</li>
+          <li>Run it. It installs for your account only, into <code>%LOCALAPPDATA%\Programs\Evans</code>, without administrator rights.</li>
           <li>Start Evans from the Start menu. Tick the box during setup if you also want a desktop shortcut.</li>
         </ol>
         <p>Double-clicking an <code>.evx</code> model (or an older <code>.fmdl</code>) opens it in Evans. Evans checks for a newer release once a day and offers to update, right away or when you close it. To uninstall, use <em>Apps &amp; features</em>; your settings (theme, layout, recent files) stay.</p>
@@ -35,13 +35,13 @@
         <h3 id="windows">The portable zip</h3>
         <ol>
           <li>From the same <a href="@@releases@@">latest release</a>, download <code>Evans-windows.zip</code>.</li>
-          <li>Unzip it anywhere, a USB stick included. Keep the folder together, because the program is a folder of files.</li>
+          <li>Unzip it anywhere, a USB stick included, and keep the folder together.</li>
           <li>Run <code>Evans.exe</code> inside it. Nothing is installed or registered with Windows; to remove it, delete the folder.</li>
         </ol>
-        <p>Both downloads hold <code>Evans-check.exe</code>, the headless self-test. Run it from a terminal: it checks analysis results against their closed forms and builds the whole window offscreen, and its exit code is the number of failures. It is a separate file because a windowed program on Windows has no console to print to.</p>
+        <p>Both downloads include <code>Evans-check.exe</code>, a self-test to run from a terminal. Its exit code is the number of failures.</p>
 
         <h3 id="smartscreen">The SmartScreen warning</h3>
-        <p>The Windows build is not code-signed yet, so the first time you run it SmartScreen may stop it with a blue <strong>Windows protected your PC</strong> window. That is what Windows shows for any program it has not seen signed, not a sign that something is wrong with the file.</p>
+        <p>The Windows build is not code-signed yet, so on the first run SmartScreen may show a blue <strong>Windows protected your PC</strong> window. Windows shows it for unsigned programs.</p>
         <ol>
           <li>Click <strong>More info</strong>.</li>
           <li>Check that the app is <code>Evans.exe</code>, then click <strong>Run anyway</strong>.</li>
@@ -63,7 +63,7 @@
         <p>The self-test is inside the app: in Terminal, <code>/Applications/Evans.app/Contents/MacOS/Evans --check</code>. Its exit code is the number of failures.</p>
 
         <h3 id="gatekeeper">The “cannot be opened” warning</h3>
-        <p>The Mac build is not notarised by Apple yet, so macOS stops the first launch. On macOS 15 Sequoia and newer it says Apple <strong>could not verify that Evans is free of malware</strong>; on macOS 13 and 14, that Evans <strong>can’t be opened because Apple cannot check it for malicious software</strong>. That is what macOS shows for any app from outside the App Store that Apple has not checked, not a sign that something is wrong with the file. Close the message without moving Evans to the Bin, then:</p>
+        <p>The Mac build is not notarised by Apple yet, so macOS stops the first launch. On macOS 15 Sequoia and newer it says Apple <strong>could not verify that Evans is free of malware</strong>; on macOS 13 and 14, that Evans <strong>can’t be opened because Apple cannot check it for malicious software</strong>. macOS shows it for any app Apple has not checked. Close the message without moving Evans to the Bin, then:</p>
         <ol>
           <li>Open <strong>System Settings</strong> → <strong>Privacy &amp; Security</strong>.</li>
           <li>Scroll down to the message about Evans and click <strong>Open Anyway</strong>. It is there for about an hour after the blocked attempt; if it is gone, open Evans once more first.</li>
@@ -86,7 +86,7 @@
   libxcb-keysyms1 libxcb-randr0 \
   libxcb-render-util0 libxcb-shape0 \
   libxcb-xinerama0 libxcb-xfixes0</code></pre>
-        <p>Most desktops have them already. There is no dependency on slycot, so after that a clean <code>pip install</code> is all it takes.</p>
+        <p>Most desktops have them already.</p>
       </div>
     </section>
 
@@ -111,22 +111,21 @@
     <section class="proj-section" id="unsigned">
       <div class="card prose">
         <h2>Why the warnings, and the alternative</h2>
-        <p>Neither build is signed with a paid certificate yet, and that is all both warnings are about. If you would rather not run an unsigned build, run Evans from source: it is the same code, and you can read all of it first. Each release is built by the repository's own <a href="@@repo@@/actions">GitHub Actions workflow</a> from the tagged commit, and has to pass its own self-test on Windows and on macOS before it is published.</p>
+        <p>Both warnings appear because neither build is code-signed yet. Each release is built from its tagged commit by the repository's <a href="@@repo@@/actions">GitHub Actions workflow</a> and passes the self-test on Windows and macOS before it is published. To avoid unsigned builds, run Evans <a href="#source">from source</a>.</p>
       </div>
     </section>
 
     <section class="proj-section" id="stability">
       <div class="card prose">
         <h2>Will my files keep opening?</h2>
-        <p>Yes, from 1.0 on: model files, the console's MATLAB-compatible results and saved settings keep working through every 1.x release. <a href="index.html#stability">The stability promise</a> has the details.</p>
+        <p>From 1.0, model files, console results and settings keep working through every 1.x release. <a href="index.html#stability">Details</a>.</p>
       </div>
     </section>
 
     <section class="proj-section" id="verify">
       <div class="card prose">
         <h2>Check your download (optional)</h2>
-        <p>A checksum is a file’s fingerprint: a 64-character code worked out from every byte of it. Change one byte, by a broken download or by someone tampering with the file on the way, and the code comes out completely different. GitHub works it out for each release file when it is uploaded and publishes it beside the file; it is what the <strong>SHA-256</strong> line under the download button shows.</p>
-        <p>To check, work out the code of the file you downloaded and compare it with that line (or with the release page). If they match, you have exactly the file the build produced.</p>
+        <p>The <strong>SHA-256</strong> line under the download button is the checksum GitHub computed when the file was uploaded. If the checksum of your download matches it, the file is intact.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>On</th><th>Run, in the folder you downloaded to</th></tr></thead>
           <tbody>
@@ -134,7 +133,7 @@
             <tr><td>macOS (Terminal)</td><td><code>shasum -a 256 Evans-@@version@@-macos-arm64.dmg</code></td></tr>
           </tbody>
         </table></div>
-        <p>A checksum proves the file is the one on the release page. It does not prove who built it; code signing, which the builds do not have yet, would add that.</p>
+        <p>A matching checksum does not prove who built the file; code signing would.</p>
       </div>
     </section>
 
@@ -156,7 +155,5 @@ python app.py</code></pre>
             <tr><td>build the standalone app (<code>dist/Evans/</code> on Windows, <code>dist/Evans.app</code> on macOS)</td><td><code>pyinstaller --clean --noconfirm packaging/evans.spec</code></td></tr>
           </tbody>
         </table></div>
-        <p>The builds are one folder on purpose. A one-file build unpacks the whole Qt runtime on every launch, which for PySide6, SciPy and SymPy takes several seconds before the window appears.</p>
-        <p>Exporting a live script as a PDF needs a TeX engine: MiKTeX or TeX Live on Windows, MacTeX on a Mac, TeX Live on Linux, or tectonic anywhere. Without one the report is written as HTML.</p>
       </div>
     </section>

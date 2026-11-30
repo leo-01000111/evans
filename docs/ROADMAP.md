@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 1 | R9: the release itself (notes reviewed, Leon's go) |
+| Phase 8, interface rework (R9) | 2 | R9: the overview video, the snapshots question, then the release (notes reviewed, Leon's go) |
 
 ---
 
@@ -145,7 +145,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9, the release); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9: first-use comments, the release); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -390,6 +390,23 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       - *Answered by Leon 2026-11-30:* Ctrl+Shift+E exports what is on screen. Done
         (File ▸ Export ▸ *Export what is shown…*).
 
+- [ ] **R9: Leon's first-use comments on 0.35.1** (2026-11-30). **S**
+      - Done: Start page: the first rail button had the focus at launch and showed its
+        frame; the numerator field takes it now.
+      - Done: The search palette closes on a press on the title bar or outside the window.
+      - Done: The project's name in the title bar is signal yellow.
+      - Done: Model toolbar on a narrow window, before *More*: the Stop and Step boxes fit
+        their text, then Undo and Redo, then Linearise, lose their words. Save As is
+        always in Save's small menu.
+      - Done: The snapshot bar is off by default.
+      - Done: Help ▸ About: no course, the stack, in development since September 2026,
+        links to Walter R. Evans's Wikipedia page, the home page and Ko-fi.
+      - Done: Site: much less text on the home and tour pages, the trademark footer on one
+        line, the *Not in Evans* sentence gone from MATLAB scripts, the install page's
+        wording.
+      - Open: The home page's overview video, re-recorded (needs the screen).
+      - Open: Snapshots, now that there are projects: keep, change or drop? (Question below.)
+
 ## After 1.0
 
 Every other open item moved on 2026-11-29 into `docs/ROADMAPv2.md`: the trust stream
@@ -408,6 +425,14 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 - **The System tab's poles table repeats itself** (2026-11-30): *Pole* shows the complex
   value and *Re* and *Im* show it again. Dropping *Re* and *Im* would give the plot more
   room at 1280 px. Keep them, or drop them? (Not a 1.0 blocker.)
+
+- **Snapshots, now that there are projects** (2026-11-30). A snapshot is the whole
+  Analyse loop saved under a name in this session (not in a file), restorable, and
+  drawable in any plot pane's *Compare* menu, so "the design before I added the lead"
+  can be overlaid on the current one. Projects keep loops in files across sessions but
+  hold one loop. Keep snapshots as they are (off by default), save them into the
+  project's `loop.json`, or drop the bar and keep only *Compare ▸ Snapshot of this
+  loop*?
 
 None that block 1.0. (ROADMAPv2's own 12 questions are about work after 1.0; they are in
 its last section.)

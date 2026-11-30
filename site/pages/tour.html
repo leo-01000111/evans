@@ -1,131 +1,106 @@
     <section class="proj-hero">
       <p class="label">Tour</p>
       <h1>A tour of Evans</h1>
-      <p class="lede">Three workspaces, one live model.</p>
+      <p class="lede">Analyse, Model and Console, on the rail down the left.</p>
     </section>
 
     <section class="proj-section" id="workspaces">
       <div class="card prose">
-        <h2>Three workspaces</h2>
-        <p>The workspaces sit on a rail down the left, on <kbd>Ctrl+1</kbd>, <kbd>Ctrl+2</kbd> and <kbd>Ctrl+3</kbd>, under a Start page on <kbd>Ctrl+0</kbd>. Switching keeps everything alive, so a running console session, a half-built diagram and a configured analysis are all still there when you come back. On a Mac, read <kbd>Ctrl</kbd> as <kbd>⌘</kbd> throughout, so <kbd>⌘0</kbd> to <kbd>⌘3</kbd>; the app's own tooltips use the Mac's symbols.</p>
-        <p>Evans opens on the <strong>Start page</strong>: a transfer function typed as numerator and denominator coefficients (<code>1</code> over <code>1 2 4</code>) goes to Analyse with <em>Analyse</em>, and under it are the preset plants; beside it are your projects and recent files, and below both a picture card for each example model. Links to the documentation, the keyboard shortcuts and what is new sit at the top right. Edit ▸ Preferences ▸ On launch can reopen the last project and workspace instead.</p>
-        <p><strong>Projects.</strong> A project (File ▸ New ▸ Project&hellip;) is a folder of ordinary files: <code>models/</code>, <code>scripts/</code>, <code>figures/</code> and <code>data/</code>, the Analyse loop in <code>loop.json</code> and a small <code>&lt;name&gt;.evproj</code> that ties them together. Save on Analyse writes the loop in place, the console starts in the project folder, the Console&rsquo;s Files tab lists it, and reopening the project brings back its scripts, model and panes. Drop a project folder on the window to open it. Working without a project is unchanged.</p>
+        <h2>Workspaces</h2>
         <div class="table-wrap"><table>
-          <thead><tr><th>Workspace</th><th>What's in it</th></tr></thead>
+          <thead><tr><th>Key</th><th>Workspace</th><th>What's in it</th></tr></thead>
           <tbody>
-            <tr><td><strong>Analyse</strong></td><td>The current control system: responses, margins, stability, design</td></tr>
-            <tr><td><strong>Model</strong></td><td>The block-diagram editor, its palette, inspector, scope and solver</td></tr>
-            <tr><td><strong>Console</strong></td><td>Command window, workspace variables, figures and scripts</td></tr>
+            <tr><td><kbd>Ctrl+0</kbd></td><td>Start</td><td>Type a transfer function, pick a preset, reopen a project or file, open an example</td></tr>
+            <tr><td><kbd>Ctrl+1</kbd></td><td>Analyse</td><td>Responses, margins, stability and design for the current loop</td></tr>
+            <tr><td><kbd>Ctrl+2</kbd></td><td>Model</td><td>The block-diagram simulator</td></tr>
+            <tr><td><kbd>Ctrl+3</kbd></td><td>Console</td><td>Command window, scripts, live scripts and figures</td></tr>
           </tbody>
         </table></div>
-        <p>A context bar across the top of Analyse shows what is loaded:</p>
-<pre><code>G(s)  = 4 / (s² + 1.2s + 4)
-K₂(s) = 2 · (s + 0.5) / s                          [Plant] [Edit loop]</code></pre>
-        <p>It gives the factored transfer functions (on one line when both fit, on two otherwise), a <em>Plant</em> menu with the presets and the systems in the console, and <em>Edit loop</em>, which opens the side panel on its Loop tab, with the architecture diagram and the block editor. The bottom bar shows the internal-stability verdict and the headline margins on Analyse (<code>● stable   PM 60.0°   GM 11.9 dB</code>), the solver and file on Model, and Idle or Running on Console. An undefined quantity shows as an em dash with a tooltip explaining why, so a phase margin that does not exist reads differently from <code>nan</code>. Every workspace has a side panel (<kbd>Ctrl+\</kbd>), and Cedric is its last tab. The menus are File, Edit, View and Help; the settings are in Edit ▸ Preferences.</p>
+        <p>On a Mac, <kbd>Ctrl</kbd> is <kbd>⌘</kbd>. Every workspace has a side panel (<kbd>Ctrl+\</kbd>) with Cedric as its last tab.</p>
+        <p>A project (File ▸ New ▸ Project…) is a folder with <code>models/</code>, <code>scripts/</code>, <code>figures/</code>, <code>data/</code> and the loop in <code>loop.json</code>. Reopening it brings back its scripts, model and layout.</p>
       </div>
     </section>
 
     <section class="proj-section" id="panes">
       <div class="card prose">
-        <h2>The pane grid</h2>
-        <p>The analysis grid holds one, two or four panes, with seventeen contents each, all reading the same live architecture, so one edit moves every visible view at once. A fresh 2×2 opens on step response, Bode, root locus and metrics, the four views you want side by side when tuning a controller.</p>
-        <p>Each pane keeps its system (plant, open loop, closed loop or sensitivity) when you change what it draws, so the plant's Bode plot becomes the plant's step response. The bigger workflows are pane contents too: the time analysis with its signal pairs and parameter sweep, and the frequency analysis with templates and overlays.</p>
+        <h2>Panes</h2>
+        <p>One, two or four panes, each showing one of 17 views of the same loop. An edit to the loop redraws all of them.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th colspan="2">Pane contents</th></tr></thead>
+          <thead><tr><th colspan="2">Views</th></tr></thead>
           <tbody>
             <tr><td>Step · Impulse · Ramp</td><td>Bode · Nyquist · Nichols</td></tr>
             <tr><td>Pole-zero map · Root locus</td><td>Step metrics · Minimum-phase split</td></tr>
             <tr><td>System overview · Time analysis · Frequency analysis</td><td>Stability &amp; Routh · Performance · Design · Modern control</td></tr>
           </tbody>
         </table></div>
-        <p>Every plot reads out the point under the mouse: ω and |L| on a Bode plot, t and y on a step, ω on a Nyquist curve, K on a root locus. Phase axes tick at multiples of 90° (45° zoomed in) and dB axes at multiples of 20. Margins, crossover, peak and settling are marked by default. Bode plots carry the classical straight-line asymptotes, and hovering one gives its slope and end points.</p>
-        <p>The minimum-phase split writes a system as G(s) = G<sub>allpass</sub>(s)·G<sub>mp</sub>(s). Right-half-plane zeros are mirrored into the left half-plane, G<sub>allpass</sub> carries all the extra phase lag at unit gain, and |G| = |G<sub>mp</sub>| everywhere. At the prompt it is <code>Gap, Gmp = mpsplit(G)</code>.</p>
+        <p>Hover a plot to read the value under the mouse. Margins, crossover, peak and settling time are marked.</p>
       </div>
     </section>
 
     <section class="proj-section" id="console">
       <div class="card prose">
-        <h2>The command window</h2>
-        <p>@@n_commands@@ MATLAB-shaped commands in ten groups (<code>tf</code>, <code>feedback</code>, <code>step</code>, <code>bode</code>, <code>margin</code>, <code>stepinfo</code>, <code>rlocus</code>, <code>lqr</code>, <code>place</code>, <code>c2d</code>, <code>pidtune</code> and more), with a workspace browser, history, tab completion and a script editor. The <a href="commands.html">command reference</a> lists every one.</p>
-        <p><code>s</code> is the Laplace variable, so <code>G = 1/(s^2 + 2*s + 1)</code> works. The console shares live references with the GUI: setting a block at the prompt changes what every pane analyses.</p>
+        <h2>Console</h2>
+        <p>@@n_commands@@ control commands (<a href="commands.html">reference</a>), a workspace browser, history and tab completion. <code>s</code> is the Laplace variable.</p>
 <pre><code>G = 1/(s^2 + 2*s + 1)
 T = feedback(G, 1)
 stepinfo(T)
 bode(G)</code></pre>
-        <p>The prompt speaks MATLAB, like the Script tab: <code>[1 2 1]</code>, <code>^</code> for powers, 1-based indexing. Python still runs there for whoever types it.</p>
       </div>
     </section>
 
     <section class="proj-section" id="scripts">
       <div class="card prose">
         <h2>Scripts</h2>
-        <p>Paste a <code>.m</code> file into the Script tab and it runs as MATLAB. <em>Auto</em> picks the language from the text, and the selector beside Run overrides it. <a href="compatibility.html">MATLAB compatibility</a> lists what scripts can use.</p>
-        <p>Run starts from a clean slate. It clears the transcript and the previous run's figures first, and offers to save any figures that were never saved, as <code>figure_1.png</code>, <code>figure_2.png</code> and so on. Lines typed at the prompt still append.</p>
-        <p>The editor highlights MATLAB, numbers its lines and completes names on <kbd>Tab</kbd> (variables, builtins, <code>.m</code> files in the folder). <code>%%</code> splits it into sections: <kbd>Ctrl+Enter</kbd> runs the one under the cursor, <kbd>Ctrl+Shift+Enter</kbd> runs it and moves on.</p>
-        <p>Click the gutter for a breakpoint. <kbd>F5</kbd> runs or continues, <kbd>F10</kbd> steps and <kbd>F11</kbd> steps into your functions; while paused, the prompt (<code>K&gt;&gt;</code>) and the workspace see the paused scope. Stop, <kbd>Shift+F5</kbd> or <kbd>Ctrl+C</kbd> interrupts anything, <code>while true</code> included.</p>
-        <p>On a Mac keyboard the function keys need <kbd>fn</kbd>, and macOS keeps <kbd>F11</kbd> for Show Desktop unless you turn that off in System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ Mission Control. <kbd>⌘C</kbd> and <kbd>⌃C</kbd> (Control-C) both stop a run there.</p>
+        <p>The Script tab runs <code>.m</code> files (<a href="compatibility.html">what they can use</a>). <code>%%</code> splits a script into sections; <kbd>Ctrl+Enter</kbd> runs the current one.</p>
+        <p>Click the gutter for a breakpoint. <kbd>F5</kbd> runs or continues, <kbd>F10</kbd> steps over, <kbd>F11</kbd> steps in. <kbd>Ctrl+C</kbd> stops a run. On a Mac the function keys need <kbd>fn</kbd>.</p>
       </div>
     </section>
 
     <section class="proj-section" id="live">
       <div class="card prose">
         <h2>Live scripts</h2>
-        <p>The Live tab holds code cells and text cells, and output and figures stay under the cell that made them. Text takes <code>$…$</code> and <code>$$…$$</code> LaTeX, drawn in place, and <code>{{Kp}}</code> shows a workspace value.</p>
-        <p>It opens MATLAB's <code>.mlx</code> files and plain-text live <code>.m</code> files, and saves the latter. <em>Export report</em> writes a <code>.tex</code> with its figures and builds the PDF if a TeX engine (tectonic, MiKTeX, MacTeX, TeX Live) is installed, or an HTML page if not.</p>
+        <p>Code and text cells, with output under each cell and LaTeX in the text. Opens <code>.mlx</code>; exports <code>.tex</code>, and PDF when a TeX engine is installed, or HTML.</p>
       </div>
     </section>
 
     <section class="proj-section" id="figures">
       <div class="card prose">
         <h2>Figures</h2>
-        <p>Figures sit under the command window. <em>Split</em> shows two side by side, older on the left. <em>Undock</em> moves one into a window of its own, where it keeps panning, zooming and reading out, and <em>Dock</em> or closing that window brings it back. <em>Save…</em> or a right-click writes PNG, SVG or the data as CSV.</p>
-        <p>The History tab beside the workspace keeps commands between sessions, and File ▸ Open recent lists the last scripts and models.</p>
+        <p>Figures sit under the command window, one at a time or two side by side, and undock into their own window. Save writes PNG, SVG or CSV.</p>
       </div>
     </section>
 
     <section class="proj-section" id="simulator">
       <div class="card prose">
-        <h2>The simulator</h2>
-        <p>The Model workspace is a block-diagram simulator: @@n_blocks@@ block types (see the <a href="blocks.html">block reference</a>), hierarchical subsystems, a drag-and-drop canvas with undo, MATLAB's solvers (<code>ode45</code>, <code>ode23</code>, <code>ode113</code>, <code>ode15s</code>, <code>ode23s</code>, <code>ode23t</code> and fixed-step <code>ode1</code> to <code>ode5</code>), scopes, and a properties inspector that leaves the diagram visible. <code>linearize()</code> pulls a state-space model out of a nonlinear diagram.</p>
+        <h2>Simulator</h2>
+        <p>@@n_blocks@@ block types (<a href="blocks.html">reference</a>), subsystems, variable- and fixed-step solvers, scopes and <code>linearize</code>.</p>
         <ul>
-          <li>Wire two blocks by dragging between ports, or by clicking one and then the other.</li>
-          <li>Drag with the middle mouse button to pan.</li>
-          <li>A dragged block snaps into line with its neighbours' centres and edges; hold <kbd>Alt</kbd> to place it freely.</li>
-          <li>Double-click empty canvas, or start typing, to add a block by name; drop a wire on empty canvas to add a block already wired to it (hold <kbd>Alt</kbd> to keep the wire instead).</li>
-          <li>Double-click a Scope block to plot its signals in a window of its own, or in a tab of the side panel (the Dock and Undock button moves it either way; Preferences sets which is the default). A Scope's <em>Open at simulation start</em> property (off by default, on in the examples) opens it when you press Run. The global scope under the canvas, behind <em>Show global scope</em>, has every logged signal and opens on <code>r.out</code> and <code>G.out</code>.</li>
-          <li>Once the blocks are placed, the palette folds away to a strip (<kbd>Ctrl+B</kbd>).</li>
+          <li>Drag between ports to wire two blocks.</li>
+          <li>Double-click the canvas or start typing to add a block by name.</li>
+          <li>Drop a wire on empty canvas to add a block already wired to it.</li>
+          <li>Double-click a Scope to plot its signals.</li>
+          <li>Right-click a PID block ▸ Tune… to tune it on the plant it sees.</li>
         </ul>
-        <p>A PID block's <em>Tune…</em>, from the right-click menu or the inspector, opens a small tuner on the plant that block sees, linearised from the diagram with the loop cut at the PID, and writes the gains back as one undoable step.</p>
-        <p>Discrete blocks sample and hold: they read their inputs at a sample hit and hold their outputs until the next one, so a 50 Hz controller changes its output 50 times a second, and a discrete block breaks an algebraic loop the way it does in real hardware.</p>
       </div>
     </section>
 
     <section class="proj-section" id="apps">
       <div class="card prose">
         <h2>Design and compare</h2>
-        <p>The Analyse side panel's Design tab has three views, Gain, Compensator and PID, opened from the tab or the prompt. Every change is written into K₂ at once, so the panes beside it are the display, and a whole drag is one undo step:</p>
         <div class="data-grid">
           <div class="data-grid__item">
             <div class="data-grid__label">Gain and Compensator · <code>sisotool</code></div>
-            <div class="data-grid__value">Drag a closed-loop pole along the root locus, type the compensator's zeros and poles, or ask for the gain that gives ζ = 0.5, or 16% overshoot.</div>
+            <div class="data-grid__value">Drag closed-loop poles on the root locus, edit the compensator's zeros and poles, or solve for the gain that gives a damping or overshoot.</div>
           </div>
           <div class="data-grid__item">
             <div class="data-grid__label">PID · <code>pidtuner</code></div>
-            <div class="data-grid__value">Response time and transient behaviour on two sliders, tuned in the real loop (K₁ and H included).</div>
+            <div class="data-grid__value">Response time and transient behaviour on two sliders. The margins it reports are exact.</div>
           </div>
           <div class="data-grid__item">
             <div class="data-grid__label">Compare · <code>ltiview</code></div>
-            <div class="data-grid__value">Each plot pane's Compare menu adds the loop's other systems, any snapshot, and systems handed over by <code>ltiview</code>. The right-click menu only offers the characteristics that mean something for the response on screen; a rise time has nowhere to go on a Nyquist plot.</div>
+            <div class="data-grid__value">Overlay the loop's other systems, snapshots and <code>ltiview</code> systems in any plot pane.</div>
           </div>
         </div>
-        <p style="margin-top: var(--space-4)">The PID tuner solves for its gains in closed form. At the target crossover the controller's required magnitude and phase are both fixed, so a PI's two parameters follow directly and a PID spends its third on the classical <code>Ti = 4·Td</code>. The achieved margin is therefore exact: <code>margin(C·G)</code> returns the requested ωc and φm to 1e-14. When a structure cannot meet a target, the tuner refuses and gives the reason.</p>
-      </div>
-    </section>
-
-    <section class="proj-section" id="snapshots">
-      <div class="card prose">
-        <h2>Snapshots and layout</h2>
-        <p>A snapshot bar above the analysis area saves the whole architecture under a name and restores it from anywhere. <em>Compare</em> ticks every stored design in every plot pane.</p>
-        <p>Window geometry, workspace, side panels and pane arrangement are remembered between runs, and View ▸ Reset layout puts them back. Edit ▸ Preferences picks Day, Night or the system setting. The window fits a 1280 × 720 screen and is tested at 1366 × 768 and 1920 × 1080 as well.</p>
+        <p style="margin-top: var(--space-4)">Changes go straight into K₂, so every pane follows. A whole drag is one undo step.</p>
       </div>
     </section>

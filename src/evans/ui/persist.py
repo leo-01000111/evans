@@ -275,7 +275,7 @@ SNAPSHOT_BAR_KEY = "analysis/snapshotBar"
 def snapshot_bar() -> bool:
     value = settings().value(SNAPSHOT_BAR_KEY)
     if value is None:
-        return True
+        return False          # off until asked for (View ▸ Snapshot bar)
     if isinstance(value, str):            # the INI backend stores text
         return value.lower() in ("true", "1")
     return bool(value)

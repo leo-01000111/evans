@@ -231,6 +231,7 @@ def test_the_block_palette_item_follows_the_model_palette(app, win):
 def test_the_snapshot_bar_item_and_preferences_agree(app, win):
     prefs = win.preferences_dialog()
     try:
+        win.set_snapshot_bar_visible(True)          # off by default
         win._act_snapshot_bar.trigger()
         assert not win._snapshot_bar.isVisible() and not persist.snapshot_bar()
         assert not prefs.snapshot_bar.isChecked()

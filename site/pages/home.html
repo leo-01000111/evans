@@ -3,7 +3,7 @@
         <div>
           <p class="label">Control engineering · Desktop app · v@@version@@</p>
           <h1>Evans, a control-systems workbench</h1>
-          <p class="lede">Classical and modern control, a block-diagram simulator and a MATLAB-shaped command window in one desktop application: transfer functions and state space, step and Bode plots, root locus, PID tuning and Simulink-style diagrams. It covers what a university control course asks of MATLAB, Simulink and the Control System Toolbox, and its results are tested against values worked out by hand or by an independent method.</p>
+          <p class="lede">Control analysis, a block-diagram simulator and a MATLAB-compatible console in one desktop app.</p>
           <div class="cta">
             <a class="hp-btn hp-btn--primary" href="install.html" data-download><span>Download Evans</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(90 12 12)" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M3.5 12H18.5"></path><path d="M12 5.2L18.8 12L12 18.8"></path></g></svg></a>
             <a class="hp-btn hp-btn--ghost" href="@@repo@@"><span>Source on GitHub</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(315 12 12)" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M3.5 12H18.5"></path><path d="M12 5.2L18.8 12L12 18.8"></path></g></svg></a>
@@ -26,7 +26,6 @@
     <section class="proj-section">
       <div class="card prose">
         <h2>What it looks like</h2>
-        <p>Three workspaces sit on a rail down the left: <strong>Analyse</strong> for the current control system, <strong>Model</strong> for the block-diagram simulator and <strong>Console</strong> for the command window, scripts and figures. Edit ▸ Preferences picks Day, Night or the system setting.</p>
         <figure class="shot">
           <video loop muted playsinline controls preload="none" width="1920" height="1080"
                  poster="assets/video/evans.webp" aria-label="Evans: 20-second overview of the Analyse, Model and Console workspaces.">
@@ -60,59 +59,44 @@ v.preload="auto";var p=v.play();if(p&&p.catch)p.catch(function(){});})();
         <div class="data-grid">
           <a class="data-grid__item" href="tour.html#panes">
             <div class="data-grid__label">Analysis</div>
-            <div class="data-grid__value">One, two or four panes with seventeen contents each: step, Bode, Nyquist, Nichols, root locus, pole-zero map, margins, Routh and more, all reading the same live model.</div>
+            <div class="data-grid__value">Step, Bode, Nyquist, root locus, Routh and 12 more views, in one, two or four panes.</div>
           </a>
           <a class="data-grid__item" href="commands.html">
             <div class="data-grid__label">Command window</div>
-            <div class="data-grid__value">@@n_commands@@ MATLAB-shaped commands such as <code>tf</code>, <code>feedback</code>, <code>margin</code>, <code>rlocus</code>, <code>lqr</code>, <code>c2d</code> and <code>pidtune</code>, with a workspace browser and history.</div>
+            <div class="data-grid__value">@@n_commands@@ control commands: <code>tf</code>, <code>feedback</code>, <code>margin</code>, <code>lqr</code>, <code>pidtune</code>…</div>
           </a>
           <a class="data-grid__item" href="compatibility.html">
             <div class="data-grid__label">MATLAB scripts</div>
-            <div class="data-grid__value">The Script tab runs <code>.m</code> files as written, with a debugger. The Live tab opens <code>.mlx</code> live scripts and exports a report.</div>
+            <div class="data-grid__value"><code>.m</code> files with a debugger; <code>.mlx</code> live scripts.</div>
           </a>
           <a class="data-grid__item" href="blocks.html">
             <div class="data-grid__label">Simulator</div>
-            <div class="data-grid__value">@@n_blocks@@ block types, subsystems, Simulink's solvers (<code>ode45</code>, <code>ode23</code>, <code>ode15s</code>, fixed-step <code>ode1</code> to <code>ode5</code> and more), scopes, and <code>linearize()</code> from a nonlinear diagram.</div>
+            <div class="data-grid__value">@@n_blocks@@ block types, Simulink's solvers, scopes and <code>linearize</code>.</div>
           </a>
           <a class="data-grid__item" href="tour.html#apps">
             <div class="data-grid__label">Design and compare</div>
-            <div class="data-grid__value">Drag a pole along the root locus or tune a PID whose margins are exact, with every pane following live; compare any systems on one set of axes.</div>
+            <div class="data-grid__value">Drag poles on the root locus, tune a PID, overlay systems.</div>
           </a>
         </div>
-      </div>
-    </section>
-
-    <section class="proj-section">
-      <div class="card prose">
-        <h2>Run it from source</h2>
-        <p>On Windows, macOS or Linux, with Python 3.12 or newer:</p>
-<pre><code>git clone https://github.com/leo-01000111/evans.git
-cd evans
-python -m venv .venv
-.venv\Scripts\activate          # Windows; elsewhere: source .venv/bin/activate
-pip install -e ".[dev]"
-python app.py</code></pre>
-        <p><code>python app.py --check</code> runs a headless self-test whose exit code is the number of failures. <a href="install.html#source">More on running from source</a></p>
       </div>
     </section>
 
     <section class="proj-section" id="stability">
       <div class="card prose">
         <h2>Stability</h2>
-        <p>From 1.0, Evans keeps these promises through every 1.x release. Until then 0.x is working towards them, and a 0.x release may still break any of it. The <a href="@@repo@@/blob/main/CHANGELOG.md">changelog</a> says when one does.</p>
+        <p>Through every 1.x release:</p>
         <ul>
-          <li>Model files. A <code>.evx</code> file written by any 1.x opens in every later 1.x. A <code>.fmdl</code> file written by 0.9 or later opens in all of 1.x. A file from a newer format is refused with a message. Old files are kept as test fixtures and opened on every build.</li>
-          <li>The console. A script that gives MATLAB's answer keeps giving it. A change to a result is made only to match MATLAB, and the changelog lists the old and new answer. Commands in the help index stay, with their argument order, and where Evans differs from MATLAB on purpose the help page says so.</li>
-          <li>Settings. Settings saved by any 1.x are read by every later 1.x. One that can no longer be honoured falls back to its default, so Evans still starts. Autosave recovery files only survive a crash of the same version.</li>
+          <li><code>.evx</code> files from any 1.x open in every later 1.x; <code>.fmdl</code> files from 0.9 on open in all of 1.x.</li>
+          <li>Console results change only to match MATLAB, and the <a href="@@repo@@/blob/main/CHANGELOG.md">changelog</a> lists each change. Commands keep their names and argument order.</li>
+          <li>Settings from any 1.x are read by every later 1.x.</li>
         </ul>
-        <p>Patch releases (1.0.x) fix bugs and add help. Minor releases (1.x.0) add commands, blocks, panes and file-format fields. Only a major release (2.0) may break a promise above, and where it can, the changelog announces it in the minor release before.</p>
-        <p>Not promised: the wording of error messages and warnings, how plots look (colours, fonts, layout), the Python-side API (<code>evans.*</code>), and anything the Not in Evans help page lists.</p>
+        <p>1.0.x fixes bugs, 1.x.0 adds features, only 2.0 may break the above. Error text, plot appearance and the Python API (<code>evans.*</code>) are not covered.</p>
       </div>
     </section>
 
     <section class="proj-section">
       <div class="card prose">
         <h2>The name</h2>
-        <p>Evans is named after Walter R. Evans, who invented the root locus. It was called FauxMatlab before version 0.9; models and settings saved under that name still open.</p>
+        <p>After <a href="https://en.wikipedia.org/wiki/Walter_R._Evans">Walter R. Evans</a>, who invented the root locus. Called FauxMatlab before 0.9.</p>
       </div>
     </section>

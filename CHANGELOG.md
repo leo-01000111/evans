@@ -7,6 +7,28 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.35.2 - 2026-11-30
+
+### Changed
+
+- The Model toolbar on a narrow window gives up room before it hides entries
+  behind More: first the Stop and Step boxes shrink to their text, then Undo
+  and Redo, then Linearise, show only their icons (the name is in the
+  tooltip). Save As is in a small menu on Save.
+- The snapshot bar is off by default (View ▸ Snapshot bar).
+- The project's name in the title bar is in signal yellow.
+- Help ▸ About no longer mentions a course. It lists the libraries Evans is
+  built on and links to Walter R. Evans's Wikipedia page, the Evans home page
+  and Ko-fi.
+- Site: shorter home, tour and install pages.
+
+### Fixed
+
+- At launch the Start page's rail button showed a blue focus frame; the
+  numerator field has the focus instead.
+- The search palette stayed open after a click on the title bar or outside
+  the window.
+
 ## 0.35.1 - 2026-11-30
 
 ### Fixed

@@ -482,6 +482,14 @@ class SearchPopup(QFrame):
             return True
         if obj is self._window and kind == QEvent.Resize:
             self._place()
+        elif (kind == QEvent.NonClientAreaMouseButtonPress
+              or (obj is self._window and kind == QEvent.WindowDeactivate)
+              or (kind == QEvent.ApplicationStateChange
+                  and QApplication.applicationState()
+                  != Qt.ApplicationActive)):
+            # A press on the title bar's caption (Windows hands those to the
+            # frame, not a widget) or anywhere outside the window.
+            self.close_popup(restore_focus=False)
         elif kind == QEvent.MouseButtonPress and isinstance(obj, QWidget):
             if (obj is not self and not self.isAncestorOf(obj)
                     and not any(w is obj or w.isAncestorOf(obj)

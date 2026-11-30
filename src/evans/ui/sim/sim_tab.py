@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -424,14 +425,23 @@ class SimTab(QWidget, GuardedPanel):
         for label, icon, slot, tip in (
             ("Open…", "open", self.open_model, "Open a model, .evx or .fmdl (Ctrl+O)"),
             ("Save", "save", self.save_model, "Save this model to its file (Ctrl+S)"),
-            ("Save As…", "save", self.save_model_as,
-             "Save this model to a new file: .evx, or .fmdl for an older "
-             "Evans (Ctrl+Shift+S)"),
         ):
             action = bar.addAction(label)
             iconset.bind(action, icon)
             action.setToolTip(keys.label(tip))
             action.triggered.connect(slot)
+        # Save As is in Save's small menu: one button, not two.
+        save_menu = QMenu(bar)
+        self._save_as_action = save_menu.addAction("Save As…")
+        iconset.bind(self._save_as_action, "save")
+        self._save_as_action.setToolTip(keys.label(
+            "Save this model to a new file: .evx, or .fmdl for an older "
+            "Evans (Ctrl+Shift+S)"))
+        self._save_as_action.triggered.connect(self.save_model_as)
+        action.setMenu(save_menu)
+        save_button = bar.widgetForAction(action)
+        if isinstance(save_button, QToolButton):
+            save_button.setPopupMode(QToolButton.MenuButtonPopup)
         self._scripts_action = bar.addAction("Scripts…")
         iconset.bind(self._scripts_action, "edit")
         self._scripts_action.setToolTip(
@@ -502,11 +512,11 @@ class SimTab(QWidget, GuardedPanel):
         # ── history ──
         # Fit, Align and Space are not here: they are the arrange panel over
         # the canvas's corner (see arrange.py).
-        undo = bar.addAction("Undo")
+        undo = self._undo_action = bar.addAction("Undo")
         iconset.bind(undo, "undo")
         undo.setToolTip(keys.label("Undo (Ctrl+Z)"))
         undo.triggered.connect(lambda: self._canvas.undo_stack.undo())
-        redo = bar.addAction("Redo")
+        redo = self._redo_action = bar.addAction("Redo")
         iconset.bind(redo, "redo")
         redo.setToolTip(keys.label("Redo (Ctrl+Y)"))
         redo.triggered.connect(lambda: self._canvas.undo_stack.redo())
@@ -525,7 +535,7 @@ class SimTab(QWidget, GuardedPanel):
         bar.addSeparator()
 
         # ── the bridge to the analysis tabs ──
-        lin = bar.addAction("Linearise")
+        lin = self._lin_action = bar.addAction("Linearise")
         iconset.bind(lin, "linearise")
         lin.setToolTip("Linearise the model and send it to the analysis tabs")
         lin.triggered.connect(self.linearise)
@@ -544,8 +554,84 @@ class SimTab(QWidget, GuardedPanel):
         row.addWidget(bar, stretch=1)
         row.addWidget(self._progress)
         self._toolbar = bar
+        self._compact_level = 0
+        self._fitting = False
+        for box in (self._t_end, self._step):
+            box.valueChanged.connect(lambda _v, b=box: self._refit_spin(b))
         self._style_overflow(bar)
         return wrapper
+
+    # ── a narrow window ──
+    #
+    # As the window narrows the toolbar gives up room in this order, and only
+    # then hides entries behind More: the Stop and Step boxes shrink to the
+    # text they hold, Undo and Redo lose their words (the tooltip keeps
+    # them), then Linearise does.
+
+    #: What each compact level adds, in order.
+    COMPACT_STEPS = ("fit the Stop and Step boxes", "Undo and Redo as icons",
+                     "Linearise as an icon")
+
+    def _set_compact(self, level: int) -> None:
+        self._compact_level = level
+        for box in (self._t_end, self._step):
+            self._refit_spin(box)
+        bar = self._toolbar
+        for action, at in ((self._undo_action, 2), (self._redo_action, 2),
+                           (self._lin_action, 3)):
+            button = bar.widgetForAction(action)
+            if isinstance(button, QToolButton):
+                button.setToolButtonStyle(
+                    Qt.ToolButtonIconOnly if level >= at
+                    else Qt.ToolButtonTextBesideIcon)
+
+    def _refit_spin(self, box: QDoubleSpinBox) -> None:
+        """At compact level 1 and over, ``box`` is as wide as its text."""
+        if self._compact_level < 1:
+            box.setMinimumWidth(0)
+            box.setMaximumWidth(16777215)
+            return
+        # Around the text: the 2 px border on each side, the theme's 6 px
+        # left padding, its 22 px right padding (the arrows sit in it), and
+        # the field's own margins and cursor.
+        frame = 2 * 2 + 6 + 22 + 18
+        shown = (box.specialValueText()
+                 if box.specialValueText() and box.value() == box.minimum()
+                 else box.textFromValue(box.value()))
+        text = box.prefix() + shown + box.suffix()
+        # The field's own margins and the cursor: a few pixels past the text.
+        box.setFixedWidth(frame + box.fontMetrics().horizontalAdvance(text))
+
+    def _toolbar_room_needed(self) -> int:
+        """The width the toolbar wants for every entry at its current level."""
+        bar = self._toolbar
+        layout = bar.layout()
+        margins = layout.contentsMargins()
+        width = margins.left() + margins.right() + 2 * TIGHT
+        shown = 0
+        for action in bar.actions():
+            if not action.isVisible():
+                continue
+            widget = bar.widgetForAction(action)
+            if widget is None:
+                continue
+            width += widget.sizeHint().width()
+            shown += 1
+        return width + layout.spacing() * max(shown - 1, 0)
+
+    def _fit_toolbar(self) -> None:
+        """Pick the least compact level at which every entry fits."""
+        bar = getattr(self, "_toolbar", None)
+        if bar is None or self._fitting or not shiboken6.isValid(bar):
+            return
+        self._fitting = True
+        try:
+            for level in range(len(self.COMPACT_STEPS) + 1):
+                self._set_compact(level)
+                if self._toolbar_room_needed() <= bar.width():
+                    break
+        finally:
+            self._fitting = False
 
     def _style_overflow(self, bar: QToolBar) -> None:
         """
@@ -596,6 +682,8 @@ class SimTab(QWidget, GuardedPanel):
         if obj is getattr(self, "_toolbar", None) and \
                 event.type() in (QEvent.Resize, QEvent.Show,
                                  QEvent.LayoutRequest):
+            if event.type() != QEvent.LayoutRequest:
+                self._fit_toolbar()
             QTimer.singleShot(0, self, self._update_overflow_hint)
         return super().eventFilter(obj, event)
 

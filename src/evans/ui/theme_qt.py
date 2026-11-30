@@ -263,6 +263,10 @@ QToolButton:hover {{ border-color: {t.ink_muted}; }}
 QToolButton:checked {{ border-color: {t.on_plate}; }}
 QToolButton:focus {{ border-color: {t.edge}; }}
 QToolButton::menu-indicator {{ image: none; }}
+/* A button with a small menu beside it (the Model tab's Save). */
+QToolButton[popupMode="1"] {{ padding-right: 18px; }}
+QToolButton::menu-button {{ border: none; background: transparent; width: 14px; }}
+QToolButton::menu-arrow {{ image: url({ic["down"]}); width: 10px; height: 10px; }}
 
 /* ── tabs: the sign array ───────────────────────────────── */
 QTabWidget::pane {{ border: none; border-top: 2px solid {t.frame};

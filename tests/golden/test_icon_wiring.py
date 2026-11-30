@@ -60,6 +60,9 @@ def test_the_rail_and_toolbars_carry_icons(app):
         assert not rail.button(workspace).icon().isNull(), workspace
     tab = SimTab()
     actions = [a for a in tab._toolbar.actions() if a.text()]
+    # Save As is in Save's small menu.
+    actions += [item for action in actions if action.menu()
+                for item in action.menu().actions()]
     with_icons = [a.text() for a in actions if not a.icon().isNull()]
     assert {"Blocks", "Open…", "Save", "Save As…", "Undo", "Redo",
             "Linearise"} <= set(with_icons)
