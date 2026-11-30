@@ -132,7 +132,9 @@ class PaletteDock(QWidget):
         # whole window being narrowed.
         self.setMinimumWidth(0)
         self.setMaximumWidth(EXPANDED_MAX)
-        self._refresh()
+        # No setVisible() on the dock itself here: it has no parent yet, and
+        # showing a parentless widget opens it as a window of its own.
+        self.palette.setVisible(not self._collapsed)
 
     @property
     def collapsed(self) -> bool:

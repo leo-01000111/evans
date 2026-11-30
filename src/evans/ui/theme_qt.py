@@ -231,6 +231,7 @@ QPushButton:pressed, QToolButton:pressed {{ background: {t.rule}; }}
 QPushButton:focus {{ border-color: {t.edge}; }}
 QPushButton:flat {{ border: 2px solid transparent; }}
 QPushButton:flat:hover {{ border-color: {t.ink_muted}; }}
+QPushButton:flat:focus {{ border-color: {t.edge}; }}
 QPushButton:checked, QToolButton:checked {{
     background: {t.plate}; color: {t.on_plate}; border-color: {t.on_plate};
 }}
@@ -251,6 +252,8 @@ QPushButton[role="danger"] {{
     background: {t.hold}; color: {t.on_hold}; border-color: {t.hold};
 }}
 QPushButton[role="danger"]:hover {{ border-color: {t.ink}; }}
+QPushButton[role="primary"]:focus, QPushButton[role="secondary"]:focus,
+QPushButton[role="danger"]:focus {{ border-color: {t.edge}; }}
 QPushButton[role="primary"]:disabled, QPushButton[role="secondary"]:disabled,
 QPushButton[role="danger"]:disabled {{
     background: transparent; color: {muted}; border-color: {muted_line};
@@ -258,6 +261,7 @@ QPushButton[role="danger"]:disabled {{
 QToolButton {{ padding: 6px 8px; border-color: transparent; }}
 QToolButton:hover {{ border-color: {t.ink_muted}; }}
 QToolButton:checked {{ border-color: {t.on_plate}; }}
+QToolButton:focus {{ border-color: {t.edge}; }}
 QToolButton::menu-indicator {{ image: none; }}
 
 /* ── tabs: the sign array ───────────────────────────────── */
@@ -274,6 +278,7 @@ QTabBar::tab:selected {{
     background: {t.plate}; color: {t.on_plate}; border-color: {t.on_plate};
 }}
 QTabBar::tab:!selected {{ margin-top: 2px; }}
+QTabBar[hpFocus="true"]::tab:selected {{ border-color: {t.edge}; }}
 QTabBar::tab:disabled {{ color: {muted}; }}
 QTabBar::close-button {{ subcontrol-position: right; }}
 QTabBar QToolButton {{ border: 2px solid {t.frame}; background: {t.surface};
@@ -400,6 +405,8 @@ QTableView::item:selected, QTreeView::item:selected, QListView::item:selected {{
     background: {t.signal}; color: {t.on_signal}; }}
 QTableView:disabled, QTreeView:disabled, QListView:disabled {{
     color: {muted}; }}
+QTableView:focus, QTreeView:focus, QListView:focus, QTableWidget:focus,
+QTreeWidget:focus, QListWidget:focus {{ border: 2px solid {t.edge}; }}
 QHeaderView {{ background: {t.ground}; }}
 QHeaderView::section {{ background: {t.ground}; color: {t.ink_muted};
     border: none; border-bottom: 2px solid {t.ink};
@@ -490,6 +497,15 @@ class _FontHook(QObject):
     """Give sign-legend widgets their face as they are polished."""
 
     def eventFilter(self, obj, event):          # noqa: N802 (Qt API)
+        if event.type() in (QEvent.FocusIn, QEvent.FocusOut):
+            # A tab bar has no focus pseudo-state for its tabs, so the bar
+            # carries the state as a property the stylesheet can key on.
+            if isinstance(obj, QTabBar):
+                obj.setProperty("hpFocus", event.type() == QEvent.FocusIn)
+                obj.style().unpolish(obj)
+                obj.style().polish(obj)
+                obj.update()
+            return False
         if event.type() != QEvent.Polish:
             return False
         if isinstance(obj, (QPushButton, QToolButton, QTabBar)):

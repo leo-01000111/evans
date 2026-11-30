@@ -181,7 +181,9 @@ class PanelHeader(QWidget):
 
         self._title = QLabel(title)
         self._title.setFont(theme.title_font(11))
-        row.addWidget(self._title)
+        self._title.setWordWrap(True)          # a long title wraps, never clips
+        self._title.setToolTip(title)
+        row.addWidget(self._title, 1)
 
         self._subtitle = QLabel(subtitle)
         self._subtitle.setFont(theme.label_font())
@@ -232,6 +234,21 @@ class SectionCard(QFrame):
     def add(self, widget: QWidget) -> QWidget:
         self.body.addWidget(widget)
         return widget
+
+
+def fit_name_column(table, *, name_col: int = 0) -> None:
+    """Size a name/value table so the names are readable: the name column fits
+    its contents, the value column takes the rest, and every name carries its
+    full text as a tooltip in case a narrow panel still elides it."""
+    from PySide6.QtWidgets import QHeaderView
+
+    hh = table.horizontalHeader()
+    hh.setStretchLastSection(True)
+    hh.setSectionResizeMode(name_col, QHeaderView.ResizeToContents)
+    for r in range(table.rowCount()):
+        it = table.item(r, name_col)
+        if it is not None:
+            it.setToolTip(it.text())
 
 
 def card_with(title: str, layout):
