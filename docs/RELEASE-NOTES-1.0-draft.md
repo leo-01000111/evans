@@ -6,19 +6,19 @@ First release under the 1.x stability policy.
 
 ### Stability policy
 
-- **Files.** `.evx` and `.evproj` files written by any 1.x release open in every later 1.x release; `.fmdl` files from 0.9 onward open throughout 1.x. A file from a newer format version is rejected with an error.
-- **Console.** A result changes only to match MATLAB, and the changelog lists the old and new value. Commands in the help index keep their names and argument order. Deliberate differences from MATLAB are stated on the command's help page.
-- **Settings.** Every later 1.x release reads them; a value it no longer supports reverts to its default. Recovery files are read only by the version that wrote them.
-- **Versions.** 1.0.x: bug fixes and help pages. 1.x.0: new commands, blocks, pane kinds and file-format fields. Only 2.0 may break the rules above. Not covered: error and warning text, plot appearance, the Python API (`evans.*`), and anything on the *Not in Evans* help page.
+- Files: `.evx` and `.evproj` files written by any 1.x release open in every later 1.x release; `.fmdl` files from 0.9 onward open throughout 1.x. A file from a newer format version is rejected with an error.
+- Console: A result changes only to match MATLAB, and the changelog lists the old and new value. Commands in the help index keep their names and argument order. Deliberate differences from MATLAB are stated on the command's help page.
+- Settings: Every later 1.x release reads them; a value it no longer supports reverts to its default. Recovery files are read only by the version that wrote them.
+- Versions: 1.0.x: bug fixes and help pages. 1.x.0: new commands, blocks, pane kinds and file-format fields. Only 2.0 may break the rules above. Not covered: error and warning text, plot appearance, the Python API (`evans.*`), and anything on the *Not in Evans* help page.
 
 ### Contents
 
-- **Analyse.** One, two or four panes over one loop, each showing one of 17 views (time and frequency responses, root locus, pole-zero map, Routh, step metrics, the classic analysis tabs, modern control). *Compare* overlays G, L, T, S, named snapshots and `ltiview` systems. The Design tab (Gain, Compensator, PID; `sisotool`, `pidtuner`) writes K₂ live, one undo step per drag.
-- **Model.** 79 block types, hierarchical and conditional subsystems, variable- and fixed-step solvers (ode45, ode23, ode15s, ode1 to ode5 and others), docked or floating scopes, `linearize`. Saved as `.evx`.
-- **Console.** 61 control commands in ten groups, and a MATLAB interpreter: indexing, control flow, local functions, cells, structs, `classdef`, ODE solvers, signal processing, `.mat` I/O, 2-D and 3-D figures. Lines with `import`, `def` or `**` run as Python. Script editor with sections, breakpoints and stepping. Live scripts open `.mlx` and export `.tex`, PDF or HTML.
-- **Projects.** A folder (`models/`, `scripts/`, `figures/`, `data/`, `loop.json`) named by a `.evproj` file, reopened with its scripts, model and layout; scripts are trusted once per project. The Start page (Ctrl+0) offers a transfer function, presets, recent files and examples.
-- **Cedric.** An assistant in every side panel, answering about the code, loop or model in view through a free OpenRouter model (key from the `OPENROUTER_API_KEY` environment variable). Proposed edits and commands run only when confirmed.
-- **Interface.** Day and Night themes, reduced motion, line style as well as colour on compared curves, Ctrl+K search over actions, views, blocks, examples and help, Ctrl+/ for shortcuts. Usable at 1280×720.
+- Analyse: One, two or four panes over one loop, each showing one of 17 views (time and frequency responses, root locus, pole-zero map, Routh, step metrics, the classic analysis tabs, modern control). *Compare* overlays G, L, T, S, named snapshots and `ltiview` systems. The Design tab (Gain, Compensator, PID; `sisotool`, `pidtuner`) writes K₂ live, one undo step per drag.
+- Model: 79 block types, hierarchical and conditional subsystems, variable- and fixed-step solvers (ode45, ode23, ode15s, ode1 to ode5 and others), docked or floating scopes, `linearize`. Saved as `.evx`.
+- Console: 61 control commands in ten groups, and a MATLAB interpreter: indexing, control flow, local functions, cells, structs, `classdef`, ODE solvers, signal processing, `.mat` I/O, 2-D and 3-D figures. Lines with `import`, `def` or `**` run as Python. Script editor with sections, breakpoints and stepping. Live scripts open `.mlx` and export `.tex`, PDF or HTML.
+- Projects: A folder (`models/`, `scripts/`, `figures/`, `data/`, `loop.json`) named by a `.evproj` file, reopened with its scripts, model and layout; scripts are trusted once per project. The Start page (Ctrl+0) offers a transfer function, presets, recent files and examples.
+- Cedric: An assistant in every side panel, answering about the code, loop or model in view through a free OpenRouter model (key from the `OPENROUTER_API_KEY` environment variable). Proposed edits and commands run only when confirmed.
+- Interface: Day and Night themes, reduced motion, line style as well as colour on compared curves, Ctrl+K search over actions, views, blocks, examples and help, Ctrl+/ for shortcuts. Usable at 1280×720.
 
 ### From 0.x
 
