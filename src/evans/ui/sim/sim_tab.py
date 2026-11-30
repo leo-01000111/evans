@@ -8,6 +8,7 @@ crashed one — so the UI stays live, shows progress, and can be cancelled.
 
 from __future__ import annotations
 
+import gc
 import json
 import sys
 from pathlib import Path
@@ -155,6 +156,54 @@ def _reap() -> None:
         _LIVE.discard(pair)
 
 
+#: Whether automatic garbage collection was on before the current run.
+_GC_STATE: dict = {"paused": False}
+
+
+def _pause_gc() -> None:
+    """
+    Collect now, on the GUI thread, and pause automatic collection for a run.
+
+    A collection runs on whichever thread happens to allocate, so during a
+    run it would mostly run on the solver thread, and there it could free
+    the Python side of Qt objects that belong to the GUI thread: heap
+    corruption on Windows (CI, 2026-11-30). Reference counting still frees
+    almost everything; cycles wait for the collection at the end of the run.
+    """
+    if _GC_STATE["paused"]:
+        return
+    gc.collect()
+    if gc.isenabled():
+        gc.disable()
+        _GC_STATE["paused"] = True
+
+
+def _resume_gc() -> None:
+    """Back to automatic collection once no run is going, collecting here."""
+    if _GC_STATE["paused"] and not any(t.isRunning() for t, _ in _LIVE):
+        _GC_STATE["paused"] = False
+        gc.enable()
+        gc.collect()
+
+
+class _Reaper(QObject):
+    """Lives on the GUI thread; a finished run's thread is let go here."""
+
+    def reap(self) -> None:
+        _reap()
+        _resume_gc()
+
+
+_REAPER: list = []
+
+
+def _reaper() -> _Reaper:
+    """The one reaper, made on first use (on the GUI thread, by a run)."""
+    if not _REAPER:
+        _REAPER.append(_Reaper())
+    return _REAPER[0]
+
+
 def _stop_all(timeout_ms: int = 5000) -> None:
     """Cancel every run still going and wait for its thread (at quit)."""
     for thread, worker in list(_LIVE):
@@ -162,6 +211,7 @@ def _stop_all(timeout_ms: int = 5000) -> None:
         thread.quit()
         thread.wait(timeout_ms)
     _reap()
+    _resume_gc()
 
 
 class SimTab(QWidget, GuardedPanel):
@@ -915,8 +965,12 @@ class SimTab(QWidget, GuardedPanel):
             and plan.block.params.get("open_at_start")]
         self._worker = _Worker(compiled, options)
         _reap()
+        _pause_gc()
         self._thread = QThread()                 # not the tab's child: _LIVE
         _LIVE.add((self._thread, self._worker))
+        # Even if the tab is gone by then, the end of the run lets go of the
+        # thread and turns collection back on (queued to the GUI thread).
+        self._thread.finished.connect(_reaper().reap)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         # The thread ends with its run, whether or not the tab is still
@@ -1038,6 +1092,7 @@ class SimTab(QWidget, GuardedPanel):
             self._thread = None
         self._worker = None
         _reap()
+        _resume_gc()
         saved = getattr(self, "_saved_switch", None)
         if saved is not None:
             sys.setswitchinterval(saved)

@@ -83,7 +83,7 @@ def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(app,
     """
     from PySide6.QtCore import QCoreApplication, QEvent
 
-    monkeypatch.setattr(sim_tab, "simulate", _busy_solver(1.0))
+    monkeypatch.setattr(sim_tab, "simulate", _busy_solver(5.0))
     widget = SimTab()
     widget.run_simulation()
     thread = widget._thread
@@ -92,6 +92,33 @@ def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(app,
     widget.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert thread.isRunning()                 # deleted tab, thread untouched
-    thread.wait(10_000)
-    sim_tab._reap()
+    thread.wait(30_000)
+    app.processEvents()                       # the queued reap, as in the app
     assert not any(t is thread for t, _ in sim_tab._LIVE)
+    import gc
+    assert gc.isenabled()                     # back on, with no tab to do it
+
+
+def test_automatic_collection_pauses_for_a_run(tab, monkeypatch):
+    """No collection on the solver thread: it could free GUI-thread Qt objects."""
+    import gc
+
+    seen = []
+    solver = _busy_solver(0.2)
+
+    def spy(model, progress=None, **options):
+        seen.append(gc.isenabled())
+        return solver(model, progress, **options)
+
+    monkeypatch.setattr(sim_tab, "simulate", spy)
+    monkeypatch.setattr(tab, "_on_finished", lambda result: tab._teardown_thread())
+    assert gc.isenabled()
+    loop = QEventLoop()
+    done = QTimer()
+    done.timeout.connect(lambda: loop.quit() if tab._thread is None else None)
+    done.start(5)
+    tab.run_simulation()
+    loop.exec()
+    done.stop()
+    assert seen == [False]
+    assert gc.isenabled()
