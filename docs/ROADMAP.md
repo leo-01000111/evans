@@ -387,6 +387,8 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       - The help window's title repeats itself: "Evans help · Evans Help".
       - Compared curves in an analysis pane end at different times (G at 5 s, T at 5.5 s);
         the Design view got one shared time axis in 0.34.1, the panes did not.
+      - *Answered by Leon 2026-11-30:* Ctrl+Shift+E exports what is on screen. Done
+        (File ▸ Export ▸ *Export what is shown…*).
 
 ## After 1.0
 
@@ -402,9 +404,6 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 
 ## Questions for Leon
 
-- **Ctrl+Shift+E outside Analyse** (2026-11-30): *Export pane as PNG* also works from Start,
-  Model and Console, and exports the active Analyse pane, which is not on screen there. Keep
-  it (a quick export from anywhere), or make it act only in Analyse? (Not a 1.0 blocker.)
 
 - **The System tab's poles table repeats itself** (2026-11-30): *Pole* shows the complex
   value and *Re* and *Im* show it again. Dropping *Re* and *Im* would give the plot more
