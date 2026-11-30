@@ -7,6 +7,17 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.35.1 - 2026-11-30
+
+### Fixed
+
+- The Design side panel was cut off at its 240 px minimum width. The Gain and
+  Compensator pages now fit: shorter button labels ("K for ζ", "K for
+  overshoot", "K for peak of T"), form rows that wrap, and a stack sized to
+  the page in view. The PID page scrolls sideways there.
+- The help window's title read "Evans help · Evans Help"; it is "<page> —
+  Evans Help".
+
 ## 0.35.0 - 2026-11-30
 
 0.34.0, 0.34.1 and 0.34.2 were tagged but never published: their automated

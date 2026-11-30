@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | R9's hardening and release; the rest of the hand check |
+| Phase 8, interface rework (R9) | 1 | R9: the release itself (notes reviewed, Leon's go) |
 
 ---
 
@@ -145,7 +145,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9, the rest of the hand check); R9 blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9, the release); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -381,7 +381,7 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       4 minutes, against 22 minutes plain (6761 passed, 10 skipped both ways; times in
       `docs/HISTORY.md`). The plain run stays the reference before a release. *sonnet.* **S**
 
-- [ ] **R9: fifth-pass findings** (2026-11-30). **S**
+- [x] **R9: fifth-pass findings** (2026-11-30). **S** *Fixed in 0.35.1; the compared-curves end was the dash pattern ending on a gap (the time axis was already shared, tests added).*
       - The Design side panel at its 240 px minimum: the Gain page's *Set K for …* buttons
         and the root-locus plot are cut off at the right, with no sideways scrollbar.
       - The help window's title repeats itself: "Evans help · Evans Help".
