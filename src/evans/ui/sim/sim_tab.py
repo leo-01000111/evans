@@ -122,9 +122,10 @@ class _Worker(QObject):
 _OverflowStyle = OverflowStyle
 
 
-#: Past the text in a narrowed Stop or Step box: the field's margins and
-#: its cursor.
-SPIN_TEXT_SLACK = 10
+#: Past the text in a narrowed Stop or Step box, for the field's margins
+#: and its cursor: this much text in the box's own font. A fixed few pixels
+#: still clipped the last character on some displays.
+SPIN_TEXT_SLACK = "000"
 
 
 def _labelled(text: str, control: QWidget) -> QWidget:
@@ -435,7 +436,8 @@ class SimTab(QWidget, GuardedPanel):
             iconset.bind(action, icon)
             action.setToolTip(keys.label(tip))
             action.triggered.connect(slot)
-        # Save As is in Save's small menu: one button, not two.
+        # Save As is behind a small arrow beside Save: two buttons, so the
+        # hover frame says which one a click will hit.
         save_menu = QMenu(bar)
         self._save_as_action = save_menu.addAction("Save As…")
         iconset.bind(self._save_as_action, "save")
@@ -443,10 +445,15 @@ class SimTab(QWidget, GuardedPanel):
             "Save this model to a new file: .evx, or .fmdl for an older "
             "Evans (Ctrl+Shift+S)"))
         self._save_as_action.triggered.connect(self.save_model_as)
-        action.setMenu(save_menu)
-        save_button = bar.widgetForAction(action)
-        if isinstance(save_button, QToolButton):
-            save_button.setPopupMode(QToolButton.MenuButtonPopup)
+        self._save_more = QToolButton()
+        self._save_more.setObjectName("SaveMore")
+        self._save_more.setMenu(save_menu)
+        self._save_more.setPopupMode(QToolButton.InstantPopup)
+        self._save_more.setAutoRaise(True)
+        self._save_more.setFocusPolicy(Qt.NoFocus)    # like the bar's own
+        self._save_more.setToolTip(keys.label("Save As… (Ctrl+Shift+S)"))
+        self._save_more.setAccessibleName("Save As")
+        self._save_more_action = bar.addWidget(self._save_more)
         self._scripts_action = bar.addAction("Scripts…")
         iconset.bind(self._scripts_action, "edit")
         self._scripts_action.setToolTip(
@@ -610,8 +617,12 @@ class SimTab(QWidget, GuardedPanel):
                  else box.textFromValue(box.value()))
         text = box.prefix() + shown + box.suffix()
         # The field's own margins and the cursor: a few pixels past the text.
-        box.setFixedWidth(frame + box.fontMetrics().horizontalAdvance(text)
-                          + SPIN_TEXT_SLACK)
+        fm = box.fontMetrics()
+        box.setMinimumWidth(0)
+        box.setMaximumWidth(16777215)
+        full = box.sizeHint().width()           # never wider than unnarrowed
+        box.setFixedWidth(min(full, frame + fm.horizontalAdvance(text)
+                              + fm.horizontalAdvance(SPIN_TEXT_SLACK)))
 
     def _toolbar_room_needed(self) -> int:
         """The width the toolbar wants for every entry at its current level."""

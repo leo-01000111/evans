@@ -7,6 +7,21 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.35.4 - 2026-11-30
+
+### Fixed
+
+- The narrowed Stop and Step boxes still clipped their last character on
+  some displays. They now leave room for three more digits in their own
+  font, and never grow past their normal width.
+- The title in the title bar sat about 2 px off the menus' line; it is in
+  the menus' font now.
+
+### Changed
+
+- Save As is its own small arrow beside Save on the Model toolbar, so the
+  hover frame shows which one a click will hit.
+
 ## 0.35.3 - 2026-11-30
 
 ### Fixed

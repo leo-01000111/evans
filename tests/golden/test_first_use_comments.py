@@ -107,9 +107,10 @@ def test_the_model_toolbar_compacts_in_order_before_more(app):
     undo = tab._toolbar.widgetForAction(tab._undo_action)
     assert undo.toolButtonStyle() == Qt.ToolButtonIconOnly
     assert "Undo" in undo.toolTip()
-    assert tab._t_end.width() < tab._t_end.sizeHint().width()
+    assert tab._t_end.width() <= tab._t_end.sizeHint().width()
     for box in (tab._t_end, tab._step):          # narrowed, never cut
-        assert box.lineEdit().width() >=             box.fontMetrics().horizontalAdvance(box.text()) + 4, box.text()
+        fm = box.fontMetrics()
+        assert box.lineEdit().width() >=             fm.horizontalAdvance(box.text() + "00"), box.text()
     tab.resize(2400, 600)
     _settle(app)
     assert tab._compact_level == 0
@@ -117,17 +118,20 @@ def test_the_model_toolbar_compacts_in_order_before_more(app):
     tab.deleteLater()
 
 
-def test_save_as_is_in_saves_menu(app):
+def test_save_as_is_its_own_arrow_beside_save(app):
     from evans.ui.sim.sim_tab import SimTab
 
     tab = SimTab()
-    texts = [a.text() for a in tab._toolbar.actions()]
+    actions = tab._toolbar.actions()
+    texts = [a.text() for a in actions]
     assert "Save As…" not in texts
-    save = next(a for a in tab._toolbar.actions() if a.text() == "Save")
-    assert [a.text() for a in save.menu().actions()] == ["Save As…"]
-    button = tab._toolbar.widgetForAction(save)
-    assert isinstance(button, QToolButton)
-    assert button.popupMode() == QToolButton.MenuButtonPopup
+    save = next(a for a in actions if a.text() == "Save")
+    assert save.menu() is None                       # Save only saves
+    arrow = tab._save_more
+    assert actions.index(tab._save_more_action) == actions.index(save) + 1
+    assert [a.text() for a in arrow.menu().actions()] == ["Save As…"]
+    assert arrow.popupMode() == QToolButton.InstantPopup
+    assert "Save As" in arrow.toolTip()
     tab.deleteLater()
 
 
@@ -150,3 +154,12 @@ def test_about_has_no_course_and_links_home_and_wikipedia():
     assert f'href="{EVANS_WIKIPEDIA}"' in text
     assert f'href="{KOFI}"' in text
     assert "since September 2026" in text
+
+
+def test_the_title_is_in_the_menus_font(app, win):
+    bar = win.title_bar
+    win.setWindowTitle("lab 3 — Evans")
+    _settle(app)
+    if bar.chrome_visible:
+        assert bar.title.font().family() == bar.menu_bar.font().family()
+        assert bar.title.font().pointSizeF() == bar.menu_bar.font().pointSizeF()
