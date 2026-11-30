@@ -82,7 +82,7 @@ class ScopeWidget(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(0, 0, 0, 0)
         self._bar = bar
-        self._view = QComboBox()
+        self._view = QComboBox(self)     # parented before setVisible: no stray window
         self._view.addItem(TIME_VIEW)
         self._view.setVisible(self._only is None)
         self._view.setToolTip("Signals against time, or an XY Graph block's "

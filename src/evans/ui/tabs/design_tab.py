@@ -21,8 +21,9 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.architecture import CourseArchitecture
+from ...core.collection import SnapshotStore
 from ...core.freqresp import bode as _bode
-from ...core.timeresp import step_response
+from ...core.timeresp import _auto_tspan, step_response
 from ...core.tuning import (
     LeadLagParams,
     PIDParams,
@@ -51,11 +52,15 @@ class DesignTab(QWidget, GuardedPanel):
     """Controller design and tuning panel."""
 
     controller_changed = Signal(object)   # emits new K2 TransferFunction
+    #: A snapshot was taken here: the window's snapshot bar re-lists the store.
+    snapshot_taken = Signal(object)       # Snapshot
 
     def __init__(self, arch: CourseArchitecture, parent=None) -> None:
         super().__init__(parent)
         self._arch = arch
-        self._snapshots: list[tuple[str, ctl.TransferFunction]] = []
+        #: The window's one snapshot store (MainWindow replaces this); a tab
+        #: used on its own keeps a private one.
+        self.snapshots = SnapshotStore()
         self._current_tf: ctl.TransferFunction | None = None
         self._build_ui()
         QTimer.singleShot(0, self, self._refresh_from_arch)
@@ -333,9 +338,18 @@ class DesignTab(QWidget, GuardedPanel):
     def _take_snapshot(self) -> None:
         if self._current_tf is None:
             return
-        name = f"Snapshot {len(self._snapshots)+1}"
-        self._snapshots.append((name, self._current_tf))
+        snapshot = self.snapshots.take(_make_arch(self._arch, self._current_tf))
+        self.snapshot_taken.emit(snapshot)
         self._update_plots()
+
+    def refresh_snapshots(self) -> None:
+        """The store changed elsewhere (the bar): redraw the comparison."""
+        self._update_plots()
+
+    def _snapshot_curves(self, count: int) -> list[tuple[str, CourseArchitecture]]:
+        """The last ``count`` stored snapshots, each as a whole architecture."""
+        return [(snap.label, snap.architecture())
+                for snap in list(self.snapshots)[-count:]]
 
     # ── Plots ────────────────────────────────────────────────
 
@@ -351,14 +365,19 @@ class DesignTab(QWidget, GuardedPanel):
         pi.clear()
         apply_theme(pi, "Step Response (r→y)", "Time (s)", "Amplitude")
 
-        curves = [("Current K₂", self._current_tf)]
-        for name, tf in self._snapshots[-4:]:   # keep last 4 snapshots
-            curves.append((name, tf))
+        curves = [("Current K₂", _make_arch(self._arch, self._current_tf))]
+        curves += self._snapshot_curves(4)      # keep last 4 snapshots
+
+        # One time horizon for every curve, so they can be compared: the
+        # longest of the horizons each would have chosen for itself.
+        tfs = [arch.get_closed_loop_tf("r", "y") for _, arch in curves]
+        spans = [_auto_tspan(tf) for tf in tfs]
+        t = np.linspace(0.0, max(float(sp[-1]) for sp in spans),
+                        max(len(sp) for sp in spans))
 
         pi.addLegend(offset=(-10, 10))
-        for i, (name, K2) in enumerate(curves):
-            arch = _make_arch(self._arch, K2)
-            resp = step_response(arch.get_closed_loop_tf("r", "y"))
+        for i, ((name, _arch), tf) in enumerate(zip(curves, tfs)):
+            resp = step_response(tf, t=t)
             pi.plot(resp.t, resp.y.ravel(),
                     pen=curve_pen(i, 2.2 if i == 0 else 1.5), name=name)
         add_hline(pi, 1.0, role_colour("muted"), width=0.6)
@@ -370,11 +389,10 @@ class DesignTab(QWidget, GuardedPanel):
         apply_theme(pi, "Bode — Loop L = K₂·G·H", "ω (rad/s)", "|L| (dB)")
         pi.addLegend(offset=(-10, 10))
 
-        curves = [("Current", self._current_tf)]
-        curves += list(self._snapshots[-3:])
+        curves = [("Current", _make_arch(self._arch, self._current_tf))]
+        curves += self._snapshot_curves(3)
 
-        for i, (name, K2) in enumerate(curves):
-            arch = _make_arch(self._arch, K2)
+        for i, (name, arch) in enumerate(curves):
             bd = _bode(arch.loop_tf())
             plot_freq(pi, bd.omega, bd.mag_dB,
                       pen=curve_pen(i, 2.0),

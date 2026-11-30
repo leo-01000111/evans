@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from ...core.architecture import CourseArchitecture
 from ...core.freqresp import bode
 from ...core.performance import analyse_performance, waterbed
-from ..design import card_with
+from ..design import card_with, fit_name_column
 from ..guard import GuardedPanel, guard
 from ..plots import (
     add_hline,
@@ -123,6 +123,7 @@ class PerformanceTab(QWidget, GuardedPanel):
         for r, (k, v) in enumerate(rows):
             self._ess_table.setItem(r, 0, _item(k))
             self._ess_table.setItem(r, 1, _item(v))
+        fit_name_column(self._ess_table)
 
         wb = waterbed(L, sensitivity_tf=S)
         self._summary_text.setPlainText(

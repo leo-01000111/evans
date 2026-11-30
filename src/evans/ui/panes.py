@@ -388,7 +388,10 @@ class AnalysisPane(QFrame):
         iconset.on_theme_change(self, AnalysisPane._mark_sources)
 
         # Compare: more systems on the same axes (plot panes only).
-        self._compare_btn = QToolButton()
+        # Parented at once: setVisible() on a parentless widget opens it as
+        # its own little window until the layout adopts it (a stray 85x37
+        # window beside the splash on start-up).
+        self._compare_btn = QToolButton(self)
         self._compare_btn.setText("Compare")
         self._compare_btn.setAutoRaise(True)
         self._compare_btn.setPopupMode(QToolButton.InstantPopup)

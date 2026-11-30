@@ -128,7 +128,7 @@ def text_report(arch: CourseArchitecture,
         ("Delay margin", _fmt(bd.dm_s, " s")),
         ("Modulus margin", _fmt(nd.modulus_margin)),
         ("Bandwidth (−3 dB of T)", _fmt(bd.bw_3dB, " rad/s")),
-        ("Resonant peak Mr", _fmt(bd.Mr)),
+        ("Resonant peak Mr", _fmt(bd.Mr) if np.isfinite(bd.Mr) else "none (no resonance)"),
         ("Peak sensitivity Ms", _fmt(bd.Ms)),
     ]
     for label, value in rows:

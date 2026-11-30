@@ -36,7 +36,7 @@ class BodeData:
     # Bandwidth / closed-loop peak
     bw_3dB:  float    # −3 dB bandwidth of closed-loop T, rad/s
     bw_0dB:  float    # = wc (gain crossover), kept for clarity
-    Mr:      float    # resonant peak of |T(jω)|, magnitude (not dB)
+    Mr:      float    # resonant peak of |T(jω)|, magnitude (not dB); NaN if |T| has no resonance
     wr:      float    # frequency at which Mr occurs, rad/s
     Ms:      float    # peak of |S(jω)| — modulus margin is 1/Ms
     ws:      float    # frequency at which Ms occurs, rad/s
@@ -232,6 +232,9 @@ def _interp_zero_cross(x: np.ndarray, y: np.ndarray, idx: int) -> float:
     return float(x1 + (x2 - x1) * (-y1) / (y2 - y1))
 
 
+RESONANCE_MARGIN = 1.02   # |T| peak must exceed |T(0)| by 2 % (about 0.17 dB)
+
+
 def _closed_loop_shape(cl_tf, omega) -> tuple[float, float, float]:
     """``(bw_3dB, Mr, wr)`` of the closed loop, all NaN if unavailable."""
     if cl_tf is None:
@@ -241,8 +244,13 @@ def _closed_loop_shape(cl_tf, omega) -> tuple[float, float, float]:
     except Exception:
         return float("nan"), float("nan"), float("nan")
 
+    # A resonant peak exists only if the maximum of |T| is interior to the
+    # sampled band and clearly above |T(0)|; a monotonic |T| has its maximum at
+    # the first sample, which is not a resonance.
+    Mr, wr = float("nan"), float("nan")
     peak_idx = int(np.argmax(mag))
-    Mr, wr = float(mag[peak_idx]), float(omega[peak_idx])
+    if 0 < peak_idx < len(mag) - 1 and mag[peak_idx] > RESONANCE_MARGIN * mag[0]:
+        Mr, wr = float(mag[peak_idx]), float(omega[peak_idx])
 
     # −3 dB bandwidth is measured relative to the DC gain, not to 1: a loop
     # with |T(0)| = 0.5 has its −3 dB point at 0.354, not at 0.707.

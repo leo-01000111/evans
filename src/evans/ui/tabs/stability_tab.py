@@ -9,6 +9,7 @@ import numpy as np
 import pyqtgraph as pg
 import sympy as sp
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -39,6 +40,7 @@ from ..plots import (
     make_plot,
     role_colour,
 )
+from .modern.widgets import frame_poles
 
 
 class StabilityTab(QWidget, GuardedPanel):
@@ -76,7 +78,7 @@ class StabilityTab(QWidget, GuardedPanel):
         self._rl_kmax.setRange(0.01, 1e6)
         self._rl_kmax.setValue(20.0)
         self._rl_kmax.setSingleStep(5.0)
-        rl_lay.addRow("K_max:", self._rl_kmax)
+        rl_lay.addRow("K<sub>max</sub>:", self._rl_kmax)
         ctrl_lay.addWidget(grp_rl)
 
         self._refresh_btn = QPushButton("Compute")
@@ -166,8 +168,14 @@ class StabilityTab(QWidget, GuardedPanel):
         n_cols = max(len(row) for row in arr)
         self._routh_table.setRowCount(n_rows)
         self._routh_table.setColumnCount(n_cols + 1)
-        headers = [f"s^{n_rows - 1 - r}" for r in range(n_rows)]
+        headers = [f"s{_superscript(n_rows - 1 - r)}" for r in range(n_rows)]
         self._routh_table.setVerticalHeaderLabels(headers)
+        # The header face is uppercase; the power of s is a lowercase s.
+        vhead = self._routh_table.verticalHeader()
+        vhead.setProperty("_hp_font", True)     # the global header face is
+        vfont = theme.label_font(7.5)           # uppercase: keep ours as set
+        vfont.setCapitalization(QFont.MixedCase)
+        vhead.setFont(vfont)
         self._routh_table.setHorizontalHeaderLabels(
             [f"col {c}" for c in range(n_cols + 1)])
 
@@ -244,12 +252,14 @@ class StabilityTab(QWidget, GuardedPanel):
         pi = self._pz_plot.getPlotItem()
         pi.clear()
         apply_theme(pi, "Closed-Loop Poles & Zeros", "Re(s)", "Im(s)")
+        all_values: list[complex] = []
 
         for i, (label, inp, out) in enumerate([
             ("r→y", "r", "y"), ("r→u", "r", "u"), ("r→e", "r", "e"),
         ]):
             tf   = self._arch.get_closed_loop_tf(inp, out)
             info = analyse(tf)
+            all_values += [p.value for p in info.poles] + list(info.zeros)
             if True:
                 p_re = [p.value.real for p in info.poles]
                 p_im = [p.value.imag for p in info.poles]
@@ -273,6 +283,7 @@ class StabilityTab(QWidget, GuardedPanel):
         add_vline(pi, 0.0, role_colour("muted"), width=0.6)
         add_hline(pi, 0.0, role_colour("muted"), width=0.6)
         pi.addLegend()
+        frame_poles(pi, all_values)
 
 
 # ── Formatting helpers ────────────────────────────────────────
@@ -301,3 +312,11 @@ def _routh_cell_text(result, val) -> str:
             return str(val)
     fv = _as_float(val)
     return f"{fv:.5g}" if fv is not None else str(val)
+
+
+_SUPERSCRIPTS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def _superscript(n: int) -> str:
+    """``n`` in superscript digits: the power in ``s²``, ``s¹``, ``s⁰``."""
+    return str(n).translate(_SUPERSCRIPTS)

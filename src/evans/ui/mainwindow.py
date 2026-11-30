@@ -445,6 +445,12 @@ class MainWindow(QMainWindow):
         widget = factory(arch)
         if name == "design":
             widget.controller_changed.connect(self._on_controller_designed)
+            # The window's one snapshot store: a Design snapshot is listed in
+            # the bar, restorable and comparable everywhere.
+            widget.snapshots = self.snapshots
+            widget.snapshot_taken.connect(
+                lambda _s: self._snapshot_bar.refresh_to_latest())
+            self._snapshot_bar.changed.connect(widget.refresh_snapshots)
         elif name == "modern":
             widget.ctx.status.connect(
                 lambda m: self._status.showMessage(m, 6000))
@@ -1174,6 +1180,14 @@ class MainWindow(QMainWindow):
         self._status.showMessage(
             f"Comparing {len(keys)} snapshots in {len(panes)} "
             f"pane{'s' if len(panes) > 1 else ''}", 6000)
+
+    def restore_snapshot(self) -> None:
+        """Restore the snapshot selected in the snapshot bar (the latest one
+        taken unless another was picked), as the bar's Restore does."""
+        if not len(self.snapshots):
+            self._status.showMessage("No snapshots yet: take one first", 5000)
+            return
+        self._snapshot_bar.restore()
 
     def _on_snapshot_restored(self, snapshot) -> None:
         self.change_loop("Restore snapshot")
@@ -2458,6 +2472,10 @@ class MainWindow(QMainWindow):
                 if self._stack.current is Workspace.START:
                     self._stack.set_current(Workspace.ANALYSE)
                 return
+            if last and not Path(last).is_file():
+                self._status.showMessage(
+                    f"{Path(last).name} was not found, so it was not "
+                    f"reopened", 8000)
             return          # the workspace the layout put back (Start too)
         self._stack.set_current(Workspace.START)
 
