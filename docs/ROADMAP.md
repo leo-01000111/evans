@@ -404,8 +404,8 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       - Done: Site: much less text on the home and tour pages, the trademark footer on one
         line, the *Not in Evans* sentence gone from MATLAB scripts, the install page's
         wording.
-      - Done: The home page's overview video, re-recorded by hand (2026-11-30; `/brag` is no
-        longer installed).
+      - Done: The home page's overview video, remade with `/brag` (2026-11-30; the plugin is
+        latent-spaces/brag).
       - Open: Snapshots, now that there are projects: keep, change or drop? (Question below.)
 
 ## After 1.0

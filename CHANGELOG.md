@@ -17,7 +17,7 @@ is on `main` but not released yet goes under Unreleased.
 
 ### Changed
 
-- Site: a new overview video on the home page, recorded from 0.35.2.
+- Site: a new overview video on the home page, made with /brag from 0.35.2.
 
 ## 0.35.2 - 2026-11-30
 
