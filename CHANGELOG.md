@@ -7,6 +7,21 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.34.2 - 2026-11-30
+
+0.34.0 and 0.34.1 were tagged but never published: their CI failed. 0.34.2 is
+0.34.1 with the fixes below.
+
+### Fixed
+
+- A simulation's solver thread belonged to the Model tab, and closing it gave
+  up waiting after 2 s. A tab deleted while a slow solver step was still
+  running destroyed the running thread, which takes the process down (on
+  Windows, heap corruption). The thread now outlives its tab until the run
+  ends, and every run still going is stopped when Evans quits.
+- Two tests waited a fixed time for work done on another thread and failed on
+  slower CI machines; they wait for the result now.
+
 ## 0.34.1 - 2026-11-30
 
 Fixes from a hand check on a real screen (Windows, 125 % scaling, 1280×720,

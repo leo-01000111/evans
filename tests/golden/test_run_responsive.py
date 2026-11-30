@@ -71,3 +71,27 @@ def test_the_switch_interval_is_shortened_for_a_run_and_restored(tab, monkeypatc
     done.stop()
     assert seen == [RUN_SWITCH_INTERVAL]
     assert sys.getswitchinterval() == before
+
+
+def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(app,
+                                                                    monkeypatch):
+    """
+    The solver thread used to be the tab's child, and the teardown gave up on
+    it after 2 s. A tab deleted while a slow step ran destroyed a running
+    QThread: Qt aborts then (heap corruption on Windows CI, 2026-11-30). The
+    thread now lives in ``_LIVE`` until it has finished.
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    monkeypatch.setattr(sim_tab, "simulate", _busy_solver(1.0))
+    widget = SimTab()
+    widget.run_simulation()
+    thread = widget._thread
+    assert (thread, widget._worker) in sim_tab._LIVE
+    assert thread.parent() is None
+    widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert thread.isRunning()                 # deleted tab, thread untouched
+    thread.wait(10_000)
+    sim_tab._reap()
+    assert not any(t is thread for t, _ in sim_tab._LIVE)
