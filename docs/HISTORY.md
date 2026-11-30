@@ -3468,3 +3468,4 @@ What is missing is what ties it together:
   shown before they had a parent). The suite also hung once for good: the completion
   lists, built on a background thread, met the per-test flush of deferred deletes in a
   lock-order deadlock; `tests/conftest.py` now builds them up front.
+- Closed 2026-11-30 by Leon: v1's "Visual marker for the active pane". It was decided "not now" on 2026-11-23 and nobody asked; reopen if someone asks which pane a command went to.
