@@ -7,6 +7,18 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Fixed
+
+- On Windows, the Model toolbar's narrowed Stop and Step boxes cut their own
+  text ("3.0(" for 3.000, "ito" for auto): the frame around the text is wider
+  there than the fixed width assumed. It is measured now.
+
+### Changed
+
+- Site: a new overview video on the home page, recorded from 0.35.2.
+
 ## 0.35.2 - 2026-11-30
 
 ### Changed
