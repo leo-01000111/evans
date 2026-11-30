@@ -62,8 +62,9 @@ jobs:
       # to hold both runners for the six-hour job limit. The faulthandler
       # dumps every thread's stack after 5 min on one test, which names it;
       # the step timeout then ends the job instead of waiting out the limit.
+      # 45 min: the Windows run takes 27 to 30 now and was cut at 98 % once.
       - name: pytest
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: pytest -q -o faulthandler_timeout=300
 
       # The same self-test a packaged build ships with. It checks analysis
