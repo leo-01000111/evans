@@ -364,6 +364,13 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         background thread, and a garbage collection there can free a widget while the main
         thread delivers deferred deletes. The suite now builds them up front; the app could
         do the same at start-up if it is ever seen.
+      - **Releases blocked by Windows CI (2026-11-30).** 0.34.0, 0.34.1 and 0.34.2 are tagged
+        but unpublished. Each Windows CI run since the per-test flush of deferred deletes
+        (`tests/conftest.py`) crashed in a different Qt teardown race: a running QThread
+        destroyed, garbage collection on the solver thread (both fixed on main), and last an
+        access violation on a non-Python thread during `tests/test_theme.py`. None reproduces
+        locally (about ten full runs). Options for Leon: keep chasing on CI, flush per module
+        instead of per test, or drop the flush (the suite slows again).
       - CI, 2026-11-30: the Files tab folder test held a model index while the model
         changed; it went stale (a segfault on macOS, no rows on Linux). Fixed in the test;
         if Linux CI still fails it, look at the Files tab on Linux by hand.
