@@ -66,7 +66,8 @@ def routh_table(
     aux_polys = []
 
     def _fix_zero_row(row: int) -> None:
-        if symbol is not None or row < 1 or not _is_zero_row(arr[row])                 or _is_zero_row(arr[row - 1]):
+        # A constant polynomial (a pure-gain loop) has one row only.
+        if symbol is not None or row < 1 or row > n                 or not _is_zero_row(arr[row]) or _is_zero_row(arr[row - 1]):
             return
         power = n - (row - 1)
         aux = [arr[row - 1][i] for i in range(cols) if power - 2 * i >= 0]

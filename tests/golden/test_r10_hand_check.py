@@ -538,3 +538,19 @@ def test_building_panes_opens_no_window_of_their_own(app):
         app.removeEventFilter(spy)
     assert shown == []
     del panes, dock, scope
+
+
+def test_system_tab_headers_keep_greek_letters_lowercase(app, styled_app):
+    """The global header face is uppercase: ωn came out as ΩN, ζ as Z, τ as T."""
+    import control as ctl
+    from PySide6.QtGui import QFont
+
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.tabs.system_tab import SystemTab
+
+    tab = SystemTab(CourseArchitecture(G=ctl.tf([4], [1, 2, 4])))
+    tab.show()
+    _settle(app)
+    head = tab._poles_table.horizontalHeader()
+    assert head.font().capitalization() == QFont.MixedCase
+    tab.close()

@@ -13,6 +13,17 @@ from evans.core.stability import (
 
 
 class TestRouthTable:
+    def test_a_constant_polynomial_has_one_row(self):
+        # A pure-gain loop, G = 2 and K = 1: 1 + KG = 3, no roots at all.
+        # The array has one row; filling a second one raised IndexError.
+        result = routh_table([3])
+        assert result.stable
+        assert result.n_rhp_poles == 0
+
+    def test_a_pure_gain_loop_from_the_closed_loop(self):
+        result = routh_from_closed_loop(ctl.tf([2], [1]), ctl.tf([1], [1]))
+        assert result.stable
+
     def test_stable_second_order(self):
         # s² + 3s + 2 = (s+1)(s+2), all coeffs positive → stable
         result = routh_table([1, 3, 2])

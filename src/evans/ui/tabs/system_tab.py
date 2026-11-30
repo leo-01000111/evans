@@ -7,6 +7,7 @@ from __future__ import annotations
 import control as ctl
 import numpy as np
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -198,19 +199,44 @@ def _make_table(headers: list[str]) -> QTableWidget:
     t = _FitTable(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
     t.setEditTriggers(QTableWidget.NoEditTriggers)
-    t.horizontalHeader().setStretchLastSection(True)
+    t.horizontalHeader().setStretchLastSection(False)   # Stretch mode, below
     t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    # The last column takes what is left, down to its header's width.
+    t.horizontalHeader().setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     t.verticalHeader().setVisible(False)       # the Pole / Zero column numbers them
     t.setAlternatingRowColors(True)
     t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
     t.setMaximumHeight(160)
+    # The global header face is uppercase, which turns ωn into ΩN, ζ into Z
+    # and τ into T. Keep these headers as written.
+    _keep_case(t)
     return t
+
+
+def _keep_case(t: QTableWidget) -> None:
+    """The header's face, as written: the global one is uppercase."""
+    head = t.horizontalHeader()
+    head.setProperty("_hp_font", True)
+    face = theme.label_font(7.5)
+    face.setCapitalization(QFont.MixedCase)
+    head.setFont(face)
 
 
 def _fit_table(t: QTableWidget) -> None:
     """Re-measure the columns after the rows changed, and tell the layout."""
-    t.resizeColumnsToContents()
+    # Placed in its card, the header took the card's uppercase face again.
+    _keep_case(t)
+    head = t.horizontalHeader()
+    last = t.columnCount() - 1
+    for c in range(last):
+        head.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+    if last >= 0:                            # the last one takes what is left
+        # Short of room, Qt gives a stretched section its default size (100
+        # px), not its header's: make the default the header's own width.
+        head.setDefaultSectionSize(max(head.sectionSizeHint(last),
+                                       head.minimumSectionSize()))
+        head.setSectionResizeMode(last, QHeaderView.Stretch)
     t.updateGeometry()
 
 
@@ -220,7 +246,19 @@ class _FitTable(QTableWidget):
 
     def minimumSizeHint(self) -> QSize:          # noqa: N802 (Qt API)
         base = super().minimumSizeHint()
-        need = (self.horizontalHeader().length() + 2 * self.frameWidth() + 4)
+        # Each column's own need, not the header's current length: the last
+        # section stretches, so its length grows with the table and a hint
+        # built on it would never let the column shrink again.
+        head = self.horizontalHeader()
+        last = self.columnCount() - 1
+        need = sum(self.columnWidth(i) for i in range(last))
+        if last >= 0:
+            # The last column (the pole's kind) asks only for its header;
+            # a longer cell is cut with "…" and reads in full as a tooltip.
+            need += max(head.sectionSizeHint(last), head.minimumSectionSize())
+        need += 2 * self.frameWidth() + 4
+        if self.verticalScrollBar().isVisible():
+            need += self.verticalScrollBar().width()
         return QSize(max(base.width(), need), base.height())
 
     def sizeHint(self) -> QSize:                 # noqa: N802 (Qt API)
@@ -244,6 +282,7 @@ def _wrap_at_factors(text: str) -> str:
 
 def _item(text: str) -> QTableWidgetItem:
     it = QTableWidgetItem(text)
+    it.setToolTip(text)
     it.setTextAlignment(Qt.AlignCenter)
     return it
 
