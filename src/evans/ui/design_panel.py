@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -48,6 +49,7 @@ APPLY_INTERVAL_MS = 33
 #: The three views, in the order the segmented control shows them.
 MODES = ("gain", "compensator", "pid")
 _TITLES = {"gain": "Gain", "compensator": "Compensator", "pid": "PID"}
+_SHORT = {"gain": "Gain", "compensator": "Comp.", "pid": "PID"}
 _UNDO_TEXT = {"gain": "Design: gain", "compensator": "Design: compensator",
               "pid": "Design: PID"}
 
@@ -104,8 +106,12 @@ class DesignPanel(QWidget):
         self._modes.setExclusive(True)
         self._mode_buttons: dict[str, QPushButton] = {}
         for mode in MODES:
-            button = QPushButton(_TITLES[mode])
+            button = QPushButton(_SHORT[mode])   # fits the 240 px minimum
             button.setCheckable(True)
+            # Share the row: the style's padding would make three of them
+            # wider than the side panel's minimum.  (Never wider than the text.)
+            button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            button.setMinimumWidth(48)
             button.setAccessibleName(f"{_TITLES[mode]} design")
             button.setToolTip({
                 "gain": "Drag a closed-loop pole along the root locus",
@@ -125,6 +131,7 @@ class DesignPanel(QWidget):
         self._stack = QStackedWidget()
         self._designer: ControlSystemDesigner | None = None
         self._tuner: PIDTuner | None = None
+        self._stack.currentChanged.connect(self._size_to_current_page)
         column.addWidget(self._stack, stretch=1)
 
         bottom = QHBoxLayout()
@@ -170,6 +177,22 @@ class DesignPanel(QWidget):
             self._stack.addWidget(self._tuner)
             self._stale.discard("tuner")
         return self._tuner
+
+    def _size_to_current_page(self, *_ignored) -> None:
+        """
+        Only the page in view sets the minimum width: a ``QStackedWidget``
+        is as wide as its widest page, and the PID page is wider than the
+        Gain page needs.
+        """
+        current = self._stack.currentWidget()
+        for index in range(self._stack.count()):
+            page = self._stack.widget(index)
+            policy = page.sizePolicy()
+            policy.setHorizontalPolicy(
+                QSizePolicy.Preferred if page is current
+                else QSizePolicy.Ignored)
+            page.setSizePolicy(policy)
+        self._stack.updateGeometry()
 
     @property
     def mode(self) -> str:

@@ -157,6 +157,7 @@ class PIDTuner(QWidget, GuardedPanel):
         lay.addWidget(self._viewer, stretch=1)
 
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setContentsMargins(0, 0, 0, 0)
         self._kind_combo = QComboBox()
         self._kind_combo.addItems([k.value for k in PIDKind])
@@ -236,6 +237,7 @@ class PIDTuner(QWidget, GuardedPanel):
 
         self._limits_box = QWidget()
         box = QFormLayout(self._limits_box)
+        box.setRowWrapPolicy(QFormLayout.WrapAllRows)
         box.setContentsMargins(0, 0, 0, 0)
         self._limit_checks: dict[str, QCheckBox] = {}
         self._limit_spins: dict[str, QDoubleSpinBox] = {}

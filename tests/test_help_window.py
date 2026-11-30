@@ -95,3 +95,10 @@ def test_search_filters_the_tree_and_enter_opens(window):
     assert visible and "tf" not in visible
     window.search.returnPressed.emit()
     assert window.topic == "bode"
+
+
+def test_window_title_says_help_once(window):
+    assert window.windowTitle().endswith(" — Evans Help")
+    assert window.windowTitle().count("Help") == 1
+    help.open_help()                      # the overview is itself "Evans help"
+    assert window.windowTitle() == "Evans Help"
