@@ -414,7 +414,7 @@ def test_background_work_reports_back_on_the_gui_thread():
     up._in_background(lambda: threading.current_thread().name,
                       lambda r: results.append((r, threading.current_thread())))
     up._in_background(failing, lambda r: results.append((r, None)))
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 20          # CI runners can be slow
     while len(results) < 2 and time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.01)

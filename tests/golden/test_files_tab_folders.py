@@ -55,8 +55,13 @@ def test_an_empty_folder_does_not_stay_open(app, tmp_path):
 def test_a_folder_with_files_still_opens_and_closes(app, tmp_path):
     panel = _panel(app, tmp_path)
     index = _index(panel, tmp_path, "full")
-    panel.model.fetchMore(panel.model.index(str(tmp_path / "full")))
-    _settle(app, 100)                     # read, as by the time of a click
+    source = panel.model.index(str(tmp_path / "full"))
+    panel.model.fetchMore(source)
+    # Read, as by the time of a click. The model reads on a thread of its
+    # own: a fixed wait was too short on CI's slower machines.
+    deadline = time.monotonic() + 15
+    while panel.model.rowCount(source) < 1 and time.monotonic() < deadline:
+        _settle(app, 5)
     panel.tree.expand(index)
     _settle(app)
     assert panel.tree.isExpanded(index)
