@@ -122,6 +122,11 @@ class _Worker(QObject):
 _OverflowStyle = OverflowStyle
 
 
+#: Past the text in a narrowed Stop or Step box: the field's margins and
+#: its cursor.
+SPIN_TEXT_SLACK = 10
+
+
 def _labelled(text: str, control: QWidget) -> QWidget:
     """A toolbar-sized ``label [control]`` pair that can be hidden as a unit."""
     holder = QWidget()
@@ -591,16 +596,22 @@ class SimTab(QWidget, GuardedPanel):
             box.setMinimumWidth(0)
             box.setMaximumWidth(16777215)
             return
-        # Around the text: the 2 px border on each side, the theme's 6 px
-        # left padding, its 22 px right padding (the arrows sit in it), and
-        # the field's own margins and cursor.
-        frame = 2 * 2 + 6 + 22 + 18
+        # Around the text field: the border, the padding and the arrows. It
+        # depends on the platform's style (52 px on Windows, 50 offscreen),
+        # so it is measured once the box is laid out; it does not change
+        # with the box's width.
+        edit = box.lineEdit()
+        if box.isVisible() and 0 < edit.width() < box.width():
+            frame = box.width() - edit.width()
+        else:
+            frame = 2 * 2 + 6 + 22 + 20
         shown = (box.specialValueText()
                  if box.specialValueText() and box.value() == box.minimum()
                  else box.textFromValue(box.value()))
         text = box.prefix() + shown + box.suffix()
         # The field's own margins and the cursor: a few pixels past the text.
-        box.setFixedWidth(frame + box.fontMetrics().horizontalAdvance(text))
+        box.setFixedWidth(frame + box.fontMetrics().horizontalAdvance(text)
+                          + SPIN_TEXT_SLACK)
 
     def _toolbar_room_needed(self) -> int:
         """The width the toolbar wants for every entry at its current level."""

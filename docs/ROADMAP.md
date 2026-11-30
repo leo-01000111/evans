@@ -29,7 +29,7 @@ Sizes: **S** under a day, **M** a few days, **L** a week or more.
 | Section | Open | Next |
 |---|---|---|
 | 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | R9: the overview video, the snapshots question, then the release (notes reviewed, Leon's go) |
+| Phase 8, interface rework (R9) | 2 | R9: the snapshots question, then the release (notes reviewed, Leon's go) |
 
 ---
 
@@ -404,7 +404,8 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       - Done: Site: much less text on the home and tour pages, the trademark footer on one
         line, the *Not in Evans* sentence gone from MATLAB scripts, the install page's
         wording.
-      - Open: The home page's overview video, re-recorded (needs the screen).
+      - Done: The home page's overview video, re-recorded by hand (2026-11-30; `/brag` is no
+        longer installed).
       - Open: Snapshots, now that there are projects: keep, change or drop? (Question below.)
 
 ## After 1.0

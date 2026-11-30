@@ -108,6 +108,8 @@ def test_the_model_toolbar_compacts_in_order_before_more(app):
     assert undo.toolButtonStyle() == Qt.ToolButtonIconOnly
     assert "Undo" in undo.toolTip()
     assert tab._t_end.width() < tab._t_end.sizeHint().width()
+    for box in (tab._t_end, tab._step):          # narrowed, never cut
+        assert box.lineEdit().width() >=             box.fontMetrics().horizontalAdvance(box.text()) + 4, box.text()
     tab.resize(2400, 600)
     _settle(app)
     assert tab._compact_level == 0
