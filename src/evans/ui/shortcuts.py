@@ -28,6 +28,7 @@ EXTRA_KEYS: tuple[tuple[str, str, str], ...] = (
     ("Model canvas", "Double-click", "Add a block by name (or just start typing)"),
     ("Model canvas", "Delete", "Delete the selected blocks and lines"),
     ("Model canvas", "Esc", "Leave the subsystem, or cancel what is in hand"),
+    ("Model canvas", "Ctrl+drag a wire", "Pull a branch out of the wire"),
     ("Model canvas", "Wheel", "Zoom the diagram"),
     ("Model canvas", "Ctrl+wheel", "Scroll the diagram (with Shift: sideways)"),
     ("Command window", "Up / Down", "Walk through the commands typed before"),

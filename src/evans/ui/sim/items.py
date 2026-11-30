@@ -589,6 +589,41 @@ class WireItem(QGraphicsObject):
         self._path, self._axis = route(a, self.src_port.direction, b,
                                        self.dst_port.direction, self.bend)
         self.update()
+        # The others' dots and breaks depend on where this wire runs.
+        for other in self._other_wires():
+            other.update()
+
+    def _other_wires(self) -> list[WireItem]:
+        scene = self.scene()
+        if scene is None:
+            return []
+        return [i for i in scene.items()
+                if isinstance(i, WireItem) and i is not self]
+
+    def points(self) -> list[tuple[float, float]]:
+        return polyline(self._path)
+
+    def junctions(self) -> list[tuple[float, float]]:
+        """Where this wire parts from the others that leave its port."""
+        mine = self.points()
+        found = []
+        for other in self._other_wires():
+            if other.connection.src != self.connection.src:
+                continue
+            point = split_point(mine, other.points())
+            if point is not None and point not in found:
+                found.append(point)
+        return found
+
+    def gaps(self) -> list[tuple[float, float]]:
+        """Where this wire's vertical runs cross other signals."""
+        mine = self.points()
+        found = []
+        for other in self._other_wires():
+            if other.connection.src == self.connection.src:
+                continue
+            found += crossings(mine, other.points())
+        return found
 
     def boundingRect(self) -> QRectF:
         rect = self._path.boundingRect().adjusted(-8, -8, 8, 8)
@@ -627,8 +662,17 @@ class WireItem(QGraphicsObject):
         painter.setPen(QPen(colour, 2.0, Qt.SolidLine,
                             Qt.FlatCap, Qt.MiterJoin))
         painter.setBrush(Qt.NoBrush)
-        painter.drawPath(self._path)
+        gaps = self.gaps()
+        painter.drawPath(_with_gaps(self.points(), gaps) if gaps
+                         else self._path)
         _arrow(painter, self._path, colour)
+        junctions = self.junctions()
+        if junctions:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QBrush(colour))
+            for x, y in junctions:
+                painter.drawEllipse(QPointF(x, y), JUNCTION_RADIUS,
+                                    JUNCTION_RADIUS)
         if self.label:
             painter.setFont(theme.data_font(7.5))
             painter.setPen(QPen(block_text()))
@@ -685,6 +729,112 @@ class WireItem(QGraphicsObject):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+
+# ── where wires meet ──
+#
+# Wires from one output share their first runs and then part: the parting
+# point gets a junction dot, as on a printed block diagram. Where two
+# *different* signals cross, the vertical run is broken around the
+# horizontal one, so a crossing never reads as a connection.
+
+#: The junction dot's radius.
+JUNCTION_RADIUS = 3.5
+#: Half the break in a vertical run where another signal crosses it.
+CROSSING_GAP = 4.0
+
+
+def polyline(path: QPainterPath) -> list[tuple[float, float]]:
+    """A wire's path as its corner points, repeated points dropped."""
+    points: list[tuple[float, float]] = []
+    for i in range(path.elementCount()):
+        e = path.elementAt(i)
+        point = (round(e.x, 3), round(e.y, 3))
+        if not points or points[-1] != point:
+            points.append(point)
+    return points
+
+
+def _unit(p, q) -> tuple[float, float]:
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    length = (dx * dx + dy * dy) ** 0.5
+    return (dx / length, dy / length) if length else (0.0, 0.0)
+
+
+def split_point(p: list, q: list) -> tuple[float, float] | None:
+    """
+    Where two wires that leave the same port part, or None when they part
+    at the port itself (or one is a stretch of the other).
+    """
+    if not p or not q or p[0] != q[0]:
+        return None
+    here = p[0]
+    i = j = 0
+    while i + 1 < len(p) and j + 1 < len(q):
+        du, dv = _unit(here, p[i + 1]), _unit(here, q[j + 1])
+        if du == (0.0, 0.0):
+            i += 1
+            continue
+        if dv == (0.0, 0.0):
+            j += 1
+            continue
+        if abs(du[0] - dv[0]) > 1e-6 or abs(du[1] - dv[1]) > 1e-6:
+            break
+        rest_p = abs(p[i + 1][0] - here[0]) + abs(p[i + 1][1] - here[1])
+        rest_q = abs(q[j + 1][0] - here[0]) + abs(q[j + 1][1] - here[1])
+        step = min(rest_p, rest_q)
+        here = (round(here[0] + du[0] * step, 3),
+                round(here[1] + du[1] * step, 3))
+        if here == p[i + 1]:
+            i += 1
+        if here == q[j + 1]:
+            j += 1
+    else:
+        return None                 # one ran out: no parting to mark
+    return None if here == p[0] else here
+
+
+def crossings(mine: list, other: list) -> list[tuple[float, float]]:
+    """
+    Where a horizontal run of ``other`` crosses a vertical run of ``mine``,
+    away from both runs' ends (a corner on the other's line is a touch, not
+    a crossing).
+    """
+    found = []
+    margin = CROSSING_GAP + 2.0
+    for a, b in zip(mine, mine[1:]):
+        if abs(a[0] - b[0]) > 1e-6:
+            continue                                    # not vertical
+        x = a[0]
+        lo_y, hi_y = sorted((a[1], b[1]))
+        for c, d in zip(other, other[1:]):
+            if abs(c[1] - d[1]) > 1e-6:
+                continue                                # not horizontal
+            y = c[1]
+            lo_x, hi_x = sorted((c[0], d[0]))
+            if lo_x + 1.0 < x < hi_x - 1.0 and \
+                    lo_y + margin < y < hi_y - margin:
+                found.append((x, y))
+    return found
+
+
+def _with_gaps(points: list, gaps: list) -> QPainterPath:
+    """``points`` as a path, each vertical run broken around ``gaps``."""
+    path = QPainterPath()
+    if not points:
+        return path
+    path.moveTo(*points[0])
+    for a, b in zip(points, points[1:]):
+        cuts = sorted((g for g in gaps if abs(g[0] - a[0]) < 1e-6
+                       and abs(a[0] - b[0]) < 1e-6
+                       and min(a[1], b[1]) < g[1] < max(a[1], b[1])),
+                      key=lambda g: g[1], reverse=b[1] < a[1])
+        down = 1.0 if b[1] >= a[1] else -1.0
+        for g in cuts:
+            path.lineTo(a[0], g[1] - down * CROSSING_GAP)
+            path.moveTo(a[0], g[1] + down * CROSSING_GAP)
+        path.lineTo(*b)
+    return path
 
 
 def _manhattan(a: QPointF, b: QPointF) -> QPainterPath:

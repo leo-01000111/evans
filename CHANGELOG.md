@@ -9,6 +9,13 @@ is on `main` but not released yet goes under Unreleased.
 
 ## Unreleased
 
+### Added
+
+- Model canvas: a dot where wires from one output part, a break in the
+  vertical run where two different signals cross, and Ctrl+drag on a wire
+  to pull a branch out of it (it follows the wire to where it was grabbed
+  and turns off there; one undo step).
+
 ### Changed
 
 - The Model canvas zooms with the plain wheel, around the cursor, and scrolls
