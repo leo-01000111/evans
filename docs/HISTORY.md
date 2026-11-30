@@ -3434,3 +3434,15 @@ What is missing is what ties it together:
   `gc.collect()`, so a shown, unreachable test window can no longer be freed inside its
   own paint. Many tests show a viewer or plot and never close it. The net only hides
   windows; the app bug is fixed in the app.
+
+- **The suite in parallel (2026-11-30).** `pytest-xdist` joined the `dev` extra and
+  `python -m pytest -n 12` runs the whole suite in about 4 minutes 20 seconds, against
+  22 minutes 35 seconds on one core, with the same totals (6761 passed, 10 skipped).
+  Nothing needed isolating: each worker gets its own basetemp, so the INI `QSettings`
+  folder made by `_scratch_persistence` is per worker, and the tests that write files
+  already use `tmp_path`. The one failure was `test_startup_budget.py`, a 20 s budget on
+  a cold start that took 40 s with every core busy; under xdist (`PYTEST_XDIST_WORKER`)
+  it still runs the subprocess but skips the time check, and the plain run enforces it.
+  Full runs: `-n 12` 4:19 (plus 3:51 with the MATLAB recording absent, 12 skips); `-n 10`
+  4:40; `-n 16` 4:48. `-n` is not in `addopts`, so the plain run is unchanged. Without
+  `tools/matlab_reference/evans_reference.mat` (a fresh worktree) two more tests skip.

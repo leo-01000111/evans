@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5", "pyinstaller>=6.10"]
+dev = ["pytest>=8", "pytest-cov>=5", "pytest-xdist>=3", "ruff>=0.5", "pyinstaller>=6.10"]
 
 [project.scripts]
 evans = "evans.app:main"
