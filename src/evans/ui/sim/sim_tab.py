@@ -57,7 +57,7 @@ from ...sim.scripts import (
 from ...sim.scripts import resolve as resolve_script
 from ...sim.solver import SimulationError, resolve_solver, simulate
 from ...sim.workspace import resolve_model
-from .. import iconset, keys, persist, theme
+from .. import collector, iconset, keys, persist, theme
 from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
 from ..side_panel import SidePanel
@@ -169,8 +169,11 @@ def _pause_gc() -> None:
     the Python side of Qt objects that belong to the GUI thread: heap
     corruption on Windows (CI, 2026-11-30). Reference counting still frees
     almost everything; cycles wait for the collection at the end of the run.
+
+    In the app automatic collection is already off (``ui/collector.py``
+    collects from the event loop), and there is nothing to pause.
     """
-    if _GC_STATE["paused"]:
+    if _GC_STATE["paused"] or collector.managed():
         return
     gc.collect()
     if gc.isenabled():
