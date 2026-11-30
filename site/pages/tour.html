@@ -118,7 +118,7 @@ bode(G)</code></pre>
             <div class="data-grid__value">Each plot pane's Compare menu adds the loop's other systems, any snapshot, and systems handed over by <code>ltiview</code>. The right-click menu only offers the characteristics that mean something for the response on screen; a rise time has nowhere to go on a Nyquist plot.</div>
           </div>
         </div>
-        <p style="margin-top: var(--space-4)">The PID tuner does not search for gains. At the target crossover the controller's required magnitude and phase are both fixed, so a PI's two parameters follow directly and a PID spends its third on the classical <code>Ti = 4·Td</code>. The achieved margin is therefore exact: <code>margin(C·G)</code> returns the requested ωc and φm to 1e-14. When a structure cannot meet a target, the tuner refuses and gives the reason.</p>
+        <p style="margin-top: var(--space-4)">The PID tuner solves for its gains in closed form. At the target crossover the controller's required magnitude and phase are both fixed, so a PI's two parameters follow directly and a PID spends its third on the classical <code>Ti = 4·Td</code>. The achieved margin is therefore exact: <code>margin(C·G)</code> returns the requested ωc and φm to 1e-14. When a structure cannot meet a target, the tuner refuses and gives the reason.</p>
       </div>
     </section>
 
