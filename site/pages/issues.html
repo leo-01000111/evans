@@ -23,10 +23,10 @@
         <h2>Known bugs</h2>
         <p>Each is on the <a href="@@repo@@/blob/main/docs/ROADMAPv2.md">roadmap</a>, with what fixing it involves.</p>
         <ul>
-          <li><strong>Growing an array with <code>a(end+1) = v</code> in a loop is slow</strong>, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
-          <li><strong><code>ode45</code> does not support the <code>Events</code>, <code>Mass</code> and <code>Jacobian</code> options.</strong> It warns when one is set and solves without it, so an event does not stop the run.</li>
-          <li><strong>A <code>cd</code> lasts only for the run it is in</strong>; the next run starts in the original folder. Put the <code>cd</code> and the commands that need it in the same script.</li>
-          <li><strong>TeX text in labels is printed as typed.</strong> <code>ylabel('\alpha (rad)')</code> shows the backslash and the word, not a Greek α, in saved figures and on screen. Until it is fixed, write plain labels.</li>
+          <li>Growing an array with <code>a(end+1) = v</code> in a loop is slow, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
+          <li><code>ode45</code> does not support the <code>Events</code>, <code>Mass</code> and <code>Jacobian</code> options. It warns when one is set and solves without it, so an event does not stop the run.</li>
+          <li>A <code>cd</code> lasts only for the run it is in; the next run starts in the original folder. Put the <code>cd</code> and the commands that need it in the same script.</li>
+          <li>TeX text in labels is printed as typed. <code>ylabel('\alpha (rad)')</code> shows the backslash and the word, not a Greek α, in saved figures and on screen. Until it is fixed, write plain labels.</li>
         </ul>
       </div>
     </section>
@@ -34,15 +34,15 @@
     <section class="proj-section" id="gaps">
       <div class="card prose notes">
         <h2>Not supported yet</h2>
-        <p>These stop with an error that names them rather than giving a wrong answer. The <a href="compatibility.html">MATLAB compatibility</a> page has the full list.</p>
+        <p>These stop with an error that names the missing feature. The <a href="compatibility.html">MATLAB compatibility</a> page has the full list.</p>
         <ul>
-          <li><strong>Language:</strong> arrays of <code>classdef</code> objects, <code>subsref</code>/<code>subsasgn</code> and <code>+package</code> folders; categorical arrays and time zones.</li>
-          <li><strong>Data:</strong> the old Excel format (<code>.xls</code>) and <code>.ods</code>. Save as <code>.xlsx</code>, which Evans reads and writes.</li>
-          <li><strong>Plotting:</strong> graphics handles, as in <code>h = plot(...)</code> and <code>set(h, ...)</code>.</li>
-          <li><strong>Simulink:</strong> opening <code>.slx</code> or <code>.mdl</code> files, buses, masks and block libraries, physical (Simscape-style) modelling, and a subsystem that is both enabled and triggered.</li>
-          <li><strong>Symbolic maths:</strong> symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>.</li>
-          <li><strong>Command line:</strong> Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for after 1.0.</li>
-          <li><strong>Platforms:</strong> no Linux build yet, and the builds are not code-signed yet, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
+          <li>Language: arrays of <code>classdef</code> objects, <code>subsref</code>/<code>subsasgn</code> and <code>+package</code> folders; categorical arrays and time zones.</li>
+          <li>Data: the old Excel format (<code>.xls</code>) and <code>.ods</code>. Save as <code>.xlsx</code>, which Evans reads and writes.</li>
+          <li>Plotting: graphics handles, as in <code>h = plot(...)</code> and <code>set(h, ...)</code>.</li>
+          <li>Simulink: opening <code>.slx</code> or <code>.mdl</code> files, buses, masks and block libraries, physical (Simscape-style) modelling, and a subsystem that is both enabled and triggered.</li>
+          <li>Symbolic maths: symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>.</li>
+          <li>Command line: Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for after 1.0.</li>
+          <li>Platforms: no Linux build yet, and the builds are not code-signed yet, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
         </ul>
       </div>
     </section>
@@ -50,17 +50,17 @@
     <section class="proj-section" id="limitations">
       <div class="card prose notes">
         <h2>Known limitations</h2>
-        <p>Known and written down for 1.0, not hidden. None gives a silent wrong answer: a missing feature stops with an error that names it. They are fixed in 1.x releases.</p>
+        <p>Known and written down for 1.0. None gives a silent wrong answer: a missing feature stops with an error that names it. They are fixed in 1.x releases.</p>
         <ul>
-          <li><strong><code>categorical</code> arrays</strong> are not supported.</li>
-          <li><strong>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays</strong> of a model are not supported.</li>
-          <li><strong>Three answers differ from MATLAB within a tolerance</strong>, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off). The test against MATLAB's recorded answers allows 2 % on exactly these.</li>
-          <li><strong>Three optimisation probes are not compared yet.</strong> The recorded MATLAB answers for <code>linprog</code>, <code>quadprog</code> and <code>intlinprog</code> were taken with a third-party solver (MOSEK) on the path, so they are not MATLAB's own. They are being re-recorded; until then Evans' answers there are not checked against MATLAB.</li>
-          <li><strong>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn.</strong> Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
-          <li><strong><code>classdef</code>:</strong> no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code>, <code>@Class</code> or <code>+pkg</code> folders.</li>
-          <li><strong><code>eval</code></strong> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
-          <li><strong>MATLAB-written <code>.mat</code> v7.3 files:</strong> tables, function handles and classes in them are skipped with a warning.</li>
-          <li><strong>Tables and dates:</strong> no time zones, <code>stack</code>/<code>unstack</code>, <code>retime</code> or <code>synchronize</code>. <strong>Sparse:</strong> no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>
+          <li><code>categorical</code> arrays are not supported.</li>
+          <li>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays of a model are not supported.</li>
+          <li>Three answers differ from MATLAB within a tolerance, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off). The test against MATLAB's recorded answers allows 2 % on exactly these.</li>
+          <li>Three optimisation probes are not compared yet. The recorded MATLAB answers for <code>linprog</code>, <code>quadprog</code> and <code>intlinprog</code> were taken with a third-party solver (MOSEK) on the path, so they are not MATLAB's own. They are being re-recorded; until then Evans' answers there are not checked against MATLAB.</li>
+          <li>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn. Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
+          <li><code>classdef</code>: no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code>, <code>@Class</code> or <code>+pkg</code> folders.</li>
+          <li><code>eval</code> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
+          <li>MATLAB-written <code>.mat</code> v7.3 files: tables, function handles and classes in them are skipped with a warning.</li>
+          <li>Tables and dates: no time zones, <code>stack</code>/<code>unstack</code>, <code>retime</code> or <code>synchronize</code>. Sparse: no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>
         </ul>
       </div>
     </section>

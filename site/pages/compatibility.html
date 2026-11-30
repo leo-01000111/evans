@@ -20,7 +20,7 @@
           <li><code>hold on</code>, <code>grid on</code> and <code>close all</code>;</li>
           <li>multiple outputs: <code>[y, t] = step(G)</code> returns MATLAB's outputs in MATLAB's order without plotting.</li>
         </ul>
-        <p>An error names the MATLAB line, never the generated Python.</p>
+        <p>An error names the MATLAB line.</p>
       </div>
     </section>
 
@@ -76,9 +76,9 @@
         <h2>Known limits</h2>
         <p>Three known limits, none of them fixed yet:</p>
         <ul>
-          <li><strong>TeX text in labels.</strong> MATLAB reads <code>'\alpha (rad)'</code> and <code>'\alpha_c'</code> as TeX by default and draws a Greek letter and a subscript. Evans prints the text as typed, in saved figures and on screen. Until this is fixed, write plain labels (<code>'alpha (rad)'</code>).</li>
-          <li><strong><code>nextpow2</code></strong> is not there. <code>2^ceil(log2(N))</code> gives the same number.</li>
-          <li><strong>No command line.</strong> Evans runs in its window only. The engine underneath has no window of its own, so scripts and models could run from a terminal, and from other programs; that is planned for after 1.0.</li>
+          <li>TeX text in labels. MATLAB reads <code>'\alpha (rad)'</code> and <code>'\alpha_c'</code> as TeX by default and draws a Greek letter and a subscript. Evans prints the text as typed, in saved figures and on screen. Until this is fixed, write plain labels (<code>'alpha (rad)'</code>).</li>
+          <li><code>nextpow2</code> is not there. <code>2^ceil(log2(N))</code> gives the same number.</li>
+          <li>No command line. Evans runs in its window only. The engine underneath has no window of its own, so scripts and models could run from a terminal, and from other programs; that is planned for after 1.0.</li>
         </ul>
         <p>The full list of missing functions is the <em>Not in Evans</em> help page.</p>
       </div>

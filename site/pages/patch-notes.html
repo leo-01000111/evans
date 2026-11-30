@@ -286,7 +286,7 @@
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The model is locked while a simulation runs.</strong> The canvas and the block inspector are read-only: no moving, wiring, deleting, pasting, quick insert, parameter dialogs or undo and redo, and the stop time, solver and step controls are greyed. A refused edit says why in the bottom bar. The lock lifts when the run ends, is stopped or fails. Console commands that change the model (<code>set_param</code>, <code>add_block</code>, <code>delete_block</code>, <code>add_line</code>, <code>delete_line</code>, <code>open_system</code>) and <code>sim</code> refuse with a message while a run is on. New, Open, an example, a recent file or quitting during a run asks whether to stop it.</li>
+          <li>The model is locked while a simulation runs. The canvas and the block inspector are read-only: no moving, wiring, deleting, pasting, quick insert, parameter dialogs or undo and redo, and the stop time, solver and step controls are greyed. A refused edit says why in the bottom bar. The lock lifts when the run ends, is stopped or fails. Console commands that change the model (<code>set_param</code>, <code>add_block</code>, <code>delete_block</code>, <code>add_line</code>, <code>delete_line</code>, <code>open_system</code>) and <code>sim</code> refuse with a message while a run is on. New, Open, an example, a recent file or quitting during a run asks whether to stop it.</li>
         </ul>
       </div>
     </section>
@@ -306,7 +306,7 @@
         <h2>0.30.0 &middot; 19 November 2026</h2>
         <h3>Added</h3>
         <ul>
-          <li><strong>Limits tuning</strong> in the Design tab&rsquo;s PID view. Tick the limits you need (overshoot, rise time, settling time with a 2&nbsp;% or 5&nbsp;% band, DC error, phase margin, gain margin), give each a value and press <em>Tune to limits</em>: an optimiser searches the gains of the chosen controller type and reports every limit as met or missed with the value it reached. When limits contradict each other or the plant, it shows the closest design instead of hiding the miss.</li>
+          <li>Limits tuning in the Design tab&rsquo;s PID view. Tick the limits you need (overshoot, rise time, settling time with a 2&nbsp;% or 5&nbsp;% band, DC error, phase margin, gain margin), give each a value and press <em>Tune to limits</em>: an optimiser searches the gains of the chosen controller type and reports every limit as met or missed with the value it reached. When limits contradict each other or the plant, it shows the closest design.</li>
           <li>The ticked limits are shaded on the Design tab&rsquo;s step plot: a block above the overshoot limit, two blocks outside the settling band from the settling time on, a block below 90&nbsp;% after the rise-time limit, and two slim blocks at the far right for the DC error.</li>
         </ul>
       </div>
@@ -317,7 +317,7 @@
         <h2>0.29.1 &middot; 19 November 2026</h2>
         <h3>Added</h3>
         <ul>
-          <li><strong>Set K for peak of T</strong> in the Design tab&rsquo;s Gain view: the same tuning as <code>mtune</code>, with a dB field (default 2.3). It sets the gain so the Nichols curve is tangent to that closed-loop M-contour.</li>
+          <li>Set K for peak of T in the Design tab&rsquo;s Gain view: the same tuning as <code>mtune</code>, with a dB field (default 2.3). It sets the gain so the Nichols curve is tangent to that closed-loop M-contour.</li>
         </ul>
       </div>
     </section>
@@ -327,7 +327,7 @@
         <h2>0.29.0 &middot; 19 November 2026</h2>
         <h3>Added</h3>
         <ul>
-          <li><strong><code>mtune(G, M)</code></strong>: the proportional gain that makes the Nichols curve of <code>K*G</code> tangent to the closed-loop M dB contour, so the peak of the complementary sensitivity is exactly M. <code>mtune(G, M, 'abs')</code> takes a linear magnitude. <code>C.tuning</code> holds the gain, the achieved peak and the frequency of tangency.</li>
+          <li><code>mtune(G, M)</code>: the proportional gain that makes the Nichols curve of <code>K*G</code> tangent to the closed-loop M dB contour, so the peak of the complementary sensitivity is exactly M. <code>mtune(G, M, 'abs')</code> takes a linear magnitude. <code>C.tuning</code> holds the gain, the achieved peak and the frequency of tangency.</li>
         </ul>
       </div>
     </section>
@@ -345,24 +345,24 @@
         <p>A reworked window: a side panel on every workspace with Cedric always in it, the three design apps folded into a Design tab and the analysis panes, one search for every action, fewer menus, and blocks added from the keyboard.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>A side panel on every workspace</strong> (Ctrl+\), with Cedric as its last tab: Analyse has <em>Loop · Design · Cedric</em>, Model <em>Properties · Cedric</em>, Console <em>Workspace · History · Cedric</em>. Cedric keeps the conversation when you switch workspace, and reads the loop on Analyse and the model on Model.</li>
-          <li><strong>The Design tab</strong> (the <em>Design</em> button in the context bar): Gain, Compensator and PID. Changes apply to the loop at once, the panes follow, one drag is one undo step, and <em>Reset</em> goes back to the controller you started from. The PID page has its own Step, Bode or Nichols plot.</li>
-          <li><strong>Compare</strong> on every plot pane: show the loop's other systems, snapshots and systems handed to <code>ltiview</code> in the same pane.</li>
-          <li><strong>Search</strong> (Ctrl+K or Ctrl+Shift+P, or the field in the title strip): every menu action, pane kind, preset, block, example, help page and recent file, the current workspace's first.</li>
-          <li><strong>Keyboard shortcuts</strong> sheet (Help, Ctrl+/).</li>
-          <li><strong>Preferences</strong> (Edit, Ctrl+,): theme, title bar, classic block boxes, snapshot bar, autosave, update checks and where a scope opens.</li>
-          <li><strong>Plant</strong> button in the context bar: the preset plants and systems from the console workspace.</li>
-          <li><strong>Add blocks from the keyboard:</strong> double-click empty canvas, start typing on the canvas, or drop a wire on empty space to get a list of blocks that fit; a block added from a wire comes connected, in one undo step.</li>
-          <li><strong>Scopes can dock</strong> into the Model side panel and undock again.</li>
+          <li>A side panel on every workspace (Ctrl+\), with Cedric as its last tab: Analyse has <em>Loop · Design · Cedric</em>, Model <em>Properties · Cedric</em>, Console <em>Workspace · History · Cedric</em>. Cedric keeps the conversation when you switch workspace, and reads the loop on Analyse and the model on Model.</li>
+          <li>The Design tab (the <em>Design</em> button in the context bar): Gain, Compensator and PID. Changes apply to the loop at once, the panes follow, one drag is one undo step, and <em>Reset</em> goes back to the controller you started from. The PID page has its own Step, Bode or Nichols plot.</li>
+          <li>Compare on every plot pane: show the loop's other systems, snapshots and systems handed to <code>ltiview</code> in the same pane.</li>
+          <li>Search (Ctrl+K or Ctrl+Shift+P, or the field in the title strip): every menu action, pane kind, preset, block, example, help page and recent file, the current workspace's first.</li>
+          <li>Keyboard shortcuts sheet (Help, Ctrl+/).</li>
+          <li>Preferences (Edit, Ctrl+,): theme, title bar, classic block boxes, snapshot bar, autosave, update checks and where a scope opens.</li>
+          <li>Plant button in the context bar: the preset plants and systems from the console workspace.</li>
+          <li>Add blocks from the keyboard: double-click empty canvas, start typing on the canvas, or drop a wire on empty space to get a list of blocks that fit; a block added from a wire comes connected, in one undo step.</li>
+          <li>Scopes can dock into the Model side panel and undock again.</li>
           <li>Selecting one block reopens a closed Properties panel; while it is closed a tab at the canvas edge brings it back.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The Apps menu is gone.</strong> The Control System Designer and PID Tuner are the Design tab; the LTI Viewer is the panes' Compare menus. <code>sisotool</code>, <code>pidtuner</code> and <code>ltiview</code> at the console open those.</li>
-          <li><strong>Menus are File, Edit, View and Help.</strong> Export is under File; the theme, title bar, block boxes, autosave and update checks are in Preferences; the presets are under <em>Plant</em>.</li>
-          <li><strong>The loop editor is the Analyse side panel's Loop tab</strong> (<em>Edit loop</em>), not a dock at the left edge.</li>
-          <li><strong>The stability lamp and the margins (PM, GM, wc) are in the bottom bar</strong> on Analyse; Console's bottom bar says whether something is running.</li>
-          <li><strong>Moved shortcuts:</strong> Export pane as PNG is Ctrl+Shift+E (was Ctrl+Shift+P); Ctrl+Shift+L, D and T are gone with the apps; Ctrl+B shows the block palette from the View menu.</li>
+          <li>The Apps menu is gone. The Control System Designer and PID Tuner are the Design tab; the LTI Viewer is the panes' Compare menus. <code>sisotool</code>, <code>pidtuner</code> and <code>ltiview</code> at the console open those.</li>
+          <li>Menus are File, Edit, View and Help. Export is under File; the theme, title bar, block boxes, autosave and update checks are in Preferences; the presets are under <em>Plant</em>.</li>
+          <li>The loop editor is the Analyse side panel's Loop tab (<em>Edit loop</em>), not a dock at the left edge.</li>
+          <li>The stability lamp and the margins (PM, GM, wc) are in the bottom bar on Analyse; Console's bottom bar says whether something is running.</li>
+          <li>Moved shortcuts: Export pane as PNG is Ctrl+Shift+E (was Ctrl+Shift+P); Ctrl+Shift+L, D and T are gone with the apps; Ctrl+B shows the block palette from the View menu.</li>
           <li>The shrimp at the foot of the rail opens Cedric; <em>Docs</em> under it opens the documentation (F1).</li>
           <li>The window's minimum size is smaller, so it fits small laptop screens with every panel open.</li>
         </ul>
@@ -381,7 +381,7 @@
         <p>The 0.27.0 release, published. 0.27.0 was tagged but never published: two tests failed on the build machines, so no installer was made. Everything in 0.27.0 below is in this release.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong><code>s(5) = 'e'</code> on a 3-character string</strong> stopped with a Python error on newer numpy instead of padding with char 0.</li>
+          <li><code>s(5) = 'e'</code> on a 3-character string stopped with a Python error on newer numpy instead of padding with char 0.</li>
         </ul>
       </div>
     </section>
@@ -392,22 +392,22 @@
         <p>Undo for the loop, a File menu that follows the workspace, cleaner analysis plots, and 32 console answers that now match MATLAB.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Undo for the loop.</strong> A new Edit menu with Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z). On Analyse each change to the loop is one step: editing a block, applying a controller, loading a preset, restoring a snapshot, linearising, a console command that changes the loop, opening a loop or starting a new one. On Model the same keys undo the canvas, inside subsystems too. The bottom bar says what was undone.</li>
-          <li><strong>Drop files on the window.</strong> A model opens on Model, a script on Console.</li>
+          <li>Undo for the loop. A new Edit menu with Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z). On Analyse each change to the loop is one step: editing a block, applying a controller, loading a preset, restoring a snapshot, linearising, a console command that changes the loop, opening a loop or starting a new one. On Model the same keys undo the canvas, inside subsystems too. The bottom bar says what was undone.</li>
+          <li>Drop files on the window. A model opens on Model, a script on Console.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The File menu acts on the workspace in view.</strong> New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S) and Save as (Ctrl+Shift+S) make, open or save the loop on Analyse, the model on Model, and the script on Console (a live script on the Live tab). File &rsaquo; New session is now File &rsaquo; New.</li>
-          <li><strong>Analyse opens with four panes</strong> (step, Bode, root locus, metrics) the first time and after Reset layout, and a saved layout is restored at launch.</li>
-          <li><strong>One name for applying a design:</strong> every such button says <em>Apply to loop</em>.</li>
-          <li><strong>Examples open fitted</strong> to the Model canvas.</li>
+          <li>The File menu acts on the workspace in view. New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S) and Save as (Ctrl+Shift+S) make, open or save the loop on Analyse, the model on Model, and the script on Console (a live script on the Live tab). File &rsaquo; New session is now File &rsaquo; New.</li>
+          <li>Analyse opens with four panes (step, Bode, root locus, metrics) the first time and after Reset layout, and a saved layout is restored at launch.</li>
+          <li>One name for applying a design: every such button says <em>Apply to loop</em>.</li>
+          <li>Examples open fitted to the Model canvas.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>Root locus of a plant whose branches lie on one vertical line</strong> (the default plant) had an unreadable axis with ticks like <code>-1.0000000000000002</code>.</li>
-          <li><strong>Legends</strong> move to the emptiest corner of a pane, and a lone legend is hidden in a narrow pane.</li>
-          <li><strong>Bode annotations</strong> (peak, BW, &omega;c) no longer overlap.</li>
-          <li><strong>32 console results that were silently wrong</strong>, checked against outputs recorded in MATLAB R2023a: char matrices such as <code>['ab'; 'cd']</code>, <code>x(2) = 7</code> after <code>x = 5</code>, <code>double("3.5")</code>, <code>sum</code> and <code>prod</code> of integers (a double, not saturated), <code>1/-0</code>, <code>rem(5,0)</code>, <code>size(1:0)</code>, reductions of empty matrices and over <code>[1 2]</code>, <code>eps(x)</code>, an empty for loop&rsquo;s variable, <code>num2str</code>, <code>int2str</code>, <code>mat2str</code>, <code>sprintf</code>, <code>strcmp</code>, <code>strcat</code>, <code>string</code>, <code>interp1</code> nearest ties, <code>pole</code> (a real column), <code>freqresp</code> (ny&times;nu&times;N) and <code>margin</code> at unit DC gain.</li>
+          <li>Root locus of a plant whose branches lie on one vertical line (the default plant) had an unreadable axis with ticks like <code>-1.0000000000000002</code>.</li>
+          <li>Legends move to the emptiest corner of a pane, and a lone legend is hidden in a narrow pane.</li>
+          <li>Bode annotations (peak, BW, &omega;c) no longer overlap.</li>
+          <li>32 console results that were silently wrong, checked against outputs recorded in MATLAB R2023a: char matrices such as <code>['ab'; 'cd']</code>, <code>x(2) = 7</code> after <code>x = 5</code>, <code>double("3.5")</code>, <code>sum</code> and <code>prod</code> of integers (a double, not saturated), <code>1/-0</code>, <code>rem(5,0)</code>, <code>size(1:0)</code>, reductions of empty matrices and over <code>[1 2]</code>, <code>eps(x)</code>, an empty for loop&rsquo;s variable, <code>num2str</code>, <code>int2str</code>, <code>mat2str</code>, <code>sprintf</code>, <code>strcmp</code>, <code>strcat</code>, <code>string</code>, <code>interp1</code> nearest ties, <code>pole</code> (a real column), <code>freqresp</code> (ny&times;nu&times;N) and <code>margin</code> at unit DC gain.</li>
         </ul>
       </div>
     </section>
@@ -418,8 +418,8 @@
         <p>Two fixes: model scripts stay out of the way, and plot axes read plainly.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>A model&rsquo;s setup scripts keep you on the Model tab.</strong> A script that drew a figure used to switch the window to the Console page; its figures now wait there while you stay on the model.</li>
-          <li><strong>Plot axes only use a common factor for small or large numbers.</strong> An axis reading 0.3 showed &ldquo;300&rdquo; with &ldquo;&times;0.001&rdquo;; a factor now appears only when the values are under 0.1 or over 1000. Axes with units (s, ms) are unchanged.</li>
+          <li>A model&rsquo;s setup scripts keep you on the Model tab. A script that drew a figure used to switch the window to the Console page; its figures now wait there while you stay on the model.</li>
+          <li>Plot axes only use a common factor for small or large numbers. An axis reading 0.3 showed &ldquo;300&rdquo; with &ldquo;&times;0.001&rdquo;; a factor now appears only when the values are under 0.1 or over 1000. Axes with units (s, ms) are unchanged.</li>
         </ul>
       </div>
     </section>
@@ -430,11 +430,11 @@
         <p>Models can run their own setup scripts, and the Model tab gives the canvas more room.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Model scripts.</strong> A model can name <code>.m</code> files to run in the console&rsquo;s workspace when it opens, before every run, or both, as a Simulink model&rsquo;s PreLoadFcn and InitFcn do: set <code>Kp</code>, <code>Ts</code> or a plant&rsquo;s matrices in a script and the blocks read them. <em>Scripts&hellip;</em> on the Model tab lists them in run order, and the list is saved in the <code>.evx</code> with paths relative to the model file. Before a run, a missing or failing script stops the run and the console names the script and line. A model opened from a file you did not save from Evans asks before running its scripts, with a <em>Trust this model</em> choice that is remembered. <code>set_param(model, 'PreLoadFcn' / 'InitFcn', 'setup; gains')</code> and <code>get_param</code> edit and read the same list. Older files open with no scripts.</li>
+          <li>Model scripts. A model can name <code>.m</code> files to run in the console&rsquo;s workspace when it opens, before every run, or both, as a Simulink model&rsquo;s PreLoadFcn and InitFcn do: set <code>Kp</code>, <code>Ts</code> or a plant&rsquo;s matrices in a script and the blocks read them. <em>Scripts&hellip;</em> on the Model tab lists them in run order, and the list is saved in the <code>.evx</code> with paths relative to the model file. Before a run, a missing or failing script stops the run and the console names the script and line. A model opened from a file you did not save from Evans asks before running its scripts, with a <em>Trust this model</em> choice that is remembered. <code>set_param(model, 'PreLoadFcn' / 'InitFcn', 'setup; gains')</code> and <code>get_param</code> edit and read the same list. Older files open with no scripts.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The Model tab&rsquo;s status line and file name sit in the window&rsquo;s bottom bar.</strong> The wiring hint under the canvas is gone, and the <em>Show global scope</em> toggle sits under the block inspector, so the canvas reaches the bottom of the window.</li>
+          <li>The Model tab&rsquo;s status line and file name sit in the window&rsquo;s bottom bar. The wiring hint under the canvas is gone, and the <em>Show global scope</em> toggle sits under the block inspector, so the canvas reaches the bottom of the window.</li>
         </ul>
       </div>
     </section>
@@ -445,8 +445,8 @@
         <p>Two console fixes.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong><code>varargout</code> works.</strong> A function declared <code>function varargout = f()</code> returns each element as its own output, after any named ones. Asking for more outputs than were set gives MATLAB&rsquo;s &ldquo;not assigned&rdquo; error, and forwarding with <code>[varargout{1:nargout}] = g(...)</code> works.</li>
-          <li><strong><code>true(n)</code> and <code>false(m,n)</code></strong> make logical arrays, as <code>zeros</code> and <code>ones</code> make numeric ones. They used to fail with an indexing error.</li>
+          <li><code>varargout</code> works. A function declared <code>function varargout = f()</code> returns each element as its own output, after any named ones. Asking for more outputs than were set gives MATLAB&rsquo;s &ldquo;not assigned&rdquo; error, and forwarding with <code>[varargout{1:nargout}] = g(...)</code> works.</li>
+          <li><code>true(n)</code> and <code>false(m,n)</code> make logical arrays, as <code>zeros</code> and <code>ones</code> make numeric ones. They used to fail with an indexing error.</li>
         </ul>
       </div>
     </section>
@@ -457,12 +457,12 @@
         <p>A stability promise, and groundwork for 1.0.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>A stability promise.</strong> The <a href="index.html#stability">home page</a> now says what Evans 1.x will keep working: model files, the console&rsquo;s MATLAB-compatible results and saved settings. It takes effect from 1.0.</li>
+          <li>A stability promise. The <a href="index.html#stability">home page</a> now says what Evans 1.x will keep working: model files, the console&rsquo;s MATLAB-compatible results and saved settings. It takes effect from 1.0.</li>
           <li>Old model files, back to the format used before 0.9, are opened and simulated by a test on every build.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>On a Mac, the update check looks for the Mac download.</strong> It used to look for the Windows installer, so a release without one would never have been offered to Macs. The prompt now links straight to the disk image.</li>
+          <li>On a Mac, the update check looks for the Mac download. It used to look for the Windows installer, so a release without one would never have been offered to Macs. The prompt now links straight to the disk image.</li>
           <li>The <a href="issues.html">known issues</a> and <a href="compatibility.html">MATLAB compatibility</a> pages are up to date: several features they called missing have been in Evans for a while.</li>
         </ul>
       </div>
@@ -474,7 +474,7 @@
         <p>Fast loops over arrays.</p>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Filling an array in a loop is fast now.</strong> Writing one element, <code>a(k) = v</code>, <code>A(i,j) = v</code> or a column <code>A(:,k) = col</code>, used to copy the whole array every time, so a loop over a pre-allocated vector got slower with the square of its length. The array is now changed in place when nothing else holds it: 100&nbsp;000 writes take about 1.9&nbsp;s instead of 16.5&nbsp;s, and a 316&times;316 matrix fills ten times faster.</li>
+          <li>Filling an array in a loop is fast now. Writing one element, <code>a(k) = v</code>, <code>A(i,j) = v</code> or a column <code>A(:,k) = col</code>, used to copy the whole array every time, so a loop over a pre-allocated vector got slower with the square of its length. The array is now changed in place when nothing else holds it: 100&nbsp;000 writes take about 1.9&nbsp;s instead of 16.5&nbsp;s, and a 316&times;316 matrix fills ten times faster.</li>
           <li>Results do not change. Evans still copies the array wherever MATLAB&rsquo;s rules need it: <code>b = a</code>, putting it in a cell, struct, map or table, passing it to a function, capturing it in an anonymous function, and views like <code>a(:)</code> or <code>a'</code>. Each of those cases has its own test.</li>
         </ul>
       </div>
@@ -486,11 +486,11 @@
         <p>A window for every Scope.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Double-click a Scope block to open it in its own window.</strong> It plots only the signals wired into that block, titled after the block and the model. Several can be open side by side; each redraws when a run finishes, and double-clicking the block again brings its window forward. Copy (Ctrl+C), Export and &ldquo;Compare with earlier runs&rdquo; work there too. The windows close when you open another model. A Scope block&rsquo;s parameters are in the inspector on the right.</li>
+          <li>Double-click a Scope block to open it in its own window. It plots only the signals wired into that block, titled after the block and the model. Several can be open side by side; each redraws when a run finishes, and double-clicking the block again brings its window forward. Copy (Ctrl+C), Export and &ldquo;Compare with earlier runs&rdquo; work there too. The windows close when you open another model. A Scope block&rsquo;s parameters are in the inspector on the right.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The wide scope below the canvas is now the global scope</strong>, with every logged signal, folded away behind a <strong>Show global scope</strong> button. Evans remembers whether you left it open.</li>
+          <li>The wide scope below the canvas is now the global scope, with every logged signal, folded away behind a <strong>Show global scope</strong> button. Evans remembers whether you left it open.</li>
         </ul>
       </div>
     </section>
@@ -501,9 +501,9 @@
         <p>Blocks that look like what they do.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Blocks on the Model tab have their own shapes.</strong> Gain is a triangle pointing along the signal, Sum a circle with its signs at the ports, Product a circle with &times; or &divide;, and the Integrator a rounded box with 1/s. Saturation and Switch show their characteristic; Step, Ramp and Sine their waveform. Mux and Demux are a narrow bar, Goto and From are flags, Inport and Outport are pills, and a Subsystem carries its name on a plate across the top.</li>
+          <li>Blocks on the Model tab have their own shapes. Gain is a triangle pointing along the signal, Sum a circle with its signs at the ports, Product a circle with &times; or &divide;, and the Integrator a rounded box with 1/s. Saturation and Switch show their characteristic; Step, Ramp and Sine their waveform. Mux and Demux are a narrow bar, Goto and From are flags, Inport and Outport are pills, and a Subsystem carries its name on a plate across the top.</li>
           <li>Ports stay exactly where they were, so wiring and your existing models are unchanged. Rotating, flipping, selecting and exporting the diagram all follow the shape.</li>
-          <li><strong>View &rsaquo; Classic block boxes</strong> brings back the plain rectangles, and Evans remembers the choice.</li>
+          <li>View &rsaquo; Classic block boxes brings back the plain rectangles, and Evans remembers the choice.</li>
         </ul>
       </div>
     </section>
@@ -514,10 +514,10 @@
         <p>No more lost work on quit, and a new licence.</p>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Evans asks before quitting with an unsaved model or live script.</strong> Until now only script tabs were asked about, so a quit could drop changes to the diagram or the live script without a word. Now each one asks Save, Discard or Cancel. Opening another model, a recent file or an example over unsaved work asks first too. Running cells or a simulation does not count as a change.</li>
-          <li><strong>An unsaved mark</strong> on the live script's file name and, at the bottom right of the Model tab, on the model's file.</li>
-          <li><strong>Evans is now licensed under the GNU GPL, version 3 or later</strong> (it was MIT). You can still use, share, change and even sell it; anything distributed that is built on Evans must stay open under the same licence, with its source. Releases up to 0.20.0 stay available under MIT. Cedric remains all rights reserved.</li>
-          <li><strong>A changelog in the repository</strong> (<code>CHANGELOG.md</code>), with every release since 0.9.</li>
+          <li>Evans asks before quitting with an unsaved model or live script. Until now only script tabs were asked about, so a quit could drop changes to the diagram or the live script without a word. Now each one asks Save, Discard or Cancel. Opening another model, a recent file or an example over unsaved work asks first too. Running cells or a simulation does not count as a change.</li>
+          <li>An unsaved mark on the live script's file name and, at the bottom right of the Model tab, on the model's file.</li>
+          <li>Evans is now licensed under the GNU GPL, version 3 or later (it was MIT). You can still use, share, change and even sell it; anything distributed that is built on Evans must stay open under the same licence, with its source. Releases up to 0.20.0 stay available under MIT. Cedric remains all rights reserved.</li>
+          <li>A changelog in the repository (<code>CHANGELOG.md</code>), with every release since 0.9.</li>
         </ul>
       </div>
     </section>
@@ -528,14 +528,14 @@
         <p>A new model file, and a crash fixed.</p>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Models are saved as <code>.evx</code>.</strong> New models get the new extension. Your <code>.fmdl</code> files keep opening as before. The first time you press Save on one, Evans asks once whether to save it in the new format; if you say yes it writes <code>name.evx</code> beside it and never touches the original. Save As offers both types, so you can still save a <code>.fmdl</code> for someone on an older Evans.</li>
-          <li><strong>Older versions of Evans cannot open <code>.evx</code> files.</strong> If you share a model with someone who has not updated yet, use Save As &rsaquo; <code>.fmdl</code>.</li>
-          <li><strong>The Model tab remembers its file.</strong> Save writes to the file the model came from, and Save As asks where. A model is written to a temporary file first and swapped in, so a failed save leaves the old file whole.</li>
+          <li>Models are saved as <code>.evx</code>. New models get the new extension. Your <code>.fmdl</code> files keep opening as before. The first time you press Save on one, Evans asks once whether to save it in the new format; if you say yes it writes <code>name.evx</code> beside it and never touches the original. Save As offers both types, so you can still save a <code>.fmdl</code> for someone on an older Evans.</li>
+          <li>Older versions of Evans cannot open <code>.evx</code> files. If you share a model with someone who has not updated yet, use Save As &rsaquo; <code>.fmdl</code>.</li>
+          <li>The Model tab remembers its file. Save writes to the file the model came from, and Save As asks where. A model is written to a temporary file first and swapped in, so a failed save leaves the old file whole.</li>
           <li>Opening a model by name (<code>open_system</code>, <code>sim</code>, recent files) looks for <code>.evx</code> first, then <code>.fmdl</code>. Double-clicking either type opens Evans.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>A crash after closing a 3-D figure.</strong> Closing or redrawing a 3-D plot or pie right after clicking a data tip, turning it or switching theme could make Evans close without warning a little later. A redraw meant for a figure that is gone is now skipped.</li>
+          <li>A crash after closing a 3-D figure. Closing or redrawing a 3-D plot or pie right after clicking a data tip, turning it or switching theme could make Evans close without warning a little later. A redraw meant for a figure that is gone is now skipped.</li>
         </ul>
       </div>
     </section>
@@ -546,8 +546,8 @@
         <p>Your unsaved work survives a crash.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Autosave for crash recovery.</strong> Every minute, Evans keeps a copy of any script tab, live script or model diagram with unsaved changes, in its own folder, never over your files. If Evans closes without being asked to, the next start offers them back: Restore, Discard, or ask next time. Restored documents come back unsaved, so nothing is written to your files until you save. The last few versions of the model are kept.</li>
-          <li><strong>File &rsaquo; Autosave for crash recovery</strong> turns it off, or sets it to every 30 seconds, 1, 2 or 5 minutes.</li>
+          <li>Autosave for crash recovery. Every minute, Evans keeps a copy of any script tab, live script or model diagram with unsaved changes, in its own folder, never over your files. If Evans closes without being asked to, the next start offers them back: Restore, Discard, or ask next time. Restored documents come back unsaved, so nothing is written to your files until you save. The last few versions of the model are kept.</li>
+          <li>File &rsaquo; Autosave for crash recovery turns it off, or sets it to every 30 seconds, 1, 2 or 5 minutes.</li>
         </ul>
         <h3>Known issue</h3>
         <ul>
@@ -562,17 +562,17 @@
         <p>Editing and plotting polish.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Expand Subsystem.</strong> Right-click a subsystem on the canvas to put its blocks back in the parent diagram, the inverse of Create Subsystem. One undo step. Subsystems with an enable, trigger or action port are refused.</li>
-          <li><strong>Blocks snap by port.</strong> While you drag a block, its ports line up with the ports they are wired to, with a guide through the pair. Hold Alt to turn it off.</li>
-          <li><strong>Copy and export from the scope.</strong> Ctrl+C or the right-click menu copies the plot as an image and the visible data as tab-separated text. Export now writes PNG, SVG, PDF and EPS, with a chosen size, resolution and theme.</li>
-          <li><strong>Data tips on 3-D axes.</strong> Click a point on a 3-D plot to pin its X, Y and Z, and click the tip to remove it.</li>
-          <li><strong>Eleven help pages</strong> for plotting commands that had none: <code>histogram</code>, <code>stem</code>, <code>stairs</code>, <code>semilogy</code>, <code>loglog</code>, <code>saveas</code>, <code>print</code>, <code>sgtitle</code>, <code>close</code>, <code>clf</code> and <code>gcf</code>.</li>
+          <li>Expand Subsystem. Right-click a subsystem on the canvas to put its blocks back in the parent diagram, the inverse of Create Subsystem. One undo step. Subsystems with an enable, trigger or action port are refused.</li>
+          <li>Blocks snap by port. While you drag a block, its ports line up with the ports they are wired to, with a guide through the pair. Hold Alt to turn it off.</li>
+          <li>Copy and export from the scope. Ctrl+C or the right-click menu copies the plot as an image and the visible data as tab-separated text. Export now writes PNG, SVG, PDF and EPS, with a chosen size, resolution and theme.</li>
+          <li>Data tips on 3-D axes. Click a point on a 3-D plot to pin its X, Y and Z, and click the tip to remove it.</li>
+          <li>Eleven help pages for plotting commands that had none: <code>histogram</code>, <code>stem</code>, <code>stairs</code>, <code>semilogy</code>, <code>loglog</code>, <code>saveas</code>, <code>print</code>, <code>sgtitle</code>, <code>close</code>, <code>clf</code> and <code>gcf</code>.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Figures have numbers.</strong> <code>figure(n)</code> goes back to figure <code>n</code> (or opens it), <code>gcf</code> follows the tab you select, and <code>clf</code> empties the current figure in place.</li>
-          <li><strong><code>close</code> with no argument closes the current figure,</strong> as in MATLAB. It used to close all of them; <code>close all</code> still does.</li>
-          <li><strong>Switching theme no longer redraws a 3-D figure.</strong> The view angle, pinned tips and colour map stay as they were.</li>
+          <li>Figures have numbers. <code>figure(n)</code> goes back to figure <code>n</code> (or opens it), <code>gcf</code> follows the tab you select, and <code>clf</code> empties the current figure in place.</li>
+          <li><code>close</code> with no argument closes the current figure, as in MATLAB. It used to close all of them; <code>close all</code> still does.</li>
+          <li>Switching theme no longer redraws a 3-D figure. The view angle, pinned tips and colour map stay as they were.</li>
         </ul>
       </div>
     </section>
@@ -583,7 +583,7 @@
         <p>The first installable release of the 0.17 series. Versions 0.17.0 and 0.17.1 were tagged but never published: the build stops when any platform's tests fail, and one Mac-only test did. Everything in those two notes is in this release.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>The Mac test suite passes again.</strong> A check on the title of a message box assumed a title bar, which Mac alerts do not have. It was the test that was wrong, not the dialogs.</li>
+          <li>The Mac test suite passes again. A check on the title of a message box assumed a title bar, which Mac alerts do not have. The fault was in the test.</li>
         </ul>
       </div>
     </section>
@@ -594,7 +594,7 @@
         <p>A wording fix for Mac users.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>The Mac update prompt says what to do.</strong> It used to say the copy &ldquo;runs from source&rdquo;. It now says the Mac app cannot update itself yet, and to download the new disk image from the release page and drag Evans to Applications.</li>
+          <li>The Mac update prompt says what to do. It used to say the copy &ldquo;runs from source&rdquo;. It now says the Mac app cannot update itself yet, and to download the new disk image from the release page and drag Evans to Applications.</li>
         </ul>
       </div>
     </section>
@@ -605,17 +605,17 @@
         <p>The rest of the language work for running other people's MATLAB code: real types, tables, classes, more than two dimensions, and errors that point at the right line.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>Integer and single types.</strong> <code>int8</code> to <code>uint64</code> and <code>single</code>, with saturation and MATLAB's mixing rules, plus <code>cast</code>, <code>intmax</code>, <code>intmin</code>, <code>idivide</code>, the <code>bit*</code> functions and <code>zeros(..., 'int8')</code>.</li>
-          <li><strong>String arrays.</strong> <code>"abc"</code> is a string, separate from <code>'abc'</code>: <code>numel("abc")</code> is 1, <code>+</code> joins, and <code>strlength</code>, <code>string</code> and <code>isstring</code> exist.</li>
-          <li><strong>N-D arrays.</strong> <code>zeros(2,2,2)</code>, indexing with any number of subscripts, <code>cat</code>, <code>permute</code>, <code>squeeze</code>, <code>reshape</code>, <code>repmat</code>, <code>meshgrid</code> and <code>ndgrid</code> in 3-D, reductions along a dimension, and display as <code>ans(:,:,k)</code> pages.</li>
-          <li><strong>Tables, dates and times.</strong> <code>table</code> with brace indexing, assignment, <code>sortrows</code>, <code>join</code>, <code>groupsummary</code> and more; <code>datetime</code>, <code>duration</code>, <code>timetable</code>, and <code>fitlm</code> with its summary.</li>
-          <li><strong><code>classdef</code>.</strong> Value and handle classes, properties with attributes, <code>get.</code> and <code>set.</code> methods, inheritance, operator overloading, events and enumerations.</li>
-          <li><strong>Sparse matrices and iterative solvers</strong> (<code>sparse</code>, <code>pcg</code>, <code>gmres</code>, <code>eigs</code>), <strong>MAT-files in v7.3 format</strong>, saving live scripts back to <code>.mlx</code>, and the dialog functions (<code>uigetfile</code>, <code>inputdlg</code>, <code>questdlg</code>, <code>waitbar</code>, <code>ginput</code>, <code>input</code>).</li>
-          <li><strong><code>inputParser</code></strong> and <strong>nested functions</strong> that share their parent's variables.</li>
+          <li>Integer and single types. <code>int8</code> to <code>uint64</code> and <code>single</code>, with saturation and MATLAB's mixing rules, plus <code>cast</code>, <code>intmax</code>, <code>intmin</code>, <code>idivide</code>, the <code>bit*</code> functions and <code>zeros(..., 'int8')</code>.</li>
+          <li>String arrays. <code>"abc"</code> is a string, separate from <code>'abc'</code>: <code>numel("abc")</code> is 1, <code>+</code> joins, and <code>strlength</code>, <code>string</code> and <code>isstring</code> exist.</li>
+          <li>N-D arrays. <code>zeros(2,2,2)</code>, indexing with any number of subscripts, <code>cat</code>, <code>permute</code>, <code>squeeze</code>, <code>reshape</code>, <code>repmat</code>, <code>meshgrid</code> and <code>ndgrid</code> in 3-D, reductions along a dimension, and display as <code>ans(:,:,k)</code> pages.</li>
+          <li>Tables, dates and times. <code>table</code> with brace indexing, assignment, <code>sortrows</code>, <code>join</code>, <code>groupsummary</code> and more; <code>datetime</code>, <code>duration</code>, <code>timetable</code>, and <code>fitlm</code> with its summary.</li>
+          <li><code>classdef</code>. Value and handle classes, properties with attributes, <code>get.</code> and <code>set.</code> methods, inheritance, operator overloading, events and enumerations.</li>
+          <li>Sparse matrices and iterative solvers (<code>sparse</code>, <code>pcg</code>, <code>gmres</code>, <code>eigs</code>), MAT-files in v7.3 format, saving live scripts back to <code>.mlx</code>, and the dialog functions (<code>uigetfile</code>, <code>inputdlg</code>, <code>questdlg</code>, <code>waitbar</code>, <code>ginput</code>, <code>input</code>).</li>
+          <li><code>inputParser</code> and nested functions that share their parent's variables.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Errors in your own functions read like MATLAB's.</strong> <code>Error using f (line 2)</code>, then <code>Error in g (line 5)</code> with the source line, for every caller down to the script. Too many or too few arguments say so. A script named with dots, such as <code>C.3.2.m</code>, explains why it cannot be called by name.</li>
+          <li>Errors in your own functions read like MATLAB's. <code>Error using f (line 2)</code>, then <code>Error in g (line 5)</code> with the source line, for every caller down to the script. Too many or too few arguments say so. A script named with dots, such as <code>C.3.2.m</code>, explains why it cannot be called by name.</li>
         </ul>
         <h3>Not yet</h3>
         <p>Arrays of objects, <code>subsref</code> overloading, time zones, categorical arrays and datetime axes in plots.</p>
@@ -628,11 +628,11 @@
         <p>A crash fix in the Model tab, and signal names that carry through to the scope.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>Selecting a wire no longer crashes the app.</strong> Clicking the movable middle part of a wire and releasing without dragging raised an error inside the canvas, which closed Evans. The click now just selects the wire, and Delete removes it.</li>
+          <li>Selecting a wire no longer crashes the app. Clicking the movable middle part of a wire and releasing without dragging raised an error inside the canvas, which closed Evans. The click now just selects the wire, and Delete removes it.</li>
         </ul>
         <h3>New</h3>
         <ul>
-          <li><strong>A named signal is its name in the scope.</strong> Name a wire and the scope's legend, channel list, cursor readout and XY labels show that name instead of <code>G.out</code>. Names set inside a subsystem, or on its output, are kept when the model is flattened for a run.</li>
+          <li>A named signal is its name in the scope. Name a wire and the scope's legend, channel list, cursor readout and XY labels show that name instead of <code>G.out</code>. Names set inside a subsystem, or on its output, are kept when the model is flattened for a run.</li>
         </ul>
       </div>
     </section>
@@ -643,9 +643,9 @@
         <p>Functions that pass their extra arguments on, such as the <code>ore</code> helper from a signal-processing lab, now run.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong><code>c{:}</code> and <code>varargin{:}</code> expand into separate arguments.</strong> <code>f(a, b, varargin{:})</code>, <code>f(c{:})</code>, <code>[c{:}]</code> and <code>{c{:}, 4}</code> now pass or join each element, and an empty cell adds nothing. Before, the whole list arrived as one value and the call failed with a Python <code>TypeError</code>.</li>
-          <li><strong><code>@(varargin)</code> and <code>@(k, varargin)</code> accept any number of arguments.</strong></li>
-          <li><strong>Huge matrices no longer freeze the window.</strong> A matrix with more than 10 rows or 100 columns prints its corners and a size line, and a live script's output box stops at 500 lines. A stereo <code>audioread</code> without a semicolon used to print over a million rows.</li>
+          <li><code>c{:}</code> and <code>varargin{:}</code> expand into separate arguments. <code>f(a, b, varargin{:})</code>, <code>f(c{:})</code>, <code>[c{:}]</code> and <code>{c{:}, 4}</code> now pass or join each element, and an empty cell adds nothing. Before, the whole list arrived as one value and the call failed with a Python <code>TypeError</code>.</li>
+          <li><code>@(varargin)</code> and <code>@(k, varargin)</code> accept any number of arguments.</li>
+          <li>Huge matrices no longer freeze the window. A matrix with more than 10 rows or 100 columns prints its corners and a size line, and a live script's output box stops at 500 lines. A stereo <code>audioread</code> without a semicolon used to print over a million rows.</li>
         </ul>
         <h3>Not yet</h3>
         <p>Errors from your own functions still show Python wording and no function name; making them read like MATLAB's is next on the roadmap.</p>
@@ -658,15 +658,15 @@
         <p>The first part of running other people's MATLAB code: scripts that build code from text, keep lookup tables, or name a function Evans does not have.</p>
         <h3>Added</h3>
         <ul>
-          <li><strong>A clear error for MATLAB functions Evans lacks.</strong> Typing <code>accumarray</code> or <code>histcounts</code> now says it is a MATLAB function Evans does not have yet, so nobody hunts for a typo. The new <em>Not in Evans</em> help page lists them.</li>
-          <li><strong><code>eval</code>, <code>evalin('base', ...)</code>, <code>feval</code>, <code>str2func</code>, <code>func2str</code> and <code>nargin(fn)</code>.</strong> <code>func2str</code> returns an anonymous function as MATLAB prints it. <code>eval</code> inside a function can read its variables but stops with an error rather than silently lose an assignment.</li>
-          <li><strong><code>containers.Map</code>.</strong> Text or numeric keys, <code>m(key) = value</code>, <code>keys</code>, <code>values</code>, <code>isKey</code>, <code>remove</code>, <code>Count</code> and the <code>m.keys()</code> method form. A map is a handle, so two names for it share one table.</li>
-          <li><strong><code>validateattributes</code>, <code>magic</code> and <code>fileread</code>.</strong> <code>magic</code> gives MATLAB's own squares. The operators are also functions now, so <code>@plus</code> and <code>feval('minus', a, b)</code> work.</li>
+          <li>A clear error for MATLAB functions Evans lacks. Typing <code>accumarray</code> or <code>histcounts</code> now says it is a MATLAB function Evans does not have yet, so nobody hunts for a typo. The new <em>Not in Evans</em> help page lists them.</li>
+          <li><code>eval</code>, <code>evalin('base', ...)</code>, <code>feval</code>, <code>str2func</code>, <code>func2str</code> and <code>nargin(fn)</code>. <code>func2str</code> returns an anonymous function as MATLAB prints it. <code>eval</code> inside a function can read its variables but stops with an error, because the assignment would be lost.</li>
+          <li><code>containers.Map</code>. Text or numeric keys, <code>m(key) = value</code>, <code>keys</code>, <code>values</code>, <code>isKey</code>, <code>remove</code>, <code>Count</code> and the <code>m.keys()</code> method form. A map is a handle, so two names for it share one table.</li>
+          <li><code>validateattributes</code>, <code>magic</code> and <code>fileread</code>. <code>magic</code> gives MATLAB's own squares. The operators are also functions now, so <code>@plus</code> and <code>feval('minus', a, b)</code> work.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>A function handle held in a variable can be passed as an argument at the prompt.</strong> <code>cellfun(h, a, b)</code> used to call <code>h</code> with no inputs when <code>h</code> had been made on an earlier line.</li>
-          <li><strong>A handle shows as MATLAB writes it</strong>, <code>@(x,y)x.^2+y</code>, instead of a Python function address.</li>
+          <li>A function handle held in a variable can be passed as an argument at the prompt. <code>cellfun(h, a, b)</code> used to call <code>h</code> with no inputs when <code>h</code> had been made on an earlier line.</li>
+          <li>A handle shows as MATLAB writes it, <code>@(x,y)x.^2+y</code>, instead of a Python function address.</li>
         </ul>
         <h3>Not yet</h3>
         <p><code>inputParser</code>, nested functions, integer types, string arrays, <code>table</code> sorting and joining, N-D arrays, <code>classdef</code>, <code>sparse</code> and the dialog functions are the rest of the roadmap's Phase 4.</p>
@@ -679,8 +679,8 @@
         <p>Two layout fixes in the analysis panes.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>Frequency analysis no longer scrolls as a page.</strong> Only its control column scrolls now, so the Bode, Nyquist and Nichols plots fill the pane instead of growing to fit the controls.</li>
-          <li><strong>Pane dropdowns fit their text.</strong> The view and system pickers in a pane header are as wide as the name they show, instead of clipping long names with room to spare beside them.</li>
+          <li>Frequency analysis no longer scrolls as a page. Only its control column scrolls now, so the Bode, Nyquist and Nichols plots fill the pane instead of growing to fit the controls.</li>
+          <li>Pane dropdowns fit their text. The view and system pickers in a pane header are as wide as the name they show, instead of clipping long names with room to spare beside them.</li>
         </ul>
       </div>
     </section>
@@ -691,9 +691,9 @@
         <p>The console draws the closed-loop grids of the frequency charts, the Nichols chart's gain contours are drawn right, and the analysis panes warn you off views that do not mean anything for the system you picked.</p>
         <h3>New</h3>
         <ul>
-          <li><strong>M-circles and the Nichols grid in the console.</strong> <code>grid on</code> after <code>nyquist</code> draws the M-circles of constant closed-loop gain, labelled in dB; after <code>nichols</code>, or with the new <code>ngrid</code>, it draws the Nichols chart's closed-loop gain and phase contours. <code>ngrid('new')</code> starts held axes for the plot that follows, and <code>nyquistoptions</code>' <code>Grid</code> is honoured.</li>
-          <li><strong>Warnings in the analysis panes.</strong> The system picker marks the combinations that make no practical sense, such as a Nyquist plot or root locus of the closed loop T, or the step response of the open loop L. They still draw; the tooltip says why the result means nothing.</li>
-          <li><strong>More room for the panes.</strong> The pane count buttons sit at the right of the top pane's header instead of on a row of their own, and Settings ▸ Show snapshot bar hides the snapshot row.</li>
+          <li>M-circles and the Nichols grid in the console. <code>grid on</code> after <code>nyquist</code> draws the M-circles of constant closed-loop gain, labelled in dB; after <code>nichols</code>, or with the new <code>ngrid</code>, it draws the Nichols chart's closed-loop gain and phase contours. <code>ngrid('new')</code> starts held axes for the plot that follows, and <code>nyquistoptions</code>' <code>Grid</code> is honoured.</li>
+          <li>Warnings in the analysis panes. The system picker marks the combinations that make no practical sense, such as a Nyquist plot or root locus of the closed loop T, or the step response of the open loop L. They still draw; the tooltip says why the result means nothing.</li>
+          <li>More room for the panes. The pane count buttons sit at the right of the top pane's header instead of on a row of their own, and Settings ▸ Show snapshot bar hides the snapshot row.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
@@ -705,21 +705,21 @@
     <section class="proj-section" id="v0.14.0">
       <div class="card prose notes">
         <h2>0.14.0 · 3 November 2026</h2>
-        <p>Figures go well beyond lines and bars: 3-D surfaces you turn with the mouse, images and colour maps, scatter, error bars, pies, contours, tiled layouts and a second y axis. Hover reads a figure out, a click pins a data tip, and figures save as PDF and EPS for papers. Two changes alter how existing scripts look; they are listed first.</p>
+        <p>Figures now include 3-D surfaces you turn with the mouse, images and colour maps, scatter, error bars, pies, contours, tiled layouts and a second y axis. Hover reads a figure out, a click pins a data tip, and figures save as PDF and EPS for papers. Two changes alter how existing scripts look; they are listed first.</p>
         <h3>Changed</h3>
         <ul>
-          <li><strong>Line colours are honoured.</strong> <code>plot(x, y, 'r--o')</code> draws a red line, and <code>'Color'</code>, <code>'LineWidth'</code>, <code>'MarkerSize'</code> and <code>'DisplayName'</code> take effect. Before, the colour letter was ignored for the theme's colours, which are still used when a script gives none. Line specs can also be written in any order, <code>'o-r'</code> as well as <code>'r-o'</code>.</li>
-          <li><strong>The prompt keeps the last figure, as MATLAB does.</strong> A <code>title</code>, <code>legend</code>, <code>xlabel</code> or <code>hold on</code> typed on a later line reaches the figure drawn last, which is redrawn in its tab. Before, it had to be on the plot's own line. Once you close the figure, the next plot starts afresh.</li>
+          <li>Line colours are honoured. <code>plot(x, y, 'r--o')</code> draws a red line, and <code>'Color'</code>, <code>'LineWidth'</code>, <code>'MarkerSize'</code> and <code>'DisplayName'</code> take effect. Before, the colour letter was ignored for the theme's colours, which are still used when a script gives none. Line specs can also be written in any order, <code>'o-r'</code> as well as <code>'r-o'</code>.</li>
+          <li>The prompt keeps the last figure, as MATLAB does. A <code>title</code>, <code>legend</code>, <code>xlabel</code> or <code>hold on</code> typed on a later line reaches the figure drawn last, which is redrawn in its tab. Before, it had to be on the plot's own line. Once you close the figure, the next plot starts afresh.</li>
         </ul>
         <h3>New</h3>
         <ul>
-          <li><strong>More kinds of plot.</strong> <code>scatter</code>, <code>errorbar</code>, <code>area</code>, <code>fill</code>, <code>patch</code>, <code>pie</code>, <code>quiver</code>, <code>contour</code> and <code>contourf</code>; stacked bars with <code>bar(..., 'stacked')</code>, and <code>barh</code> now really draws its bars sideways.</li>
-          <li><strong>3-D axes.</strong> <code>plot3</code>, <code>scatter3</code>, <code>surf</code>, <code>mesh</code> and <code>quiver3</code>, with <code>view</code>, <code>zlabel</code>, <code>zlim</code> and <code>shading</code>. Drag to turn the axes, right-drag to zoom.</li>
-          <li><strong>Images and colour.</strong> <code>imagesc</code>, <code>image</code> and <code>imshow</code>, with <code>colormap</code> (<code>jet</code>, <code>turbo</code>, <code>hot</code>, <code>gray</code> and the rest), <code>colorbar</code> and <code>caxis</code>. <code>parula</code> is MathWorks' own map, so Evans shows viridis, the open map closest to it.</li>
-          <li><strong>Layouts and annotation.</strong> <code>tiledlayout</code> and <code>nexttile</code>, a second y axis with <code>yyaxis</code>, <code>text</code>, <code>xline</code>, <code>yline</code>, <code>annotation</code> and <code>colororder</code>. An axes from <code>nexttile</code>, <code>subplot</code> or <code>gca</code> can be passed first to <code>plot</code>, <code>title</code> and the rest.</li>
-          <li><strong>Reading a figure.</strong> Hover over a curve, a marker, a contour line or an image for its values; click to pin a data tip there, and click the tip to remove it.</li>
-          <li><strong>PDF and EPS.</strong> <code>exportgraphics</code>, <code>saveas</code>, <code>print</code> and the figure's Save write PDF and EPS drawn for print, dark on white, as well as PNG, JPEG, TIFF and SVG. <code>'Resolution'</code> and <code>print -r300</code> set a picture's resolution.</li>
-          <li><strong>36 new help pages</strong>, one for each of these commands and for <code>bar</code>.</li>
+          <li>More kinds of plot. <code>scatter</code>, <code>errorbar</code>, <code>area</code>, <code>fill</code>, <code>patch</code>, <code>pie</code>, <code>quiver</code>, <code>contour</code> and <code>contourf</code>; stacked bars with <code>bar(..., 'stacked')</code>, and <code>barh</code> now draws its bars sideways.</li>
+          <li>3-D axes. <code>plot3</code>, <code>scatter3</code>, <code>surf</code>, <code>mesh</code> and <code>quiver3</code>, with <code>view</code>, <code>zlabel</code>, <code>zlim</code> and <code>shading</code>. Drag to turn the axes, right-drag to zoom.</li>
+          <li>Images and colour. <code>imagesc</code>, <code>image</code> and <code>imshow</code>, with <code>colormap</code> (<code>jet</code>, <code>turbo</code>, <code>hot</code>, <code>gray</code> and the rest), <code>colorbar</code> and <code>caxis</code>. <code>parula</code> is MathWorks' own map, so Evans shows viridis, the open map closest to it.</li>
+          <li>Layouts and annotation. <code>tiledlayout</code> and <code>nexttile</code>, a second y axis with <code>yyaxis</code>, <code>text</code>, <code>xline</code>, <code>yline</code>, <code>annotation</code> and <code>colororder</code>. An axes from <code>nexttile</code>, <code>subplot</code> or <code>gca</code> can be passed first to <code>plot</code>, <code>title</code> and the rest.</li>
+          <li>Reading a figure. Hover over a curve, a marker, a contour line or an image for its values; click to pin a data tip there, and click the tip to remove it.</li>
+          <li>PDF and EPS. <code>exportgraphics</code>, <code>saveas</code>, <code>print</code> and the figure's Save write PDF and EPS drawn for print, dark on white, as well as PNG, JPEG, TIFF and SVG. <code>'Resolution'</code> and <code>print -r300</code> set a picture's resolution.</li>
+          <li>36 new help pages, one for each of these commands and for <code>bar</code>.</li>
         </ul>
         <h3>Not yet</h3>
         <ul>
@@ -735,21 +735,21 @@
         <p>Every known bug from 0.12 is fixed, Excel workbooks open at the console, and every console command has a help page. Two of the fixes change what existing models compute; they are listed first.</p>
         <h3>Changed results on the Model tab</h3>
         <ul>
-          <li><strong>A Unit Delay is one sample late, as in Simulink.</strong> Fed by a continuous signal, it showed the sample it had just taken, so it acted as a zero-order hold. It now shows the sample before, from any kind of signal.</li>
-          <li><strong>Discrete blocks in a chain add no extra delay.</strong> When several discrete blocks act at the same instant, each now sees the new output of the ones feeding it, as Simulink orders them. A Zero-Order Hold feeding a Discrete Transfer Fcn, or a Discrete-Time Integrator, used to hand over the sample before. A discrete loop with no delay in it, which Simulink refuses, now runs with a warning.</li>
+          <li>A Unit Delay is one sample late, as in Simulink. Fed by a continuous signal, it showed the sample it had just taken, so it acted as a zero-order hold. It now shows the sample before, from any kind of signal.</li>
+          <li>Discrete blocks in a chain add no extra delay. When several discrete blocks act at the same instant, each now sees the new output of the ones feeding it, as Simulink orders them. A Zero-Order Hold feeding a Discrete Transfer Fcn, or a Discrete-Time Integrator, used to hand over the sample before. A discrete loop with no delay in it, which Simulink refuses, now runs with a warning.</li>
         </ul>
         <h3>New</h3>
         <ul>
-          <li><strong>Excel workbooks.</strong> <code>readmatrix</code>, <code>readtable</code>, <code>writematrix</code> and <code>writetable</code> read and write <code>.xlsx</code> files, with the <code>'Sheet'</code> and <code>'Range'</code> options. <code>xlsread</code>, <code>xlswrite</code> and <code>sheetnames</code> are new. The old <code>.xls</code> format is not supported; save it as <code>.xlsx</code>.</li>
-          <li><strong>A help page for every console command.</strong> The 93 functions that had none, from <code>fread</code> and <code>designfilt</code> to <code>gamma</code> and <code>datenum</code>, now have one with a runnable example. The special functions have a group of their own in the index.</li>
-          <li><strong><code>designfilt</code> filters work everywhere.</strong> <code>filter(d, x)</code>, <code>freqz(d)</code>, <code>impz(d)</code> and <code>grpdelay(d)</code> take a designed filter, as <code>filtfilt</code> already did.</li>
+          <li>Excel workbooks. <code>readmatrix</code>, <code>readtable</code>, <code>writematrix</code> and <code>writetable</code> read and write <code>.xlsx</code> files, with the <code>'Sheet'</code> and <code>'Range'</code> options. <code>xlsread</code>, <code>xlswrite</code> and <code>sheetnames</code> are new. The old <code>.xls</code> format is not supported; save it as <code>.xlsx</code>.</li>
+          <li>A help page for every console command. The 93 functions that had none, from <code>fread</code> and <code>designfilt</code> to <code>gamma</code> and <code>datenum</code>, now have one with a runnable example. The special functions have a group of their own in the index.</li>
+          <li><code>designfilt</code> filters work everywhere. <code>filter(d, x)</code>, <code>freqz(d)</code>, <code>impz(d)</code> and <code>grpdelay(d)</code> take a designed filter, as <code>filtfilt</code> already did.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>A PID block with <em>Limit output</em> stalled the run</strong> once its output reached the limit and the integrator had to ride it. It now finishes in about a second, and the output never passes the limit.</li>
-          <li><strong>A fixed-step run (<code>ode1</code> to <code>ode5</code>) stopped one output step short</strong> of the stop time. It now logs the last instant.</li>
-          <li><strong>An anonymous function read its variables when it was called, not when it was made.</strong> After <code>k = 2; f = @(x) k*x; k = 10;</code>, <code>f(1)</code> gave 10; it gives 2, as in MATLAB.</li>
-          <li><strong>Growing a cell or struct in a loop was slow.</strong> <code>c{end+1} = k</code> copied the whole cell each time, so 10,000 of them took 3.5 seconds. A cell or struct no other variable holds is now written in place, so the same loop takes under a tenth of a second.</li>
+          <li>A PID block with <em>Limit output</em> stalled the run once its output reached the limit and the integrator had to ride it. It now finishes in about a second, and the output never passes the limit.</li>
+          <li>A fixed-step run (<code>ode1</code> to <code>ode5</code>) stopped one output step short of the stop time. It now logs the last instant.</li>
+          <li>An anonymous function read its variables when it was called, not when it was made. After <code>k = 2; f = @(x) k*x; k = 10;</code>, <code>f(1)</code> gave 10; it gives 2, as in MATLAB.</li>
+          <li>Growing a cell or struct in a loop was slow. <code>c{end+1} = k</code> copied the whole cell each time, so 10,000 of them took 3.5 seconds. A cell or struct no other variable holds is now written in place, so the same loop takes under a tenth of a second.</li>
         </ul>
       </div>
     </section>
@@ -771,27 +771,27 @@
         <p>The Model tab and the console now work together the way Simulink and MATLAB do, the block library has most of what everyday models use, and the console gained the functions logged data needs.</p>
         <h3>New on the Model tab</h3>
         <ul>
-          <li><strong>Parameters from the workspace.</strong> Any numeric block parameter takes a MATLAB expression: a Gain of <code>Kp</code>, a frequency of <code>2*pi*f</code>, a denominator of <code>[1 2 1]</code>. It is evaluated in the console's workspace each time the model runs, so changing <code>Kp</code> at the prompt and pressing Run uses the new value. A missing variable stops the run with the block, the parameter and the text that failed.</li>
-          <li><strong>Simulink commands at the console.</strong> <code>sim('model')</code> runs a model by name, from the canvas or from <code>model.fmdl</code>, and returns <code>out.tout</code>, <code>out.yout</code> (from top-level Outports) and one field per To Workspace block. <code>new_system</code>, <code>load_system</code>, <code>open_system</code>, <code>save_system</code>, <code>get_param</code>, <code>set_param</code>, <code>add_block</code>, <code>add_line</code>, <code>delete_block</code> and <code>find_system</code> build and change models from a script, with Simulink's names for blocks and parameters. A loop that sets <code>Kp</code> and calls <code>sim</code> is a parameter sweep.</li>
-          <li><strong>Runs reach the workspace.</strong> Pressing Run leaves the output in the console as <code>out</code>. To Workspace saves as a timeseries, a structure with time, or an array; From Workspace reads <code>[t, u]</code> or either structure. Stop time, solver and step are saved with the model.</li>
-          <li><strong>MATLAB code in a block.</strong> The Fcn block applies an expression such as <code>u(1)*sin(u(2))</code>; the MATLAB Function block runs a whole function, its arguments and outputs becoming its ports.</li>
-          <li><strong>Conditional subsystems.</strong> An Enable, Trigger or Action Port block inside a subsystem makes it run only while enabled, once per trigger edge, or when an If or Switch Case block picks it. States are held or reset, outputs held or reset while it does not run. The Integrator has a reset port.</li>
-          <li><strong>Twenty-nine new blocks in all.</strong> Besides those above: Relational and Logical Operator, Compare To Constant and To Zero, Bitwise Operator, Memory, Discrete-Time Integrator, Discrete FIR and Filter, Counter, Repeating Sequence, Signal Builder, 2-D Lookup Table, Prelookup, XY Graph, Goto/From, and Data Store Memory, Read and Write.</li>
-          <li><strong>Editing.</strong> From the right-click menu: rotate and flip a block, add a text note, name a signal on its wire, drag a wire's bend, and Create Subsystem from Selection. Each is one step of undo.</li>
-          <li><strong>Export and compare.</strong> The diagram exports as SVG, PDF or PNG, or prints; the scope's signals export as CSV or <code>.mat</code>. The scope keeps the last five runs and can draw them under the new one, and an XY Graph gets its own view.</li>
-          <li><strong>Examples.</strong> File ▸ Examples opens a DC motor speed loop, cruise control, an inverted pendulum, and a PID with a saturating actuator (windup and anti-windup side by side).</li>
+          <li>Parameters from the workspace. Any numeric block parameter takes a MATLAB expression: a Gain of <code>Kp</code>, a frequency of <code>2*pi*f</code>, a denominator of <code>[1 2 1]</code>. It is evaluated in the console's workspace each time the model runs, so changing <code>Kp</code> at the prompt and pressing Run uses the new value. A missing variable stops the run with the block, the parameter and the text that failed.</li>
+          <li>Simulink commands at the console. <code>sim('model')</code> runs a model by name, from the canvas or from <code>model.fmdl</code>, and returns <code>out.tout</code>, <code>out.yout</code> (from top-level Outports) and one field per To Workspace block. <code>new_system</code>, <code>load_system</code>, <code>open_system</code>, <code>save_system</code>, <code>get_param</code>, <code>set_param</code>, <code>add_block</code>, <code>add_line</code>, <code>delete_block</code> and <code>find_system</code> build and change models from a script, with Simulink's names for blocks and parameters. A loop that sets <code>Kp</code> and calls <code>sim</code> is a parameter sweep.</li>
+          <li>Runs reach the workspace. Pressing Run leaves the output in the console as <code>out</code>. To Workspace saves as a timeseries, a structure with time, or an array; From Workspace reads <code>[t, u]</code> or either structure. Stop time, solver and step are saved with the model.</li>
+          <li>MATLAB code in a block. The Fcn block applies an expression such as <code>u(1)*sin(u(2))</code>; the MATLAB Function block runs a whole function, its arguments and outputs becoming its ports.</li>
+          <li>Conditional subsystems. An Enable, Trigger or Action Port block inside a subsystem makes it run only while enabled, once per trigger edge, or when an If or Switch Case block picks it. States are held or reset, outputs held or reset while it does not run. The Integrator has a reset port.</li>
+          <li>Twenty-nine new blocks in all. Besides those above: Relational and Logical Operator, Compare To Constant and To Zero, Bitwise Operator, Memory, Discrete-Time Integrator, Discrete FIR and Filter, Counter, Repeating Sequence, Signal Builder, 2-D Lookup Table, Prelookup, XY Graph, Goto/From, and Data Store Memory, Read and Write.</li>
+          <li>Editing. From the right-click menu: rotate and flip a block, add a text note, name a signal on its wire, drag a wire's bend, and Create Subsystem from Selection. Each is one step of undo.</li>
+          <li>Export and compare. The diagram exports as SVG, PDF or PNG, or prints; the scope's signals export as CSV or <code>.mat</code>. The scope keeps the last five runs and can draw them under the new one, and an XY Graph gets its own view.</li>
+          <li>Examples. File ▸ Examples opens a DC motor speed loop, cruise control, an inverted pendulum, and a PID with a saturating actuator (windup and anti-windup side by side).</li>
         </ul>
         <h3>New at the console</h3>
         <ul>
-          <li><strong>Data files.</strong> <code>readmatrix</code>, <code>readtable</code>, <code>writematrix</code>, <code>writetable</code> and the older <code>csvread</code> and <code>dlmread</code>, with a header row skipped; <code>fopen</code>, <code>fprintf</code> to a file, <code>fgetl</code>, <code>fscanf</code>, <code>textscan</code>; <code>jsondecode</code> and <code>jsonencode</code>; a small <code>table</code>.</li>
-          <li><strong>Statistics and linear algebra.</strong> <code>var</code>, <code>cov</code>, <code>corrcoef</code>, <code>prctile</code>, <code>movmean</code>, <code>smoothdata</code>, <code>detrend</code>, <code>normcdf</code>, <code>ttest</code>, <code>regress</code>; <code>svd</code>, <code>qr</code>, <code>lu</code>, <code>chol</code>, <code>pinv</code>, <code>expm</code> and the rest; <code>randi</code>, <code>randperm</code>, <code>rng</code>.</li>
-          <li><strong>Text, cells and structs.</strong> <code>strsplit</code>, <code>strjoin</code>, <code>regexp</code>, <code>regexprep</code>, <code>contains</code> and their kin; <code>cellfun</code>, <code>arrayfun</code>, <code>cell2mat</code>, <code>struct2cell</code>, <code>isequal</code>, <code>ismember</code> on text.</li>
-          <li><strong>Signals, fitting and optimisation.</strong> <code>filtfilt</code>, <code>fir1</code>, <code>designfilt</code>, <code>pwelch</code>, <code>spectrogram</code>, <code>resample</code>, <code>xcorr</code> and the windows; <code>lsqcurvefit</code>, <code>fsolve</code>, <code>fmincon</code>, <code>linprog</code>, <code>integral</code>, <code>spline</code> and <code>fit</code>.</li>
-          <li><strong>The system.</strong> <code>who</code>, <code>whos</code>, <code>dir</code>, <code>exist</code>, <code>system</code>, dates (<code>datestr</code>, <code>datenum</code>), and number functions from <code>nchoosek</code> to <code>dec2bin</code>.</li>
+          <li>Data files. <code>readmatrix</code>, <code>readtable</code>, <code>writematrix</code>, <code>writetable</code> and the older <code>csvread</code> and <code>dlmread</code>, with a header row skipped; <code>fopen</code>, <code>fprintf</code> to a file, <code>fgetl</code>, <code>fscanf</code>, <code>textscan</code>; <code>jsondecode</code> and <code>jsonencode</code>; a small <code>table</code>.</li>
+          <li>Statistics and linear algebra. <code>var</code>, <code>cov</code>, <code>corrcoef</code>, <code>prctile</code>, <code>movmean</code>, <code>smoothdata</code>, <code>detrend</code>, <code>normcdf</code>, <code>ttest</code>, <code>regress</code>; <code>svd</code>, <code>qr</code>, <code>lu</code>, <code>chol</code>, <code>pinv</code>, <code>expm</code> and the rest; <code>randi</code>, <code>randperm</code>, <code>rng</code>.</li>
+          <li>Text, cells and structs. <code>strsplit</code>, <code>strjoin</code>, <code>regexp</code>, <code>regexprep</code>, <code>contains</code> and their kin; <code>cellfun</code>, <code>arrayfun</code>, <code>cell2mat</code>, <code>struct2cell</code>, <code>isequal</code>, <code>ismember</code> on text.</li>
+          <li>Signals, fitting and optimisation. <code>filtfilt</code>, <code>fir1</code>, <code>designfilt</code>, <code>pwelch</code>, <code>spectrogram</code>, <code>resample</code>, <code>xcorr</code> and the windows; <code>lsqcurvefit</code>, <code>fsolve</code>, <code>fmincon</code>, <code>linprog</code>, <code>integral</code>, <code>spline</code> and <code>fit</code>.</li>
+          <li>The system. <code>who</code>, <code>whos</code>, <code>dir</code>, <code>exist</code>, <code>system</code>, dates (<code>datestr</code>, <code>datenum</code>), and number functions from <code>nchoosek</code> to <code>dec2bin</code>.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>Answers that were silently wrong.</strong> <code>{1,'a';2,'b'}</code> is 2×2, not 1×4; <code>struct('a',{1,2})</code> is a 1×2 struct array; <code>error('my:id', …)</code> keeps its identifier; <code>persistent</code> and <code>global</code> work; and copying a cell or struct no longer shares it, so changing the copy leaves the original alone.</li>
+          <li>Answers that were silently wrong. <code>{1,'a';2,'b'}</code> is 2×2, not 1×4; <code>struct('a',{1,2})</code> is a 1×2 struct array; <code>error('my:id', …)</code> keeps its identifier; <code>persistent</code> and <code>global</code> work; and copying a cell or struct no longer shares it, so changing the copy leaves the original alone.</li>
         </ul>
         <p>Known problems are listed on the new <a href="issues.html">Issues page</a>.</p>
       </div>
@@ -802,7 +802,7 @@
         <h2>0.11.0 · 27 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>Symbolic maths.</strong> <code>syms s t</code> makes symbolic variables, and from then on formulas stay exact and print the way MATLAB prints them. <code>laplace</code> and <code>ilaplace</code> transform both ways, <code>simplify</code>, <code>expand</code>, <code>factor</code>, <code>partfrac</code> and <code>subs</code> work on formulas, and <code>diff</code>, <code>int</code>, <code>limit</code>, <code>taylor</code> and <code>solve</code> do the calculus and the equations. Symbolic matrices work too, so <code>C*inv(s*eye(2) - A)*B</code> gives a transfer function by hand. <code>numden</code> and <code>sym2poly</code> turn a formula into a <code>tf</code>, <code>double</code> and <code>matlabFunction</code> turn it into numbers, and <code>fplot</code> draws it. Each has a help page. Symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>, are not supported yet.</li>
+          <li>Symbolic maths. <code>syms s t</code> makes symbolic variables, and from then on formulas stay exact and print the way MATLAB prints them. <code>laplace</code> and <code>ilaplace</code> transform both ways, <code>simplify</code>, <code>expand</code>, <code>factor</code>, <code>partfrac</code> and <code>subs</code> work on formulas, and <code>diff</code>, <code>int</code>, <code>limit</code>, <code>taylor</code> and <code>solve</code> do the calculus and the equations. Symbolic matrices work too, so <code>C*inv(s*eye(2) - A)*B</code> gives a transfer function by hand. <code>numden</code> and <code>sym2poly</code> turn a formula into a <code>tf</code>, <code>double</code> and <code>matlabFunction</code> turn it into numbers, and <code>fplot</code> draws it. Each has a help page. Symbolic functions such as <code>syms y(t)</code>, and so <code>dsolve</code>, are not supported yet.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
@@ -817,10 +817,10 @@
         <p>Commands that printed a wrong number without any warning now give MATLAB's answer, or stop with an error that says why.</p>
         <h3>Fixed</h3>
         <ul>
-          <li><strong>Discrete models.</strong> <code>damp</code> maps each pole to the s-plane before giving its damping and frequency, <code>dcgain</code> is the gain at <code>z = 1</code>, <code>errconst</code> takes its limits there too, <code>freqresp</code> evaluates on the unit circle, and <code>bode</code> stops at the Nyquist frequency.</li>
-          <li><strong>Building models.</strong> <code>ss(A, B, C, D, Ts)</code> keeps the matrices as the discrete ones, as MATLAB does, instead of discretising them again. <code>zpk(z, p, k, Ts)</code> is discrete. <code>tf(..., 'InputDelay', T)</code> no longer builds a discrete model with sample time <code>T</code>; Evans has no exact delays yet, so it stops and suggests <code>pade</code>.</li>
-          <li><strong>Analysis.</strong> <code>routh</code> handles a row of zeros and reports roots on the imaginary axis as marginal, not stable. <code>stepinfo</code> of an unstable system gives <code>NaN</code>, with <code>Peak</code> and <code>PeakTime</code> <code>Inf</code>. The delay margin is right for a negative phase margin. <code>dcgain</code> gives the whole matrix for several inputs and outputs, and cancels the common factor in <code>s*H</code>. <code>rlocus(G, k)</code> uses the gains in <code>k</code>, and <code>sisotool(G, C)</code> opens on the compensator <code>C</code>.</li>
-          <li><strong>Arrays.</strong> <code>sum</code>, <code>mean</code>, <code>cumsum</code>, <code>max</code>, <code>min</code> and the rest return MATLAB's shape along a dimension: <code>sum(A, 2)</code> is a column, <code>sum([1 2 3], 1)</code> the row itself. <code>sort(A, 2)</code> sorts rows, and complex values sort by magnitude. <code>logspace(a, pi)</code> ends at pi. <code>clear K*</code> and <code>clear -regexp</code> remove what they match. <code>zeros(2, 3, 4)</code> and <code>repmat('ab', 2, 1)</code> stop with an error instead of a smaller answer: N-D arrays and multi-row text are not supported yet.</li>
+          <li>Discrete models. <code>damp</code> maps each pole to the s-plane before giving its damping and frequency, <code>dcgain</code> is the gain at <code>z = 1</code>, <code>errconst</code> takes its limits there too, <code>freqresp</code> evaluates on the unit circle, and <code>bode</code> stops at the Nyquist frequency.</li>
+          <li>Building models. <code>ss(A, B, C, D, Ts)</code> keeps the matrices as the discrete ones, as MATLAB does, instead of discretising them again. <code>zpk(z, p, k, Ts)</code> is discrete. <code>tf(..., 'InputDelay', T)</code> no longer builds a discrete model with sample time <code>T</code>; Evans has no exact delays yet, so it stops and suggests <code>pade</code>.</li>
+          <li>Analysis. <code>routh</code> handles a row of zeros and reports roots on the imaginary axis as marginal, not stable. <code>stepinfo</code> of an unstable system gives <code>NaN</code>, with <code>Peak</code> and <code>PeakTime</code> <code>Inf</code>. The delay margin is right for a negative phase margin. <code>dcgain</code> gives the whole matrix for several inputs and outputs, and cancels the common factor in <code>s*H</code>. <code>rlocus(G, k)</code> uses the gains in <code>k</code>, and <code>sisotool(G, C)</code> opens on the compensator <code>C</code>.</li>
+          <li>Arrays. <code>sum</code>, <code>mean</code>, <code>cumsum</code>, <code>max</code>, <code>min</code> and the rest return MATLAB's shape along a dimension: <code>sum(A, 2)</code> is a column, <code>sum([1 2 3], 1)</code> the row itself. <code>sort(A, 2)</code> sorts rows, and complex values sort by magnitude. <code>logspace(a, pi)</code> ends at pi. <code>clear K*</code> and <code>clear -regexp</code> remove what they match. <code>zeros(2, 3, 4)</code> and <code>repmat('ab', 2, 1)</code> stop with an error instead of a smaller answer: N-D arrays and multi-row text are not supported yet.</li>
         </ul>
       </div>
     </section>
@@ -830,11 +830,11 @@
         <h2>0.10.0 · 22 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>Help inside Evans.</strong> F1, Help ▸ Documentation and Cedric on the rail open a help window of its own instead of this website: a page for every console command and the MATLAB basics scripts use, each with the ways it is called, what it does, an example you can run in the console with one click, and links to related pages. The index on the left is searchable.</li>
-          <li><strong>Several scripts at once.</strong> The Script tab holds each script in a tab of its own, Untitled until it is first saved. A dot marks a tab with unsaved changes, and closing it or quitting Evans asks whether to save first. The tabs that were open come back the next time Evans starts, each at the line you left it on. Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S and Ctrl+W act on scripts while a script has the keyboard.</li>
-          <li><strong>Hover for syntax, Ctrl+click to go.</strong> Resting the mouse on a function name shows how it is called; for one you wrote, its <code>function</code> line and the comment under it. Holding Ctrl underlines a name that leads somewhere, and Ctrl+click goes there: a local function's line, a <code>.m</code> file in a new tab, a built-in's help page. It works in scripts, live scripts, the console prompt and its output.</li>
-          <li><strong>The debugger follows into function files.</strong> Breakpoints work in any open tab. A run pauses inside a function file, Step in opens the file's tab, Stop works inside one, and a pause shows the Script tab at the paused line.</li>
-          <li><strong>Cedric answers questions.</strong> A side panel asks a free AI model on <a href="https://openrouter.ai">OpenRouter</a> about the code at hand: the selection or the current <code>%%</code> section, the names and sizes of your variables (never their values) and the last error. He can propose an edit, shown as a change you apply or ignore, or a console command, which runs only when you click Run. Select some code or an error and an <em>Ask Cedric</em> button offers to explain or fix it. He needs a free OpenRouter key in the <code>OPENROUTER_API_KEY</code> environment variable; Evans never saves it.</li>
+          <li>Help inside Evans. F1, Help ▸ Documentation and Cedric on the rail open a help window of its own instead of this website: a page for every console command and the MATLAB basics scripts use, each with the ways it is called, what it does, an example you can run in the console with one click, and links to related pages. The index on the left is searchable.</li>
+          <li>Several scripts at once. The Script tab holds each script in a tab of its own, Untitled until it is first saved. A dot marks a tab with unsaved changes, and closing it or quitting Evans asks whether to save first. The tabs that were open come back the next time Evans starts, each at the line you left it on. Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S and Ctrl+W act on scripts while a script has the keyboard.</li>
+          <li>Hover for syntax, Ctrl+click to go. Resting the mouse on a function name shows how it is called; for one you wrote, its <code>function</code> line and the comment under it. Holding Ctrl underlines a name that leads somewhere, and Ctrl+click goes there: a local function's line, a <code>.m</code> file in a new tab, a built-in's help page. It works in scripts, live scripts, the console prompt and its output.</li>
+          <li>The debugger follows into function files. Breakpoints work in any open tab. A run pauses inside a function file, Step in opens the file's tab, Stop works inside one, and a pause shows the Script tab at the paused line.</li>
+          <li>Cedric answers questions. A side panel asks a free AI model on <a href="https://openrouter.ai">OpenRouter</a> about the code at hand: the selection or the current <code>%%</code> section, the names and sizes of your variables (never their values) and the last error. He can propose an edit, shown as a change you apply or ignore, or a console command, which runs only when you click Run. Select some code or an error and an <em>Ask Cedric</em> button offers to explain or fix it. He needs a free OpenRouter key in the <code>OPENROUTER_API_KEY</code> environment variable; Evans never saves it.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
@@ -849,13 +849,13 @@
         <h2>0.9.8 · 21 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>A Mac app.</strong> <code>Evans-0.9.8-macos-arm64.dmg</code> is on the release, for Macs with Apple Silicon on macOS 13 or newer: open it and drag Evans onto Applications. It is not notarised by Apple yet, so the first launch needs <em>Open Anyway</em> in System Settings ▸ Privacy &amp; Security; the <a href="install.html#gatekeeper">install page</a> walks through it. An Intel Mac or an older macOS can still run Evans from source.</li>
+          <li>A Mac app. <code>Evans-0.9.8-macos-arm64.dmg</code> is on the release, for Macs with Apple Silicon on macOS 13 or newer: open it and drag Evans onto Applications. It is not notarised by Apple yet, so the first launch needs <em>Open Anyway</em> in System Settings ▸ Privacy &amp; Security; the <a href="install.html#gatekeeper">install page</a> walks through it. An Intel Mac or an older macOS can still run Evans from source.</li>
           <li>On a Mac, <code>.fmdl</code> models open in Evans from Finder, tooltips show shortcuts the Mac way (⇧⌘↩ rather than Ctrl+Shift+Enter), Control-C stops the console as it does in MATLAB, Control-` opens the command window (⌘` stays the Mac's window switcher), TeX from MacTeX or Homebrew is found for PDF export even when Evans is opened from Finder, and <code>sound()</code> plays.</li>
           <li>The Mac app checks for a newer release once a day and offers the download page. It cannot update itself yet.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
-          <li><strong>The lessons are gone</strong>: the Lessons menu, the lesson panel and the lessons page on this site. The self-test still checks the same closed-form results (exact margins, the critical gain of 8 at ω = √3, second-order overshoot, the waterbed integral), now directly.</li>
+          <li>The lessons are gone: the Lessons menu, the lesson panel and the lessons page on this site. The self-test still checks the same closed-form results (exact margins, the critical gain of 8 at ω = √3, second-order overshoot, the waterbed integral), now directly.</li>
           <li>A release is published only once both the Windows and the Mac build have passed their own self-test.</li>
           <li>Cedric, the shrimp on the splash and the rail, is not under the MIT licence: he is all rights reserved (<code>LICENSE-CEDRIC</code>). The code stays MIT. Both licences now ship inside the build.</li>
         </ul>
@@ -883,11 +883,11 @@
         <h2>0.9.6 · 21 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>The console speaks MATLAB.</strong> Lines typed at the prompt go through the Script tab's translator, so <code>sys = tf(K, [T 1])</code>, <code>s^2</code> and <code>x(end)</code> work as written. A <code>for</code>, <code>if</code> or <code>while</code> stays open until its <code>end</code> (Escape drops it), and a bare variable echoes as <code>x = 5</code>. Python still runs: a line with <code>import</code>, <code>def</code>, <code>**</code> or <code>x[0]</code> goes to Python as before.</li>
+          <li>The console speaks MATLAB. Lines typed at the prompt go through the Script tab's translator, so <code>sys = tf(K, [T 1])</code>, <code>s^2</code> and <code>x(end)</code> work as written. A <code>for</code>, <code>if</code> or <code>while</code> stays open until its <code>end</code> (Escape drops it), and a bare variable echoes as <code>x = 5</code>. Python still runs: a line with <code>import</code>, <code>def</code>, <code>**</code> or <code>x[0]</code> goes to Python as before.</li>
           <li>MATLAB is the default elsewhere too: Auto in the Script tab picks MATLAB for a script that reads as both, console completion offers MATLAB's keywords.</li>
-          <li><strong>Simulink's solver names.</strong> The model toolbar offers <code>ode45</code>, <code>ode23</code>, <code>ode15s</code>, <code>ode23s</code>, <code>ode23t</code> and <code>ode113</code>, mapped to the closest method Evans has, and the fixed-step <code>ode1</code> to <code>ode5</code>. <code>ode2</code>, <code>ode3</code> and <code>ode5</code> are new. The scipy names (RK45, BDF, …) are still there.</li>
-          <li><strong>Any number of algebraic loops.</strong> A model with several loops, or two loops sharing a block, is solved loop by loop, upstream first. The warning names every loop, and a loop that does not converge is named on its own.</li>
-          <li><strong>Discontinuities are handled as Simulink does.</strong> Saturation, dead zone, relay, switch, backlash, Coulomb friction, abs, sign and min/max hold their mode between switches; the solver stops exactly at each switch and restarts from there. A model that switches back and forth endlessly (a relay on an integrator, friction at rest) now finishes with a warning instead of hanging. Fixed-step solvers update the modes after every step.</li>
+          <li>Simulink's solver names. The model toolbar offers <code>ode45</code>, <code>ode23</code>, <code>ode15s</code>, <code>ode23s</code>, <code>ode23t</code> and <code>ode113</code>, mapped to the closest method Evans has, and the fixed-step <code>ode1</code> to <code>ode5</code>. <code>ode2</code>, <code>ode3</code> and <code>ode5</code> are new. The scipy names (RK45, BDF, …) are still there.</li>
+          <li>Any number of algebraic loops. A model with several loops, or two loops sharing a block, is solved loop by loop, upstream first. The warning names every loop, and a loop that does not converge is named on its own.</li>
+          <li>Discontinuities are handled as Simulink does. Saturation, dead zone, relay, switch, backlash, Coulomb friction, abs, sign and min/max hold their mode between switches; the solver stops exactly at each switch and restarts from there. A model that switches back and forth endlessly (a relay on an integrator, friction at rest) now finishes with a warning instead of hanging. Fixed-step solvers update the modes after every step.</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
@@ -908,7 +908,7 @@
         <h2>0.9.5 · 21 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>A splash screen while Evans starts.</strong> The name, the version and Cedric appear as soon as Evans is launched, with a line saying what is loading and a bar for how far it has got, instead of nothing for several seconds.</li>
+          <li>A splash screen while Evans starts. The name, the version and Cedric appear as soon as Evans is launched, with a line saying what is loading and a bar for how far it has got, instead of nothing for several seconds.</li>
           <li>The first release delivered by the automatic updater: if you have 0.9.4, Evans offers this one by itself.</li>
         </ul>
       </div>
@@ -919,12 +919,12 @@
         <h2>0.9.4 · 21 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>Automatic updates.</strong> Once a day, a few seconds after launch, Evans checks GitHub for a newer release and offers Update now, Update when I close Evans, or Later. The installer is checked against its published SHA-256 before it runs. Help ▸ Check for updates asks on demand, and the same menu turns the daily check off. This is the last version you need to install by hand.</li>
-          <li><strong>Completion everywhere you type code or LaTeX.</strong> One popup in the console prompt, the Script editor and both kinds of live-script cell. It opens as you type and narrows as you go; Up and Down pick, Tab or Enter accept, Escape closes, Ctrl+Space opens it on demand. Each row shows the call form (<code>step(sys, t)</code>, <code>lqr(A, B, Q, R)</code>) and a one-line description.</li>
+          <li>Automatic updates. Once a day, a few seconds after launch, Evans checks GitHub for a newer release and offers Update now, Update when I close Evans, or Later. The installer is checked against its published SHA-256 before it runs. Help ▸ Check for updates asks on demand, and the same menu turns the daily check off. This is the last version you need to install by hand.</li>
+          <li>Completion everywhere you type code or LaTeX. One popup in the console prompt, the Script editor and both kinds of live-script cell. It opens as you type and narrows as you go; Up and Down pick, Tab or Enter accept, Escape closes, Ctrl+Space opens it on demand. Each row shows the call form (<code>step(sys, t)</code>, <code>lqr(A, B, Q, R)</code>) and a one-line description.</li>
           <li>Candidates come from your workspace variables and their attributes, the console's commands, the MATLAB runtime's built-ins, Python keywords and the <code>.m</code> files in the folder.</li>
           <li>In LaTeX text cells it completes commands after a backslash, closes <code>\begin{…}</code> with its <code>\end</code>, and offers your figure labels after <code>\ref{</code> and <code>\eqref{</code>.</li>
           <li>Accepting a function inserts its brackets with the cursor between them, or after them if it takes no arguments.</li>
-          <li><strong>Cedric</strong>, the shrimp at the foot of the workspace rail, opens this documentation when clicked. So does Help ▸ Documentation (<kbd>F1</kbd>).</li>
+          <li>Cedric, the shrimp at the foot of the workspace rail, opens this documentation when clicked. So does Help ▸ Documentation (<kbd>F1</kbd>).</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
@@ -940,8 +940,8 @@
         <h2>0.9.3 · 20 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>PDF preview for live scripts.</strong> Preview (<kbd>Ctrl+Alt+P</kbd>, next to Export) splits the Live tab: the script on the left, its PDF on the right. It rebuilds in the background when you run; the last good PDF and your scroll position stay put, and a failed build shows TeX's error line.</li>
-          <li><strong>Report templates.</strong> Page, font, title page, header and footer, numbering, whether code and output are shown, and extra preamble, taken from the script, your settings or the default. The preview and Export report both use it.</li>
+          <li>PDF preview for live scripts. Preview (<kbd>Ctrl+Alt+P</kbd>, next to Export) splits the Live tab: the script on the left, its PDF on the right. It rebuilds in the background when you run; the last good PDF and your scroll position stay put, and a failed build shows TeX's error line.</li>
+          <li>Report templates. Page, font, title page, header and footer, numbering, whether code and output are shown, and extra preamble, taken from the script, your settings or the default. The preview and Export report both use it.</li>
           <li>Every figure in a report is a proper figure with a caption and a label you can <code>\ref</code>. Text cells are LaTeX in the report, and the Markdown marks and <code>{{expr}}</code> placeholders still work.</li>
         </ul>
         <h3>Fixed</h3>
@@ -975,9 +975,9 @@
         <h2>0.9.1 · 20 October 2026</h2>
         <h3>New</h3>
         <ul>
-          <li><strong>A Windows installer</strong> beside the portable zip. It installs for your account only, needs no administrator rights, adds a Start-menu shortcut and an uninstaller, and opens <code>.fmdl</code> models on double-click.</li>
-          <li><strong>One title bar on Windows</strong>, with the menus, the window title and the window buttons in it. Snap, edge resizing and Snap Layouts work as usual. View ▸ Integrated title bar turns it off.</li>
-          <li><strong>This site</strong>, with the command and block pages generated from the code so they cannot drift from it.</li>
+          <li>A Windows installer beside the portable zip. It installs for your account only, needs no administrator rights, adds a Start-menu shortcut and an uninstaller, and opens <code>.fmdl</code> models on double-click.</li>
+          <li>One title bar on Windows, with the menus, the window title and the window buttons in it. Snap, edge resizing and Snap Layouts work as usual. View ▸ Integrated title bar turns it off.</li>
+          <li>This site, with the command and block pages generated from the code so they cannot drift from it.</li>
           <li>Evans opens files given on the command line: models on the Model canvas, scripts in the Console.</li>
           <li>The taskbar shows Evans's own icon, even when run from source.</li>
         </ul>
@@ -997,7 +997,7 @@
         <p>The first release under the name Evans, after Walter R. Evans, who invented the root locus. Before this it was a private project called FauxMatlab; models and settings saved under that name still open.</p>
         <h3>New since the last private build</h3>
         <ul>
-          <li><strong>The Holding Point icon set</strong> on the workspace rail, the Model toolbar, the run controls, the figure controls and the pane picker, drawn in the current theme.</li>
+          <li>The Holding Point icon set on the workspace rail, the Model toolbar, the run controls, the figure controls and the pane picker, drawn in the current theme.</li>
           <li>Middle-button drag pans the Model canvas, as in Simulink.</li>
           <li>MIT licence, and a quick start in the README from clone to running app.</li>
         </ul>
@@ -1018,10 +1018,10 @@
 
         <h3>16 October · MATLAB scripts and live scripts</h3>
         <ul>
-          <li><strong>The Script tab runs MATLAB as written</strong>: matrices, 1-based indexing with <code>end</code>, ranges, control flow, local functions, cells, structs, command syntax and <code>[y, t] = step(G)</code>. Errors name the MATLAB line. The language is detected, and a selector beside Run overrides it.</li>
+          <li>The Script tab runs MATLAB as written: matrices, 1-based indexing with <code>end</code>, ranges, control flow, local functions, cells, structs, command syntax and <code>[y, t] = step(G)</code>. Errors name the MATLAB line. The language is detected, and a selector beside Run overrides it.</li>
           <li>Function files on the path, <code>cd</code> and <code>addpath</code>; <code>fft</code>, filters, <code>freqz</code>, <code>findpeaks</code>; <code>audioread</code>, <code>audiowrite</code> and <code>sound</code>; <code>ode45</code> and friends, <code>fzero</code>, <code>fminsearch</code>; <code>save</code> and <code>load</code>; <code>subplot</code>, <code>stem</code>, <code>stairs</code>, <code>bar</code> and histograms.</li>
-          <li><strong>The Live tab</strong>: cells of MATLAB and formatted text with <code>$math$</code>, opening and saving <code>.mlx</code> and MATLAB's plain-text live <code>.m</code>, with LaTeX, PDF and HTML report export.</li>
-          <li><strong>A real script editor</strong>: highlighting, line numbers, click-to-toggle breakpoints, <code>%%</code> sections run with <kbd>Ctrl+Enter</kbd>, Stop (<kbd>Shift+F5</kbd>), and a debugger with continue, step and step in (<kbd>F5</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd>) whose paused scope you can inspect at the <code>K&gt;&gt;</code> prompt.</li>
+          <li>The Live tab: cells of MATLAB and formatted text with <code>$math$</code>, opening and saving <code>.mlx</code> and MATLAB's plain-text live <code>.m</code>, with LaTeX, PDF and HTML report export.</li>
+          <li>A real script editor: highlighting, line numbers, click-to-toggle breakpoints, <code>%%</code> sections run with <kbd>Ctrl+Enter</kbd>, Stop (<kbd>Shift+F5</kbd>), and a debugger with continue, step and step in (<kbd>F5</kbd>, <kbd>F10</kbd>, <kbd>F11</kbd>) whose paused scope you can inspect at the <code>K&gt;&gt;</code> prompt.</li>
           <li>A command history panel kept across sessions, File ▸ Open recent, and figure export as PNG, SVG or CSV of the plotted data.</li>
           <li><code>step(G, t)</code>, <code>bode(G, w)</code> and the rest accept MATLAB's time and frequency grids, and ignore line-style strings like <code>'r--'</code>.</li>
           <li>Figures can be undocked or shown two side by side; running a script clears the previous run first, offering to save unsaved figures.</li>
@@ -1029,7 +1029,7 @@
 
         <h3>3 to 5 October · Day and Night</h3>
         <ul>
-          <li>The app takes on the design system of leongorecki.eu: concrete Day and asphalt Night themes, Archivo and Martian Mono, square frames, sign-yellow highlights. Status is always a lamp beside a word, never colour alone.</li>
+          <li>The app takes on the design system of leongorecki.eu: concrete Day and asphalt Night themes, Archivo and Martian Mono, square frames, sign-yellow highlights. Status is shown as a lamp beside a word.</li>
           <li>Plots, block diagrams and the simulator canvas follow the theme, and plots already on screen recolour when it changes.</li>
         </ul>
 
