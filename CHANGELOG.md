@@ -7,7 +7,19 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 0.35.0 - 2026-11-30
+
+0.34.0, 0.34.1 and 0.34.2 were tagged but never published: their automated
+tests crashed on Windows. 0.35.0 contains all three and the fix.
+
+### Fixed
+
+- Evans could crash, rarely, with a heap corruption or an access violation
+  (seen on Windows): Python's garbage collector could start in the middle of a
+  Qt call, while Qt painted or listed its windows, and delete a widget Qt was
+  still using. Collection now runs only from the event loop, between events
+  (`evans.ui.collector`); reference counting still frees almost everything at
+  once.
 
 ### Changed
 
