@@ -873,13 +873,26 @@ class SimCanvas(QGraphicsView):
             return
         event.accept()
 
+    #: How much one wheel notch zooms.
+    WHEEL_ZOOM = 1.15
+
     def wheelEvent(self, event) -> None:
+        """
+        The wheel zooms, around the cursor, as in a diagram editor; with
+        Ctrl it scrolls like a page (Shift as well: sideways).
+        """
+        delta = event.angleDelta()
         if event.modifiers() & Qt.ControlModifier:
-            factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+            dx, dy = delta.x(), delta.y()
+            if event.modifiers() & Qt.ShiftModifier and not dx:
+                dx, dy = dy, 0
+            hbar, vbar = self.horizontalScrollBar(), self.verticalScrollBar()
+            hbar.setValue(hbar.value() - dx)
+            vbar.setValue(vbar.value() - dy)
+        elif delta.y():
+            factor = self.WHEEL_ZOOM if delta.y() > 0 else 1 / self.WHEEL_ZOOM
             self.scale(factor, factor)
-            event.accept()
-        else:
-            super().wheelEvent(event)
+        event.accept()
 
     def _item_at(self, pos):
         """
