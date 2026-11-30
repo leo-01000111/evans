@@ -3332,3 +3332,4 @@ What is missing is what ties it together:
   `gc.collect()`, so a shown, unreachable test window can no longer be freed inside its
   own paint. Many tests show a viewer or plot and never close it. The net only hides
   windows; the app bug is fixed in the app.
+
