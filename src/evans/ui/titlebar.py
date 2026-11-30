@@ -135,6 +135,27 @@ class CaptionButton(QAbstractButton):
         p.end()
 
 
+#: The window title with a project open ends with this; what is before it
+#: (the project's name) is drawn in signal yellow.
+PROJECT_SUFFIX = " — Evans"
+
+
+def _marked_title(shown: str, full: str) -> str:
+    """
+    ``shown`` (``full``, perhaps elided) as rich text: the project's name in
+    signal yellow, so a project being open is plain to see.
+    """
+    import html
+    if not full.endswith(PROJECT_SUFFIX) or not shown:
+        return shown                        # plain: the label's AutoText
+    cut = len(full) - len(PROJECT_SUFFIX)
+    name, rest = shown[:cut], shown[cut:]
+    if shown.endswith("…") and len(shown) <= cut:
+        name, rest = shown, ""
+    return (f'<span style="color:{theme.plot_line_highlight()}">'
+            f"{html.escape(name)}</span>{html.escape(rest)}")
+
+
 class TitleBar(QWidget):
     """
     The strip at the top of the main window. ``menu_bar`` is the window's
@@ -200,7 +221,7 @@ class TitleBar(QWidget):
         self.close_button.clicked.connect(self.close_requested)
 
         window.installEventFilter(self)
-        iconset.on_theme_change(self, lambda live: live._repaint_buttons())
+        iconset.on_theme_change(self, lambda live: live._on_theme())
         self.sync_window_state()
 
     # ── the search field's place ──
@@ -234,14 +255,16 @@ class TitleBar(QWidget):
     def _fit_title(self) -> None:
         """The title gives way to the search field: elided before it."""
         if not self._chrome:
-            self.title.setText(self._full_title)
+            self.title.setText(_marked_title(self._full_title,
+                                             self._full_title))
             return
         self.layout().activate()
         field_left = self.search_rect().left()
         room = field_left - self.title.geometry().left() - SEARCH_GAP             - theme.SPACE_3
         fm = QFontMetrics(self.title.font())
-        self.title.setText(fm.elidedText(self._full_title, Qt.ElideRight,
-                                         max(0, room)) if room > 0 else "")
+        shown = (fm.elidedText(self._full_title, Qt.ElideRight, max(0, room))
+                 if room > 0 else "")
+        self.title.setText(_marked_title(shown, self._full_title))
 
     def resizeEvent(self, event) -> None:       # noqa: N802 (Qt API)
         super().resizeEvent(event)
@@ -303,6 +326,10 @@ class TitleBar(QWidget):
                                         else "Maximise")
         self.maximize_button.setAccessibleName(
             "Restore" if maximized else "Maximise")
+
+    def _on_theme(self) -> None:
+        self._repaint_buttons()
+        self._fit_title()                   # the project name's yellow
 
     def _repaint_buttons(self) -> None:
         for button in (self.minimize_button, self.maximize_button,

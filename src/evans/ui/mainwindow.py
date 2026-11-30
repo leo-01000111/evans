@@ -1876,6 +1876,9 @@ class MainWindow(QMainWindow):
             self._console.focus()
         elif workspace is Workspace.START:
             self._start.refresh()
+            # Typing goes to the transfer function; without this the first
+            # rail button took the focus and showed its focus frame.
+            self._start.numerator.setFocus(Qt.OtherFocusReason)
         # Cedric follows the workspace, and the View menu's Side panel and
         # Cedric marks follow its panel (there is no dock state to restore).
         self._place_cedric(workspace)
@@ -2519,20 +2522,40 @@ class MainWindow(QMainWindow):
     # ── About ────────────────────────────────────────────────
 
     def _show_about(self) -> None:
-        QMessageBox.about(
-            self, "About Evans",
-            "Evans — Classical & Modern Control\n\n"
-            "Built for the CLACO course (Master Automatique et Robotique).\n\n"
-            "Stack: Python 3.12 · python-control · PySide6 · pyqtgraph · sympy\n\n"
-            "Architecture: 2-DOF feedback + feedforward (ch.5)\n"
-            "Analysis: Bode, Nyquist, Nichols, Routh, Root Locus,\n"
-            "          step/impulse/ramp metrics, PID tuning (Z-N).\n\n"
-            "Named after Walter R. Evans, who invented the root locus.\n\n"
-            "MATLAB and Simulink are registered trademarks of The MathWorks, Inc. Evans is an independent project, not affiliated with or endorsed by MathWorks."
-        )
+        box = QMessageBox(self)
+        box.setWindowTitle("About Evans")
+        box.setTextFormat(Qt.RichText)
+        box.setText(about_html())
+        box.setIconPixmap(self.windowIcon().pixmap(64, 64))
+        for label in box.findChildren(QLabel):
+            label.setOpenExternalLinks(True)
+        box.exec()
 
 
 # ── Helpers ───────────────────────────────────────────────────
+
+HOME_PAGE = "https://www.leongorecki.eu/evans/"
+EVANS_WIKIPEDIA = "https://en.wikipedia.org/wiki/Walter_R._Evans"
+KOFI = "https://ko-fi.com/leongorecki"
+
+
+def about_html() -> str:
+    """Help ▸ About: what Evans is, what it is built on, where to find it."""
+    from .. import __version__
+    return (
+        f"<p><b>Evans {__version__}</b><br>Classical and modern control: "
+        "analysis, a MATLAB-compatible console and a block-diagram "
+        "simulator.</p>"
+        "<p>In development since September 2026.</p>"
+        "<p>Built with Python 3.12, PySide6 (Qt), pyqtgraph, NumPy, SciPy, "
+        "SymPy, python-control and Matplotlib.</p>"
+        f'<p>Named after <a href="{EVANS_WIKIPEDIA}">Walter R. Evans</a>, '
+        "who invented the root locus.</p>"
+        f'<p><a href="{HOME_PAGE}">{HOME_PAGE}</a><br>'
+        f'<a href="{KOFI}">Buy me a coffee</a> (Ko-fi)</p>'
+        "<p><small>MATLAB and Simulink are registered trademarks of The "
+        "MathWorks, Inc. Evans is an independent project, not affiliated "
+        "with or endorsed by MathWorks.</small></p>")
 
 def _truthy(value) -> bool:
     """A saved bool: QSettings hands it back as "true" on some backends."""
