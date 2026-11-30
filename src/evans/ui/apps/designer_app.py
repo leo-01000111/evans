@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -115,7 +114,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._locus_widget.setAccessibleName("Root locus")
         outer.addWidget(self._locus_widget, stretch=1)
 
-        self._rays_check = QCheckBox("Show constant-ζ rays")
+        self._rays_check = QCheckBox("Constant-ζ rays")
         self._rays_check.setChecked(True)
         self._rays_check.setAccessibleName("Show constant damping rays")
         self._rays_check.toggled.connect(self.rebuild)
@@ -166,6 +165,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._gain_spin.setAccessibleName("Gain K")
         self._gain_spin.valueChanged.connect(self._on_gain_typed)
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setContentsMargins(0, 0, 0, 0)
         form.addRow("Gain K:", self._gain_spin)
         lay.addLayout(form)
@@ -184,13 +184,14 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         lay.addWidget(self._gain_slider)
 
         targets = QFormLayout()
+        targets.setRowWrapPolicy(QFormLayout.WrapAllRows)
         targets.setContentsMargins(0, 0, 0, 0)
         self._zeta_spin = QDoubleSpinBox()
         self._zeta_spin.setRange(0.01, 0.99)
         self._zeta_spin.setSingleStep(0.05)
         self._zeta_spin.setValue(0.5)
         self._zeta_spin.setAccessibleName("Damping target")
-        zeta_btn = QPushButton("Set K for ζ")
+        zeta_btn = QPushButton("K for ζ")
         zeta_btn.setAccessibleName("Set K for damping")
         zeta_btn.setToolTip(
             "The gain that puts the dominant poles on this damping ratio")
@@ -202,7 +203,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._mp_spin.setSuffix(" %")
         self._mp_spin.setValue(16.3)
         self._mp_spin.setAccessibleName("Overshoot target")
-        mp_btn = QPushButton("Set K for overshoot")
+        mp_btn = QPushButton("K for overshoot")
         mp_btn.setAccessibleName("Set K for overshoot")
         mp_btn.setToolTip(
             "The gain that gives this percent overshoot, read as a damping "
@@ -216,7 +217,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._mr_spin.setSuffix(" dB")
         self._mr_spin.setValue(2.3)
         self._mr_spin.setAccessibleName("Peak of T target")
-        mr_btn = QPushButton("Set K for peak of T")
+        mr_btn = QPushButton("K for peak of T")
         mr_btn.setAccessibleName("Set K for peak of T")
         mr_btn.setToolTip(
             "The gain at which the Nichols curve is tangent to this "
@@ -229,6 +230,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
     def _build_compensator_controls(self) -> QWidget:
         page = QWidget()
         form = QFormLayout(page)
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setContentsMargins(0, 0, 0, 0)
         self._zeros_edit = QLineEdit()
         self._zeros_edit.setPlaceholderText("-1, -2+3j")
@@ -241,7 +243,9 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         form.addRow("Zeros:", self._zeros_edit)
         form.addRow("Poles:", self._poles_edit)
 
-        quick = QHBoxLayout()
+        # One above the other: side by side they are wider than the
+        # side panel's 240 px minimum.
+        quick = QVBoxLayout()
         quick.setSpacing(TIGHT)
         for label, name, slot, tip in (
                 ("+ integrator", "Add integrator", self._add_integrator,
