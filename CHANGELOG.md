@@ -7,6 +7,14 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed
+
+- The Model canvas zooms with the plain wheel, around the cursor, and scrolls
+  like a page with Ctrl+wheel (Ctrl+Shift+wheel: sideways). It was the other
+  way round.
+
 ## 0.35.4 - 2026-11-30
 
 ### Fixed
