@@ -364,9 +364,9 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         background thread, and a garbage collection there can free a widget while the main
         thread delivers deferred deletes. The suite now builds them up front; the app could
         do the same at start-up if it is ever seen.
-      - Linux: `tests/golden/test_files_tab_folders.py`'s folder-with-files test is skipped
-        there. On Linux CI the Files tab's filter showed no rows under a folder the file
-        model had read; Windows and macOS pass. Check the Files tab on Linux by hand.
+      - CI, 2026-11-30: the Files tab folder test held a model index while the model
+        changed; it went stale (a segfault on macOS, no rows on Linux). Fixed in the test;
+        if Linux CI still fails it, look at the Files tab on Linux by hand.
 
 - [x] **The suite in parallel** (Leon, 2026-11-30: "especially now that we're in the
       final debugging process before a major release"). Done 2026-11-30: `pytest-xdist`

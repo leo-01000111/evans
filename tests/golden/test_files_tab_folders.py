@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 import time
 
 import pytest
@@ -53,25 +52,23 @@ def test_an_empty_folder_does_not_stay_open(app, tmp_path):
     panel.close()
 
 
-@pytest.mark.skipif(
-    sys.platform.startswith("linux"),
-    reason="On Linux CI the filter proxy showed no rows under a folder the file "
-           "model had read (2026-11-30); not reproducible on Windows or macOS. "
-           "In docs/ROADMAP.md, R9's watch list.")
 def test_a_folder_with_files_still_opens_and_closes(app, tmp_path):
     panel = _panel(app, tmp_path)
-    index = _index(panel, tmp_path, "full")
-    source = panel.model.index(str(tmp_path / "full"))
-    panel.model.fetchMore(source)
+    full = str(tmp_path / "full")
+    panel.model.fetchMore(panel.model.index(full))
     # Read, as by the time of a click. The model reads on a thread of its
-    # own: a fixed wait was too short on CI's slower machines.
+    # own: a fixed wait was too short on CI's slower machines. Indexes are
+    # taken afresh each time: one held while the model changed went stale
+    # (a segfault on macOS CI, no rows on Linux CI, 2026-11-30).
     deadline = time.monotonic() + 15
-    while panel.model.rowCount(source) < 1 and time.monotonic() < deadline:
+    while (panel.model.rowCount(panel.model.index(full)) < 1
+           and time.monotonic() < deadline):
         _settle(app, 5)
-    panel.tree.expand(index)
+    panel.tree.expand(_index(panel, tmp_path, "full"))
     _settle(app)
+    index = _index(panel, tmp_path, "full")
     assert panel.tree.isExpanded(index)
     assert panel._proxy.rowCount(index) == 1
     panel.tree.collapse(index)
-    assert not panel.tree.isExpanded(index)
+    assert not panel.tree.isExpanded(_index(panel, tmp_path, "full"))
     panel.close()
