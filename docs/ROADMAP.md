@@ -344,7 +344,7 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
 
 ---
 
-- [ ] **R9: the rest of the hand check.** The fourth pass (2026-11-30, a real screen at
+- [x] **R9: the rest of the hand check.** The fourth pass (2026-11-30, a real screen at
       125 % scaling, 1280×720, Day and Night) checked: the classic analysis tabs; the Start
       page (Tab order, Ctrl+0, pictures redrawn wider, a vanished recent project, *On
       launch* across a quit and relaunch); Tab through the side panels and the palette; the
@@ -352,12 +352,12 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       Properties tab on a short canvas; undo across a snapshot and a console change; the run
       lock on a long heavy run; the amber and the dash patterns; the leftover-strings sweep.
       Its 14 findings are fixed in 0.34.1 (`docs/HISTORY.md`, part 6). **S**
-      - Still to check: the Docs button under the shrimp; dragging a side panel wider, then
-        closing and reopening it; the Design tab at the panel's 240 px minimum; the
-        quick-insert popup near the view's edges; Ctrl+, and Ctrl+Shift+E from each
-        workspace; the search field while the window is dragged narrow; the Compare menus in
-        a small pane; and the 0.34.1 fixes' look on a real screen (focus frames, the System
-        tab's tables).
+      - *Checked 2026-11-30 (fifth pass, Leon's laptop screen):* the Docs button (opens
+        help); a side panel dragged wider, closed and reopened (keeps its width); the Design
+        tab at the 240 px minimum (clipped, see below); quick insert at the canvas corners
+        (stays inside); Ctrl+, and Ctrl+Shift+E from each workspace; the search field at the
+        minimum width and its animation; the Compare menu and legend in a small pane; the
+        0.34.1 fixes on screen.
       - Watch: once, in a parallel run (2026-11-30), an xdist worker crashed in
         `tests/golden/test_run_responsive.py`; it did not happen again in 18 reruns. And the
         app has the deadlock the suite had: the console builds its completion lists on a
@@ -381,6 +381,13 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
       4 minutes, against 22 minutes plain (6761 passed, 10 skipped both ways; times in
       `docs/HISTORY.md`). The plain run stays the reference before a release. *sonnet.* **S**
 
+- [ ] **R9: fifth-pass findings** (2026-11-30). **S**
+      - The Design side panel at its 240 px minimum: the Gain page's *Set K for …* buttons
+        and the root-locus plot are cut off at the right, with no sideways scrollbar.
+      - The help window's title repeats itself: "Evans help · Evans Help".
+      - Compared curves in an analysis pane end at different times (G at 5 s, T at 5.5 s);
+        the Design view got one shared time axis in 0.34.1, the panes did not.
+
 ## After 1.0
 
 Every other open item moved on 2026-11-29 into `docs/ROADMAPv2.md`: the trust stream
@@ -394,6 +401,10 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 ---
 
 ## Questions for Leon
+
+- **Ctrl+Shift+E outside Analyse** (2026-11-30): *Export pane as PNG* also works from Start,
+  Model and Console, and exports the active Analyse pane, which is not on screen there. Keep
+  it (a quick export from anywhere), or make it act only in Analyse? (Not a 1.0 blocker.)
 
 - **The System tab's poles table repeats itself** (2026-11-30): *Pole* shows the complex
   value and *Re* and *Im* show it again. Dropping *Re* and *Im* would give the plot more
