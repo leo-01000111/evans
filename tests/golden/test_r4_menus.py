@@ -120,14 +120,54 @@ def test_the_file_menu(win):
     assert shortcuts["Quit"] == "Ctrl+Q"
 
 
-def test_export_is_a_file_submenu_with_the_six_items(win):
+def test_export_is_a_file_submenu_with_the_seven_items(win):
     export = _submenu(_menu(win, "File"), "Export")
     assert _texts(export) == [
+        "Export what is shown…",
         "Copy analysis report", "Save analysis report…",
         "Export pane as PNG…", "Model diagram…", "Print model diagram…",
         "Model scope data…"]
-    assert win._act_export_png.shortcut().toString() == "Ctrl+Shift+E"
-    assert export.actions()[0].shortcut().toString() == "Ctrl+Shift+C"
+    assert win._act_export_shown.shortcut().toString() == "Ctrl+Shift+E"
+    assert win._act_export_png.shortcut().isEmpty()
+    copy = [a for a in export.actions() if a.text().startswith("&Copy")][0]
+    assert copy.shortcut().toString() == "Ctrl+Shift+C"
+
+
+@pytest.mark.parametrize("workspace, called", [
+    ("ANALYSE", "_export_plot_png"),
+    ("MODEL", "export_diagram"),
+])
+def test_export_what_is_shown_follows_the_workspace(win, monkeypatch,
+                                                    workspace, called):
+    from evans.ui.workspace import Workspace
+    hits = []
+    target = win._sim_tab if called == "export_diagram" else win
+    monkeypatch.setattr(target, called, lambda *a: hits.append(called))
+    win.show_workspace(getattr(Workspace, workspace))
+    win.export_shown()
+    assert hits == [called]
+
+
+def test_export_what_is_shown_on_console_saves_the_figure(win, monkeypatch):
+    from evans.ui.workspace import Workspace
+    hits = []
+    monkeypatch.setattr(win._figures, "current_figure", lambda: object())
+    monkeypatch.setattr(win._figures, "save_current",
+                        lambda *a: hits.append("figure"))
+    win.show_workspace(Workspace.CONSOLE)
+    win.export_shown()
+    assert hits == ["figure"]
+
+
+def test_export_what_is_shown_says_when_there_is_nothing(win, monkeypatch):
+    from evans.ui.workspace import Workspace
+    monkeypatch.setattr(win._figures, "current_figure", lambda: None)
+    win.show_workspace(Workspace.CONSOLE)
+    win.export_shown()
+    assert "No figure" in win._status.currentMessage()
+    win.show_workspace(Workspace.START)
+    win.export_shown()
+    assert "Nothing to export" in win._status.currentMessage()
 
 
 def test_ctrl_shift_p_belongs_to_search_alone(win):

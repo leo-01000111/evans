@@ -1500,6 +1500,15 @@ class MainWindow(QMainWindow):
     def _build_export_menu(self, parent: QMenu) -> QMenu:
         """File ▸ Export: the report, the analysis image and the model's."""
         menu = QMenu("&Export", parent)
+        # One key for "export what is on screen", whichever workspace that is.
+        act_shown = QAction("&Export what is shown…", self)
+        act_shown.setShortcut("Ctrl+Shift+E")
+        act_shown.setToolTip("The analysis pane, the model diagram or the "
+                             "current console figure, by workspace")
+        act_shown.triggered.connect(self.export_shown)
+        self._act_export_shown = act_shown
+        menu.addAction(act_shown)
+        menu.addSeparator()
         act_copy = QAction("&Copy analysis report", self)
         act_copy.setShortcut("Ctrl+Shift+C")
         act_copy.triggered.connect(self._copy_report)
@@ -1507,7 +1516,6 @@ class MainWindow(QMainWindow):
         act_report.triggered.connect(self._save_report)
         # Ctrl+Shift+P was this item's; the search palette (R5) takes it.
         act_png = QAction("Export pane as &PNG…", self)
-        act_png.setShortcut("Ctrl+Shift+E")
         act_png.triggered.connect(self._export_plot_png)
         self._act_export_png = act_png
         for a in (act_copy, act_report, act_png):
@@ -2410,6 +2418,28 @@ class MainWindow(QMainWindow):
             return
         Path(path).write_text(text_report(self._arch), encoding="utf-8")
         self._status.showMessage(f"Report written to {path}", 4000)
+
+    def export_shown(self) -> None:
+        """
+        Ctrl+Shift+E: export what the workspace in view shows.
+
+        Analyse, the pane grid as PNG; Model, the diagram; Console, the
+        current figure. Start shows nothing to export, and says so.
+        """
+        workspace = self.current_workspace
+        if workspace is Workspace.ANALYSE:
+            self._export_plot_png()
+        elif workspace is Workspace.MODEL:
+            self._sim_tab.export_diagram()
+        elif workspace is Workspace.CONSOLE:
+            if self._figures.current_figure() is None:
+                self._status.showMessage("No figure to export yet: plot "
+                                         "something first", 6000)
+            else:
+                self._figures.save_current()
+        else:
+            self._status.showMessage("Nothing to export on the Start page",
+                                     6000)
 
     def _export_plot_png(self) -> None:
         """Export the analysis pane grid as a PNG."""
