@@ -141,6 +141,29 @@ class _StatusLine(QLabel):
         super().setText(text)
         self.setToolTip(text)
 
+#: Solver threads that may still be running, each with its worker. A
+#: QThread destroyed while it runs takes the whole process down (an abort,
+#: or heap corruption on Windows), so a run's thread is never a child of
+#: the tab: it lives here until it has finished, however long a slow solver
+#: step makes it outlast its tab, and is let go on the GUI thread.
+_LIVE: set = set()
+
+
+def _reap() -> None:
+    """Let go of the solver threads that have finished."""
+    for pair in [p for p in _LIVE if p[0].isFinished()]:
+        _LIVE.discard(pair)
+
+
+def _stop_all(timeout_ms: int = 5000) -> None:
+    """Cancel every run still going and wait for its thread (at quit)."""
+    for thread, worker in list(_LIVE):
+        worker.cancelled = True
+        thread.quit()
+        thread.wait(timeout_ms)
+    _reap()
+
+
 class SimTab(QWidget, GuardedPanel):
     """Model, run, inspect."""
 
@@ -891,9 +914,15 @@ class SimTab(QWidget, GuardedPanel):
             if plan.block.type_name == "Scope"
             and plan.block.params.get("open_at_start")]
         self._worker = _Worker(compiled, options)
-        self._thread = QThread(self)
+        _reap()
+        self._thread = QThread()                 # not the tab's child: _LIVE
+        _LIVE.add((self._thread, self._worker))
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
+        # The thread ends with its run, whether or not the tab is still
+        # there to tear it down (``quit`` is safe from any thread).
+        for done in (self._worker.finished, self._worker.failed):
+            done.connect(self._thread.quit, Qt.DirectConnection)
         self._worker.finished.connect(self._on_finished)
         self._worker.failed.connect(self._on_failed)
         self._worker.progress.connect(self._on_progress)
@@ -943,6 +972,7 @@ class SimTab(QWidget, GuardedPanel):
     def shutdown(self) -> None:
         """Cancel a running simulation and wait for its thread to end."""
         self._abandon_run()
+        _stop_all()
 
     @property
     def running(self) -> bool:
@@ -1004,9 +1034,10 @@ class SimTab(QWidget, GuardedPanel):
     def _teardown_thread(self) -> None:
         if self._thread is not None:
             self._thread.quit()
-            self._thread.wait(2000)
+            self._thread.wait(2000)     # a slow step may outlast this: _LIVE
             self._thread = None
         self._worker = None
+        _reap()
         saved = getattr(self, "_saved_switch", None)
         if saved is not None:
             sys.setswitchinterval(saved)
