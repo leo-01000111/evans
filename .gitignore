@@ -35,7 +35,7 @@ COURSE MATERIAL/
 
 # ── Promo renders ───────────────────────────────────────────────
 # Videos, posters and share copy for announcements. Large, and not source.
-brag-output/
+brag-output*/
 
 # ── Local scratch ───────────────────────────────────────────────
 scratch/
