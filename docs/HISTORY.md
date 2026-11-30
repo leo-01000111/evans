@@ -3446,3 +3446,25 @@ What is missing is what ties it together:
   Full runs: `-n 12` 4:19 (plus 3:51 with the MATLAB recording absent, 12 skips); `-n 10`
   4:40; `-n 16` 4:48. `-n` is not in `addopts`, so the plain run is unchanged. Without
   `tools/matlab_reference/evans_reference.mat` (a fresh worktree) two more tests skip.
+
+- **Hand check, fourth pass, and 0.34.1 (2026-11-30).** Overnight, on Leon's laptop
+  screen at 125 % scaling with the window at 1280×720, Day and Night. Checked fine: Ctrl+0
+  and the Start page's Tab order, its pictures redrawn wider, a vanished recent project
+  marked and removed, *On launch* reopening a project; the Live toolbar's More menu; the
+  vertical Properties tab on a short canvas; the context bar wrapping; undo across a
+  console change and across a snapshot; the run lock on a 200 000 s run of the course loop
+  (a derivative filter pole at 100 rad/s makes it millions of steps; Stop answered at once);
+  the amber and the six dash patterns with seven compared curves; the leftover-strings
+  sweep. Fourteen findings, fixed in 0.34.1 (`tests/golden/test_r10_hand_check.py`):
+  the closed loop's `Mr` drawn on the open-loop plot and reported without a resonance (a
+  wrong reading); Design-view snapshots kept apart from the window's store; a Routh
+  `IndexError` for a pure-gain loop (found by the parallel run); cut tables and titles, and
+  the System tab's table hint that only ever grew (it measured the stretched last
+  section); uppercased Greek in table headers (ωn as ΩN); label pile-ups with many curves;
+  underscores and carets in notation; pole-zero maps without a margin; the Start page's
+  placeholder-only G(s) fields; invisible focus on Analyse and in the side panels;
+  compared step responses ending at different times; a silent skip of a missing last
+  project; and a stray window at start-up (a button, a combo box and the block palette
+  shown before they had a parent). The suite also hung once for good: the completion
+  lists, built on a background thread, met the per-test flush of deferred deletes in a
+  lock-order deadlock; `tests/conftest.py` now builds them up front.

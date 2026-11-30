@@ -344,13 +344,26 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
 
 ---
 
-- [ ] **R9: the rest of the hand check.** What the third pass (2026-11-29) did not
-      reach; its findings are fixed (`docs/HISTORY.md`, part 6). **S**
-      - Still to check: Tab through the side panels and the palette; the R0 glyphs;
-        the Live toolbar's overflow button on a real screen (it was fixed from a test and
-        an offscreen window); the context bar wrapping; the vertical Properties tab on a
-        short canvas; undo across a snapshot and a console change; the run lock on a long
-        run of a heavy model (the test model ran too fast).
+- [ ] **R9: the rest of the hand check.** The fourth pass (2026-11-30, a real screen at
+      125 % scaling, 1280×720, Day and Night) checked: the classic analysis tabs; the Start
+      page (Tab order, Ctrl+0, pictures redrawn wider, a vanished recent project, *On
+      launch* across a quit and relaunch); Tab through the side panels and the palette; the
+      R0 glyphs; the Live toolbar's More menu; the context bar wrapping; the vertical
+      Properties tab on a short canvas; undo across a snapshot and a console change; the run
+      lock on a long heavy run; the amber and the dash patterns; the leftover-strings sweep.
+      Its 14 findings are fixed in 0.34.1 (`docs/HISTORY.md`, part 6). **S**
+      - Still to check: the Docs button under the shrimp; dragging a side panel wider, then
+        closing and reopening it; the Design tab at the panel's 240 px minimum; the
+        quick-insert popup near the view's edges; Ctrl+, and Ctrl+Shift+E from each
+        workspace; the search field while the window is dragged narrow; the Compare menus in
+        a small pane; and the 0.34.1 fixes' look on a real screen (focus frames, the System
+        tab's tables).
+      - Watch: once, in a parallel run (2026-11-30), an xdist worker crashed in
+        `tests/golden/test_run_responsive.py`; it did not happen again in 18 reruns. And the
+        app has the deadlock the suite had: the console builds its completion lists on a
+        background thread, and a garbage collection there can free a widget while the main
+        thread delivers deferred deletes. The suite now builds them up front; the app could
+        do the same at start-up if it is ever seen.
 
 - [x] **The suite in parallel** (Leon, 2026-11-30: "especially now that we're in the
       final debugging process before a major release"). Done 2026-11-30: `pytest-xdist`
@@ -372,7 +385,11 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 
 ## Questions for Leon
 
-None open for 1.0. (ROADMAPv2's own 12 questions are about work after 1.0; they are in
+- **The System tab's poles table repeats itself** (2026-11-30): *Pole* shows the complex
+  value and *Re* and *Im* show it again. Dropping *Re* and *Im* would give the plot more
+  room at 1280 px. Keep them, or drop them? (Not a 1.0 blocker.)
+
+None that block 1.0. (ROADMAPv2's own 12 questions are about work after 1.0; they are in
 its last section.)
 
 *Answered 2026-11-29 and moved into the items:* the corpus's open findings do not block

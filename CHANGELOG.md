@@ -7,6 +7,57 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.34.1 - 2026-11-30
+
+Fixes from a hand check on a real screen (Windows, 125 % scaling, 1280×720,
+Day and Night).
+
+### Added
+
+- The suite runs in parallel: `python -m pytest -n 12` takes about 4 minutes
+  instead of 22 (pytest-xdist, in the `dev` extra). The plain run stays the
+  reference before a release.
+- *Restore snapshot* in search (Ctrl+K).
+
+### Fixed
+
+- Wrong reading: the frequency view drew the closed loop's resonant peak `Mr`
+  on the open-loop plot, at a point on no curve, and with no resonance at all
+  it showed the low-frequency end as one ("Mr=0.5" at ω = 0.01). `Mr` is now
+  reported only for a real peak above |T(0)|, and drawn on the |T| curve when
+  that overlay is on; otherwise the readout and the report say "no resonant
+  peak".
+- The Routh table raised an error for a pure-gain loop, whose characteristic
+  polynomial is a constant.
+- A snapshot taken in the Design view could not be restored: it was kept apart
+  from the window's snapshots. There is one store now, so it is listed in the
+  snapshot bar, restorable and comparable everywhere.
+- The Design view's compared step responses ended at different times; they
+  share one time axis.
+- Tables cut their contents: the System view's poles and zeros (with a
+  sideways scrollbar), the metric names in the Time and Performance views (two
+  rows both read "Settling time t…"), and a card title. They fit their column
+  now, with the full name as a tooltip.
+- Comparing many curves piled their characteristic labels on top of each
+  other; past four curves every curve keeps its marks, and only the first is
+  labelled (hover shows the rest). Settling-time labels no longer cover the
+  step curve.
+- Notation: ωd, ωn and Kmax were shown with underscores, and the Routh rows as
+  "S^1"; they read ω<sub>d</sub>, K<sub>max</sub> and s¹ now. Table headers no
+  longer uppercase Greek letters (ωn showed as ΩN, ζ as Z, τ as T).
+- Pole-zero maps had no margin, so poles at the edge of the range sat on the
+  frame.
+- The Start page's G(s) fields only looked filled in: Analyse with nothing
+  typed now uses the example shown, instead of reporting both fields empty.
+- Keyboard focus was invisible on the Start page's Analyse button and in the
+  side panels (tabs, buttons, tables, the close button); it shows a frame
+  like everywhere else.
+- A small empty window could flash up beside the splash screen at start-up: a
+  button, a combo box and the block palette were shown before they had a
+  parent.
+- When the last project could not be found at launch, Evans opened without it
+  and said nothing; the status bar now says so.
+
 ## 0.34.0 - 2026-11-29
 
 ### Added

@@ -59,6 +59,13 @@ def _scratch_persistence(tmp_path_factory):
     from evans.ui import theme
     QApplication.instance() or QApplication([])
     theme.load_fonts()
+    # The completion lists, built now and on this thread. Every console
+    # otherwise builds them on a background thread, and a garbage
+    # collection there could free a widget while the main thread flushed
+    # deferred deletes (``_flush_deferred_deletes``): each held the lock the
+    # other needed, and the run hung for good.
+    from evans.ui.code.completion import warm_up
+    warm_up(wait=True)
     yield
     persist.settings().clear()
     open_settings("EvansTest", "LayoutTest").clear()
