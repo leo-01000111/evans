@@ -261,10 +261,24 @@ class TitleBar(QWidget):
         self.layout().activate()
         field_left = self.search_rect().left()
         room = field_left - self.title.geometry().left() - SEARCH_GAP             - theme.SPACE_3
+        self._align_title()
         fm = QFontMetrics(self.title.font())
         shown = (fm.elidedText(self._full_title, Qt.ElideRight, max(0, room))
                  if room > 0 else "")
         self.title.setText(_marked_title(shown, self._full_title))
+
+    def _align_title(self) -> None:
+        """
+        The title in the menus' own font, centred like them, so the two sit
+        on one line. In the application font it sat about 2 px off.
+        """
+        font = self.menu_bar.font()
+        # Through the label's own sheet: the application's style sheet
+        # sets the font of labels, and that wins over setFont.
+        sheet = (f'font-family: "{font.family()}"; '
+                 f"font-size: {font.pointSizeF():g}pt;")
+        if self.title.styleSheet() != sheet:
+            self.title.setStyleSheet(sheet)
 
     def resizeEvent(self, event) -> None:       # noqa: N802 (Qt API)
         super().resizeEvent(event)
