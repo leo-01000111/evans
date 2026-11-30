@@ -9,7 +9,7 @@ entries are:
   *Open recent* and *Examples* submenus are skipped there: their files and
   models have entries of their own below);
 * Analyse: a pane kind each, the three layouts, the presets, the Design
-  pages, Take snapshot;
+  pages, Take and Restore snapshot;
 * Model: a block each, the toolbar's Run · Stop · Linearise · Scripts,
   every example;
 * Console: a help page each, the open scripts;
@@ -152,6 +152,8 @@ def collect(window, *, for_sheet: bool = False) -> list[Entry]:
             keywords=("tune", "controller"))
     add("snapshot.take", "Take snapshot", "Analyse", Workspace.ANALYSE,
         lambda: window._snapshot_bar.take(), keywords=("compare", "save design"))
+    add("snapshot.restore", "Restore snapshot", "Analyse", Workspace.ANALYSE,
+        lambda: window.restore_snapshot(), keywords=("snapshot", "design", "undo"))
 
     # ── Model ──
     sim = window._sim_tab

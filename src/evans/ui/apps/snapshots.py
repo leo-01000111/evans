@@ -101,6 +101,14 @@ class SnapshotBar(QWidget):
         self.changed.emit()
         return snapshot
 
+    def refresh_to_latest(self) -> None:
+        """A snapshot was added to the store from outside (the Design tab):
+        list it and select it, as taking one here does."""
+        self.refresh()
+        if len(self.store):
+            self._combo.setCurrentText(self.store.labels[-1])
+        self.changed.emit()
+
     def restore(self) -> None:
         snapshot = self.current()
         if snapshot is None:

@@ -30,7 +30,7 @@ from ...core.timeresp import (
     ramp_response,
     step_response,
 )
-from ..design import card_with
+from ..design import card_with, fit_name_column
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -213,7 +213,13 @@ class TimeTab(QWidget, GuardedPanel):
 
         if rtype == "step" and y_inf is not None and np.isfinite(y_inf):
             # Draw steady-state line
-            add_hline(pi, y_inf, color=role_colour("muted"), label=f"y∞={y_inf:.4g}")
+            add_hline(pi, y_inf, color=role_colour("muted"))
+            # Its caption sits above the ±5 % band at the right edge, not on
+            # the band lines.
+            t_end = float(resp.t[-1])
+            y_cap = y_inf + abs(y_inf) * 0.07 if y_inf != 0 else 0.07
+            add_text_annotation(pi, t_end, y_cap, f"y∞={y_inf:.4g}",
+                                color=role_colour("muted"), anchor=(1, 1))
             # ±2% and ±5% bands
             if self._band_2.isChecked() and not np.isnan(y_inf):
                 add_band(pi, y_inf, abs(y_inf) * 0.02, role_colour("ok"), alpha=25)
@@ -232,10 +238,10 @@ class TimeTab(QWidget, GuardedPanel):
                     f"({m.Mp_pct:.1f}% overshoot)", colour=role_colour("danger"))
             if self._band_2.isChecked() and not np.isnan(m.ts_2pct):
                 add_vline(pi, m.ts_2pct, color=role_colour("ok"),
-                          label=f"ts2%={m.ts_2pct:.3g}s")
+                          label=f"ts2%={m.ts_2pct:.3g}s", label_position=0.06)
             if self._band_5.isChecked() and not np.isnan(m.ts_5pct):
                 add_vline(pi, m.ts_5pct, color=role_colour("highlight"),
-                          label=f"ts5%={m.ts_5pct:.3g}s")
+                          label=f"ts5%={m.ts_5pct:.3g}s", label_position=0.18)
 
     @guard("Parameter sweep")
     def _draw_sweep(self, pi, inp: str, out: str,
@@ -277,6 +283,7 @@ class TimeTab(QWidget, GuardedPanel):
         for r, (k, v) in enumerate(rows):
             self._metrics_table.setItem(r, 0, _item(k))
             self._metrics_table.setItem(r, 1, _item(_fmt_v(v)))
+        fit_name_column(self._metrics_table)
 
     def set_active_signal(self, signal_id: str) -> None:
         if signal_id in ("r", "di", "do", "n"):
