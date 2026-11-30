@@ -196,7 +196,10 @@ class HelpWindow(QWidget):
                 self.tree.setCurrentItem(item)
         scroll.setValue(0)
         title = self._page.title if self._page else topic
-        self.setWindowTitle(f"{title} · Evans Help")
+        # The index page is itself titled "Evans help": say it once.
+        self.setWindowTitle(
+            "Evans Help" if title.casefold() in ("evans help", "evans")
+            else f"{title} — Evans Help")
         self.back.setEnabled(self._at > 0)
         self.forward.setEnabled(self._at < len(self._history) - 1)
 
