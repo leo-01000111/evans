@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import control as ctl
 import numpy as np
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QSizePolicy,
     QSplitter,
@@ -25,6 +26,7 @@ from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
 from ..plots import apply_theme, draw_pz_map, make_plot
+from .modern.widgets import frame_poles
 
 
 class SystemTab(QWidget, GuardedPanel):
@@ -118,9 +120,9 @@ class SystemTab(QWidget, GuardedPanel):
         info = analyse(tf)
 
         # Factored form
-        self._tf_label.setText(
-            f"G(s) = {factored_str(tf)}"
-        )
+        tf_text = f"G(s) = {factored_str(tf)}"
+        self._tf_label.setText(_wrap_at_factors(tf_text))
+        self._tf_label.setToolTip(tf_text)
 
         # Info badges
         stab  = "✓ Stable"     if info.stable         else "✗ Unstable"
@@ -148,12 +150,17 @@ class SystemTab(QWidget, GuardedPanel):
             self._zeros_table.setItem(row, 0, _item(_fmt_cplx(z)))
             self._zeros_table.setItem(row, 1, _item(f"{z.real:.5g}"))
             self._zeros_table.setItem(row, 2, _item(f"{z.imag:.5g}"))
+        _fit_table(self._poles_table)
+        _fit_table(self._zeros_table)
 
         # Pole-zero map
         pi_plot = self._pz_plot.getPlotItem()
         pi_plot.clear()
         apply_theme(pi_plot, "Poles & Zeros (s-plane)", "Re(s)", "Im(s)")
         draw_pz_map(pi_plot, [p.value for p in info.poles], info.zeros)
+        # Pad the view so a pole at the extreme does not sit on the frame.
+        frame_poles(pi_plot, [p.value for p in info.poles] + list(info.zeros),
+                    pad=0.15)
 
     # ── Internal ──────────────────────────────────────────────
 
@@ -188,14 +195,51 @@ class SystemTab(QWidget, GuardedPanel):
 # ── Helpers ───────────────────────────────────────────────────
 
 def _make_table(headers: list[str]) -> QTableWidget:
-    t = QTableWidget(0, len(headers))
+    t = _FitTable(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
     t.setEditTriggers(QTableWidget.NoEditTriggers)
     t.horizontalHeader().setStretchLastSection(True)
+    t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    t.verticalHeader().setVisible(False)       # the Pole / Zero column numbers them
     t.setAlternatingRowColors(True)
     t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
     t.setMaximumHeight(160)
     return t
+
+
+def _fit_table(t: QTableWidget) -> None:
+    """Re-measure the columns after the rows changed, and tell the layout."""
+    t.resizeColumnsToContents()
+    t.updateGeometry()
+
+
+class _FitTable(QTableWidget):
+    """A table that asks for the width its columns need, so a header is never
+    cut and no horizontal scrollbar is wanted."""
+
+    def minimumSizeHint(self) -> QSize:          # noqa: N802 (Qt API)
+        base = super().minimumSizeHint()
+        need = (self.horizontalHeader().length() + 2 * self.frameWidth() + 4)
+        return QSize(max(base.width(), need), base.height())
+
+    def sizeHint(self) -> QSize:                 # noqa: N802 (Qt API)
+        base = super().sizeHint()
+        return QSize(max(base.width(), self.minimumSizeHint().width()),
+                     base.height())
+
+
+def _wrap_at_factors(text: str) -> str:
+    """Make the spaces inside parentheses non-breaking so a long G(s) line
+    wraps between factors, never in the middle of one."""
+    out, depth = [], 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        out.append(" " if ch == " " and depth else ch)
+    return "".join(out)
 
 
 def _item(text: str) -> QTableWidgetItem:

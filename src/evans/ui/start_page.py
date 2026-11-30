@@ -1257,6 +1257,12 @@ class StartPage(QScrollArea):
         label.setText(text)
         label.setVisible(bool(text))
 
+    @staticmethod
+    def _text_of(edit: QLineEdit) -> str:
+        """What the field holds, or the example it shows when it is empty: the
+        grey example looks like a value, so Analyse on a fresh page uses it."""
+        return edit.text() if edit.text().strip() else edit.placeholderText()
+
     def analyse(self) -> bool:
         """*Analyse*: G(s) from the two fields, then the Analyse workspace.
         A mistake is shown under the fraction and nothing changes."""
@@ -1264,11 +1270,11 @@ class StartPage(QScrollArea):
         problems = {self.numerator_error: "", self.denominator_error: ""}
         num = den = None
         try:
-            num = parse_coefficients(self.numerator.text(), "Numerator")
+            num = parse_coefficients(self._text_of(self.numerator), "Numerator")
         except ValueError as exc:
             problems[self.numerator_error] = str(exc)
         try:
-            den = parse_coefficients(self.denominator.text(), "Denominator")
+            den = parse_coefficients(self._text_of(self.denominator), "Denominator")
         except ValueError as exc:
             problems[self.denominator_error] = str(exc)
         tf = None

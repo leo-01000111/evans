@@ -59,6 +59,7 @@ from ..plots import (
     separate_labels,
     widen_degenerate_range,
 )
+from ..tabs.modern.widgets import frame_poles
 
 
 class _LiveCurves:
@@ -474,6 +475,9 @@ class LTIViewer(QWidget, GuardedPanel):
     #: with one entry would only cover the curve.
     NARROW_PANE = 360
 
+    #: With more curves than this, only the first curve's marks get text.
+    MANY_CURVES = 4
+
     def _update_legends(self) -> None:
         narrow = self.width() < self.NARROW_PANE
         for legend in self._legends:
@@ -495,6 +499,11 @@ class LTIViewer(QWidget, GuardedPanel):
             return
         xs, ys = xs[ok], ys[ok]
         x_lo, x_hi, y_lo, y_hi = xs.min(), xs.max(), ys.min(), ys.max()
+        if data.kind is ResponseKind.PZMAP:
+            # Poles and zeros at the extreme must not sit on the frame; the
+            # origin stays in view so the imaginary axis is visible.
+            frame_poles(plot, [complex(x, y) for x, y in zip(xs, ys)])
+            return
         (nx_lo, nx_hi), (ny_lo, ny_hi) = widen_degenerate_range(
             x_lo, x_hi, y_lo, y_hi)
         if (nx_lo, nx_hi) != (x_lo, x_hi):
@@ -536,23 +545,34 @@ class LTIViewer(QWidget, GuardedPanel):
                     colour=_hex(curve.colour))
 
         labels = []
-        for mark in data.marks_on(panel):
+        marks = list(data.marks_on(panel))
+        # Past MANY_CURVES the dots stay for every curve but only the first
+        # curve's captions are drawn: seven curves' tr/ts/Mp text piles up
+        # unreadably, and the rest stay readable on hover.
+        colours = {mark.colour for mark in marks}
+        caption_only = (min(colours) if len(colours) > self.MANY_CURVES
+                        else None)
+        for mark in marks:
             colour = COLORS[mark.colour % len(COLORS)]
             # Full sentence when there is room for it (the standalone viewer),
             # the short caption in a pane; the hover always has the full one.
             text = mark.caption if self.compact else mark.label
+            captioned = caption_only is None or mark.colour == caption_only
             if mark.kind == "hline":
                 add_hline(plot, mark.y, colour,
-                          label=text if not self.compact else mark.caption,
+                          label=(text if captioned else ""),
                           width=1.0)
             elif data.log_x:
                 freq_marker(plot, mark.x, mark.y, color=colour)
-                label = freq_text(plot, mark.x, mark.y, text, color=colour)
-                if label is not None:
-                    labels.append(label)
+                if captioned:
+                    label = freq_text(plot, mark.x, mark.y, text, color=colour)
+                    if label is not None:
+                        labels.append(label)
             else:
                 add_marker(plot, mark.x, mark.y, color=colour)
-                add_text_annotation(plot, mark.x, mark.y, text, color=colour)
+                if captioned:
+                    labels.append(add_text_annotation(
+                        plot, mark.x, mark.y, text, color=colour))
             if hover is not None:
                 hover.model.add_mark(mark.x, mark.y, mark.label,
                                      kind=mark.kind, colour=colour)

@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from ...core.architecture import CourseArchitecture
 from ...core.asymptotes import bode_asymptotes
-from ...core.freqresp import bode, nichols, nyquist
+from ...core.freqresp import bode, nichols, nyquist, response
 from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
@@ -128,10 +128,15 @@ class FrequencyTab(QWidget, GuardedPanel):
         self._tpl_tn.setValue(0.05)
         for w in (self._tpl_wd, self._tpl_sd, self._tpl_wn, self._tpl_tn):
             w.valueChanged.connect(self._defer_refresh)
-        tpl_lay.addRow("ω_d (dist. BW):", self._tpl_wd)
+        tpl_lay.addRow("ω<sub>d</sub> (dist. BW):", self._tpl_wd)
         tpl_lay.addRow("max |S| below:",  self._tpl_sd)
-        tpl_lay.addRow("ω_n (noise from):", self._tpl_wn)
+        tpl_lay.addRow("ω<sub>n</sub> (noise from):", self._tpl_wn)
         tpl_lay.addRow("max |T| above:", self._tpl_tn)
+        tpl_lay.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        for w in (self._tpl_wd, self._tpl_sd, self._tpl_wn, self._tpl_tn):
+            lab = tpl_lay.labelForField(w)
+            if lab is not None:
+                lab.setWordWrap(True)      # a long label wraps, never clips
         ctrl_lay.addWidget(grp_tpl)
 
         self._refresh_btn = QPushButton("Compute")
@@ -279,14 +284,22 @@ class FrequencyTab(QWidget, GuardedPanel):
                 bd.w180, -bd.gm_dB,
                 f"GM = {bd.gm_dB:.2f} dB at ω180 = {bd.w180:.4g} rad/s",
                 colour=role_colour("danger"))
-        if np.isfinite(bd.wr) and np.isfinite(bd.Mr):
-            mr_dB = 20 * np.log10(max(bd.Mr, 1e-10))
-            freq_marker(pi_mag, bd.wr, mr_dB, symbol="star", color=role_colour("highlight"))
-            freq_text(pi_mag, bd.wr, mr_dB + 2, f"Mr={bd.Mr:.3g}", role_colour("highlight"))
-            hov_mag.model.add_mark(
-                bd.wr, mr_dB,
-                f"Mr = {bd.Mr:.3g} ({mr_dB:.2f} dB) at ωr = {bd.wr:.4g} rad/s",
-                colour=role_colour("highlight"))
+        # Mr is the closed-loop |T| peak: it is drawn only on a plotted |T|
+        # curve (the T overlay), never on the open-loop |L| curve, where it is
+        # on no curve at all; otherwise it stays in the text readout.
+        if np.isfinite(bd.wr) and np.isfinite(bd.Mr) and self._ov_T.isChecked():
+            try:
+                t_mag, _ = response(self._arch.compl_sensitivity(), np.array([bd.wr]))
+                mr_dB = 20 * np.log10(max(float(t_mag[0]), 1e-10))
+            except Exception:
+                mr_dB = float("nan")
+            if np.isfinite(mr_dB):
+                freq_marker(pi_mag, bd.wr, mr_dB, symbol="star", color=role_colour("highlight"))
+                freq_text(pi_mag, bd.wr, mr_dB + 2, f"Mr={bd.Mr:.3g}", role_colour("highlight"))
+                hov_mag.model.add_mark(
+                    bd.wr, mr_dB,
+                    f"Mr = {bd.Mr:.3g} ({mr_dB:.2f} dB) at ωr = {bd.wr:.4g} rad/s",
+                    colour=role_colour("highlight"))
 
         # ── Phase ──
         pi_ph = self._bode_phase.getPlotItem()
@@ -398,7 +411,8 @@ class FrequencyTab(QWidget, GuardedPanel):
             f"ω₁₈₀ = {f(bd.w180, ' rad/s')}",
             f"Delay margin = {f(bd.dm_s, ' s')}",
             f"BW (−3 dB, T) = {f(bd.bw_3dB, ' rad/s')}",
-            f"Mr = {f(bd.Mr)}  at {f(bd.wr, ' rad/s')}",
+            (f"Mr = {f(bd.Mr)}  at {f(bd.wr, ' rad/s')}"
+             if np.isfinite(bd.Mr) else "Mr: no resonant peak"),
             f"Ms = {f(bd.Ms)}  → modulus margin {f(1.0 / bd.Ms if bd.Ms else None)}",
         ]
         if bd.stability_known:

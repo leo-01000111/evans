@@ -737,21 +737,26 @@ def curve_pen(idx: int, width: float = 2.0) -> pg.mkPen:
 #  Annotation helpers
 # ──────────────────────────────────────────────────────────────
 
-def _line_label_opts(color: str) -> dict:
+def _line_label_opts(color: str, position: float = 0.92) -> dict:
     """A line's caption: its own colour as text, on a surface plate."""
-    return {"position": 0.92, "color": color, "fill": _surface_fill(),
+    return {"position": position, "color": color, "fill": _surface_fill(),
             "movable": False}
 
 
 def add_vline(plot: PlotItem, x: float, color: str | None = None,
-              label: str = "", width: float = 1.5) -> InfiniteLine:
-    """Add a vertical dashed line annotation (default: reference blue)."""
+              label: str = "", width: float = 1.5,
+              label_position: float = 0.92) -> InfiniteLine:
+    """Add a vertical dashed line annotation (default: reference blue).
+
+    ``label_position`` (0 bottom, 1 top) is where its caption sits along it.
+    """
     color = color or role_colour("reference")
     # Pass label through constructor — pyqtgraph 0.14 has no setLabel method.
     line = InfiniteLine(pos=x, angle=90, movable=False,
                         pen=mkPen(color=color, width=width, style=Qt.DashLine),
                         label=label or None,
-                        labelOpts=_line_label_opts(color) if label else None)
+                        labelOpts=(_line_label_opts(color, label_position)
+                                   if label else None))
     _style_line_label(line)
     plot.addItem(line)
     return line
