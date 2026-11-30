@@ -41,6 +41,23 @@ def tab(app):
     widget.deleteLater()
 
 
+@pytest.fixture
+def automatic_gc(monkeypatch):
+    """
+    Automatic collection on, as without ``evans.ui.collector`` (the suite
+    and the app run with it off): the case the run's own pause is for.
+    """
+    import gc
+
+    from evans.ui import collector
+    monkeypatch.setitem(collector._STATE, "managed", False)
+    was = gc.isenabled()
+    gc.enable()
+    yield
+    if not was:
+        gc.disable()
+
+
 def _busy_solver(seconds: float):
     """A stand-in for ``simulate``: pure-Python work for a while."""
     def run(model, progress=None, **options):
@@ -73,8 +90,8 @@ def test_the_switch_interval_is_shortened_for_a_run_and_restored(tab, monkeypatc
     assert sys.getswitchinterval() == before
 
 
-def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(app,
-                                                                    monkeypatch):
+def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(
+        app, monkeypatch, automatic_gc):
     """
     The solver thread used to be the tab's child, and the teardown gave up on
     it after 2 s. A tab deleted while a slow step ran destroyed a running
@@ -99,7 +116,7 @@ def test_a_tab_deleted_mid_run_does_not_destroy_the_running_thread(app,
     assert gc.isenabled()                     # back on, with no tab to do it
 
 
-def test_automatic_collection_pauses_for_a_run(tab, monkeypatch):
+def test_automatic_collection_pauses_for_a_run(tab, monkeypatch, automatic_gc):
     """No collection on the solver thread: it could free GUI-thread Qt objects."""
     import gc
 
@@ -122,3 +139,37 @@ def test_automatic_collection_pauses_for_a_run(tab, monkeypatch):
     done.stop()
     assert seen == [False]
     assert gc.isenabled()
+
+
+def test_a_run_leaves_managed_collection_alone(tab, monkeypatch):
+    """
+    With ``evans.ui.collector`` in charge (the app, the suite), automatic
+    collection is already off: a run neither collects at its start (inside
+    the click that started it) nor switches automatic collection back on.
+    """
+    import gc
+
+    from evans.ui import collector
+    assert collector.managed() and not gc.isenabled()
+    collections = []
+    monkeypatch.setattr(sim_tab.gc, "collect",
+                        lambda *a: collections.append(a) or 0)
+    seen = []
+    solver = _busy_solver(0.2)
+
+    def spy(model, progress=None, **options):
+        seen.append(gc.isenabled())
+        return solver(model, progress, **options)
+
+    monkeypatch.setattr(sim_tab, "simulate", spy)
+    monkeypatch.setattr(tab, "_on_finished", lambda result: tab._teardown_thread())
+    loop = QEventLoop()
+    done = QTimer()
+    done.timeout.connect(lambda: loop.quit() if tab._thread is None else None)
+    done.start(5)
+    tab.run_simulation()
+    loop.exec()
+    done.stop()
+    assert seen == [False]
+    assert not gc.isenabled()
+    assert collections == []
