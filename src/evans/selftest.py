@@ -263,6 +263,8 @@ def _check_ui(report: Report, say) -> None:
         from .ui.mainwindow import MainWindow
 
         app = QApplication.instance() or QApplication([])
+        from .ui import collector
+        collector.install(app)              # as the app does
         window = MainWindow(CourseArchitecture())
         window.resize(1400, 850)
         window.show()

@@ -58,6 +58,13 @@ def _scratch_persistence(tmp_path_factory):
 
     from evans.ui import theme
     QApplication.instance() or QApplication([])
+    # Garbage collection only between tests, as the app collects only from
+    # its event loop (ui/collector.py): an automatic collection could start
+    # anywhere, delete a widget Python owned while Qt still used it, and
+    # corrupt the heap. It did, in PySide's conversion of
+    # ``topLevelWidgets()``. ``_flush_deferred_deletes`` collects instead.
+    from evans.ui import collector
+    collector.install(timer=False)
     theme.load_fonts()
     # The completion lists, built now and on this thread. Every console
     # otherwise builds them on a background thread, and a garbage
@@ -183,7 +190,8 @@ def styled_app():
 @pytest.fixture(autouse=True)
 def _flush_deferred_deletes():
     """
-    After each test, delete the widgets it handed to ``deleteLater``.
+    After each test, delete the widgets it handed to ``deleteLater``, then
+    collect the garbage that is due.
 
     The suite never runs Qt's event loop, and a ``deleteLater`` waits for
     that loop: without this, every replaced pane, closed menu and old plot
@@ -191,6 +199,10 @@ def _flush_deferred_deletes():
     later style change and ``processEvents`` walked all of them, so the
     suite slowed as it went, and took 74 minutes instead of about 25.
     Between tests nothing is being drawn, so deleting them here is safe.
+
+    For the same reason this is where garbage is collected: automatic
+    collection is off (``_scratch_persistence``), as in the app, where the
+    event loop collects (``evans.ui.collector``).
     """
     yield
     import sys
@@ -198,6 +210,8 @@ def _flush_deferred_deletes():
     if core is None or core.QCoreApplication.instance() is None:
         return
     core.QCoreApplication.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
+    from evans.ui import collector
+    collector.collect_if_due()
 
 
 def pytest_sessionfinish(session, exitstatus):

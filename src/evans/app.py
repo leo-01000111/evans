@@ -98,6 +98,11 @@ def main() -> None:
 
     _claim_taskbar_identity()
     app = QApplication.instance() or QApplication(sys.argv)
+    # Garbage collection from the event loop only: a collection anywhere
+    # else can delete a widget Qt is still using (see ui/collector.py).
+    from evans.ui import collector
+
+    collector.install(app)
 
     # Enable high-DPI
     app.setAttribute(Qt.AA_UseHighDpiPixmaps, True)

@@ -92,6 +92,10 @@ them (grep, go-to-definition), don't read them whole.**
   it by itself, a workspace-specific one needs `action.setProperty("workspace", ...)` in
   `_build_menus`. Tests: `tests/golden/test_search_ui.py`.
 - **Theme colours and spacing**: `ui/theme.py`, `ui/design.py`.
+- **Garbage collection**: automatic collection is off; `ui/collector.py` collects from the
+  event loop (the app) or between tests (`tests/conftest.py`), because a collection that
+  starts mid-Qt-call can delete a widget Python owns while Qt still uses it (heap corruption
+  on Windows). Tests: `tests/test_collector.py`.
 
 ## Tests by area
 
