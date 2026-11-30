@@ -126,6 +126,9 @@ class SimCanvas(QGraphicsView):
         self._wires: list[WireItem] = []
         self._pending_port: PortItem | None = None
         self._rubber_wire = None
+        #: Where a wire being pulled out of another wire (Ctrl+drag) was
+        #: grabbed, in scene coordinates; None for a wire from a port.
+        self._branch_from: QPointF | None = None
         #: Dashed alignment lines shown while a block is being dragged.
         self._guides: list = []
         #: Where a middle-button pan last was, in view pixels; None if none.
@@ -544,6 +547,19 @@ class SimCanvas(QGraphicsView):
             event.accept()
             return
 
+        if (isinstance(item, WireItem) and event.modifiers() & Qt.ControlModifier
+                and self._pending_port is None):
+            # Ctrl+drag on a wire pulls a branch out of it: a new wire from
+            # the same output, which follows this one to where it was
+            # grabbed and turns off there (with a junction dot).
+            if self.locked:
+                self.refuse_edit()
+            else:
+                self._start_wire(item.src_port)
+                self._branch_from = self.mapToScene(event.position().toPoint())
+            event.accept()
+            return
+
         if self._pending_port is not None:
             # Clicking anywhere else abandons the wire, rather than leaving an
             # invisible half-connection armed until something else clears it.
@@ -598,7 +614,8 @@ class SimCanvas(QGraphicsView):
             event.accept()
             return
         if self._rubber_wire is not None and self._pending_port is not None:
-            path = QPainterPath(self._pending_port.scene_pos())
+            path = QPainterPath(self._branch_from
+                                or self._pending_port.scene_pos())
             path.lineTo(self.mapToScene(event.position().toPoint()))
             self._rubber_wire.setPath(path)
             event.accept()
@@ -639,16 +656,44 @@ class SimCanvas(QGraphicsView):
                 f" — a wire runs from an output to an input.")
             return
         src, dst = (target, start) if start.is_input else (start, target)
+        bend = self._branch_bend(src, dst)
+        if bend is not None:
+            self.undo_stack.beginMacro("branch wire")
         try:
             self.undo_stack.push(cmd.Connect(
                 self, f"{src.block_id}.{src.port}",
                 f"{dst.block_id}.{dst.port}"))
+            if bend is not None:
+                key = f"{src.block_id}.{src.port} → {dst.block_id}.{dst.port}"
+                self._edit("branch wire",
+                           lambda model: model.bends.__setitem__(key, bend))
             self.status.emit(f"Connected {src.block_id}.{src.port} → "
                              f"{dst.block_id}.{dst.port}")
         except ModelError as exc:
             self.status.emit(str(exc))
+        finally:
+            if bend is not None:
+                self.undo_stack.endMacro()
+
+    def _branch_bend(self, src: PortItem, dst: PortItem) -> float | None:
+        """
+        For a wire pulled out of another: the x of its vertical run, at the
+        point it was grabbed, so it follows the first wire there and turns
+        off. None when it was not a branch, or its route has no such run.
+        """
+        if self._branch_from is None:
+            return None
+        from .items import route
+        _path, axis = route(src.scene_pos(), src.direction, dst.scene_pos(),
+                            dst.direction)
+        if axis != "x":
+            return None
+        a, b = sorted((src.scene_pos().x(), dst.scene_pos().x()))
+        x = snap(self._branch_from.x())
+        return float(x) if a < x < b else None
 
     def _cancel_wire(self) -> None:
+        self._branch_from = None
         if self._pending_port is not None:
             self._highlight_targets(self._pending_port, False)
             self._pending_port.set_highlight(False)
@@ -1006,7 +1051,8 @@ class SimCanvas(QGraphicsView):
 
     def _dragged_away(self, pos: QPointF) -> bool:
         """Whether ``pos`` is far enough from the wire's port to be a drop."""
-        start = QPointF(self.mapFromScene(self._pending_port.scene_pos()))
+        start = QPointF(self.mapFromScene(self._branch_from
+                                          or self._pending_port.scene_pos()))
         return QLineF(start, pos).length() >= DROP_DISTANCE
 
     def _typing_point(self) -> QPoint:
