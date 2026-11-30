@@ -185,7 +185,11 @@ def _resume_gc() -> None:
     """Back to automatic collection once no run is going, collecting here."""
     if _GC_STATE["paused"] and not any(t.isRunning() for t, _ in _LIVE):
         _GC_STATE["paused"] = False
-        gc.enable()
+        # A run's thread can end after the collector took over (a test that
+        # switched it off, then on): it decides then, so never turn
+        # automatic collection back on under it.
+        if not collector.managed():
+            gc.enable()
         gc.collect()
 
 
