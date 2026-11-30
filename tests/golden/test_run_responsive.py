@@ -138,6 +138,12 @@ def test_automatic_collection_pauses_for_a_run(tab, monkeypatch, automatic_gc):
     loop.exec()
     done.stop()
     assert seen == [False]
+    # Collection resumes when the last run anywhere has ended. On a slow
+    # machine an earlier file's run can still be finishing (Linux CI,
+    # 2026-11-30): wait for every live run, then let the reaper act.
+    for thread, _ in list(sim_tab._LIVE):
+        thread.wait(30_000)
+    QApplication.processEvents()
     assert gc.isenabled()
 
 
