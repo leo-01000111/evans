@@ -96,7 +96,11 @@ them (grep, go-to-definition), don't read them whole.**
 ## Tests by area
 
 Run only the area you changed while working; run the full suite (about 26 minutes) once
-before committing.
+before committing. The full suite runs in parallel with `python -m pytest -n 12`
+(pytest-xdist; about 4 to 5 minutes instead of 22; each worker has its own temp folder, so
+the scratch settings in `tests/conftest.py` are per worker; do not run two full suites at
+once). `tests/test_startup_budget.py` skips its time check under `-n`; the plain run still
+enforces it.
 
 | Area changed | Run |
 |---|---|
