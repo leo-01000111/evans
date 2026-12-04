@@ -99,13 +99,15 @@ TEMPLATE = """<!DOCTYPE html>
   <header class="site-header">
     <div class="header-inner">
       <nav class="hp-signarray" aria-label="Site">
-        <a class="hp-sign hp-sign--direction hp-sign--sm" href="{home}">{back}<span>Leon Górecki</span></a>
+        <a class="hp-sign hp-sign--direction hp-sign--sm home-sign" href="{home}" aria-label="Leon Górecki"><svg class="lg-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="2" fill="#121314"/><rect x="5.5" y="5.5" width="53" height="53" fill="none" stroke="#f5c518" stroke-width="3"/><g fill="#f5c518"><rect x="13" y="16" width="7" height="32"/><rect x="13" y="41" width="17" height="7"/><rect x="33" y="16" width="18" height="7"/><rect x="33" y="16" width="7" height="32"/><rect x="33" y="41" width="18" height="7"/><rect x="44" y="30" width="7" height="18"/><rect x="41" y="30" width="10" height="5"/></g></svg>{back}<span>Leon Górecki</span></a>
         <span class="hp-sign hp-sign--location hp-sign--sm"><span>Evans</span></span>
       </nav>
       <div class="header-tools">
         <div class="hp-lang" role="group" aria-label="Theme" data-theme-toggle hidden><button type="button" data-set-theme="light" aria-pressed="false">Day</button><button type="button" data-set-theme="dark" aria-pressed="false">Night</button></div>
+        <div class="header-actions">
         <a class="hp-btn hp-btn--ghost hp-btn--sm hp-btn--issue" href="issues.html#report" aria-label="Report an issue" title="Report an issue"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 9h8v6a4 4 0 0 1-8 0z"></path><path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9"></path><path d="M12 11v7"></path><path d="M8 12H4"></path><path d="M20 12h-4"></path><path d="M8.5 16.5L5 19"></path><path d="M15.5 16.5L19 19"></path><path d="M8.5 9.5L5 7"></path><path d="M15.5 9.5L19 7"></path></g></svg><span>Report an issue</span></a>
         <a class="hp-btn hp-btn--secondary hp-btn--sm" href="install.html" data-download data-download-short><span>Download</span></a>
+        </div>
         <button type="button" class="hp-btn hp-btn--ghost hp-btn--sm nav-toggle" aria-controls="docs-nav" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></g></svg><span>Menu</span></button>
       </div>
     </div>
@@ -114,8 +116,29 @@ TEMPLATE = """<!DOCTYPE html>
   <script>
 (function(){{var h=document.querySelector(".site-header"),b=h&&h.querySelector(".nav-toggle");if(!b)return;
 h.classList.add("js-nav");b.hidden=false;
+var mq=matchMedia("(max-width: 640px)"),tg=h.querySelector("[data-theme-toggle]"),tools=h.querySelector(".header-tools"),dn=h.querySelector(".docs-nav");
+function place(){{if(!tg)return;if(mq.matches)dn.appendChild(tg);else tools.insertBefore(tg,tools.firstChild)}}place();if(mq.addEventListener)mq.addEventListener("change",place);
 b.addEventListener("click",function(){{var o=h.classList.toggle("nav-open");b.setAttribute("aria-expanded",o?"true":"false")}});
 document.addEventListener("keydown",function(e){{if(e.key==="Escape"&&h.classList.contains("nav-open")){{h.classList.remove("nav-open");b.setAttribute("aria-expanded","false");b.focus()}}}});}})();
+/* Pinned bar: once the header is out of view, scrolling up brings back a slim
+   bar with the Evans sign, the docs signs and Download; scrolling down hides
+   it. Built from the header's own signs, so the two never disagree. */
+(function(){{var h=document.querySelector(".site-header"),docs=h&&h.querySelector(".docs-nav .hp-signarray");
+if(!h||!docs||!("IntersectionObserver" in window))return;
+var bar=null,out=false,lastY=scrollY,shown=false;
+function make(){{bar=document.createElement("div");bar.className="pin-bar";
+var inner=document.createElement("div");inner.className="pin-bar__inner";
+var nav=document.createElement("nav");nav.setAttribute("aria-label","Documentation");
+var signs=docs.cloneNode(true);nav.appendChild(signs);
+var dl=h.querySelector(".header-tools [data-download]");
+inner.appendChild(nav);if(dl)inner.appendChild(dl.cloneNode(true));
+bar.appendChild(inner);document.body.appendChild(bar);
+var cur=signs.querySelector("[aria-current]");if(cur)signs.scrollLeft=Math.max(0,cur.offsetLeft-24);}}
+function set(v){{if(v===shown)return;shown=v;if(v&&!bar)make();if(!bar)return;
+bar.classList.toggle("is-in",v);bar.inert=!v;}}
+new IntersectionObserver(function(e){{out=!e[0].isIntersecting;if(!out)set(false);}}).observe(h);
+addEventListener("scroll",function(){{var y=scrollY,d=y-lastY;if(Math.abs(d)<6)return;lastY=y;
+set(out&&d<0&&!h.classList.contains("nav-open"));}},{{passive:true}});}})();
   </script>
 
   <main id="main" class="wrap">
