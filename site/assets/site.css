@@ -271,3 +271,36 @@ td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; whit
 .issue-form__status { margin: 0; font-family: var(--font-mono); font-size: 13px; }
 .issue-form__status.is-ok { color: var(--lamp-go); }
 .issue-form__status.is-bad { color: var(--hold-ink); }
+
+/* ——— Pinned bar (built by the header script) ——— */
+.pin-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: var(--ground);
+  border-bottom: var(--stroke-bold) solid var(--ink); transform: translateY(-110%); transition: transform var(--t-step) var(--ease-out); }
+.pin-bar.is-in { transform: none; }
+.pin-bar__inner { max-width: var(--content-max); margin: 0 auto; padding: var(--space-2) var(--space-6);
+  display: flex; align-items: center; gap: var(--space-3); }
+.pin-bar nav { flex: 1 1 auto; min-width: 0; }
+.pin-bar .hp-signarray { display: flex; flex-wrap: nowrap; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pin-bar .hp-signarray::-webkit-scrollbar { display: none; }
+.pin-bar .hp-signarray .hp-sign { flex: none; white-space: nowrap; }
+.pin-bar [data-download] { flex: none; }
+@media (max-width: 640px) { .pin-bar__inner { padding: var(--space-2) var(--space-4); } }
+@media (prefers-reduced-motion: reduce) { .pin-bar { transition: none; } }
+
+/* ——— Phones: LG logo for the way home, Day/Night in the menu, Download and
+   Report an issue pinned to the bottom of the screen ——— */
+.lg-mark { display: none; }
+.header-actions { display: contents; }
+@media (max-width: 640px) {
+  .home-sign { padding: 0; min-height: 0; background: none; box-shadow: none; }
+  .home-sign > :not(.lg-mark) { display: none; }
+  .home-sign .lg-mark { display: block; width: 40px; height: 40px; }
+  .docs-nav [data-theme-toggle] { margin-top: var(--space-3); }
+  /* the two buttons float over the page, bottom right: no bar behind them */
+  .header-actions { display: flex; gap: var(--space-2); position: fixed; z-index: 40;
+    right: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+  /* ink shadow, not --shadow-lift: by night that is yellow, lost under the yellow button */
+  .header-actions .hp-btn { box-shadow: 4px 4px 0 var(--ink); }
+  .header-actions .hp-btn--issue { background: var(--surface); box-shadow: inset 0 0 0 var(--stroke-bold) var(--ink), 4px 4px 0 var(--ink); }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .pin-bar [data-download] { display: none; }
+}
