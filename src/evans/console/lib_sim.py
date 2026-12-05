@@ -67,6 +67,12 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "variablename": ("name",),
     "saveformat": ("format",),
     "steptime": ("step_time",),
+    "time": ("step_time",),
+    "onswitchvalue": ("on_point",),
+    "offswitchvalue": ("off_point",),
+    "onoutputvalue": ("on_value",),
+    "offoutputvalue": ("off_value",),
+    "outportsampletime": ("sample_time",),
     "before": ("initial",),
     "after": ("final",),
     "listofsigns": ("signs",),
@@ -228,14 +234,18 @@ class SimulinkLibrary:
                 pairs.append(item)
         if len(pairs) % 2:
             raise MatlabError("sim: options come in name-value pairs.")
-        for name, value in zip(pairs[::2], pairs[1::2]):
+        saves = {"saveoutput": True, "savetime": True}
+        for name, value in zip(pairs[::2], pairs[1::2], strict=False):
             key = _norm(_as_text(name))
             if key == "starttime":
                 if _number(value) != 0:
                     raise MatlabError("sim: Evans runs start at t = 0.")
                 continue
+            if key in ("saveoutput", "savetime"):
+                saves[key] = _as_text(value).lower() != "off"
+                continue
             if key in ("srcworkspace", "returnworkspaceoutputs",
-                       "savetime", "saveoutput", "savestate"):
+                       "savestate"):
                 continue
             if key not in _SETTINGS:
                 raise MatlabError(f"sim: unknown option '{_as_text(name)}'.")
@@ -265,7 +275,12 @@ class SimulinkLibrary:
             raise MatlabError(f"sim: {exc}") from None
         if legacy:
             return result
-        return simulation_output(result)
+        out = simulation_output(result)
+        if not saves["saveoutput"]:
+            out.pop("yout", None)          # 'SaveOutput', 'off'
+        if not saves["savetime"]:
+            out.pop("tout", None)
+        return out
 
     # ── models ──────────────────────────────────────────────────
 
@@ -331,7 +346,7 @@ class SimulinkLibrary:
         pairs = [a for a in args if not (isinstance(a, str) and a.lower() in (
             "searchdepth", "lookundermasks", "followlinks"))]
         wanted: dict[str, str] = {}
-        for key, value in zip(pairs[::2], pairs[1::2]):
+        for key, value in zip(pairs[::2], pairs[1::2], strict=False):
             if isinstance(key, str) and _norm(key) == "blocktype":
                 wanted["type"] = _block_type(_as_text(value))
             elif isinstance(key, str) and _norm(key) == "name":
@@ -381,6 +396,9 @@ class SimulinkLibrary:
             return np.array([[place.x - 55, place.y - 30,
                               place.x + 55, place.y + 30]])
         param = _param_name(block, name)
+        if _is_filter_coefficient(name, param):     # N is 1/Tf
+            tf = float(block.raw_params()[param])
+            return _param_text(1.0 / tf if tf else float("inf"))
         return _param_text(block.raw_params()[param])
 
     def f_set_param(self, obj, *args):
@@ -391,7 +409,7 @@ class SimulinkLibrary:
         model, parts = self._split(obj)
         self._refuse_while_running("set_param", model)
         if not parts:
-            for name, value in zip(args[::2], args[1::2]):
+            for name, value in zip(args[::2], args[1::2], strict=False):
                 key = _norm(_as_text(name))
                 if key == "simulationcommand":
                     raise MatlabError("set_param: run a model with sim.")
@@ -413,18 +431,19 @@ class SimulinkLibrary:
             return None
 
         def apply(block):
-            for name, value in zip(args[::2], args[1::2]):
+            for name, value in zip(args[::2], args[1::2], strict=False):
                 key = _norm(_as_text(name))
                 if key == "position":
                     continue                    # placed by _edit_block
                 param = _param_name(block, name)
+                value = _filter_value(name, param, value)
                 try:
                     block.set_param(param, _param_value(block, param, value))
                 except (BlockError, ValueError, TypeError) as exc:
                     raise MatlabError(
                         f"set_param: {'/'.join([model.name, *parts])}: "
                         f"{exc}") from None
-        position = next((v for k, v in zip(args[::2], args[1::2])
+        position = next((v for k, v in zip(args[::2], args[1::2], strict=False)
                          if _norm(_as_text(k)) == "position"), None)
         _edit_block(model, parts, apply, position)
         self._changed(model)
@@ -454,15 +473,22 @@ class SimulinkLibrary:
                 block = target.add(type_name, name, x=x, y=y)
             except (BlockError, ModelError) as exc:
                 raise MatlabError(f"add_block: {exc}") from None
-            for key, value in zip(args[::2], args[1::2]):
-                if _norm(_as_text(key)) == "position":
-                    target.move(name, *_centre(value))
-                    continue
-                param = _param_name(block, key)
-                try:
-                    block.set_param(param, _param_value(block, param, value))
-                except (BlockError, ValueError, TypeError) as exc:
-                    raise MatlabError(f"add_block: {name}: {exc}") from None
+            try:
+                for key, value in zip(args[::2], args[1::2], strict=False):
+                    if _norm(_as_text(key)) == "position":
+                        target.move(name, *_centre(value))
+                        continue
+                    param = _param_name(block, key)
+                    value = _filter_value(key, param, value)
+                    try:
+                        block.set_param(param,
+                                        _param_value(block, param, value))
+                    except (BlockError, ValueError, TypeError) as exc:
+                        raise MatlabError(
+                            f"add_block: {name}: {exc}") from None
+            except Exception:
+                target.remove(name)         # no half-built block is left
+                raise
         _in_parent(model, parts, add)
         self._changed(model)
         return "/".join([model.name, *parts]) if nargout else None
@@ -759,6 +785,22 @@ def _param_name(block, name) -> str:
         f"{block.type_name} block '{block.block_id}' has no parameter "
         f"'{text}'. Its parameters are: "
         f"{', '.join(s.name for s in specs) or '(none)'}.")
+
+
+def _is_filter_coefficient(name, param: str) -> bool:
+    """``'N'`` of a PID block: Simulink's derivative filter coefficient,
+    the filter pole at N rad/s, which Evans stores as ``Tf = 1/N``."""
+    return param == "Tf" and _norm(_as_text(name)) == "n"
+
+
+def _filter_value(name, param: str, value):
+    """The value to store: N from MATLAB becomes ``Tf = 1/N``."""
+    if not _is_filter_coefficient(name, param):
+        return value
+    n = _number(value)
+    if not n > 0:
+        raise MatlabError("The filter coefficient N must be positive.")
+    return 1.0 / n
 
 
 def _param_value(block, param: str, value):

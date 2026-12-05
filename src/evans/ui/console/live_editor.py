@@ -490,7 +490,7 @@ class CodeCellWidget(CellWidget):
 
     def set_auto_labels(self, labels: list[str]) -> None:
         """Show the automatic label each figure gets when it has none."""
-        for (_caption, label), auto in zip(self.figure_fields, labels):
+        for (_caption, label), auto in zip(self.figure_fields, labels, strict=False):
             label.setPlaceholderText(auto)
 
 

@@ -7,6 +7,7 @@ Count how many values fall in each bin and draw the counts as bars.
     histogram(x)
     histogram(x, nbins)
     histogram(x, edges)
+    histogram(..., 'NumBins', n, 'BinWidth', w, 'BinEdges', e, 'BinLimits', [a b], 'Normalization', s)
     h = histogram(...)
 
 ## Description
@@ -15,7 +16,7 @@ Count how many values fall in each bin and draw the counts as bars.
 
 With an output, `h = histogram(...)` returns a struct with the fields `Values` (the count in each bin), `BinEdges`, `NumBins`, `BinWidth` and `Data`. `histcounts` returns the counts without drawing anything, and `hist` is the older command that returns counts and bin centres.
 
-Only the counts are drawn; `'Normalization'` and the other name-value options are not used.
+The name-value options `'NumBins'`, `'BinWidth'` (the first edge is the smallest value), `'BinEdges'`, `'BinLimits'` and `'Normalization'` (`'count'`, `'probability'`, `'countdensity'`, `'pdf'`, `'cumcount'`, `'cdf'`) also work for `histcounts`. Only the values are drawn.
 
 ## Example
 

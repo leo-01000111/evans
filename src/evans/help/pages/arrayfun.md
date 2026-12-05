@@ -17,7 +17,7 @@ Each result must be a scalar of the same class as the others; structs make a str
 
 `'UniformOutput', false` returns a cell of the results instead, so they can be any size.
 
-An empty `X` gives an empty result of its size: a 2-by-0 input gives a 2-by-0 array, or with `'UniformOutput', false` a 2-by-0 cell.
+An N-D `X` gives a result of the same N-D size. An empty `X` gives an empty result of its size: a 2-by-0 input gives a 2-by-0 array, or with `'UniformOutput', false` a 2-by-0 cell.
 
 Evans does not support the `'ErrorHandler'` option, or arrayfun over systems and symbolic arrays.
 

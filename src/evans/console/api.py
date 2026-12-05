@@ -56,7 +56,7 @@ def tf(num, den=None, dt=None):
             f"tf(num, den) with coefficient lists")
     if den is None:
         raise ValueError("tf needs a denominator: tf(num, den)")
-    return ctl.tf(num, den, dt) if dt else ctl.tf(num, den)
+    return ctl.tf(num, den, _sample_time(dt)) if dt else ctl.tf(num, den)
 
 
 def ss(A, B=None, C=None, D=None, dt=None):
@@ -161,6 +161,10 @@ def parallel(*systems):
 
 def feedback(forward, back=1, sign=-1):
     """Closed loop ``forward / (1 ∓ forward·back)``. Negative feedback by default."""
+    if not isinstance(back, (ctl.TransferFunction, ctl.StateSpace))             and np.size(back) == 0:
+        from .matlab_runtime import MatlabError
+        raise MatlabError("feedback: the feedback path must be a model or "
+                          "a numeric gain, not an empty array.")
     return ctl.feedback(forward, back, sign=sign)
 
 
@@ -182,12 +186,12 @@ def minreal(sys, tol=1e-9):
 
 def pole(sys):
     """Poles of a system, as an array."""
-    return np.atleast_1d(ctl.poles(sys))
+    return np.real_if_close(np.atleast_1d(ctl.poles(sys)))
 
 
 def zero(sys):
     """Zeros of a system, as an array."""
-    return np.atleast_1d(ctl.zeros(sys))
+    return np.real_if_close(np.atleast_1d(ctl.zeros(sys)))
 
 
 def dcgain(sys):
@@ -222,7 +226,7 @@ class DampTable(tuple):
         rows = [f"{'Pole':>24s} {'Damping':>10s} {'Frequency':>12s} "
                 f"{'Time Constant':>15s}",
                 f"{'':>24s} {'':>10s} {'(rad/s)':>12s} {'(s)':>15s}"]
-        for p, z, w in zip(poles, zeta, wn):
+        for p, z, w in zip(poles, zeta, wn, strict=False):
             # ζωn is −Re of the s-plane pole, for a discrete model too.
             sigma = abs(z * w) if np.isfinite(w) else math.inf
             tau = 1.0 / sigma if sigma > 1e-12 else math.inf
@@ -249,7 +253,8 @@ def damp(sys):
     with np.errstate(invalid="ignore"):
         zeta = np.where((wn > 1e-12) & np.isfinite(wn),
                         -np.real(s_poles) / np.maximum(wn, 1e-300), 1.0)
-    return DampTable((wn, zeta, poles))
+    # -0 is no damping at all: MATLAB prints 0, not -0.
+    return DampTable((wn, zeta + 0.0, poles + 0.0))
 
 
 class MinPhasePair(tuple):
@@ -567,20 +572,69 @@ def impulse(*systems, t=None, plot: bool = True):
     return _TimeResult(out[0]) if len(out) == 1 else out
 
 
-def lsim(sys, u, t, x0=None, plot: bool = True):
-    """Response to an arbitrary input."""
-    t = np.asarray(t, dtype=float)
+def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "foh"):
+    """
+    Response to an arbitrary input. ``u`` is ``N`` rows, one column per
+    input, and ``t`` the ``N`` sample times, evenly spaced; both may be a
+    row or a column for a single input. ``method`` is how the input is
+    taken between samples: ``'zoh'`` holds it, ``'foh'`` joins the samples
+    with straight lines. Returns ``(t, y)``, ``y`` with one column per output.
+    """
+    t = np.asarray(t, dtype=float).reshape(-1)
     u = np.asarray(u, dtype=float)
-    # python-control rejects X0=None; MATLAB's default is a system at rest.
-    t_out, y = ctl.forced_response(sys, T=t, U=u,
-                                   X0=0 if x0 is None else x0)[:2]
-    y = np.asarray(y).ravel()
+    n = t.size
+    if n < 2:
+        raise ValueError("The time vector T must have at least two samples.")
+    steps = np.diff(t)
+    if np.any(steps <= 0) or not np.allclose(steps, steps[0], rtol=1e-6,
+                                             atol=0.0):
+        raise ValueError("The time vector T must be evenly spaced and "
+                         "increasing.")
+    nu = sys.ninputs
+    rows = u.reshape(-1, 1) if u.ndim <= 1 or 1 in u.shape and nu == 1         else u
+    if rows.ndim == 2 and rows.shape[0] != n and rows.shape[1] == n             and nu > 1 and rows.shape[0] == nu:
+        raise ValueError("The input U must have one row per sample and one "
+                         "column per input of the model.")
+    if rows.shape[0] != n or rows.shape[1] != nu:
+        raise ValueError("The input U must have one row per sample of T "
+                         "and one column per input of the model.")
+    state = None if x0 is None or np.size(x0) == 0 else np.asarray(
+        x0, dtype=float).reshape(-1)
+    if method == "zoh" and not ctl.isdtime(sys, strict=True):
+        y = _lsim_zoh(sys, t, rows, state)
+        t_out = t
+    else:
+        # python-control rejects X0=None; MATLAB's default is a system at rest.
+        t_out, y = ctl.forced_response(
+            sys, T=t, U=(rows[:, 0] if nu == 1 else rows.T),
+            X0=0 if state is None else state, squeeze=False)[:2]
+        y = np.asarray(y).reshape(sys.noutputs, -1).T
     if plot:
         spec = FigureSpec("time", "Response to input", "Time (s)", "Amplitude")
-        spec.add(t_out, y, "y")
-        spec.add(t_out, np.resize(u, len(t_out)), "u", style="dashed")
+        for k in range(y.shape[1]):
+            spec.add(t_out, y[:, k], "y" if y.shape[1] == 1 else f"y{k + 1}")
+        for k in range(rows.shape[1]):
+            spec.add(t_out, rows[:, k], "u" if nu == 1 else f"u{k + 1}",
+                     style="dashed")
         emit(spec)
-    return _TimeResult((t_out, y))
+    return _TimeResult((t_out, y[:, 0] if y.shape[1] == 1 else y))
+
+
+def _lsim_zoh(sys, t, u, x0):
+    """The response with the input held between samples: the model is
+    discretised exactly at the sample step and run as a sequence."""
+    S = ctl.ss(sys)
+    d = ctl.c2d(S, float(t[1] - t[0]), "zoh")
+    A, B, C, D = (np.asarray(m, dtype=float) for m in (d.A, d.B, d.C, d.D))
+    x = np.zeros(A.shape[0]) if x0 is None else x0
+    if x.size != A.shape[0]:
+        raise ValueError(f"The initial state X0 must have {A.shape[0]} "
+                         f"entries, one per state.")
+    y = np.empty((len(t), C.shape[0]))
+    for k in range(len(t)):
+        y[k] = C @ x + D @ u[k]
+        x = A @ x + B @ u[k]
+    return y
 
 
 def initial(sys, x0, t=None, plot: bool = True):
@@ -759,18 +813,21 @@ def lqr(sys, Q=None, R=None, *more):
     ``(K, P, eigenvalues)`` — MATLAB's ``[K, S, e]``. ``lqr(A, B, Q, R)``
     is the continuous-time model ``x' = Ax + Bu`` given as matrices.
     """
+    N = None
     if not isinstance(sys, ctl.LTI):
-        if len(more) > 1:
-            raise ValueError("Evans's lqr does not take the cross term N.")
-        if len(more) != 1:
+        if len(more) not in (1, 2):
             raise ValueError("lqr takes a model, lqr(sys, Q, R), or "
                              "matrices, lqr(A, B, Q, R).")
         A = np.atleast_2d(np.asarray(sys, dtype=float))
         sys = ctl.ss(A, Q, np.eye(A.shape[0]), 0)
         Q, R = R, more[0]
+        N = more[1] if len(more) > 1 else None
+    elif len(more) > 1:
+        raise ValueError("lqr takes a model, lqr(sys, Q, R), or "
+                         "matrices, lqr(A, B, Q, R).")
     elif more:
-        raise ValueError("Evans's lqr does not take the cross term N.")
-    design = _fbk.lqr(sys, Q, R)
+        N = more[0]
+    design = _fbk.lqr(sys, Q, R, N)
     return design.K, design.riccati, design.eigenvalues
 
 
@@ -836,6 +893,14 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None):
     or ``bilinear``, ``euler``, ``backward_diff`` or ``matched``. ``prewarp``
     makes ``tustin`` exact at one chosen frequency.
     """
+    if isinstance(method, dict):               # c2dOptions(...)
+        wp = method.get("PrewarpFrequency", 0.0)
+        prewarp = float(np.asarray(wp, float).reshape(-1)[0]) or prewarp
+        method = str(method.get("Method", "zoh"))
+        if prewarp and method.lower() not in ("tustin", "bilinear"):
+            from .matlab_runtime import MatlabError
+            raise MatlabError("c2d: PrewarpFrequency needs the 'tustin' "
+                              "method.")
     return _discrete.c2d(sys, dt, method, prewarp)
 
 

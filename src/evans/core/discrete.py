@@ -20,7 +20,8 @@ import numpy as np
 from scipy.linalg import logm
 
 #: Discretisation methods ``c2d`` accepts.
-METHODS = ("zoh", "tustin", "bilinear", "euler", "backward_diff", "matched")
+METHODS = ("zoh", "foh", "tustin", "bilinear", "euler", "backward_diff",
+           "matched")
 
 
 class DiscreteError(ValueError):
@@ -40,8 +41,15 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp: float | None = None):
     the unit disc — so it never turns a stable system unstable — but warps the
     frequency axis; give ``prewarp`` to make it exact at one chosen frequency.
     """
-    if dt <= 0:
-        raise DiscreteError(f"the sample time must be positive, got {dt}")
+    if not isinstance(sys, ctl.LTI):
+        raise DiscreteError("c2d needs a model (tf, zpk or ss) as its first "
+                            "input.")
+    if getattr(sys, "dt", 0):
+        raise DiscreteError("c2d needs a continuous-time model; this one is "
+                            "already discrete-time.")
+    if not np.isscalar(dt) or not np.isfinite(dt) or dt <= 0:
+        raise DiscreteError(f"the sample time must be a positive number, "
+                            f"got {dt}")
     if method not in METHODS:
         raise DiscreteError(
             f"unknown method {method!r}; use one of {', '.join(METHODS)}")
@@ -68,6 +76,9 @@ def d2c(sys, method: str = "zoh"):
     continuous system sampled at that rate produces it. That case is reported
     rather than approximated.
     """
+    if not isinstance(sys, ctl.LTI):
+        raise DiscreteError("d2c needs a model (tf, zpk or ss) as its first "
+                            "input.")
     dt = getattr(sys, "dt", None)
     if not dt:
         raise DiscreteError("this system is already continuous-time")

@@ -73,7 +73,7 @@ def test_on_major_step_is_called_once_per_step_with_increasing_time():
     # 0.25 / 0.1 rounds up to 3 steps per interval, four intervals.
     assert len(calls) == 12
     ts = [t for t, _ in calls]
-    assert all(b > a for a, b in zip(ts, ts[1:]))
+    assert all(b > a for a, b in zip(ts, ts[1:], strict=False))
     assert ts[-1] == 1.0                                  # exact, no drift
     assert set(recorded) <= set(ts)                       # outputs are steps
     assert np.array_equal(calls[-1][1], x_end)

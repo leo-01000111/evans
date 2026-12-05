@@ -500,7 +500,7 @@ def test_the_new_and_open_project_buttons(win, app, tmp_path, monkeypatch):
 def test_every_preset_loads_its_plant_and_shows_analyse(win, app):
     page = win._start
     assert len(page.preset_buttons) == len(win._PRESETS) == 6
-    for button, (_label, method) in zip(page.preset_buttons, win._PRESETS):
+    for button, (_label, method) in zip(page.preset_buttons, win._PRESETS, strict=False):
         win.show_workspace(Workspace.START)
         win._arch.set_block("G", ctl.tf([5], [1, 5, 5, 1]))
         button.click()

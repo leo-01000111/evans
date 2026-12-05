@@ -31,7 +31,7 @@ def _segments(segs):
 def _assert_contiguous(segs, lo=W0, hi=W1):
     assert segs[0].omega_start == pytest.approx(lo)
     assert segs[-1].omega_end == pytest.approx(hi)
-    for a, b in zip(segs[:-1], segs[1:]):
+    for a, b in zip(segs[:-1], segs[1:], strict=False):
         assert a.omega_end == pytest.approx(b.omega_start)
 
 
@@ -103,7 +103,7 @@ def test_slides_asymptotes_track_the_exact_response(slides):
         exact = np.interp(w, bd.omega, bd.mag_dB)
         assert abs(m - exact) < 0.5
     # And it never strays absurdly (worst case is around a corner).
-    for w, exact in zip(bd.omega, bd.mag_dB):
+    for w, exact in zip(bd.omega, bd.mag_dB, strict=False):
         assert abs(_value_at(a.magnitude, w) - exact) < 6.0
 
 

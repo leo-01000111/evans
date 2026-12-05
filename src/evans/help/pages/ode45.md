@@ -6,6 +6,7 @@ Solve an ordinary differential equation `y' = f(t, y)` with a Runge-Kutta method
 
     [t, y] = ode45(f, tspan, y0)
     [t, y] = ode45(f, tspan, y0, options)
+    [t, y] = ode45(f, tspan, y0, options, p1, p2, ...)
     [t, y, te, ye, ie] = ode45(f, tspan, y0, options)
     sol = ode45(f, tspan, y0)
     ode45(f, tspan, y0)
@@ -15,6 +16,8 @@ Solve an ordinary differential equation `y' = f(t, y)` with a Runge-Kutta method
 `f` is a function handle taking `(t, y)` and returning the derivative as a column vector the same size as `y0`. `tspan` is `[t0 tf]`, or a longer vector of the times you want back. `y0` holds the initial values. Evans passes `f` a scalar `y` when the system has one state, and a column vector otherwise.
 
 With a two-element `tspan`, `t` is the solver's own steps with three extra interpolated points between each pair of steps. With more than two elements, `t` is exactly `tspan`. Either way `y` has one row per time and one column per state. A decreasing `tspan` such as `[1 0]` integrates backwards.
+
+Extra arguments after `options` are passed on to `f(t, y, p1, p2, ...)`; give `[]` for `options` to skip it.
 
 `options` comes from `odeset`. Evans reads `RelTol` (default `1e-3`), `AbsTol` (default `1e-6`, a scalar or one value per state), `MaxStep`, `InitialStep`, `Events`, `Mass` with `StateDependence`, and `Jacobian`; every other field is not supported: when one is set, `ode45` prints a warning naming it and solves without it.
 

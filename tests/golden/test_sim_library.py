@@ -91,6 +91,22 @@ def test_a_matlab_function_integrated_matches_the_closed_form():
     assert r.trace("y.out")[-1] == pytest.approx(math.exp(-2), rel=1e-5)
 
 
+def test_persistent_in_a_matlab_function_is_refused_not_miscounted():
+    """A counter built on ``persistent`` gave 3, 5, 7, ... (it counted the
+    solver's calls, not the steps), the same wrong answer for every solver.
+    The block refuses it when the model compiles instead."""
+    m = SimModel("persist")
+    m.add("Constant", "c", value=1.0)
+    m.add("MATLABFunction", "f", code=(
+        "function y = fcn(u)\npersistent n;\nif isempty(n), n = 0; end\n"
+        "n = n + u;\ny = n;\n"))
+    m.connect("c", "f")
+    sink(m, "f")
+    with pytest.raises(CompileError, match="persistent variables are not "
+                                           "supported"):
+        simulate(m, t_end=2.0, n_points=11)
+
+
 def test_code_that_does_not_parse_is_refused_when_edited():
     from evans.sim.block import BlockError, create
     with pytest.raises(BlockError, match="does not parse"):

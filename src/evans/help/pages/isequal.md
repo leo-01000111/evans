@@ -13,7 +13,7 @@ True when values are equal in size and content.
 
 Cells compare element by element; structs compare field by field, in any field order. With more inputs, all must be equal.
 
-`NaN` is not equal to itself; use `isequaln` to treat `NaN`s as equal. Evans does not compare systems (`tf`, `ss`) with isequal; compare their data instead.
+`NaN` is not equal to itself; use `isequaln` to treat `NaN`s as equal. Two models are equal when they are the same kind (`tf` or `ss`), have the same size and sample time, and the same coefficients or matrices exactly; `tf(1,[1 1]) == tf(1,[1 1])` is the same test. A `tf` and an `ss` of the same system are not equal.
 
 ## Example
 

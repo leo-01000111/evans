@@ -80,7 +80,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "camlight", "lighting", "material", "light", "camorbit", "campos",
         "camtarget", "zoom", "pan", "rotate3d", "datacursormode",
         "linkaxes", "linkprop", "copyobj", "findobj", "findall", "ishandle",
-        "isgraphics", "set", "get", "scatterhistogram", "heatmap",
+        "isgraphics", "scatterhistogram", "heatmap",
         "wordcloud", "geoplot", "geobubble", "plotmatrix", "plotyy",
         "ezplot", "fcontour", "fsurf", "fmesh", "fplot3", "bar3", "bar3h",
     ),

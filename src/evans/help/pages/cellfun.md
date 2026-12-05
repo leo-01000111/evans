@@ -18,7 +18,7 @@ With several cells of the same size, `func` gets one element from each. With sev
 
 `'UniformOutput', false` collects the results in a cell of the same shape instead, so they can be anything.
 
-An empty input gives an empty result of its size: `cellfun(@numel, cell(2, 0))` is a 2-by-0 array, and with `'UniformOutput', false` a 2-by-0 cell.
+An N-D cell gives a result of the same N-D size (`cellfun(@numel, cell(2, 3, 2))` is 2-by-3-by-2). An empty input gives an empty result of its size: `cellfun(@numel, cell(2, 0))` is a 2-by-0 array, and with `'UniformOutput', false` a 2-by-0 cell.
 
 The old string forms `'isempty'`, `'islogical'`, `'isreal'`, `'length'`, `'ndims'`, `'prodofsize'`, `cellfun('size', C, k)` and `cellfun('isclass', C, name)` work too; any other string names a function.
 

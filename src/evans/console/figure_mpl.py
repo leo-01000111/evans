@@ -921,7 +921,7 @@ def _look_map(old: Look, new: Look) -> dict[str, str]:
     pairs = [(old.ink, new.ink), (old.background, new.background),
              (old.muted, new.muted), (old.grid, new.grid),
              (old.reference, new.reference), (old.danger, new.danger)]
-    pairs += list(zip(old.cycle, new.cycle))
+    pairs += list(zip(old.cycle, new.cycle, strict=False))
     if _dark(new.background):                 # black is the ink on a dark page
         pairs.append(("#000000", new.ink))
     mapping: dict[str, str] = {}

@@ -13,6 +13,8 @@ Add a block to a model.
 
 A destination such as `'model/sub/name'` adds the block inside the subsystem `sub`.
 
+Simulink's own parameter names work for the common blocks: Step `Time`, `Before`, `After`; Relay `OnSwitchValue`, `OffSwitchValue`, `OnOutputValue`, `OffOutputValue`; Rate Transition `OutPortSampleTime`; Sum `Inputs` with the `|` spacer (`'|+-'`); and the PID Controller's `N`, the derivative filter coefficient (Evans stores it as `Tf = 1/N`, so `get_param(..., 'Tf')` answers `1/N`). If a parameter is refused, the block is not added.
+
 ## Example
 
 ```matlab

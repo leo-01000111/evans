@@ -101,7 +101,7 @@ def col_set(col, rows, vals):
             raise MatlabError("Unable to assign a number to a text table "
                               "variable; use {'text'}.")
         out = list(col)
-        for r, v in zip(rows, vals):
+        for r, v in zip(rows, vals, strict=False):
             out[r] = v
         return out
     if type(col) is not type(vals):
@@ -155,7 +155,7 @@ def col_keys(col):
             else np.isnan(col.flat())
         return [(1, 0) if m else (0, int(v) if isinstance(col, Datetime)
                                   else float(v))
-                for v, m in zip(k, miss)]
+                for v, m in zip(k, miss, strict=False)]
     if isinstance(col, list):
         return [(0, v) if isinstance(v, str) else (0, "") for v in col]
     return [(1, 0.0) if (isinstance(v, (float, complex, np.floating))
@@ -280,7 +280,7 @@ class _Rows:
             return [self[k] for k in range(*i.indices(len(self)))]
         return {n: (c[i].item() if isinstance(c, np.ndarray)
                     else c[i] if isinstance(c, list) else c.texts()[i])
-                for n, c in zip(self.table.columns, self.table._data)}
+                for n, c in zip(self.table.columns, self.table._data, strict=True)}
 
     def __iter__(self):
         return (self[i] for i in range(len(self)))
@@ -629,7 +629,7 @@ class ColumnTable(Table):
                 raise MatlabError("Cannot mix existing and new variables.")
             names = new_names
             cols = self._pieces(value, len(names), len(rows) or 1, brace)
-            for nm, c in zip(names, cols):
+            for nm, c in zip(names, cols, strict=False):
                 self._set_var(nm, to_col(c, 1, self._height)
                               if not isinstance(c, (list, np.ndarray, _Vec))
                               else c)
@@ -638,7 +638,7 @@ class ColumnTable(Table):
             self.grow_to(max(rows) + 1)
         n_rows = len(rows)
         pieces = self._pieces(value, len(ks), n_rows, brace)
-        for k, p in zip(ks, pieces):
+        for k, p in zip(ks, pieces, strict=False):
             old = self._data[k]
             if isinstance(old, list) and isinstance(p, str):
                 p = [p] * n_rows
@@ -714,7 +714,7 @@ class ColumnTable(Table):
         out = []
         if self.row_names:
             out.append(("", list(self.row_names), False))
-        for name, col in zip(self.columns, self._data):
+        for name, col in zip(self.columns, self._data, strict=True):
             texts, right = col_texts(col)
             out.append((name, texts, right))
         return out
@@ -878,7 +878,7 @@ class Timetable(ColumnTable):
     def _shown_columns(self):
         texts = self.time.texts()
         out = [(self.time_name, texts, True)]
-        for name, col in zip(self.columns, self._data):
+        for name, col in zip(self.columns, self._data, strict=True):
             t, right = col_texts(col)
             out.append((name, t, right))
         return out

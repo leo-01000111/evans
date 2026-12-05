@@ -269,7 +269,7 @@ def set_callback(scripts: list[ModelScript], when: str, text: str) -> None:
     for script in scripts:
         setattr(script, when, False)
     listed = []
-    for name, k in zip(names, wanted):
+    for name, k in zip(names, wanted, strict=True):
         script = existing.get(k) or ModelScript(name)
         setattr(script, when, True)
         listed.append(script)

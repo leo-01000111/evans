@@ -85,8 +85,36 @@ def _auto_tspan(tf: ctl.TransferFunction, n_pts: int = 2000) -> np.ndarray:
     the axis becomes useless.
     """
     poles = np.atleast_1d(ctl.poles(tf))
+    dt = _sample_time_of(tf)
+    if dt:
+        # A discrete model is simulated on its own sample grid. Its poles
+        # z map to s = ln(z)/Ts, and the window is sized from those.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            poles = np.array([np.log(complex(z)) / dt for z in poles
+                              if abs(z) > 1e-12], dtype=complex)
+        t_end = _window_end(poles)
+        steps = int(np.clip(np.ceil(t_end / dt), 10, 20000))
+        return np.arange(steps + 1) * dt
     if len(poles) == 0:
         return np.linspace(0.0, 10.0, n_pts)
+    t_end = _window_end(poles)
+    return np.linspace(0.0, t_end, n_pts)
+
+
+def _sample_time_of(tf) -> float:
+    """The sample time of a discrete model, 0.0 for a continuous one
+    (an unspecified one, ``Ts = -1``, counts as 1)."""
+    dt = getattr(tf, "dt", 0)
+    if dt is True:
+        return 1.0
+    return float(dt) if dt else 0.0
+
+
+def _window_end(poles) -> float:
+    """The end of the window that frames the transient of these s-plane
+    poles (see :func:`_auto_tspan`)."""
+    if len(poles) == 0:
+        return 10.0
 
     stable = [p for p in poles if p.real < -1e-9]
     unstable = [p for p in poles if p.real > 1e-9]
@@ -112,8 +140,7 @@ def _auto_tspan(tf: ctl.TransferFunction, n_pts: int = 2000) -> np.ndarray:
     else:
         t_end = 10.0
 
-    t_end = float(np.clip(t_end, 1e-3, 1000.0))
-    return np.linspace(0.0, t_end, n_pts)
+    return float(np.clip(t_end, 1e-3, 1000.0))
 
 
 def step_response(

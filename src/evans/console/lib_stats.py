@@ -30,6 +30,7 @@ from .matlab_runtime import (
     _as2d,
     _float_array,
     _nargout,
+    _nd,
     _normalise,
     _numel,
     _remap_cells,
@@ -105,10 +106,6 @@ def _axis_of(x, dim) -> int:
     return 1 if r == 1 else 0
 
 
-def _is_dim_arg(v) -> bool:
-    return not isinstance(v, str) and v is not None and _numel(v) == 1
-
-
 def _flag(v, default):
     """A 0/1 flag argument; ``[]`` means the default."""
     if v is None or isinstance(v, np.ndarray) and v.size == 0:
@@ -148,7 +145,7 @@ def _name_values(args, allowed: dict, fn: str) -> dict:
     if len(args) % 2:
         raise MatlabError(f"{fn}: name-value arguments must come in pairs.")
     out = {}
-    for name, value in zip(args[::2], args[1::2]):
+    for name, value in zip(args[::2], args[1::2], strict=False):
         if not isinstance(name, str) or name.lower() not in allowed:
             raise MatlabError(f"{fn}: Evans does not support the option "
                               f"'{name}'.")
@@ -332,7 +329,7 @@ class StatsLibrary:
         x = self._real_numeric("range", x)
         if x.size == 0:
             return np.zeros((0, 0))
-        rest, _omit = self._nan_flag("range", args, 1)
+        rest, _ = self._nan_flag("range", args, 1)
         top, low = self._quiet(np.nanmax), self._quiet(np.nanmin)
         return self._reduce(lambda a, axis=None: top(a, axis=axis)
                             - low(a, axis=axis), x, *rest)
@@ -351,7 +348,7 @@ class StatsLibrary:
         x = self._real_numeric("bounds", x)
         if x.size == 0:
             return (np.zeros((0, 0)),) * 2 if nargout >= 2                 else np.zeros((0, 0))
-        rest, _omit = self._nan_flag("bounds", args, 1)
+        rest, _ = self._nan_flag("bounds", args, 1)
         low = self._reduce(self._quiet(np.nanmin), x, *rest)
         if nargout < 2:
             return low
@@ -1262,8 +1259,11 @@ class StatsLibrary:
             return _remap_cells("circshift", a,
                                 lambda P: self.f_circshift(P, k, dim))
         text = isinstance(a, str)
-        A = np.array([ord(c) for c in a]).reshape(1, -1) if text else \
-            _as2d(np.asarray(a))
+        if text:
+            A = np.array([ord(c) for c in a]).reshape(1, -1)
+        else:
+            A = np.asarray(a)
+            A = A if A.ndim > 2 else _as2d(A)
         ks = np.asarray(k, float).reshape(-1)
         if np.any(ks != np.round(ks)):
             raise MatlabError("Invalid shift type: must be a finite, "
@@ -1275,18 +1275,17 @@ class StatsLibrary:
                                   "nonsparse, real integer scalar when DIM "
                                   "is given.")
             axis = _axis_of(a, dim)
-            out = A if axis >= 2 else np.roll(A, ks[0], axis=axis)
-        elif ks.size == 1:
-            r, _ = A.shape
-            axis = 1 if r == 1 else 0
+            out = A if axis >= A.ndim else np.roll(A, ks[0], axis=axis)
+        elif ks.size == 1:                  # along the first non-singleton
+            axis = next((i for i, n in enumerate(A.shape) if n != 1), 0)
             out = np.roll(A, ks[0], axis=axis)
-        else:                     # [r c ...]: dimensions past 2 have size 1
+        else:                     # [r c ...]: one shift per dimension
             out = A
-            for ax, s in enumerate(ks[:2]):
+            for ax, s in enumerate(ks[:A.ndim]):
                 out = np.roll(out, s, axis=ax)
         if text:
             return "".join(chr(int(c)) for c in out.reshape(-1))
-        return _out(out)
+        return _nd(out) if out.ndim > 2 else _out(out)
 
     @staticmethod
     def _size_vector(sz) -> list[int]:
@@ -1312,7 +1311,7 @@ class StatsLibrary:
             dims = dims + [1] * (k - len(dims))
         ind = np.zeros(shape)
         stride = 1
-        for s, d in zip(arrs, dims):
+        for s, d in zip(arrs, dims, strict=False):
             if np.any(s < 1) or np.any(s > d) or np.any(s != np.round(s)):
                 raise MatlabError("Out of range subscript.",
                                   "MATLAB:sub2ind:IndexOutOfRange")
@@ -1389,7 +1388,7 @@ class StatsLibrary:
 
     @staticmethod
     def _rng_settings(seed) -> Struct:
-        name, keys, pos, has_gauss, cached = np.random.get_state()
+        _kind, keys, pos, has_gauss, cached = np.random.get_state()
         state = np.concatenate([keys.astype(float),
                                 [pos, has_gauss, cached]]).reshape(-1, 1)
         return Struct(Type="twister", Seed=seed, State=state)

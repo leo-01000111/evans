@@ -178,7 +178,7 @@ class LiveDocument:
 
     def same_content(self, other: LiveDocument) -> bool:
         return len(self) == len(other) and all(
-            a.same_content(b) for a, b in zip(self.cells, other.cells))
+            a.same_content(b) for a, b in zip(self.cells, other.cells, strict=False))
 
     # ── editing ─────────────────────────────────────────────────
 

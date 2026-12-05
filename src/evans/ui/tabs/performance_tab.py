@@ -218,7 +218,7 @@ class PerformanceTab(QWidget, GuardedPanel):
             starts.insert(0, 0)
         if amplifying[-1]:
             ends.append(len(omega) - 1)
-        for a, b in zip(starts, ends):
+        for a, b in zip(starts, ends, strict=False):
             freq_region(pi, float(omega[a]), float(omega[b]),
                         color=role_colour("danger"), alpha=28)
 

@@ -19,6 +19,9 @@ The conversions are the C ones:
 - `%s` for text (a number given to `%s` is converted as [num2str](num2str) would), `%c` for one character.
 - `%%` for a literal percent sign.
 
+A number conversion given text prints the character codes, one per conversion: `fprintf('%d
+', 'ab')` prints 97 and 98 on two lines. A `*` for the width or precision takes it from the arguments, and a precision on `%d` is the minimum number of digits (`%.3d` of 5 is `005`); see [sprintf](sprintf).
+
 Flags `-`, `+`, space, `0` and `#` work as in C. The escapes `\n` (new line), `\t` (tab) and `\\` (backslash) are understood in the format.
 
 Vector and matrix arguments are taken apart element by element, in column order, and the format is reused until every value is printed. So `fprintf('%6.2f\n', [1 2 3])` prints three lines. A complex value prints its real part only.

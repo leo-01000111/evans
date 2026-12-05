@@ -79,7 +79,7 @@ def test_a_reported_cycle_follows_the_wires():
     cycle = compiled.loops[0].cycle
     assert cycle[0] == cycle[-1]
     wires = {(c.src.block, c.dst.block) for c in compiled.model.connections}
-    assert all((a, b) in wires for a, b in zip(cycle, cycle[1:]))
+    assert all((a, b) in wires for a, b in zip(cycle, cycle[1:], strict=False))
 
 
 def test_the_message_names_every_loop():

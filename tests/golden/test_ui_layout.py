@@ -741,7 +741,7 @@ def test_one_architecture_edit_updates_every_pane(app, win, grid):
     after = _pane_fingerprints(grid)
 
     assert before != after, "no pane noticed the controller change"
-    changed = sum(1 for a, b in zip(before, after) if a != b)
+    changed = sum(1 for a, b in zip(before, after, strict=False) if a != b)
     assert changed >= 3, f"only {changed} of 4 panes updated"
 
     failed = [b.message for b in grid.findChildren(ErrorBanner) if b.has_error]

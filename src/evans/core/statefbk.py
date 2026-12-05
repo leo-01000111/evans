@@ -149,19 +149,25 @@ def _check_request(sys, desired) -> None:
 #  LQR
 # ──────────────────────────────────────────────────────────────
 
-def lqr(sys: ctl.StateSpace, Q=None, R=None) -> FeedbackDesign:
+def lqr(sys: ctl.StateSpace, Q=None, R=None, N=None) -> FeedbackDesign:
     """
     Linear quadratic regulator: minimise ``∫ xᵀQx + uᵀRu dt``.
 
     Solves the algebraic Riccati equation with scipy rather than
     ``control.lqr``, so the Riccati solution ``P`` and the cost matrices come
     back with the gain — the Design tab shows them, and ``xᵀPx`` is the
-    optimal cost-to-go from any state.
+    optimal cost-to-go from any state. ``N`` is the cross term of the cost,
+    ``∫ xᵀQx + uᵀRu + 2xᵀNu dt`` (an ``n × m`` matrix; none by default).
     """
     A, B = _matrices(sys)
     n, m = A.shape[0], B.shape[1]
     Q = np.eye(n) if Q is None else _as_square(Q, n, "Q")
     R = np.eye(m) if R is None else _as_square(R, m, "R")
+    if N is not None:
+        N = np.atleast_2d(np.asarray(N, dtype=float))
+        if N.shape != (n, m):
+            raise DesignError(f"N must be {n}x{m}, one row per state and one "
+                              f"column per input.")
 
     if np.any(np.linalg.eigvalsh(_sym(Q)) < -1e-9):
         raise DesignError("Q must be positive semi-definite")
@@ -186,14 +192,15 @@ def lqr(sys: ctl.StateSpace, Q=None, R=None) -> FeedbackDesign:
 
     discrete = getattr(sys, "dt", 0) not in (0, None)
     try:
-        P = (solve_discrete_are(A, B, Q, R) if discrete
-             else solve_continuous_are(A, B, Q, R))
+        P = (solve_discrete_are(A, B, Q, R, s=N) if discrete
+             else solve_continuous_are(A, B, Q, R, s=N))
     except Exception as exc:
         raise DesignError(f"the Riccati equation could not be solved: {exc}"
                           ) from exc
 
-    K = (np.linalg.solve(R + B.T @ P @ B, B.T @ P @ A) if discrete
-         else np.linalg.solve(R, B.T @ P))
+    cross = np.zeros((m, n)) if N is None else N.T
+    K = (np.linalg.solve(R + B.T @ P @ B, B.T @ P @ A + cross) if discrete
+         else np.linalg.solve(R, B.T @ P + cross))
 
     design = _assemble(sys, np.atleast_2d(K), "LQR")
     design.cost_matrices = (Q, R)

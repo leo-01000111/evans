@@ -14,7 +14,7 @@ Shift the elements of an array round in a circle.
 
 `circshift(A, k, dim)` shifts along dimension `dim`. `circshift(A, [r c])` shifts by `r` rows and `c` columns. A char vector works too.
 
-A cell or struct array is shifted as a numeric array is, and stays one; an empty cell keeps its size.
+A cell or struct array is shifted as a numeric array is, and stays one, N-D ones included (`circshift(c, 1, 3)` moves the pages); an empty cell keeps its size. For an N-D array a single shift runs along the first dimension that is not 1, and a vector `[a b c]` shifts each dimension in turn.
 
 ## Example
 

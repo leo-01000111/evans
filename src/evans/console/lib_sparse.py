@@ -141,7 +141,7 @@ def sparse_text(x: Sparse) -> str:
     pos = [f"({row[k] + 1},{col[k] + 1})" for k in range(keep)]
     txt = [_number(val[k].item()) for k in range(keep)]
     pw, vw = max(map(len, pos)), max(map(len, txt))
-    lines = [f"   {p.ljust(pw)}    {t.rjust(vw)}" for p, t in zip(pos, txt)]
+    lines = [f"   {p.ljust(pw)}    {t.rjust(vw)}" for p, t in zip(pos, txt, strict=False)]
     if count > keep:
         lines.append(f"   ... {count - keep} more of {count} nonzeros")
     return "\n".join(lines)

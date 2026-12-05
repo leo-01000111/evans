@@ -186,7 +186,7 @@ class SystemLibrary:
         lines = ["  " + "Name".ljust(nw) + "Size".ljust(sw)
                  + "Bytes".rjust(bw) + "  " + "Class".ljust(cw)
                  + "Attributes", ""]
-        for d, size in zip(rows, sizes):
+        for d, size in zip(rows, sizes, strict=False):
             attrs = ", ".join(a for a, on in (("complex", d["complex"]),
                                                ("global", d["glob"])) if on)
             lines.append(("  " + d["name"].ljust(nw) + size.ljust(sw)
@@ -708,7 +708,7 @@ class SystemLibrary:
     @_nargout
     def f_gcd(self, a, b, nargout=1):
         x, y, shape = _int_pair(a, b, "gcd")
-        rows = [_egcd(p, q) for p, q in zip(x, y)]
+        rows = [_egcd(p, q) for p, q in zip(x, y, strict=False)]
         outs = [_shaped(np.array([r[k] for r in rows], float).reshape(shape))
                 for k in range(3)]
         return tuple(outs[:nargout]) if nargout > 1 else outs[0]
@@ -716,7 +716,7 @@ class SystemLibrary:
     def f_lcm(self, a, b):
         x, y, shape = _int_pair(a, b, "lcm")
         vals = [abs(p * q) // math.gcd(p, q) if p and q else 0
-                for p, q in zip(x, y)]
+                for p, q in zip(x, y, strict=False)]
         return _shaped(np.array(vals, float).reshape(shape))
 
     # ── special functions ───────────────────────────────────────

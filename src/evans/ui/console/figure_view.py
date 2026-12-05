@@ -502,7 +502,7 @@ class _Polygon(QGraphicsPathItem):
 def _outline(x, y) -> QPainterPath:
     path = QPainterPath()
     path.addPolygon(QPolygonF([QPointF(float(a), float(b))
-                               for a, b in zip(x, y)
+                               for a, b in zip(x, y, strict=False)
                                if np.isfinite(a) and np.isfinite(b)]))
     path.closeSubpath()
     return path
@@ -978,13 +978,13 @@ class _Axes2D:
         gen = contourpy.contour_generator(
             trace.x, trace.y, np.ma.masked_invalid(trace.z),
             fill_type=contourpy.FillType.OuterOffset)
-        for a, b in zip(bounds[:-1], bounds[1:]):
+        for a, b in zip(bounds[:-1], bounds[1:], strict=False):
             points, offsets = gen.filled(float(a), float(b))
             colour = self.cmap_colour((a + b) / 2)
-            for pts, offs in zip(points, offsets):
+            for pts, offs in zip(points, offsets, strict=False):
                 path = QPainterPath()
                 path.setFillRule(Qt.OddEvenFill)
-                for s, e in zip(offs[:-1], offs[1:]):
+                for s, e in zip(offs[:-1], offs[1:], strict=False):
                     ring = pts[s:e]
                     path.addPolygon(QPolygonF([QPointF(float(x), float(y))
                                                for x, y in ring]))

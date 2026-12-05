@@ -331,7 +331,7 @@ class LanguageLibrary:
         elif attr == "size":
             want = _as_array(limit).reshape(-1)
             have = _mr._shape(a)
-            if any(not np.isnan(w) and w != h for w, h in zip(want, have)):
+            if any(not np.isnan(w) and w != h for w, h in zip(want, have, strict=False)):
                 self._fail(name, "an array of the size "
                            + "x".join(str(int(w)) for w in want))
         elif attr == "nrows":
@@ -479,7 +479,7 @@ class LanguageLibrary:
         else:
             value_type = "any"
         out = MapObject(key_type, value_type)
-        for k, v in zip(key_list, value_list):
+        for k, v in zip(key_list, value_list, strict=False):
             out.put(k, _mr.share(v))
         return out
 

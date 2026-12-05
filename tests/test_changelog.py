@@ -23,7 +23,7 @@ def _sections() -> list[str]:
 def test_the_changelog_has_a_section_for_the_current_version():
     sections = _sections()
     versions = [re.match(r"(\d+\.\d+\.\d+)\b", s) for s in sections]
-    versions = [m.group(1) if m else s for m, s in zip(versions, sections)]
+    versions = [m.group(1) if m else s for m, s in zip(versions, sections, strict=False)]
     above = versions[:versions.index(evans.__version__)] \
         if evans.__version__ in versions else None
     assert above is not None, (

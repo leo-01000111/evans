@@ -20,8 +20,10 @@ and held for the run; changing them mid-run has no effect. Functions such as
 ``sin`` are found as at the console.
 
 Neither block has state. MATLAB's ``persistent`` variables would be updated
-at every solver stage, not once a step, so they are not a way to give one
-memory; use a Unit Delay or Memory block instead.
+at every solver stage, not once a step, and a counter would then depend on
+how many times the solver happened to call the block. The MATLAB Function
+block therefore refuses ``persistent`` when the model compiles; use a Unit
+Delay or Memory block instead.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ _CAT = "User-Defined"
 _SIGNATURE = re.compile(
     r"^\s*function\s+(?:(?:\[(?P<outs>[^\]]*)\]|(?P<out>\w+))\s*=\s*)?"
     r"(?P<name>\w+)\s*(?:\((?P<ins>[^)]*)\))?", re.M)
+_PERSISTENT = re.compile(r"^\s*persistent\b", re.M)
 _LOOKUP = re.compile(r"__ml__\.(?:lookup|read)\('(\w+)'")
 
 
@@ -190,6 +193,14 @@ class MATLABFunction(_CodeBlock):
                   help="One MATLAB function. Its inputs become input ports "
                        "and its outputs output ports, in order."),
     )
+
+    def bind(self, variables: dict) -> None:
+        if _PERSISTENT.search(str(self.params["code"])):
+            raise BlockError(
+                "persistent variables are not supported in a MATLAB Function block (they would "
+                "change at every solver stage, not once per step); use a "
+                "Unit Delay or Memory block to keep a value")
+        super().bind(variables)
 
     def configure(self) -> None:
         source = str(self.params["code"])

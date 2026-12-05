@@ -11,7 +11,7 @@ Zeros of a dynamic system: the values of `s` (or `z`) where its transfer functio
 
 `z = zero(sys)` returns the zeros of `sys`, which can be a `tf`, `zpk` or `ss` model, continuous or discrete. For a transfer function they are the roots of the numerator; for a state-space model they are the transmission zeros of the realisation.
 
-The result is a complex vector, so real zeros print with a `+ 0i` part, and it is a row where MATLAB returns a column. A system with no finite zeros returns an empty vector.
+The result is a column vector, real when every zero is real (`-2`, not `-2 + 0i`) and complex when some come in conjugate pairs. A system with no finite zeros returns an empty vector.
 
 Evans does not support the two-output form `[z, k] = zero(sys)`; it stops with "Too many output arguments". Read the gain from [zpkdata](zpkdata) instead.
 

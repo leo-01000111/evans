@@ -14,7 +14,7 @@ Transfer function model from its zeros, poles and gain.
 
 `G = zpk(z, p, k, Ts)` builds the discrete-time model in `z` with sample time `Ts` seconds, from zeros and poles in the z-plane.
 
-`G = zpk(sys)` returns `sys` unchanged.
+`G = zpk(sys)` returns a transfer function equal to `sys`: a transfer function comes back unchanged, a state-space model is converted.
 
 Evans builds an ordinary transfer function and displays it in expanded polynomial form, where MATLAB shows the factors. Use [pole](pole), [zero](zero) or [zpkdata](zpkdata) to read the factors back.
 

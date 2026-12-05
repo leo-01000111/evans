@@ -502,7 +502,7 @@ class LTIViewer(QWidget, GuardedPanel):
         if data.kind is ResponseKind.PZMAP:
             # Poles and zeros at the extreme must not sit on the frame; the
             # origin stays in view so the imaginary axis is visible.
-            frame_poles(plot, [complex(x, y) for x, y in zip(xs, ys)])
+            frame_poles(plot, [complex(x, y) for x, y in zip(xs, ys, strict=False)])
             return
         (nx_lo, nx_hi), (ny_lo, ny_hi) = widen_degenerate_range(
             x_lo, x_hi, y_lo, y_hi)

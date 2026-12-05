@@ -474,7 +474,7 @@ class Lookup2D(Block):
         b = np.broadcast_to(np.atleast_1d(u[1]), a.shape)
         z = self._z
         out = np.empty(len(a))
-        for n, (va, vb) in enumerate(zip(a, b)):
+        for n, (va, vb) in enumerate(zip(a, b, strict=True)):
             i, fi = self._locate(self._r, va)
             j, fj = self._locate(self._c, vb)
             i1 = min(i + 1, len(self._r) - 1)

@@ -466,7 +466,7 @@ def nichols_m_contour(M: float, n: int = 721) -> np.ndarray:
 
     out: list[tuple[float, float]] = []
     a = 1.0 - M ** 2
-    for td, ct in zip(theta_deg, cos_t):
+    for td, ct in zip(theta_deg, cos_t, strict=True):
         b = -2.0 * M ** 2 * ct
         c = -M ** 2
         if abs(a) < 1e-12:                      # M = 1 → linear in x

@@ -1818,16 +1818,23 @@ class _Emitter:
                 and isinstance(s.targets[0].target, _Name)):
             self._assign_list(s, i)
             return
+        if s.multi and len(s.targets) == 1 and self._is_field_list(
+                s.targets[0]):
+            self._assign_field_list(s, i)
+            return
         if s.multi and any(self._is_list_target(t) for t in s.targets):
             self._assign_mixed(s, i)
             return
-        if s.multi:
+        single = (s.multi and len(s.targets) == 1
+                  and not (isinstance(s.targets[0], _Name)
+                           and s.targets[0].name == "~"))
+        if s.multi and not single:      # ``[a] = f(x)`` is plain ``a = f(x)``
             n = len(s.targets)
             value = self.expr(s.value, nargout=n)
             temps = [f"_out{k}" for k in range(n)]
             self._put(i, f"{', '.join(temps)} = {_RT}.unpack({value}, {n})",
                       s.line)
-            for target, temp in zip(s.targets, temps):
+            for target, temp in zip(s.targets, temps, strict=False):
                 if isinstance(target, _Name) and target.name == "~":
                     continue
                 self._store(target, temp, i, s.line)
@@ -1841,6 +1848,39 @@ class _Emitter:
             # first value, and none at all is an error.
             value = f"{_RT}.first_of_list({value})"
         self._store(target, value, i, s.line)
+        if s.echo:
+            self._echo(target, i, s.line)
+
+    @staticmethod
+    def _is_field_list(t: _Node) -> bool:
+        """``s.f`` or ``s(idx).f`` of a plain variable ``s``: as the only
+        target in brackets it names one field of every element."""
+        if not isinstance(t, _Field) or not isinstance(t.name, str):
+            return False
+        inner = t.target
+        if isinstance(inner, _Index):
+            inner = inner.target
+        return isinstance(inner, _Name)
+
+    def _assign_field_list(self, s: _Assign, i: int) -> None:
+        """``[s.f] = deal(...)`` and ``[s(1:2).f] = ...``: one output for
+        each element named, stored in its field ``f``."""
+        target = s.targets[0]
+        inner = target.target
+        args = "None"
+        if isinstance(inner, _Index):
+            args = f"({self._arglist(inner.args)})"
+            inner = inner.target
+        name = inner.name
+        current = (self._linked_read(name) if name in self.linked
+                   else f"{_RT}.existing({name!r}, locals())")
+        self._put(i, f"_csn = {_RT}.field_count({current}, {args})", s.line)
+        value = self.expr(s.value, nargout="_csn")
+        self._bind(name)
+        self._written.add(name)
+        self._put(i, f"{_py_name(name)} = {_RT}.field_store({current}, "
+                     f"{args}, {target.name!r}, {value}, _csn)", s.line)
+        self._write_back(name, i, s.line)
         if s.echo:
             self._echo(target, i, s.line)
 
@@ -2071,6 +2111,8 @@ class _Emitter:
             text = node.text.replace("d", "e").replace("D", "e")
             if text[-1] in "ij":
                 return f"{text[:-1]}j"
+            if text.isdigit() and int(text) > 2 ** 53:
+                return repr(float(text))    # a literal is a double: 2^53 + 1 rounds
             return text
         if isinstance(node, _Str):
             if node.dq:
@@ -2196,9 +2238,9 @@ class _Emitter:
     def _binary(self, node: _Bin, e) -> str:
         a, b = e(node.left), e(node.right)
         if node.op == "&&":
-            return f"({_RT}.truth({a}) and {_RT}.truth({b}))"
+            return f"({_RT}.truth_sc({a}) and {_RT}.truth_sc({b}))"
         if node.op == "||":
-            return f"({_RT}.truth({a}) or {_RT}.truth({b}))"
+            return f"({_RT}.truth_sc({a}) or {_RT}.truth_sc({b}))"
         fn = {
             "+": "plus", "-": "minus", "*": "mtimes", "/": "mrdivide",
             "\\": "mldivide", "^": "mpower", ".*": "times", "./": "rdivide",

@@ -7,6 +7,57 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.37.0 - 2026-12-05
+
+A bug-fixing release: about 70 wrong answers and raw errors found by running
+Evans against MATLAB's documented behaviour, fixed with a test each.
+
+### Added
+
+- `set` and `get` for models, writable model properties (`G.Ts = 0.1`,
+  `P.A = ...`, `G.Numerator = {...}`; they return a changed copy), and
+  `c2dOptions` with `'PrewarpFrequency'` for Tustin.
+- `histcounts` and `histogram` take `NumBins`, `BinWidth`, `BinEdges`,
+  `BinLimits` and `Normalization`; `find(x, n, 'last')`; extra parameters
+  after the options in `ode45`, `ode23`, `ode15s` and `ode23s`.
+- `warning('off'|'on'|'query', id or 'all')` works, and `warning(s)` restores
+  a saved state.
+- Real Simulink parameter names in `add_block`/`set_param`: Step `Time`, the
+  Relay's switch and output values, Rate Transition `OutPortSampleTime`, Sum
+  `'|+-'`.
+
+### Fixed
+
+- Wrong answers: `x(i) = []` on cell and struct arrays; `tf` with cell
+  numerators and denominators (now MIMO); MIMO `step`/`impulse` output shape;
+  `lsim` ignored its method; `A^0.5` and `2^A` (now matrix powers); int64
+  arithmetic is exact; `sprintf('%d', 'a')` gives 97; real zeros and poles are
+  real; `tf == tf`; `G'`; `zpk(ss)`; `allmargin` returns a struct;
+  `[s.f] = deal(...)`; the index of `max`/`min` along dim 2; `std` of one
+  value is 0; `single` is kept by `mean`, `std`, `interp1`, `eye`, `rand` and
+  others; `strcat` keeps trailing spaces in strings; `error(id, fmt)` formats
+  its message; `sum([], 1)` and empty `regexp` sizes; N-D cells in `[c, c]`,
+  `cat`, `repmat`, `circshift`, `sort`, the flips, `num2cell` and `cellfun`.
+- The PID block's `N` is the filter coefficient (`Tf = 1/N`); it was used as
+  `Tf`. `sim(..., 'SaveOutput', 'off')` drops `yout`.
+- Display: comma-separated lists, `[1.5 2]`, N-D arrays (printed twice), `damp`'s
+  `-0`, `ss` models (now labelled like MATLAB's), empties, and an unspecified
+  sample time (`-1`).
+- Raw Python errors replaced by MATLAB's: `step(c2d(G, 0.1))` and `impulse`
+  of any discrete model now work; `c2d 'foh'`; mixed sample times;
+  assignment size mismatches; `c(:) = {0}`; singular `A\b`; `conv([], ...)`;
+  `~'a'`; `exp(-tf('s'))`; `feedback(G, [])`; `evalfr` of a MIMO model; numpy
+  warnings no longer reach the console. Caught errors are `MException`
+  objects with identifiers such as `MATLAB:badsubscript`.
+
+### Changed
+
+- A MATLAB Function block that uses `persistent` is refused at compile: its
+  state advanced on every solver call, not once per step. Use a Unit Delay or
+  Memory block until it is supported.
+- `max(A, 'omitnan')` and the other flags in the two-argument form are an
+  error, as in MATLAB; write `max(A, [], 'omitnan')`.
+
 ## 0.36.0 - 2026-12-01
 
 ### Added

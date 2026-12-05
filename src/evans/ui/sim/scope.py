@@ -338,7 +338,7 @@ class ScopeWidget(QWidget):
             ys = self._result.signals[y_name][:, 0]
             rows = [("\t".join((self._result.label(x_name),
                                 self._result.label(y_name))))]
-            rows += [f"{a:.10g}\t{b:.10g}" for a, b in zip(xs, ys)]
+            rows += [f"{a:.10g}\t{b:.10g}" for a, b in zip(xs, ys, strict=False)]
             return "\n".join(rows)
         t = np.asarray(self._result.t, dtype=float)
         keep = (t >= x0) & (t <= x1) if visible_only else np.ones(len(t), bool)
