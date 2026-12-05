@@ -29,7 +29,7 @@ def _segments(view):
     for item in view._scene.items():
         if isinstance(item, DiagramWire):
             pts = [(p.x(), p.y()) for p in item.points]
-            segs += list(zip(pts, pts[1:]))
+            segs += list(zip(pts, pts[1:], strict=False))
     return segs
 
 

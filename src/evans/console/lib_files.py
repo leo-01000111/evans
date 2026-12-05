@@ -106,7 +106,7 @@ def _options(args, allowed: dict[str, str], fn: str) -> dict:
     if len(args) % 2:
         raise MatlabError(f"{fn}: options must come in name-value pairs.")
     out = {}
-    for name, value in zip(args[0::2], args[1::2]):
+    for name, value in zip(args[0::2], args[1::2], strict=False):
         key = _opt_name(name)
         if key not in allowed:
             raise MatlabError(f"{fn}: the '{name}' option is not supported "
@@ -661,7 +661,7 @@ def _from_json(v):
         return v
     if isinstance(v, dict):
         names = _unique([make_valid_name(k) if k else "x" for k in v])
-        return Struct({n: _from_json(x) for n, x in zip(names, v.values())})
+        return Struct({n: _from_json(x) for n, x in zip(names, v.values(), strict=False)})
     # an array
     if not v:
         return np.zeros((0, 0))
@@ -1124,7 +1124,7 @@ class FileLibrary:
         names = _unique(names)
         descriptions = []
         if names != raw:
-            descriptions = [h if h != n else "" for h, n in zip(raw, names)]
+            descriptions = [h if h != n else "" for h, n in zip(raw, names, strict=False)]
             if heads is not None:
                 print("Warning: Column headers from the file were modified "
                       "to make them valid MATLAB identifiers before creating "
@@ -1138,7 +1138,7 @@ class FileLibrary:
             fields = [r[k] for r in rows]
             nums = [_number(f) for f in fields]
             if all(v is not None or not f.strip()
-                   for v, f in zip(nums, fields)):
+                   for v, f in zip(nums, fields, strict=False)):
                 vals = [math.nan if v is None else v for v in nums]
                 cplx = any(isinstance(v, complex) for v in vals)
                 data.append(np.array(vals, dtype=complex if cplx else float))
@@ -1242,16 +1242,16 @@ class FileLibrary:
                          else v for v in r] for r in nums], float) \
             if rows and width else np.zeros((0, 0))
         num = _trim_outer(num, ~np.isnan(num))
-        text = [[f if v is None else "" for f, v in zip(r, n)]
-                for r, n in zip(rows, nums)]
+        text = [[f if v is None else "" for f, v in zip(r, n, strict=False)]
+                for r, n in zip(rows, nums, strict=False)]
         filled = np.array([[bool(f) for f in r] for r in text], bool) \
             if rows and width else np.zeros((0, 0), bool)
         txt_grid = _trim_outer(np.array(text, dtype=object).reshape(
             len(rows), width), filled)
         txt = Cell.from_grid([list(r) for r in txt_grid])
         raw = Cell.from_grid([[(v if v is not None else f if f else math.nan)
-                               for f, v in zip(r, n)]
-                              for r, n in zip(rows, nums)])
+                               for f, v in zip(r, n, strict=False)]
+                              for r, n in zip(rows, nums, strict=False)])
         return (num, txt, raw)[:max(nargout, 1)] if nargout > 1 else num
 
     def f_xlswrite(self, filename, A, *args):
@@ -1613,7 +1613,7 @@ class FileLibrary:
         if f is not None:
             self._advance(f, text, start, pos)
         out = []
-        for kind, values in zip(kinds, columns):
+        for kind, values in zip(kinds, columns, strict=False):
             if kind == "num":
                 a = np.array(values, dtype=float).reshape(-1, 1)
                 out.append(a if a.size != 1 else _scalar(a[0, 0]))

@@ -51,7 +51,7 @@ def _opts(args, allowed: dict, fn: str) -> dict:
     if len(args) % 2:
         raise MatlabError(f"{fn}: options must come in name-value pairs.")
     out = {}
-    for k, v in zip(args[0::2], args[1::2]):
+    for k, v in zip(args[0::2], args[1::2], strict=False):
         key = str(k).lower()
         if key not in allowed:
             raise MatlabError(f"{fn}: the '{k}' option is not supported in "
@@ -149,7 +149,7 @@ def _sort_order(columns: list, descending: list[bool]) -> np.ndarray:
     n = len(columns[0]) if columns else 0
     order = np.arange(n)
     for keys, desc in reversed(list(zip((col_keys(c) for c in columns),
-                                        descending))):
+                                        descending, strict=False))):
         r = _dense_rank(keys)
         if desc:
             r = -r
@@ -202,7 +202,7 @@ def _hcat(a, b):
         raise MatlabError("Dimensions of the tables being horizontally "
                           "concatenated are not consistent.")
     t = a.copy()
-    for n, c in zip(b.columns, b._data):
+    for n, c in zip(b.columns, b._data, strict=False):
         t._set_var(n, c)
     return t
 
@@ -214,7 +214,7 @@ def _vcat(a, b):
         raise MatlabError("Vertical concatenation of tables needs the same "
                           "variable names in both.")
     data = [col_concat(c, b._data[b.columns.index(n)])
-            for n, c in zip(a.columns, a._data)]
+            for n, c in zip(a.columns, a._data, strict=False)]
     if isinstance(a, Timetable) and isinstance(b, Timetable):
         time = a.time._new(np.concatenate([a.time.flat(), b.time.flat()])
                            .reshape(-1, 1))
@@ -418,11 +418,11 @@ class TableLibrary:
         rows = [Struct({n: (c[i] if isinstance(c, list) else
                             _mr._scalar(c[i].item()) if isinstance(
                                 c, np.ndarray) else c.take([i]))
-                        for n, c in zip(T.columns, T._data)})
+                        for n, c in zip(T.columns, T._data, strict=False)})
                 for i in range(T.height)]
         if args and str(args[0]).lower() == "toscalar":
             return Struct({n: col_value(c) for n, c in zip(T.columns,
-                                                           T._data)})
+                                                           T._data, strict=False)})
         return StructArray(rows, rows=len(rows)) if len(rows) != 1 \
             else rows[0]
 
@@ -460,7 +460,7 @@ class TableLibrary:
         t = T.copy()
         new = (_names(o["names"]) if "names" in o else
                [f"Var{len(T.columns) + i + 1}" for i in range(len(values))])
-        for n, v in zip(new, values):
+        for n, v in zip(new, values, strict=False):
             t._set_var(n, to_col(v, 1, T.height))
         anchor = o.get("before", o.get("after"))
         if anchor is not None:
@@ -479,7 +479,7 @@ class TableLibrary:
         nn = _names(new)
         if len(nn) != len(ks):
             raise MatlabError("renamevars: give one new name per variable.")
-        for k, n in zip(ks, nn):
+        for k, n in zip(ks, nn, strict=False):
             t.columns[k] = n
         return t._set_property(None, "VariableNames", [], Cell(
             t.columns, rows=1))
@@ -517,7 +517,7 @@ class TableLibrary:
     def f_summary(self, T):
         _need_table(T, "summary")
         lines = ["Variables:", ""]
-        for n, c in zip(T.columns, T._data):
+        for n, c in zip(T.columns, T._data, strict=False):
             h = T.height
             if isinstance(c, list):
                 lines += [f"    {n}: {h}×1 cell array of character vectors",
@@ -645,7 +645,7 @@ class TableLibrary:
 
         def pick(col, idxs):
             miss = [i is None for i in idxs]
-            real = [0 if m else i for m, i in zip(miss, idxs)]
+            real = [0 if m else i for m, i in zip(miss, idxs, strict=False)]
             out = col_take(col, real) if len(col) else col
             if any(miss):
                 from .tables import col_blank, col_set
@@ -655,7 +655,7 @@ class TableLibrary:
 
         li = [p[0] for p in pairs]
         ri = [p[1] for p in pairs]
-        for a, b, name in zip(ia, ib, lk):
+        for a, b, name in zip(ia, ib, lk, strict=False):
             col = pick(A._data[a], li)
             if merge and any(i is None for i in li):
                 from .tables import col_set
@@ -953,7 +953,7 @@ def _ml_isequal(self, lib, *others):
         if not isinstance(o, ColumnTable) or o.columns != self.columns \
                 or o.height != self.height:
             return False
-        for a, b in zip(self._data, o._data):
+        for a, b in zip(self._data, o._data, strict=False):
             if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
                 if not np.array_equal(a, b):
                     return False

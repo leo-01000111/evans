@@ -369,7 +369,7 @@ def text(x: Sym) -> str:
     widths = [max(len(cells[i][j]) for i in range(m.rows))
               for j in range(m.cols)]
     return "\n".join(
-        "[" + ", ".join(c.ljust(w) for c, w in zip(row, widths)) + "]"
+        "[" + ", ".join(c.ljust(w) for c, w in zip(row, widths, strict=False)) + "]"
         for row in cells)
 
 
@@ -404,7 +404,7 @@ def _elementwise(fn, a, b):
                 f"Arrays have incompatible sizes for this operation: "
                 f"{a.rows}×{a.cols} and {b.rows}×{b.cols}.")
         return sp.ImmutableMatrix(a.rows, a.cols,
-                                  [fn(x, y) for x, y in zip(a, b)])
+                                  [fn(x, y) for x, y in zip(a, b, strict=False)])
     if am:
         return a.applyfunc(lambda x: fn(x, b))
     return b.applyfunc(lambda y: fn(a, y))
@@ -823,7 +823,7 @@ def subs(rt, f, *args):
                 raise MatlabError("subs: old and new must have the same "
                                   "number of elements.")
         pairs = [(_as_var(o) if isinstance(o, str) else to_expr(o),
-                  to_expr(n)) for o, n in zip(olds, news)]
+                  to_expr(n)) for o, n in zip(olds, news, strict=False)]
     if not pairs:
         return f
     matrix_new = [p for p in pairs if isinstance(p[1], sp.MatrixBase)]

@@ -121,7 +121,7 @@ def test_white_page_versus_screen_theme(scope, tmp_path):
     assert all(_corner_pixel(white) > 0.99)
     expected = theme.tokens().surface.lstrip("#")
     want = [int(expected[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    assert all(abs(a - b) < 0.02 for a, b in zip(_corner_pixel(screen), want))
+    assert all(abs(a - b) < 0.02 for a, b in zip(_corner_pixel(screen), want, strict=False))
 
 
 def test_xy_graph_copies_and_exports(app, tmp_path):

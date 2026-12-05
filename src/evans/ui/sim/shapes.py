@@ -330,7 +330,7 @@ class SumShape(_RoundShape):
         t = turn(item)
         painter.setPen(QPen(block_text()))
         painter.setFont(theme.data_font(9, 700))
-        for sign, y in zip(signs, port_ys(item, True)):
+        for sign, y in zip(signs, port_ys(item, True), strict=False):
             edge = rx * math.sqrt(max(0.0, 1 - (y / ry) ** 2))
             # Outside the circle, on the side of the lead away from the
             # centre, so a sign never sits on a wire.

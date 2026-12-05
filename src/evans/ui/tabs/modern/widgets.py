@@ -117,7 +117,7 @@ class MatrixEditor(QWidget):
 
     def set_matrices(self, A, B, C, D) -> None:
         self._last = (A, B, C, D)
-        for name, M in zip("ABCD", (A, B, C, D)):
+        for name, M in zip("ABCD", (A, B, C, D), strict=False):
             self._boxes[name].setPlainText(matrix_text(M))
 
     def _revert(self) -> None:

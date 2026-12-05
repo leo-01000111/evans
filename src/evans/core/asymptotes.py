@@ -258,7 +258,7 @@ def bode_asymptotes(tf, omega_min: float, omega_max: float,
 
     edges = [omega_min] + [wc for wc, _ in ordered
                            if omega_min < wc < omega_max] + [omega_max]
-    for a, b in zip(edges[:-1], edges[1:]):
+    for a, b in zip(edges[:-1], edges[1:], strict=False):
         out.magnitude.append(_segment(a, mag_at(a), b, mag_at(b), "dB"))
     out.magnitude = _merge(out.magnitude)
 
@@ -281,7 +281,7 @@ def bode_asymptotes(tf, omega_min: float, omega_max: float,
     lo, hi = np.log10(omega_min), np.log10(omega_max)
     cuts = sorted(x for x in xs if lo - 1e-12 <= x <= hi + 1e-12)
     cuts[0], cuts[-1] = lo, hi
-    for a, b in zip(cuts[:-1], cuts[1:]):
+    for a, b in zip(cuts[:-1], cuts[1:], strict=False):
         if b - a < 1e-12:
             continue
         out.phase.append(_segment(

@@ -12,6 +12,8 @@ Format values into text and return it, without printing.
 
 Use it to build a plot title or legend entry that includes a number, or a label you print later with [disp](disp). For a single number with default formatting, [num2str](num2str) is shorter.
 
+A number conversion given text takes it one character at a time, as the character codes: `sprintf('%d', 'a')` is `'97'` and `sprintf('%d,', 'abc')` is `'97,98,99,'`; `%s` and `%c` write the text itself. A `*` for the width or precision takes it from the arguments, `sprintf('%*d', 5, 3)` is `'    3'`; the length modifiers `l` and `h` (`%ld`) are accepted and change nothing, and a precision on an integer conversion sets the minimum number of digits, `sprintf('%.3d', 5)` is `'005'`.
+
 `Inf`, `-Inf` and `NaN` are written as such by every numeric conversion (`%d`, `%f`, `%g`, `%e`: `sprintf('%d', Inf)` is `Inf`), padded with blanks to the width; `+` gives `+Inf`.
 
 ## Example

@@ -332,7 +332,7 @@ def _sweep_with_override(ev, compiled, t, x, xd, override):
         plan = compiled.plans[bid]
         inputs = []
         for port, conn, width in zip(plan.block.inputs, plan.input_conns,
-                                     plan.input_widths):
+                                     plan.input_widths, strict=True):
             ref = PortRef(bid, port)
             if ref in override:
                 inputs.append(override[ref])
@@ -346,7 +346,7 @@ def _sweep_with_override(ev, compiled, t, x, xd, override):
         plan = compiled.plans[bid]
         outs = plan.block.output(t, x[plan.x_slice], xd[plan.xd_slice],
                                  gather(bid))
-        for port, value in zip(plan.block.outputs, outs):
+        for port, value in zip(plan.block.outputs, outs, strict=True):
             values[PortRef(bid, port)] = np.atleast_1d(
                 np.asarray(value, dtype=float))
 

@@ -26,9 +26,12 @@ import io
 import os
 import re
 import traceback
+import warnings
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from typing import Any
+
+import numpy as np
 
 from .api import build_namespace, command_names
 from .figures import set_figure_sink
@@ -394,8 +397,13 @@ class Interpreter:
                     self.tracer.watch(code, chunk.lines,
                                       debuggable=debuggable,
                                       quiet=chunk.function)
+                    # numpy's and python-control's own warnings are not
+                    # MATLAB's: they would print Python file paths.
                     with self.tracer.active(self.namespace), \
-                            redirect_stdout(buffer), redirect_stderr(buffer):
+                            redirect_stdout(buffer), redirect_stderr(buffer), \
+                            warnings.catch_warnings(), \
+                            np.errstate(all="ignore"):
+                        warnings.simplefilter("ignore")
                         exec(code, glob, loc)
                 except ScriptReturn:
                     result.output = buffer.getvalue()

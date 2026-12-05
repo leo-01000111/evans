@@ -205,7 +205,7 @@ class _Evaluator:
 
     def _inputs(self, plan) -> list[np.ndarray]:
         out = []
-        for conn, width in zip(plan.input_conns, plan.input_widths):
+        for conn, width in zip(plan.input_conns, plan.input_widths, strict=True):
             if conn is None:
                 out.append(np.zeros(width))
             else:
@@ -233,7 +233,7 @@ class _Evaluator:
                 for v in block.output(t, x[plan.x_slice], xd[plan.xd_slice],
                                       self._inputs(plan))]
         if store:
-            for port, value in zip(block.outputs, outs):
+            for port, value in zip(block.outputs, outs, strict=True):
                 self._values[PortRef(bid, port)] = value
         return outs
 
@@ -285,12 +285,12 @@ class _Evaluator:
             refs += [PortRef(bid, p) for p in plan.block.outputs]
             widths += plan.output_widths
         guess = np.concatenate([
-            previous.get(r, np.zeros(w)) for r, w in zip(refs, widths)])
+            previous.get(r, np.zeros(w)) for r, w in zip(refs, widths, strict=True)])
         breakers = set(loop.breakers)
 
         def residual(flat: np.ndarray) -> np.ndarray:
             at = 0
-            for ref, w in zip(refs, widths):
+            for ref, w in zip(refs, widths, strict=True):
                 self._values[ref] = flat[at:at + w]
                 at += w
             recomputed: dict[str, list[np.ndarray]] = {}
@@ -1102,14 +1102,14 @@ def _rk_step(rhs, t, x, h, tableau):
     """One explicit Runge–Kutta step of size ``h`` from ``(t, x)``."""
     c, a, b = tableau
     k: list[np.ndarray] = []
-    for ci, row in zip(c, a):
+    for ci, row in zip(c, a, strict=True):
         xi = x
-        for aij, kj in zip(row, k):
+        for aij, kj in zip(row, k, strict=True):
             if aij:
                 xi = xi + (h * aij) * kj
         k.append(rhs(t + ci * h, xi))
     incr = np.zeros_like(x, dtype=float)
-    for bi, ki in zip(b, k):
+    for bi, ki in zip(b, k, strict=True):
         if bi:
             incr = incr + bi * ki
     return x + h * incr

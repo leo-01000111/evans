@@ -42,7 +42,8 @@ class Sum(Block):
     )
 
     def configure(self) -> None:
-        signs = str(self.params["signs"]).strip()
+        # Simulink's '|' is a spacer on the icon, not an input.
+        signs = str(self.params["signs"]).replace("|", "").strip()
         if not signs or any(c not in "+-" for c in signs):
             raise BlockError(
                 f"Sum signs must be a string of '+' and '-' "
@@ -54,7 +55,7 @@ class Sum(Block):
     def output(self, t, x, xd, u):
         width = max((len(np.atleast_1d(v)) for v in u), default=1)
         total = np.zeros(width)
-        for sign, value in zip(self._signs, u):
+        for sign, value in zip(self._signs, u, strict=True):
             total = total + sign * as_array(value, width)
         return [total]
 

@@ -94,11 +94,6 @@ ignore = [
     # cross Qt's QVariant boundary, where the mixin's exact type decides what
     # comes back — see the LTI Viewer's response-kind round trip.
     "UP042",
-    # zip(..., strict=True) would be a real improvement in the solver, where a
-    # length mismatch between ports and widths is a genuine bug. Turning it on
-    # blind would convert working code into raising code, so it wants a
-    # per-site audit rather than a flag. Deliberately deferred, not overlooked.
-    "B905",
 ]
 
 [tool.ruff.lint.per-file-ignores]

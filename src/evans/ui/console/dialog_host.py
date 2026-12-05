@@ -52,7 +52,7 @@ class _Form(QDialog):
         form = QFormLayout()
         outer.addLayout(form)
         self.fields: list[QPlainTextEdit] = []
-        for prompt, rows, default in zip(prompts, lines, defaults):
+        for prompt, rows, default in zip(prompts, lines, defaults, strict=False):
             box = QPlainTextEdit(default)
             box.setTabChangesFocus(True)
             line = box.fontMetrics().lineSpacing()

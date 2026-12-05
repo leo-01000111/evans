@@ -802,12 +802,12 @@ def crossings(mine: list, other: list) -> list[tuple[float, float]]:
     """
     found = []
     margin = CROSSING_GAP + 2.0
-    for a, b in zip(mine, mine[1:]):
+    for a, b in zip(mine, mine[1:], strict=False):
         if abs(a[0] - b[0]) > 1e-6:
             continue                                    # not vertical
         x = a[0]
         lo_y, hi_y = sorted((a[1], b[1]))
-        for c, d in zip(other, other[1:]):
+        for c, d in zip(other, other[1:], strict=False):
             if abs(c[1] - d[1]) > 1e-6:
                 continue                                # not horizontal
             y = c[1]
@@ -824,7 +824,7 @@ def _with_gaps(points: list, gaps: list) -> QPainterPath:
     if not points:
         return path
     path.moveTo(*points[0])
-    for a, b in zip(points, points[1:]):
+    for a, b in zip(points, points[1:], strict=False):
         cuts = sorted((g for g in gaps if abs(g[0] - a[0]) < 1e-6
                        and abs(a[0] - b[0]) < 1e-6
                        and min(a[1], b[1]) < g[1] < max(a[1], b[1])),

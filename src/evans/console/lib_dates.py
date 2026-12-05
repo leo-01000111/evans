@@ -142,7 +142,7 @@ def parse_one(text: str, fmt: str | None):
         v = dict(y=_dt.date.today().year, M=1, d=1, H=0, m=0, s=0, S="0",
                  a=None)
         try:
-            for name, g in zip(fields, m.groups()):
+            for name, g in zip(fields, m.groups(), strict=False):
                 if name == "Mname":
                     low = g.lower()
                     hit = [i for i, mn in enumerate(_MONTHS)

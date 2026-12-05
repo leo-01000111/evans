@@ -19,7 +19,7 @@ Linear-quadratic regulator: the state-feedback gain that minimises a quadratic c
 
 The model must be stabilisable: unstable modes that the input cannot reach make `lqr` stop with an error. For a discrete-time model the discrete Riccati equation is solved, and `K` is the discrete-time gain.
 
-`lqr(A, B, Q, R)` takes the continuous-time model `x' = A*x + B*u` as matrices, as in MATLAB. The cross term `N` is not supported. Assign at least `K`, since with no output the three results print together unformatted.
+`lqr(A, B, Q, R)` takes the continuous-time model `x' = A*x + B*u` as matrices, as in MATLAB. `lqr(sys, Q, R, N)` and `lqr(A, B, Q, R, N)` add the cross term `N` (one row per state, one column per input) to the cost, `J = ∫ (x'*Q*x + u'*R*u + 2*x'*N*u) dt`, and give `K = R^-1 (B'*S + N')`.
 
 ## Example
 

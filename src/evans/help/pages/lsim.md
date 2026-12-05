@@ -11,13 +11,15 @@ Response of a dynamic system to an arbitrary input signal u(t), sampled on a tim
 
 ## Description
 
-`lsim(sys, u, t)` simulates `sys` driven by the input samples `u` at the times `t` and plots the output together with the input (dashed). `sys` can be a `tf`, `zpk` or `ss` model. `t` must be an evenly spaced row vector starting at 0, and `u` a row vector of the same length: build both as rows, for example `t = 0:0.01:10; u = sin(t);`. Evans rejects column vectors here, where MATLAB accepts them.
+`lsim(sys, u, t)` simulates `sys` driven by the input samples `u` at the times `t` and plots the output together with the input (dashed). `sys` can be a `tf`, `zpk` or `ss` model. `t` must be evenly spaced and increasing, as a row or a column; `u` has one row per sample and one column per input, so for a single input it can be a row or a column of the same length as `t`. A model with two inputs takes an `N`-by-2 `u`. An uneven `t` or a `u` of the wrong size stops with a message that starts with `lsim:`.
 
-`lsim(sys, u, t, x0)` starts from the initial state `x0` instead of from rest. The state is the one of a state-space model, so give `x0` with an `ss` model, one entry per state. A scalar `0` is accepted as zero initial state.
+`lsim(sys, u, t, x0)` starts from the initial state `x0` instead of from rest. The state is the one of a state-space model, so give `x0` with an `ss` model, one entry per state. A scalar `0` or `[]` is accepted as zero initial state.
 
-With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column.
+`lsim(sys, u, t, x0, method)` and `lsim(sys, u, t, method)` choose how the input is read between the samples: `'zoh'` holds each sample until the next one, `'foh'` joins the samples with straight lines. Without a method Evans uses `'foh'`; MATLAB's `'auto'` picks `'zoh'` for an input that jumps, so give `'zoh'` for a stepped input such as `[0 1 1]`. Another word is an error.
 
-For a discrete-time model the step of `t` must equal the sample time, and `u` is then the input sequence, one value per sample.
+With output arguments nothing is drawn. `y` is the response with one row per sample and one column per output (a column for one output) and `t` the matching time column.
+
+For a discrete-time model the step of `t` must equal the sample time, and `u` is then the input sequence, one value per sample. `lsim(sysd, u)` with no `t` uses `0, Ts, 2*Ts, ...`.
 
 For the standard test inputs there are shorter commands: [step](step), [impulse](impulse) and [ramp](ramp). For the free response from an initial state with no input use [initial](initial).
 

@@ -16,13 +16,15 @@ Step response of a dynamic system: how its output moves after the input jumps fr
 
 `step(sys)` plots the unit step response of `sys`, which can be a `tf`, `zpk` or `ss` model. The time span is picked from the slowest pole, long enough to show the response settle.
 
-`step(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `step(sys, t)` uses the time vector `t` as given, which should start at 0 and be evenly spaced. A discrete model needs this form, with the spacing of `t` equal to its sample time: `step(Gd, 0:Ts:5)`.
+`step(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `step(sys, t)` uses the time vector `t` as given, which should start at 0 and be evenly spaced. A discrete model is simulated on its own sample grid: with no time given the span is picked from its poles, and a `t` you give should have a spacing equal to its sample time, `step(Gd, 0:Ts:5)`.
 
 `step(sys1, sys2, ...)` draws every system on one set of axes, over a shared time span long enough for the slowest of them. Each curve is labelled with its variable name. A line style string such as `'r--'` is accepted and ignored.
 
 `step(sys, opts)` applies plot options made with [timeoptions](timeoptions). Evans uses the `Title`, `XLim` and `YLim` fields; the label and grid fields are accepted and have no effect.
 
 With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column, so `plot(t, y)` draws the same curve. Ask for outputs one system at a time.
+
+For a model with several inputs or outputs `y` is `N`-by-`ny`-by-`nu`: `y(:, i, j)` is the response of output `i` to a step in input `j`. `[y, t, x] = step(sys)` also returns the states, one column per state, for a state-space model.
 
 For the numbers that describe the curve (rise time, overshoot, settling time) use [stepinfo](stepinfo).
 

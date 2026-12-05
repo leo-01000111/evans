@@ -184,7 +184,7 @@ def routh_from_closed_loop(
         max_l = max(len(num_K), len(den))
         np_K  = [sp.Integer(0)] * (max_l - len(num_K)) + [sp.sympify(c) for c in num_K]
         dp    = [sp.Integer(0)] * (max_l - len(den))   + [sp.sympify(c) for c in den]
-        char_poly_sym = [a + b for a, b in zip(dp, np_K)]
+        char_poly_sym = [a + b for a, b in zip(dp, np_K, strict=True)]
         return routh_table(char_poly_sym, symbol=K_sym)
 
     return routh_table(char_poly, symbol=symbol)

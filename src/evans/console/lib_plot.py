@@ -40,6 +40,7 @@ from .matlab_runtime import (
     Graphic,
     MatlabError,
     Struct,
+    StructArray,
     _as2d,
     _as_text,
     _is_linespec,
@@ -333,7 +334,7 @@ def _quiver_scale(P, V, factor: float, counts) -> list[np.ndarray]:
     if factor == 0:
         return list(V)
     spacing = sum(((np.nanmax(p) - np.nanmin(p)) / c) ** 2
-                  for p, c in zip(P, counts) if p.size)
+                  for p, c in zip(P, counts, strict=False) if p.size)
     length = np.sqrt(sum(v * v for v in V))
     longest = float(np.nanmax(length) / math.sqrt(spacing)) \
         if spacing > 0 and length.size else 0.0
@@ -776,13 +777,90 @@ class PlotLibrary:
                          **props)
         self.rt.figures.collect(spec)
 
-    @_nargout
-    def f_histogram(self, x, bins=None, *_, nargout=1):
-        """Counts in bins drawn as bars; returns Values and BinEdges."""
+    @staticmethod
+    def _hist_counts(fname, x, bins, rest):
+        """
+        The edges and counts of ``histcounts(x, ...)``: ``bins`` is a number
+        of bins or the edges, or the first name of a name-value pair
+        (``'NumBins'``, ``'BinWidth'``, ``'BinEdges'``, ``'BinLimits'``,
+        ``'Normalization'``).
+        """
+        if isinstance(x, (str, Cell, Struct, StructArray)):
+            raise MatlabError(f"{fname}: Invalid data type. Argument must be "
+                              f"numeric or logical.", "Evans:invalidInputType")
         data = np.asarray(x, float).reshape(-1)
+        total = int(np.count_nonzero(~np.isnan(data)))
         data = data[np.isfinite(data)]
-        edges = _mr._bin_edges(data, bins)
-        counts, _edges = np.histogram(data, bins=edges)
+        args = list(rest)
+        if isinstance(bins, str):
+            args, bins = [bins, *args], None
+        if len(args) % 2:
+            raise MatlabError(f"{fname}: options come in name-value pairs.")
+        opts = {}
+        for key, value in zip(args[::2], args[1::2], strict=False):
+            name = key.lower() if isinstance(key, str) else ""
+            if name not in ("numbins", "binwidth", "binedges", "binlimits",
+                            "normalization"):
+                raise MatlabError(f"{fname}: unknown option "
+                                  f"'{_mr._as_text(key)}'.")
+            opts[name] = value
+        limits = None
+        if "binlimits" in opts:
+            limits = np.asarray(opts["binlimits"], float).reshape(-1)
+            if limits.size != 2 or limits[0] > limits[1]:
+                raise MatlabError("BinLimits must be a two-element vector "
+                                  "with the lower limit first.")
+            data = data[(data >= limits[0]) & (data <= limits[1])]
+        if "binedges" in opts:
+            edges = np.asarray(opts["binedges"], float).reshape(-1)
+            if edges.size < 2 or np.any(np.diff(edges) < 0):
+                raise MatlabError("BinEdges must be a vector of at least "
+                                  "two non-decreasing values.")
+        elif "numbins" in opts:
+            n = float(_scalar_of(opts["numbins"]))
+            if not (n >= 1 and n == int(n)):
+                raise MatlabError("NumBins must be a positive integer.")
+            lo, hi = (limits if limits is not None else
+                      (float(data.min()), float(data.max())) if data.size
+                      else (0.0, 1.0))
+            if lo == hi:
+                lo, hi = lo - 0.5, hi + 0.5
+            edges = np.linspace(lo, hi, int(n) + 1)
+        elif "binwidth" in opts:
+            w = float(_scalar_of(opts["binwidth"]))
+            if not w > 0:
+                raise MatlabError("BinWidth must be a positive scalar.")
+            lo, hi = (limits if limits is not None else
+                      (float(data.min()), float(data.max())) if data.size
+                      else (0.0, 1.0))
+            edges = lo + w * np.arange(max(1, math.ceil((hi - lo) / w)) + 1)
+        else:
+            edges = _mr._bin_edges(data, bins)
+            if limits is not None and bins is None:
+                edges = edges[(edges >= limits[0]) & (edges <= limits[1])]
+        counts = np.histogram(data, bins=edges)[0].astype(float)
+        width = np.diff(edges)
+        norm = _mr._as_text(opts.get("normalization", "count")).lower()
+        if norm == "probability":
+            counts = counts / max(total, 1)
+        elif norm == "countdensity":
+            counts = counts / width
+        elif norm == "pdf":
+            counts = counts / (max(total, 1) * width)
+        elif norm == "cumcount":
+            counts = np.cumsum(counts)
+        elif norm == "cdf":
+            counts = np.cumsum(counts) / max(total, 1)
+        elif norm != "count":
+            raise MatlabError("Normalization must be 'count', "
+                              "'countdensity', 'cumcount', 'probability', "
+                              "'pdf' or 'cdf'.")
+        return data, edges, counts
+
+    @_nargout
+    def f_histogram(self, x, bins=None, *rest, nargout=1):
+        """Counts in bins drawn as bars; returns Values and BinEdges."""
+        data, edges, counts = self._hist_counts("histogram", x, bins, rest)
         centres = (edges[:-1] + edges[1:]) / 2
         spec = FigureSpec("xy")
         spec.extra["bar_width"] = float(np.min(np.diff(edges))) if \
@@ -795,11 +873,8 @@ class PlotLibrary:
                       Data=data) if nargout else None
 
     @_nargout
-    def f_histcounts(self, x, bins=None, *_, nargout=1):
-        data = np.asarray(x, float).reshape(-1)
-        data = data[np.isfinite(data)]
-        edges = _mr._bin_edges(data, bins)
-        counts = np.histogram(data, bins=edges)[0].astype(float)
+    def f_histcounts(self, x, bins=None, *rest, nargout=1):
+        _data, edges, counts = self._hist_counts("histcounts", x, bins, rest)
         return (counts, edges)[:nargout] if nargout >= 2 else counts
 
     @_nargout
@@ -1436,7 +1511,7 @@ class PlotLibrary:
         if not labels:
             return None
         named = [t for t in spec.traces if t.label] or spec.traces
-        for trace, label in zip(named, labels):
+        for trace, label in zip(named, labels, strict=False):
             trace.label = label
         for k, entry in enumerate(spec.extra.get("phase", [])):
             if k < len(labels):

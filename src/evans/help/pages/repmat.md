@@ -18,7 +18,7 @@ Text is repeated like a matrix of characters: `repmat('ab', 1, 3)` is `'ababab'`
 
 `repmat(A, m, n, p)` and `repmat(A, [m n p])` tile into a third dimension as well.
 
-A cell array, string array or struct array is tiled the same way and stays one: `repmat({1, 'a'}, 2, 2)` is a 2-by-4 cell array. An empty one keeps its size, so `repmat(cell(2, 0), 2, 3)` is 4-by-0. Tiling a cell or struct array into a third dimension is not supported.
+A cell array, string array or struct array is tiled the same way and stays one: `repmat({1, 'a'}, 2, 2)` is a 2-by-4 cell array. An empty one keeps its size, so `repmat(cell(2, 0), 2, 3)` is 4-by-0. A cell or struct array tiles into a third dimension too: `repmat({1, 2}, 1, 1, 2)` is a 1-by-2-by-2 cell array, and an N-D one is tiled the same way.
 ## Example
 
 ```matlab

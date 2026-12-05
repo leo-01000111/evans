@@ -69,7 +69,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
                         "add_line", "delete_block", "find_system",
                         "close_system", "gcs", "delete_line"),
     "Model data": ("tfdata", "zpkdata", "ssdata", "evalfr", "freqresp",
-                   "isstable", "covar"),
+                   "isstable", "covar", "get", "set", "c2dOptions"),
     "Plot options": ("bodeoptions", "nyquistoptions", "timeoptions",
                      "pzoptions"),
     "Arrays": ("zeros", "ones", "true", "false", "eye", "rand", "linspace", "logspace", "size",

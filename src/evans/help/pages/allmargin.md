@@ -26,7 +26,7 @@ Evans adds four of its own:
 
 A missing crossover gives `NaN` for its frequency.
 
-Where MATLAB lists every crossover in a vector, Evans gives one value for each margin, the smallest. At the prompt the struct prints as one line of `name: value` pairs.
+Where MATLAB lists every crossover in a vector, Evans gives one value for each margin, the smallest. The result is an ordinary struct: `fieldnames(S)` lists the fields and `S.GainMargin` reads one.
 
 ## Example
 

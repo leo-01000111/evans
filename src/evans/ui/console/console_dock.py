@@ -478,7 +478,7 @@ class FigureArea(QWidget):
         """Save figures under placeholder names; returns the files written."""
         views = list(views)
         names = placeholder_names(Path(folder), len(views))
-        return [path for view, path in zip(views, names)
+        return [path for view, path in zip(views, names, strict=False)
                 if self.save_figure(view, path)]
 
     def save_current(self, view: FigureView | None = None) -> None:

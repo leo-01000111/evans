@@ -23,7 +23,7 @@ Largest element of a vector, the largest of each column of a matrix, or the larg
 
 `max(A, [], dim)` works along dimension `dim`: `1` down the columns, `2` along each row (the result is then a column vector).
 
-`NaN` elements are ignored by default, in a vector, along a row or a column, and in `max(A, B)` (`max(NaN, 1)` is 1); `'omitnan'` says so and changes nothing. `'includenan'` lets a `NaN` win instead: the result is `NaN` wherever a `NaN` is met, and its index is the first one. Complex elements are compared by magnitude. `max(A, [], 'all')` looks at every element; its second output is then a linear index. `max(A, [], [1 2])` takes the largest over several dimensions at once (only the first output; `[M, I] = max(A, [], vecdim)` is not supported).
+`NaN` elements are ignored by default, in a vector, along a row or a column, and in `max(A, B)` (`max(NaN, 1)` is 1); `'omitnan'` says so and changes nothing. The flags go after an empty second argument, `max(A, [], 'omitnan')`; `max(A, 'omitnan')` stops with "Invalid data type. Second argument must be numeric or logical." instead of comparing `A` with the letters' codes. `'includenan'` lets a `NaN` win instead: the result is `NaN` wherever a `NaN` is met, and its index is the first one. Complex elements are compared by magnitude. `max(A, [], 'all')` looks at every element; its second output is then a linear index. `max(A, [], [1 2])` takes the largest over several dimensions at once (only the first output; `[M, I] = max(A, [], vecdim)` is not supported).
 
 ## Example
 

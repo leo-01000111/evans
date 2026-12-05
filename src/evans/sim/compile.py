@@ -397,7 +397,7 @@ def _propagate_widths(model: SimModel,
             except BlockError as exc:
                 raise CompileError(
                     f"{block.type_name} {block.block_id!r}: {exc}") from exc
-            for port, width in zip(block.outputs, out_widths):
+            for port, width in zip(block.outputs, out_widths, strict=True):
                 ref = PortRef(block.block_id, port)
                 if widths.get(ref) != width:
                     widths[ref] = width

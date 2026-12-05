@@ -209,7 +209,7 @@ class LivePreview(QWidget):
         self.view.show()
 
         def restore() -> None:
-            for bar, value in zip(bars, where):
+            for bar, value in zip(bars, where, strict=False):
                 bar.setValue(min(value, bar.maximum()))
         restore()
         # The view lays the new pages out on its next turn as well.

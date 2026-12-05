@@ -376,7 +376,7 @@ class DesignTab(QWidget, GuardedPanel):
                         max(len(sp) for sp in spans))
 
         pi.addLegend(offset=(-10, 10))
-        for i, ((name, _arch), tf) in enumerate(zip(curves, tfs)):
+        for i, ((name, _arch), tf) in enumerate(zip(curves, tfs, strict=False)):
             resp = step_response(tf, t=t)
             pi.plot(resp.t, resp.y.ravel(),
                     pen=curve_pen(i, 2.2 if i == 0 else 1.5), name=name)

@@ -3469,3 +3469,126 @@ What is missing is what ties it together:
   lists, built on a background thread, met the per-test flush of deferred deletes in a
   lock-order deadlock; `tests/conftest.py` now builds them up front.
 - Closed 2026-11-30 by Leon: v1's "Visual marker for the active pane". It was decided "not now" on 2026-11-23 and nobody asked; reopen if someone asks which pane a command went to.
+
+- **Phase 1 batch, 2026-12-04** (ROADMAPv2 items 1.1, 1.5 and 1.6; tests next to
+  `tests/golden/test_confident_liars.py`, and `test_sim_library.py` for 1.2's refusal).
+  - 1.1 `max(A, 'omitnan')` and `min(A, 'includenan')` compared A with the letters' codes
+    (a 1×7 A answered 111 109 105 ...); the flags exist only after an empty second
+    argument, so the two-argument form is now "Invalid data type. Second argument must be
+    numeric or logical." (the wording is Evans's; MATLAB's own is unchecked).
+    `[c, c]`, `[c; c]` and `cat(1|2, ...)` of N-D cells joined the 2-D view (an N-D
+    `cell(2,2,2)` pair came out 2×8): they now add along dimension 2 or 1 and keep the
+    others, so two `cell(2,0,3)` give 2×0×3. The roadmap said 2×0×6; horzcat adds
+    dimension 2 only (0 + 0), so 2×0×3 is what MATLAB's rule gives and the 6 was taken as a
+    slip; recheck at the school computer (1.7). `cell(2,0,3)'` and any N-D cell transpose:
+    "Transpose on ND array is not defined." **Won't fix, because:** `inv` of a `zpk`
+    returning a `tf` is Evans's design, not an `inv` bug: `zpk(...)` itself builds a `tf`
+    (`class` says `tf`; `help/pages/zpk.md` says so, and `inv.md` now repeats it). A
+    separate `zpk` model type would touch every model function; it is not planned.
+  - 1.5 `repmat` (also into a third dimension), `circshift`, `sort` (cell of text), `flip`,
+    `fliplr`, `flipud` of N-D cells and struct arrays now work (`_remap_cells` moves the
+    positions of the elements with the numeric function; `cat(3, ...)` takes struct
+    arrays too), and `flip(c, dim)` of a cell had been going through numpy. Found on the
+    way: `circshift` of an N-D number array was a silent wrong answer (`circshift(x, 1, 3)`
+    returned x, `circshift(x, 1, 2)` shifted the folded 2-D matrix); and `sort` of a struct
+    array was a raw `TypeError` (now "Undefined function 'sort' for input arguments of
+    type 'struct'.").
+  - 1.6 The B905 audit: ruff flagged 131 `zip` calls (the roadmap guessed fifteen), not
+    only in the solver. `strict=True` where the two sides are built to match and a
+    mismatch would be a bug: `sim/` (block ports and widths, state slices, the
+    Runge–Kutta tableau), `core/` (zeros against cosines, gains against free flags, padded
+    polynomials) and the table columns. `strict=False` written out where the code
+    truncates on purpose (the `zip(x, x[1:])` pairs, the console, figures and UI code).
+    The rule is on in `pyproject.toml`.
+
+- **Bug-hunt batch, 2026-12-04** (a hunter's report, run against HEAD 4da15df from a
+  copy; every finding was reproduced twice; ROADMAPv2 item 1.10 of the same day included;
+  tests next to `tests/golden/test_confident_liars.py`). Each finding was checked against
+  MATLAB's documented behaviour (and the recorded R2023a corpus where it has the case)
+  before it was touched.
+  - **Silent wrong answers, fixed.** `x(i) = []` on a cell or struct array (it left
+    `{1, [], 3}` and did nothing to structs); `tf` with cell-array numerators and
+    denominators built one huge SISO model, now a MIMO one (`tf({1 2;3 4}, {...})`);
+    `step`/`impulse` of a MIMO model stacked all channels in one column, now
+    `N x ny x nu`, and `[y, t, x] = step(ss)` gives the states; `lsim(..., 'zoh')` ignored
+    the method (now `'zoh'` and `'foh'`, a bad word is an error, `[]` is the zero state,
+    columns work); `[1 2;3 4]^0.5` was NaN and `2^A` the elementwise `2.^A` (now `V*D^p/V`
+    in complex arithmetic and `V*diag(s.^lambda)/V`); 64-bit integer `+ - .* .^` lost the
+    low bits above 2^53 (now exact, saturating); `sprintf('%d', 'a')` printed `a` (now
+    `97`, one number per char); `mat2str(single(pi))` used 15 digits (7 for single) and
+    `mat2str(x, 'class')` exists; `zero`, `zpkdata`, `pzmap` and `evalfr` returned
+    `-2 + 0i` for real values; `tf` with a complex coefficient took the magnitude (now an
+    error: Evans models are real); `tf == tf` was 0 and `isequal` of models was refused
+    (both compare data now); `G'` returned `G` (now `G(-s).'`, `G.'` swaps inputs and
+    outputs; a discrete `ss'` is refused); `zpk(ss)` returned the `ss`; `allmargin`
+    returned a Python dict (now a struct); `[t.c] = deal(7)` stored a tuple and
+    `[s.a] = deal(0)` on a struct array failed (a field list as the only bracketed target
+    is now translated as a list, `[s(2:3).a] = ...` too, and `x = []; x(2).a = 1` works);
+    `c{:,1}` and `s.a` as a statement printed a Python tuple (each value is its own `ans`);
+    a matrix with a fraction printed integers bare (`1.5000  2` is now `1.5000  2.0000`,
+    only an exact zero stays bare); an N-D array was printed twice; `damp` printed `-0`;
+    `true && []` and `[] || true` returned a value (MATLAB: error "Operands to the || and
+    && operators must be convertible to logical scalar values"; `if []` is still false);
+    `c(1:2) = {0}` set only the first element and `c(:) = {0}` raised a TypeError (a cell
+    range now takes a one-element cell for all, or a cell of the same count; 2-D and N-D
+    subscripts grow the cell: this is 1.10's first part); `cellfun` and `arrayfun` answered
+    the 2-D view of an N-D input (1.10's second part); `x(2) = 65` on a char and
+    `x(2) = 'a'` on a number array were raw errors.
+  - **Raw errors made MATLAB's.** `step(c2d(G, Ts))` and `impulse` without a time
+    (the window is laid on the sample grid from the poles mapped by `ln(z)/Ts`);
+    `c2d` of a discrete model, of a number, with a bad Ts (and `'foh'` added);
+    `evans.core.*Error` class paths and python-control's messages for a sample-time
+    mismatch, a MIMO product, a zero denominator and MIMO `tf(ss)` (now converted entry by
+    entry); `lqr` takes the cross term `N`; `A(I) = X` and `A(I,J) = X` size mismatches
+    ("Unable to perform assignment because ..."); `A\b` of a singular matrix warns and
+    answers NaN or Inf (and a size mismatch is "Arrays have incompatible sizes");
+    `A^B` of two matrices; `sprintf('%*d')`, `%ld`, `%hd` and `%.3d`; `conv([], v)` is
+    empty; `~'a'`; `tf2ss(1,[1 1])` with fewer outputs than the function has shows the
+    first as `ans`; `G.Numerator`, `G.Denominator`, `G.Ts`, `G.TimeUnit`, `P.A..D` read
+    as in MATLAB; `exp(G)` and `abs(G)` say "Undefined function ... of type 'tf'";
+    built-in errors carry MATLAB's identifiers (`MATLAB:badsubscript`,
+    `MATLAB:sizeDimensionsMustMatch`, `MATLAB:UndefinedFunction`, ...) so
+    `switch e.identifier` works; `x = zeros(0,3)` shows its size and class.
+  - **Won't fix, because:** `class(zpk(...))` is `tf` by Evans's design (see 1.1);
+    `single(1) + int8(1)` is an error in MATLAB R2023a too (the recorded corpus has it:
+    "Integers can only be combined with integers of the same class, or scalar doubles"),
+    so the hunter's claim was wrong; `mat2str(int8([1 2]))` is `[1 2]` in MATLAB, the
+    class name only comes with the `'class'` option.
+  - **Left open, in the roadmap:** 1.10 (what needs MATLAB first), 1.11 (model property
+    writes, `c2d` options, display details), 1.12 (small odd answers).
+  - Also: the dead `_is_dim_arg` and two unused names in `console/lib_stats.py` are gone.
+
+  - **Round 3, 2026-12-05 (tickets 201-217 of the second hunt and 251-259 of the roadmap
+    leftovers; tests at the end of `tests/golden/test_confident_liars.py`).**
+    - *Silent wrong answers, fixed:* `warning('off', id|'all')` was ignored (a state table
+      now: `on`, `off`, `error`, `query`, `s = warning(...)` and `warning(s)` restore);
+      `[m, i] = max(A, [], 2)` returned the index as a row; a caught error is an
+      `MException` (`class`, `isa`, `.stack`, `.cause`); `[a] = f(...)` stored a tuple;
+      `single` was lost by `mean`, `std`, `var`, `median`, `dot`, `norm`, `trapz`,
+      `polyval`, `interp1`, `linspace`, `eye`, `rand`, `randn` (`eye(2, 'uint8')` too);
+      `std` of one sample was NaN; the PID Controller block's `N` was stored as `Tf` (now
+      `Tf = 1/N`, read back as `N`); `error(id, fmt)` skipped the escapes; `strcat` of
+      strings stripped blanks; `sim(..., 'SaveOutput', 'off')` kept `yout` (and
+      `'SaveTime'`); `sum([], 1)` and `regexp(..., 'match')` of no match had the wrong
+      empty size; `num2cell` and `struct` of an N-D array kept only the 2-D view;
+      `size(find(zeros(0,1)))` was `0 0`; `int64(9007199254740993)` kept the literal's
+      last bit (an integer literal above 2^53 is a double); `tf(..., -1)` showed
+      "Sample time: 1 seconds" (now `unspecified`); a SISO model times a MIMO one is
+      expanded like a scalar.
+    - *Raw errors made MATLAB's:* `find(x, n, 'last')`, `histcounts` and `histogram`
+      name-value options, extra parameters for `ode45` (and `ode23`, `ode15s`, `ode23s`),
+      Python and numpy warnings printed into the console output (and `evalfr` at a pole
+      answers `Inf`), `feedback(G, [])`, Simulink's own parameter names in `add_block`
+      and `set_param` (Step `Time`, Relay `OnSwitchValue`..., Rate Transition
+      `OutPortSampleTime`, Sum `'|+-'`), a failed `add_block` left a half-built block.
+    - *New:* writes to model properties (`G.Ts = 0.1`, `P.A = ...`, `G.Numerator = ...`),
+      `set` and `get` for models, `c2dOptions` (prewarp through `c2d(G, Ts, opts)`).
+    - **Won't fix, because:** `[1 0;0 0]\[1;1]` gives `[NaN; Inf]` as the LU
+      back-substitution does; MATLAB's answer for an exactly singular system could not be
+      checked, so the code was left alone. `c2d 'impulse'` was not added (the first-sample
+      convention is unverified), see 1.11. The README's test count was not touched.
+  - **Round 4, 2026-12-05 (tickets 351-353).** `evalfr` of a MIMO model returned "Argument
+    must be a scalar" (now the `ny x nu` complex matrix; `freqresp` already gave
+    `ny x nu x nw`); `ss` printed raw numpy (`A = [[1.]]`, `dt = True`), now MATLAB's
+    labelled matrices (`x1..`, `u1..`, `y1..`) and the sample-time/model-kind footer, as
+    `tf` does. `max(zeros(0,3))` stays 0x0, closed as unverified (needs MATLAB).

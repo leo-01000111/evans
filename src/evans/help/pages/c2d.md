@@ -7,6 +7,7 @@ Discretises a continuous-time model with sample time Ts, giving the discrete-tim
     sysd = c2d(sys, Ts)
     sysd = c2d(sys, Ts, method)
     sysd = c2d(sys, Ts, 'tustin', wp)
+    sysd = c2d(sys, Ts, options)
 
 ## Description
 
@@ -15,12 +16,13 @@ Discretises a continuous-time model with sample time Ts, giving the discrete-tim
 `c2d(sys, Ts, method)` picks the discretisation method:
 
 - `'zoh'`: zero-order hold, the default.
+- `'foh'`: first-order hold (triangle hold), exact for an input that is piecewise linear between the samples.
 - `'tustin'` or `'bilinear'`: the bilinear map from s to z. It maps the left half-plane into the unit disc, so a stable model stays stable, but the frequency axis is warped.
 - `'euler'`: forward Euler, `s = (z - 1)/Ts`.
 - `'backward_diff'`: backward Euler, `s = (z - 1)/(Ts z)`.
 - `'matched'`: matched pole-zero mapping, `z = exp(s Ts)` for every pole and zero.
 
-`c2d(sys, Ts, 'tustin', wp)` prewarps the bilinear map so the discrete response matches the continuous one exactly at the frequency `wp` in rad/s. MATLAB sets this through `c2dOptions`; Evans takes it as the fourth argument. The methods `'foh'`, `'impulse'` and `'least-squares'` are not supported.
+`c2d(sys, Ts, 'tustin', wp)` prewarps the bilinear map so the discrete response matches the continuous one exactly at the frequency `wp` in rad/s. MATLAB's form works too: `c2d(sys, Ts, c2dOptions('Method', 'tustin', 'PrewarpFrequency', wp))` (see [c2dOptions](c2dOptions)). The methods `'impulse'` and `'least-squares'` are not supported. `c2d` needs a continuous-time model: a model that is already discrete, a plain number or a non-positive `Ts` stops with a message saying so.
 
 A `tf` or `zpk` model comes back as a discrete `tf`, an `ss` model as a discrete `ss`, with the sample time stored in the model. To simulate a discrete model with [step](step) or [impulse](impulse), give a time vector whose step is `Ts`. [d2c](d2c) goes the other way.
 
@@ -35,4 +37,4 @@ pole(Gd)
 
 ## See also
 
-[d2c](d2c) · [deadbeat](deadbeat) · [jury](jury) · [step](step) · [pzmap](pzmap)
+[c2dOptions](c2dOptions) · [d2c](d2c) · [deadbeat](deadbeat) · [jury](jury) · [step](step) · [pzmap](pzmap)

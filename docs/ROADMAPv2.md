@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 9 | 1.1, the known wrong results |
+| Phase 1, trust | 8 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -106,7 +106,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **9 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **8 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
@@ -124,20 +124,21 @@ local and out of git (academic licence).
 list holds only what the README lists as known limitations; every callable name has a
 help page or is on the shrinking allowed list.
 
-- [ ] **1.1 Known wrong results from the probe and the cell work.** Each one is tier 1.
-      Tests next to `tests/golden/test_confident_liars.py`. **S–M**
-      - `inv` of a `zpk` comes back as a `tf` (a lost type). `inv` of a MIMO `tf` goes
-        through state space; that one is fine.
-      - `max(A, 'omitnan')` reads the text as a second array. Check what it returns;
-        MATLAB treats it as an error or a flag, never as char codes.
-      - `[c, c]` of two N-D empty cells (`c = cell(2, 0, 3)`) is 2×0; MATLAB says 2×0×6.
-      - `cell(2, 0, 3)'` answers 0×2; MATLAB stops ("Transpose on ND array is not
-        defined").
-- [ ] **1.2 `persistent` in the Fcn / MATLAB Function block keeps no memory.** The
-      state would update at every solver stage, not once per accepted step. First check
-      whether a model using it runs: if it does, this is a silent wrong answer and goes
-      first. The fix keeps the state per block and commits it only at accepted steps.
-      **S–M**
+- [ ] **1.2 `persistent` in the MATLAB Function block keeps no memory.** Checked
+      2026-12-04: a model with `persistent n; n = n + u; y = n;` ran, and gave 3, 5, 7, ...
+      for a constant `u = 1`, the same under RK45, RK23 and LSODA: the counter counts
+      the solver's calls to the block (two per output sample here, plus the width
+      probe), not steps. A silent wrong answer, so the block now refuses `persistent`
+      when the model compiles ("persistent variables are not supported in a MATLAB
+      Function block ...", `tests/golden/test_sim_library.py`). The real fix is still
+      open: the translated function keeps its `persistent` store in the compiled
+      function (`console/matlab.py` `_persist`), one per block, but nothing separates
+      a trial evaluation from an accepted step. It needs the block to hold the
+      committed state and a pending one, `Solver._output` (and the loop solver, and
+      `linearize`) to evaluate against the pending copy, and a commit at each accepted
+      step and at each discrete sample hit (as `fire` blocks do). Simulink itself
+      updates persistents on minor steps too, so the useful case is a discrete sample
+      time, which the block does not have yet (no `SampleTime` parameter). **M**
 - [ ] **1.3 The edge probe's "left" list, checked against MATLAB.** Not crashes: places
       where MATLAB may answer and Evans refuses. Settle each at the school computer
       (1.7), then fix or write it on the help page. **S–M**
@@ -146,18 +147,14 @@ help page or is on the shrinking allowed list.
         `char(65+1i)`; `atan2` and `hypot` of char.
       - Reductions: a vector `dim` (`max(A, [], [1 2])`), `'includenan'`,
         `mode(x, 'all')`, `cumsum(..., 'reverse')`, `nonzeros('abc')` (MATLAB keeps
-        char).
+        char); the size of `max(zeros(0,3))` and `min` of it (Evans: 0×0; MATLAB
+        probably `1×0` or `1×3` empty; found by the 2026-12-04 bug loop, unverified).
+      - `[1 0;0 0]\[1;1]`: Evans gives `[NaN; Inf]` from LU; check MATLAB's answer
+        and warning for an exactly singular system (bug loop, 2026-12-04).
       - `linspace` with vector end points, `logspace` with a complex end point,
         `repmat` of a char with a row count (needs char matrices, 1.4).
 - [ ] **1.4 Char matrices inside other functions.** `char(a, b)` works since 2026-11-28;
       most functions that take text still expect one row. Add `strvcat` with it. **S–M**
-- [ ] **1.5 N-D cell and struct arrays in `repmat`, `circshift`, `sort` and the flips.**
-      They stop with "not supported in Evans" (they gave a wrong numeric array before
-      2026-11-29); `repmat` of a cell into a third dimension likewise. **S**
-- [ ] **1.6 The `B905` audit.** `zip(..., strict=True)` is switched off in
-      `pyproject.toml`. Check the fifteen or so calls, mostly in the solver, where a
-      length mismatch between ports and widths would be a real bug; set `strict` where
-      it is, then turn the rule on. **S**
 - [ ] **1.7 One run of the verification kit at the school computer.**
       `tools/matlab_reference/verif/build_verif.py` writes `~/Desktop/EvansVerif`; it
       runs for hours, resumes, and ends in `EvansVerif_results.zip` (about 34,700 probe
@@ -175,6 +172,35 @@ help page or is on the shrinking allowed list.
       course staples) before rank 3 (75 others). Sonnet writes each page and runs its
       example and edge cases against MATLAB's documentation; the bugs found go into
       this file at once. This is where the 0.30.5 to 0.30.7 bugs came from. **S each**
+
+- [ ] **1.10 Possible wrong answers the 2026-12-04 bug hunt left open.** Each needs a
+      look at MATLAB first (1.7), so none was changed. **S each**
+      - `[n,d] = ss2tf([0 1;-2 -3],[0;1],[1 0],0)` gives `8.9e-16` where MATLAB prints a
+        clean `0 0 1`; `place(A,B,[-1 -2])` for the poles A already has gives `4.4e-16 0`,
+        MATLAB `0 0`; `norm(tf(1,[1 1]),inf) == 1` is false. Cause: `api.ss2tf` builds the
+        numerator with `poly(A - b*C)` and does not round. A relative clean-up
+        (entries below 1e-13 of the largest coefficient) would hide real tiny coefficients,
+        so the rule needs MATLAB's own behaviour first.
+      - `lsim` without a method always reads the input as a first-order hold; MATLAB's
+        `'auto'` picks zero-order hold for an input that jumps. Evans needs MATLAB's test
+        for "jumps" (the documentation does not give it).
+      - `/`, `mod`, `idivide`, `bitshift` and comparisons of 64-bit integers beyond 2^53
+        still go through double.
+      - `mat2str('abc')` returns `'abc'` with single quotes (the 2026-11 tests assert it);
+        the hunter says MATLAB writes `"abc"`. And `mat2str(single(pi))` now uses 7 digits
+        (`3.141593`, the documented default); the hunter's `3.1415927` has 8.
+- [ ] **1.11 Model properties and discretisation gaps (2026-12-04).** **M**
+      - Properties still missing (writes, `set` and `get` work for `Ts`, `Numerator`,
+        `Denominator` of a SISO `tf` and `A..D` since 2026-12-05): `G.InputName`,
+        `OutputName` and `StateName` are read as empty cell arrays and cannot be set;
+        `Numerator`/`Denominator` of a MIMO model cannot be set; `set(G, ...)` without
+        an output (MATLAB changes `G` in place) is an error; `get(G)` lists nothing.
+      - `c2d(G, Ts, 'impulse')` is not supported; MATLAB's convention for the first
+        sample (`g(0)`, is it halved?) is unverified, so none was guessed.
+      - `format long`: `pi` prints `3.14159265358979` (15 digits; R2023a gives
+        `3.141592653589793`), `single(pi)` prints the double's digits, and
+        `format long e` is ignored.
+      - `damp` writes `inf` for the time constant of an undamped pair; MATLAB writes `Inf`.
 
 ## Phase 2 — Teaching and the analysis workflow **18 open**
 

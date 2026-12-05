@@ -1153,7 +1153,7 @@ class StartPage(QScrollArea):
                  self.open_project_button, *self.project_rows,
                  *self.file_rows, *self.cards, self.docs_button,
                  self.shortcuts_button, self.new_button]
-        for first, second in zip(chain, chain[1:]):
+        for first, second in zip(chain, chain[1:], strict=False):
             QWidget.setTabOrder(first, second)
 
     def _fill(self, layout: QVBoxLayout, box: QWidget, paths: list[Path],

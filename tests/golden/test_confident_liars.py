@@ -239,7 +239,7 @@ def test_rlocus_uses_the_gains_it_is_given(it):
     assert r.shape == (2, 3)
     assert k == pytest.approx([0, 1, 2])
     expected = [[0, -2], [-1, -1], [-1 + 1j, -1 - 1j]]
-    for column, roots in zip(r.T, expected):
+    for column, roots in zip(r.T, expected, strict=False):
         assert sorted(column, key=lambda z: (z.real, z.imag)) == \
             pytest.approx(sorted(roots, key=lambda z: (z.real, z.imag)),
                           abs=1e-6)
@@ -1057,7 +1057,7 @@ def test_an_empty_cell_prints_its_size(it):
 
 def test_relational_operators_take_two_integer_classes(it):
     run(it, "a = int16(2) > int8(1); b = int8([1 2 3]) == int16([1 5 3]);"
-            " c = int64(9007199254740993) > uint64(9007199254740992);"
+            " c = int64(9007199254740992) + int64(1) > uint64(9007199254740992);"
             " d = int8(-1) < uint8(1);")
     assert bool(val(it, "a"))
     assert val(it, "b").tolist() == [True, False, True]
@@ -1642,3 +1642,816 @@ def test_asin_and_acos_past_one_are_complex(it):
     assert val(it, "d") == pytest.approx(complex(math.pi, -1.3169578969))
     assert np.ravel(val(it, "e")) == pytest.approx([math.asin(0.5),
                                                     math.pi / 2])
+
+
+# ──────────────────────────────────────────────────────────────
+#  Phase 1.1: text read as data, N-D cells joined and transposed
+# ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("fn", ["max", "min"])
+@pytest.mark.parametrize("flag", ["omitnan", "includenan"])
+def test_max_min_flag_text_is_never_read_as_char_codes(it, fn, flag):
+    """``max(A, 'omitnan')`` compared A with the codes of the text (and
+    answered 111 109 105 ... for a 1x7 A). The flag only exists as the
+    third argument, ``max(A, [], 'omitnan')``."""
+    err = error_of(it, f"q = {fn}([1 2 3 4 5 6 7], '{flag}');")
+    assert "Invalid data type" in err
+
+
+def test_max_with_a_flag_in_the_third_argument_still_works(it):
+    run(it, "a = max([1 NaN 3], [], 'omitnan'); b = max([1 NaN 3], [], "
+            "'includenan'); c = max(5, 'a');")
+    assert val(it, "a") == 3
+    assert np.isnan(val(it, "b"))
+    assert val(it, "c") == 97                  # a one-letter char is a number
+
+
+def test_joining_nd_empty_cells_keeps_the_trailing_dimensions(it):
+    """``[c, c]`` of ``cell(2, 0, 3)`` came back 2x0 (the third dimension
+    was folded into the columns). Horzcat adds along dimension 2 only."""
+    run(it, "c = cell(2, 0, 3); a = size([c, c]); b = size([c; c]); "
+            "d = size(cat(2, c, c)); e = size(cat(1, c, c));")
+    assert np.ravel(val(it, "a")).tolist() == [2, 0, 3]
+    assert np.ravel(val(it, "b")).tolist() == [4, 0, 3]
+    assert np.ravel(val(it, "d")).tolist() == [2, 0, 3]
+    assert np.ravel(val(it, "e")).tolist() == [4, 0, 3]
+
+
+def test_joining_nd_cells_keeps_the_contents_in_place(it):
+    run(it, "c = cell(1, 2, 2); c{1, 1, 1} = 1; c{1, 2, 2} = 5; "
+            "d = [c, c]; s = size(d); u = d{1, 4, 2}; v = d{1, 3, 1}; "
+            "w = [c; c]; t = size(w);")
+    assert np.ravel(val(it, "s")).tolist() == [1, 4, 2]
+    assert val(it, "u") == 5
+    assert np.ravel(val(it, "t")).tolist() == [2, 2, 2]
+    assert "not consistent" in error_of(
+        it, "q = [cell(2, 2, 2), cell(2, 2, 3)];")
+
+
+def test_transpose_of_an_nd_cell_is_an_error(it):
+    """It answered 0x2 for ``cell(2, 0, 3)'`` and folded dimensions for
+    a full one; MATLAB stops."""
+    for src in ("cell(2, 0, 3)'", "cell(2, 2, 2)'", "cell(2, 2, 2).'"):
+        assert "Transpose on ND array is not defined" in error_of(
+            it, f"q = {src};")
+
+
+# ──────────────────────────────────────────────────────────────
+#  Phase 1.5: N-D cell and struct arrays in repmat, circshift, sort, flips
+# ──────────────────────────────────────────────────────────────
+
+_ND_SETUP = (
+    "n = zeros(2, 3, 2); c = cell(2, 3, 2); "
+    "for i = 1:2, for j = 1:3, for k = 1:2, n(i, j, k) = 100*i + 10*j + k; "
+    "c{i, j, k} = n(i, j, k); end, end, end; "
+    "p = cell(2, 3); q = cell(2, 3); "
+    "for i = 1:2, for j = 1:3, p{i, j} = struct('a', n(i, j, 1)); "
+    "q{i, j} = struct('a', n(i, j, 2)); end, end; "
+    "s = reshape(cat(3, [p{:}], [q{:}]), 2, 3, 2); ")
+
+
+@pytest.mark.parametrize("op", [
+    "repmat(X, 1, 1, 2)", "repmat(X, 2, 1, 1)", "repmat(X, [1 2 3])",
+    "repmat(X(:, :, 1), 1, 1, 3)", "circshift(X, 1, 3)",
+    "circshift(X, 1, 2)", "circshift(X, [1 1 1])", "circshift(X, -1)",
+    "fliplr(X)", "flipud(X)", "flip(X)", "flip(X, 2)", "flip(X, 3)",
+])
+def test_nd_cell_and_struct_arrays_rearrange_like_numeric_ones(it, op):
+    """Each op is applied to a cell, a struct array and a number array that
+    hold the same values; the three must agree, element by element."""
+    run(it, _ND_SETUP
+        + f"y = {op.replace('X', 'n')}; x = {op.replace('X', 'c')}; "
+        "w = {op.replace('X', 's')}; "
+        "ok = isequal(size(x), size(y)) && isequal(reshape(cellfun("
+        "@(v) v, x), size(x)), y); "
+        "ok2 = isequal(size(w), size(y)) && isequal(reshape(arrayfun("
+        "@(e) e.a, w), size(w)), y);".replace("{op.replace('X', 's')}",
+                                              op.replace('X', 's')))
+    assert bool(val(it, "ok")) and bool(val(it, "ok2"))
+
+
+def test_circshift_of_a_number_array_shifts_each_page(it):
+    """``circshift(x, 1, 3)`` of a 2x3x2 array came back unchanged and
+    ``circshift(x, 1, 2)`` shifted the columns of the folded 2x6 matrix."""
+    run(it, "x = reshape(1:12, 2, 3, 2); a = circshift(x, 1, 3); "
+            "b = circshift(x, 1, 2); c = circshift(x, [0 1 1]);")
+    assert val(it, "a").ravel(order="F").tolist() == \
+        [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
+    assert val(it, "b").ravel(order="F").tolist() == \
+        [5, 6, 1, 2, 3, 4, 11, 12, 7, 8, 9, 10]
+    assert val(it, "c").ravel(order="F").tolist() == \
+        [11, 12, 7, 8, 9, 10, 5, 6, 1, 2, 3, 4]
+
+
+def test_sort_of_an_nd_cellstr_sorts_along_the_first_dimension(it):
+    run(it, "c = cell(2, 2, 2); v = 'dacbhegf'; for k = 1:8, c{k} = v(k); "
+            "end; x = sort(c); s = size(x);")
+    assert np.ravel(val(it, "s")).tolist() == [2, 2, 2]
+    run(it, "t = x(:)';")
+    assert list(val(it, "t")) == ["a", "d", "b", "c", "e", "h", "f", "g"]
+
+
+def test_sort_of_a_struct_array_is_an_error_not_a_python_one(it):
+    assert "Undefined function 'sort'" in error_of(
+        it, "q = sort(struct('a', {3, 1, 2}));")
+
+
+# ──────────────────────────────────────────────────────────────
+#  Bug hunt 2026-12-04
+# ──────────────────────────────────────────────────────────────
+
+def test_null_assignment_deletes_from_cells_and_struct_arrays(it):
+    """``x(2) = []`` left ``{1, [], 3}`` in a cell and did nothing to a
+    struct array; MATLAB removes the elements."""
+    run(it, "x = {1,2,3}; x(2) = []; a = size(x); "
+            "y = {1,2,3}; y([1 3]) = []; b = size(y); bv = y{1}; "
+            "s = struct('a', {1,2}); s(2) = []; c = size(s); "
+            "z = {1,2;3,4}; z(1,:) = []; d = size(z); "
+            "w = {1;2;3}; w(2) = []; e = size(w); "
+            "q = {1,2,3}; q{2} = []; f = size(q);")
+    assert np.ravel(val(it, "a")).tolist() == [1, 2]
+    assert np.ravel(val(it, "b")).tolist() == [1, 1]
+    assert val(it, "bv") == 2
+    assert np.ravel(val(it, "c")).tolist() == [1, 1]
+    assert np.ravel(val(it, "d")).tolist() == [1, 2]
+    assert np.ravel(val(it, "e")).tolist() == [2, 1]
+    assert np.ravel(val(it, "f")).tolist() == [1, 3]
+    assert "Index exceeds" in error_of(it, "x = {1,2,3}; x(5) = [];")
+
+
+def test_step_and_impulse_of_a_discrete_model_need_no_time_argument(it):
+    """``[y, t] = step(c2d(G, 0.1))`` stopped with python-control's "Time
+    steps T must match sampling time"; the window is now laid on the
+    sample grid, sized from the poles mapped to the s-plane."""
+    run(it, "sys = c2d(tf(1,[1 2 1]),0.1); [y,t] = step(sys); "
+            "[yi,ti] = impulse(sys); [y2,t2] = step(ss(0.5,1,1,0,0.1)); "
+            "[y3,t3] = step(tf(0.1,[1 -0.9],0.1));")
+    t = val(it, "t").ravel()
+    assert t[0] == 0 and np.allclose(np.diff(t), 0.1)
+    assert t[-1] > 4          # a few time constants of a double pole at -1
+    y = val(it, "y").ravel()
+    assert len(y) == len(t) and y[-1] == pytest.approx(1.0, abs=0.03)
+    assert val(it, "yi").size == val(it, "ti").size > 10
+    assert np.allclose(np.diff(val(it, "t2").ravel()), 0.1)
+    assert val(it, "y3").ravel()[-1] == pytest.approx(1.0, abs=0.01)
+
+
+def test_step_of_a_mimo_model_keeps_every_channel_apart(it):
+    """The responses of all channel pairs were stacked into one column;
+    MATLAB's ``y`` is ``N x ny x nu``, ``y(:, i, j)`` input j to output i."""
+    run(it, "P = ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); "
+            "[y,t] = step(P,1); s = size(y); "
+            "[yy,tt] = step(ss(-1,[1 1],1,[0 0]),1); s2 = size(yy); "
+            "[yi,ti] = impulse(P,1); s3 = size(yi);")
+    assert np.ravel(val(it, "s")).tolist() == [101, 2, 2]
+    assert np.ravel(val(it, "s2")).tolist() == [101, 1, 2]
+    assert np.ravel(val(it, "s3")).tolist() == [101, 2, 2]
+    y, t = val(it, "y"), val(it, "t").ravel()
+    assert y[-1, 0, 0] == pytest.approx(1 - np.exp(-t[-1]), abs=1e-6)
+    assert y[-1, 1, 1] == pytest.approx((1 - np.exp(-2 * t[-1])) / 2, abs=1e-6)
+    assert np.all(y[:, 0, 1] == 0) and np.all(y[:, 1, 0] == 0)
+
+
+def test_step_returns_the_states_of_a_state_space_model(it):
+    run(it, "[y,t,x] = step(ss([-1 0;0 -2],[1;1],[1 1],0), 1); s = size(x);")
+    assert np.ravel(val(it, "s")).tolist() == [101, 2]
+
+
+def test_lsim_honours_the_interpolation_method(it):
+    """``lsim(G, u, t, x0, 'zoh')`` ignored the method (every value gave the
+    first-order-hold numbers). With ``u = [0 1 1]`` held over each sample
+    the output at t = 2 is 1 - e^-1, not 0.7675."""
+    run(it, "G = tf(1,[1 1]); y = lsim(G,[0 1 1],[0 1 2],0,'zoh'); "
+            "z = lsim(G,[0 1 1],[0 1 2],0,'foh'); "
+            "w = lsim(G,[0 1 1],[0 1 2],'zoh'); v = lsim(G,[0 1 1],[0 1 2],[],'zoh');")
+    assert val(it, "y").ravel() == pytest.approx([0, 0, 1 - math.exp(-1)])
+    assert val(it, "w").ravel() == pytest.approx(val(it, "y").ravel())
+    assert val(it, "v").ravel() == pytest.approx(val(it, "y").ravel())
+    assert val(it, "z").ravel() == pytest.approx([0, math.exp(-1), 0.7675],
+                                                 abs=1e-4)
+    assert "unknown interpolation method" in error_of(
+        it, "lsim(tf(1,[1 1]),[0 1 1],[0 1 2],0,'bogus');")
+
+
+def test_lsim_takes_columns_and_says_what_is_wrong_in_matlab_words(it):
+    run(it, "G = tf(1,[1 1]); t = (0:0.1:1)'; y = lsim(G, sin(t), t); "
+            "P = ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); "
+            "y2 = lsim(P, ones(11,2), t); "
+            "yd = lsim(c2d(G,0.1), ones(5,1));")
+    assert val(it, "y").shape == (11, 1)
+    assert val(it, "y2").shape == (11, 2)
+    assert val(it, "yd").size == 5
+    for text in ("lsim(tf(1,[1 1]),[0 1 1],[0 1 3]);",
+                 "lsim(tf(1,[1 1]),[0 1 1 1],[0 1 2]);"):
+        message = error_of(it, text)
+        assert "lsim:" in message and "Error(" not in message
+        assert "ValueError" not in message and "Parameter" not in message
+
+
+def test_tf_with_cell_arrays_builds_a_mimo_model(it):
+    """``tf({1 2;3 4}, {[1 1] [1 2];[1 3] [1 4]})`` flattened the cells into
+    one huge SISO model. Cell (i, j) is output i from input j."""
+    run(it, "G = tf({1 2;3 4},{[1 1] [1 2];[1 3] [1 4]}); s = size(G); "
+            "H = tf({1;2},{[1 1];[1 2]}); sh = size(H); "
+            "K = tf({1 2},{[1 1],[1 2]}); sk = size(K); "
+            "L = tf({1 2},[1 1]); sl = size(L); "
+            "g = dcgain(G); f = squeeze(freqresp(G, 0));")
+    assert np.ravel(val(it, "s")).tolist() == [2, 2]
+    assert np.ravel(val(it, "sh")).tolist() == [2, 1]
+    assert np.ravel(val(it, "sk")).tolist() == [1, 2]
+    assert np.ravel(val(it, "sl")).tolist() == [1, 2]
+    assert np.allclose(val(it, "g"), np.ones((2, 2)))
+    assert "same size" in error_of(it, "tf({1 2},{[1 1]});")
+
+
+def test_tf_of_a_mimo_state_space_model_converts_each_channel(it):
+    """``tf(ss(...))`` of a MIMO model stopped with python-control's
+    "Not implemented for MIMO systems without slycot"."""
+    run(it, "P = ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); G = tf(P); "
+            "s = size(G); g = dcgain(G);")
+    assert np.ravel(val(it, "s")).tolist() == [2, 2]
+    assert np.allclose(val(it, "g"), [[1, 0], [0, 0.5]])
+
+
+def test_model_errors_are_in_matlab_words(it):
+    """Python-control and Evans-core class names and messages leaked."""
+    for text, expect in (
+            ("tf(1,[1 1],0.1)+tf(1,[1 1],0.2);", "Sampling time mismatch"),
+            ("tf(eye(2))*tf(eye(3));", "Incompatible dimensions"),
+            ("tf(1,[1 1])/0;", "zero"),
+            ("c2d(tf(1,[1 1],0.1),0.2);", "already discrete-time"),
+            ("c2d(1,0.1);", "needs a model"),
+            ("c2d(tf(1,[1 1]),-0.1);", "positive"),
+            ("c2d(tf(1,[1 1]),0.1,'nope');", "unknown method"),
+            ("place([0 1;-2 -3],[0;1],[-1 -1]);", "pole placement failed")):
+        message = error_of(it, text)
+        assert expect in message, (text, message)
+        for raw in ("Error(", "evans.core", "ValueError", "control."):
+            assert raw not in message, (text, message)
+    run(it, "x = tf(1,[1 1],-1);")      # -1 is MATLAB's "unspecified" Ts
+
+
+def test_c2d_first_order_hold(it):
+    """``c2d(G, Ts, 'foh')`` is a MATLAB method; 1/(s+1) at Ts = 0.1 gives
+    (0.04837 z + 0.04679)/(z - 0.9048)."""
+    run(it, "Gd = c2d(tf(1,[1 1]),0.1,'foh'); [n,d] = tfdata(Gd,'v');")
+    assert val(it, "n").ravel() == pytest.approx([0.04837, 0.04679], abs=1e-5)
+    assert val(it, "d").ravel() == pytest.approx([1, -0.904837], abs=1e-5)
+
+
+def test_lqr_takes_the_cross_term(it):
+    """``lqr(A,B,Q,R,N)`` was refused. With N the gain is R^-1 (B'P + N')."""
+    run(it, "A=[0 1;-2 -3]; B=[0;1]; K0 = lqr(A,B,eye(2),1); "
+            "Kz = lqr(A,B,eye(2),1,[0;0]); Kn = lqr(A,B,eye(2),1,[0.1;0.2]); "
+            "Ks = lqr(ss(A,B,eye(2),0),eye(2),1,[0.1;0.2]);")
+    assert val(it, "Kz").ravel() == pytest.approx(val(it, "K0").ravel())
+    assert val(it, "Kn").ravel() == pytest.approx([0.32379, 0.41286],
+                                                  abs=1e-4)
+    assert val(it, "Ks").ravel() == pytest.approx(val(it, "Kn").ravel())
+
+
+def test_matrix_power_with_a_fractional_exponent_or_a_matrix_exponent(it):
+    """``[1 2;3 4]^0.5`` was NaN (negative eigenvalue taken as real);
+    ``2^A`` was the elementwise ``2.^A``. MATLAB: ``V*D^p/V`` and
+    ``expm(log(s)*A)``."""
+    run(it, "a = [1 2;3 4]^0.5; b = sqrtm([1 2;3 4]); c = 2^[1 2;3 4]; "
+            "d = 2^[2 0;0 3]; e = [4 1;1 3]^0.5; f = [1 2;3 4]^1.5; "
+            "g = [1 2;3 4]^3;")
+    assert np.allclose(val(it, "a"), val(it, "b"))
+    assert np.allclose(val(it, "c"), [[10.4827, 14.1519], [21.2278, 31.7106]],
+                       atol=1e-3)
+    assert np.array_equal(val(it, "d"), [[4, 0], [0, 8]])
+    assert np.allclose(val(it, "e") @ val(it, "e"), [[4, 1], [1, 3]])
+    assert np.allclose(val(it, "f"), np.array([[1, 2], [3, 4]]) @ val(it, "a"))
+    assert "raising a matrix to a power" in error_of(
+        it, "[1 2;3 4]^[1 2;3 4];")
+
+
+def test_int64_arithmetic_keeps_every_bit(it):
+    """64-bit integers went through float64: ``intmax('int64') - 1`` was
+    ``intmax('int64')``, and values above 2^53 lost their low bits."""
+    run(it, "a = intmax('int64') - 1; b = intmax('int64') - int64(1); "
+            "c = int64(2)^62 + int64(1); d = uint64(18446744073709551615) - "
+            "uint64(1); e = intmax('int64') + 1; f = int64(5) * 2.5; "
+            "g = int64([1 2 3]) * int64(3); h = intmin('int64') - 1;")
+    assert int(val(it, "a")) == 2**63 - 2
+    assert int(val(it, "b")) == 2**63 - 2
+    assert int(val(it, "c")) == 2**62 + 1
+    assert int(val(it, "d")) == 2**64 - 2
+    assert int(val(it, "e")) == 2**63 - 1             # saturates
+    assert int(val(it, "h")) == -2**63
+    assert int(val(it, "f")) == 13                    # 12.5 rounds away
+    assert val(it, "g").tolist() == [3, 6, 9]
+    run(it, "k = class(intmax('int64') - 1);")
+    assert val(it, "k") == "int64"
+
+
+def test_sprintf_number_conversions_take_a_char_as_its_code(it):
+    """``sprintf('%d', 'a')`` printed ``a``; MATLAB prints 97, one number
+    per character."""
+    run(it, "a = sprintf('%d', 'a'); b = sprintf('%d,', 'abc'); "
+            "c = sprintf('%s', 'abc'); d = sprintf('%s=%d', 'ab', 5); "
+            "e = sprintf('%5.2f', 'a');")
+    assert val(it, "a") == "97"
+    assert val(it, "b") == "97,98,99,"
+    assert val(it, "c") == "abc"
+    assert val(it, "d") == "ab=5"
+    assert val(it, "e") == "97.00"
+
+
+def test_sprintf_star_widths_length_modifiers_and_min_digits(it):
+    run(it, "a = sprintf('%*d', 5, 3); b = sprintf('%-*d|', 5, 3); "
+            "c = sprintf('%.*f', 2, pi); d = sprintf('%ld', 5); "
+            "e = sprintf('%.3d', 5); f = sprintf('%hd %lu', 5, 6);")
+    assert val(it, "a") == "    3"
+    assert val(it, "b") == "3    |"
+    assert val(it, "c") == "3.14"
+    assert val(it, "d") == "5"
+    assert val(it, "e") == "005"
+    assert val(it, "f") == "5 6"
+
+
+def test_mat2str_precision_for_single_and_the_class_option(it):
+    """``mat2str(single(pi))`` printed double's 15 digits; MATLAB's default
+    is 7 for single. The class name only comes with ``'class'``."""
+    run(it, "a = mat2str(single(pi)); b = mat2str(int8([1 2])); "
+            "c = mat2str(int8([1 2]), 'class'); "
+            "d = mat2str([1 2;3 4], 'class'); e = mat2str(pi, 4);")
+    assert val(it, "a") == "3.141593"
+    assert val(it, "b") == "[1 2]"
+    assert val(it, "c") == "int8([1 2])"
+    assert val(it, "d") == "double([1 2;3 4])"
+    assert val(it, "e") == "3.142"
+
+
+def test_real_zeros_and_poles_are_real(it):
+    """``zero(tf([1 2],[1 3 2]))`` was ``-2 + 0i`` (and the same through
+    ``zpkdata`` and ``pzmap``); ``evalfr`` at a real point too."""
+    run(it, "z = zero(tf([1 2],[1 3 2])); [zz,pp,k] = zpkdata(tf([1 2],"
+            "[1 3 2]),'v'); [p2,z2] = pzmap(tf([1 2],[1 3 2])); "
+            "v = evalfr(tf(1,[1 1]),2); s = num2str(z);")
+    for name in ("z", "zz", "pp", "p2", "z2"):
+        assert not np.iscomplexobj(val(it, name)), name
+    assert val(it, "z").ravel().tolist() == [-2.0]
+    assert not isinstance(val(it, "v"), complex)
+    assert val(it, "s") == "-2"
+
+
+def test_a_tf_with_a_complex_coefficient_is_refused(it):
+    """The magnitude was taken without a word."""
+    assert "real coefficients" in error_of(it, "tf([1+1i],[1 1]);")
+    assert "real coefficients" in error_of(it, "tf(1,[1 2i]);")
+
+
+def test_models_compare_equal_when_their_data_is(it):
+    run(it, "a = tf(1,[1 1]) == tf(1,[1 1]); b = tf(1,[1 1]) == tf(1,[1 2]); "
+            "c = tf(1,[1 1]) ~= tf(1,[1 2]); d = isequal(tf(1,[1 1]), "
+            "tf(1,[1 1])); e = isequal(tf(1,[1 1]), 3); "
+            "f = tf(1,[1 1]) == tf(1,[1 1],0.1);")
+    assert [bool(val(it, n)) for n in "abcdef"] == [True, False, True, True,
+                                                   False, False]
+
+
+def test_the_ctranspose_of_a_model_is_the_adjoint(it):
+    """``G'`` returned ``G``. MATLAB: ``G(-s).'`` (``1/(-s+1)`` for
+    ``1/(s+1)``); ``G.'`` only swaps inputs and outputs."""
+    run(it, "G = tf(1,[1 1]); H = G'; v = evalfr(H, 2); "
+            "M = tf({1 2},{[1 1],[1 2]}); s1 = size(M'); s2 = size(M.'); "
+            "P = ss([-1 1;0 -2],[1;0],[1 0],0); Q = P'; "
+            "a = evalfr(P, 2i); b = evalfr(Q, -2i);")
+    assert val(it, "v") == pytest.approx(1 / (1 - 2))
+    assert np.ravel(val(it, "s1")).tolist() == [2, 1]
+    assert np.ravel(val(it, "s2")).tolist() == [2, 1]
+    assert val(it, "a") == pytest.approx(val(it, "b"))
+
+
+def test_zpk_of_a_state_space_model_is_a_transfer_function(it):
+    run(it, "G = zpk(ss(-1,1,1,0)); c = class(G);")
+    assert val(it, "c") == "tf"
+
+
+def test_allmargin_is_a_struct(it):
+    run(it, "S = allmargin(tf(10,[1 3 3 1])); c = class(S); g = S.GainMargin; "
+            "f = isfield(S, 'PMFrequency');")
+    assert val(it, "c") == "struct"
+    assert val(it, "g") == pytest.approx(0.8)
+    assert bool(val(it, "f"))
+
+
+def test_deal_into_a_field_list_fills_every_element(it):
+    """``[t.c] = deal(7)`` stored the tuple ``(7,)``; ``[s.a] = deal(0)`` on
+    a struct array stopped with "Cannot set field"."""
+    run(it, "t = struct('b','hi'); [t.c] = deal(7); "
+            "s = struct('a', {1,2,3}); [s.a] = deal(0); z = [s.a]; "
+            "[s.a] = deal(4,5,6); y = [s.a]; [s(2:3).a] = deal(9); "
+            "w = [s.a]; n = struct('a', {1,2}); [n.b] = deal('p','q'); "
+            "nb = n(2).b; x = []; x(2).a = 1; sx = size(x); "
+            "[v(1:2).z] = deal(8); sv = size(v); vals = {1,2,3}; "
+            "[s.a] = vals{:}; u = [s.a];")
+    assert val(it, "t")["c"] == 7 and not isinstance(val(it, "t")["c"], tuple)
+    assert val(it, "z").tolist() == [0, 0, 0]
+    assert val(it, "y").tolist() == [4, 5, 6]
+    assert val(it, "w").tolist() == [4, 9, 9]
+    assert val(it, "nb") == "q"
+    assert np.ravel(val(it, "sx")).tolist() == [1, 2]
+    assert np.ravel(val(it, "sv")).tolist() == [1, 2]
+    assert val(it, "u").tolist() == [1, 2, 3]
+
+
+def test_a_comma_separated_list_statement_shows_each_value(it):
+    out = it.run_script("c = {1,2;3,4}; c{:,1}\ns = struct('a',{5,6}); s.a",
+                        "matlab")
+    text = "".join(r.output for r in out)
+    assert "ans = 1" in text and "ans = 3" in text
+    assert "ans = 5" in text and "ans = 6" in text
+    assert "(1, 3)" not in text and "(5, 6)" not in text
+
+
+def test_a_matrix_with_a_fraction_prints_every_entry_with_decimals(it):
+    """``[1.5 2]`` printed ``1.5000  2``; MATLAB: ``1.5000  2.0000`` (only an
+    exact zero stays bare)."""
+    out = it.run_script("x = [1.5 2]\ny = linspace(0,1,5)\nz = [1 2 3]",
+                        "matlab")
+    text = "\n".join(r.output for r in out)
+    assert "1.5000   2.0000" in text
+    assert "0   0.2500   0.5000   0.7500   1.0000" in text
+    lines = [ln.split() for ln in text.splitlines()]
+    assert ["1", "2", "3"] in lines
+
+
+def test_an_nd_array_is_shown_once(it):
+    out = it.run_script("c = ones(2,2,2)", "matlab")
+    text = "".join(r.output for r in out)
+    assert text.count("(:,:,1)") == 1 and text.count("(:,:,2)") == 1
+
+
+def test_an_empty_with_a_size_says_so(it):
+    out = it.run_script("x = zeros(0,3)\ny = []\ncellfun(@length,{})",
+                        "matlab")
+    text = "".join(r.output for r in out)
+    assert "0×3 empty double matrix" in text
+    assert "y = []" in text
+    assert "ans = []" in text
+
+
+def test_assignment_size_mismatch_is_matlabs_message(it):
+    for text in ("x = zeros(2,2); x(:) = 1:3;",
+                 "x = 1:5; x(2:3) = [9 9 9];"):
+        assert "different number of elements" in error_of(it, text)
+    for text in ("x = zeros(2,2); x(1,:) = [1 2 3];",
+                 "x = zeros(2,2); x(1:2,1:2) = [1 2 3 4];"):
+        message = error_of(it, text)
+        assert "Unable to perform assignment" in message
+        assert "ValueError" not in message and "shape" not in message
+    run(it, "x = zeros(2,2); x(1:2,1) = [5 6]; y = zeros(2,2); "
+            "y(:,1) = [5;6];")
+    assert val(it, "x").tolist() == val(it, "y").tolist()
+
+
+def test_a_number_goes_into_a_char_array_and_a_char_into_a_number_array(it):
+    run(it, "a = 'abc'; a(2) = 65; b = 1:3; b(2) = 'a'; "
+            "c = 'abc'; c([1 3]) = [72 73]; k = class(c);")
+    assert val(it, "a") == "aAc"
+    assert val(it, "b").tolist() == [1, 97, 3]
+    assert val(it, "c") == "HbI" and val(it, "k") == "char"
+
+
+def test_assigning_a_cell_into_a_range_of_a_cell_fills_all_of_it(it):
+    """``c(:) = {0}`` stopped with a Python TypeError and ``c(1:2) = {0}``
+    set only the first element."""
+    run(it, "c = cell(1,3); c(:) = {0}; a = c; "
+            "d = cell(1,3); d(1:2) = {0}; "
+            "e = cell(1,3); e([1 3]) = {1,2}; "
+            "f = cell(2,2); f(:) = {1;2;3;4}; "
+            "g = cell(2,2); g(:,1) = {7}; "
+            "h = cell(2,2); h(:,:,2) = {3,4;5,6}; sh = size(h); h22 = h{2,1,2};")
+    assert [v for v in val(it, "a")] == [0, 0, 0]
+    assert val(it, "d")[0] == 0 and val(it, "d")[1] == 0
+    assert np.size(val(it, "d")[2]) == 0
+    assert val(it, "e")[0] == 1 and val(it, "e")[2] == 2
+    assert list(val(it, "f")) == [1, 2, 3, 4]
+    assert val(it, "g")[0] == 7 and val(it, "g")[1] == 7
+    assert np.ravel(val(it, "sh")).tolist() == [2, 2, 2]
+    assert val(it, "h22") == 5
+    assert "different number of elements" in error_of(
+        it, "c = {1,2,3}; c(2:3) = {5,6,7};")
+
+
+def test_cellfun_and_arrayfun_keep_the_shape_of_an_nd_input(it):
+    run(it, "a = size(cellfun(@(v) v, cell(2,3,2), 'UniformOutput', false)); "
+            "b = size(arrayfun(@(x) x*2, reshape(1:12,2,3,2))); "
+            "c = arrayfun(@(x) x*2, reshape(1:12,2,3,2)); c2 = c(:,:,2);")
+    assert np.ravel(val(it, "a")).tolist() == [2, 3, 2]
+    assert np.ravel(val(it, "b")).tolist() == [2, 3, 2]
+    assert val(it, "c2").ravel(order="F").tolist() == [14, 16, 18, 20, 22, 24]
+
+
+def test_backslash_of_a_singular_matrix_warns_instead_of_raising(it):
+    out = it.run_script("x = [1 2;2 4]\\[1;3]", "matlab")
+    assert not [r for r in out if r.error]
+    assert "singular" in "".join(r.output for r in out)
+    assert "incompatible sizes" in error_of(it, "[1 2;3 4]\\[1;2;3];")
+
+
+def test_conv_of_an_empty_is_empty_and_not_of_a_char_works(it):
+    run(it, "a = conv([],[1 2]); b = conv([1 2],[]); c = ~'a'; d = ~'ab';")
+    assert np.size(val(it, "a")) == 0 and np.size(val(it, "b")) == 0
+    assert not val(it, "c")
+    assert val(it, "d").tolist() == [False, False]
+
+
+def test_a_function_with_several_outputs_shows_the_first_as_ans(it):
+    out = it.run_script("tf2ss(1,[1 1])", "matlab")
+    text = "".join(r.output for r in out)
+    assert "array(" not in text and "(" not in text.split("=")[1]
+
+
+def test_model_properties_read_like_matlabs(it):
+    run(it, "G = tf(1,[1 1]); n = G.Numerator{1}; d = G.Denominator{1}; "
+            "t = G.Ts; td = c2d(G,0.1).Ts; u = G.TimeUnit; "
+            "P = ss([-1 1;0 -2],[1;0],[1 0],0); A = P.A; C = P.C; "
+            "M = tf({1 2;3 4},{[1 1] [1 2];[1 3] [1 4]}); m = M.Numerator{2,1};")
+    assert val(it, "n").tolist() == [0, 1]
+    assert val(it, "d").tolist() == [1, 1]
+    assert val(it, "t") == 0 and val(it, "td") == pytest.approx(0.1)
+    assert val(it, "u") == "seconds"
+    assert val(it, "A").tolist() == [[-1, 1], [0, -2]]
+    assert val(it, "C").tolist() == [1, 0]
+    assert val(it, "m").tolist() == [0, 3]
+
+
+def test_a_model_is_no_argument_for_exp(it):
+    for fn in ("exp", "sin", "abs"):
+        message = error_of(it, f"{fn}(tf(1,[1 1]));")
+        assert message.endswith(f"Undefined function '{fn}' for input "
+                                f"arguments of type 'tf'.")
+
+
+def test_builtin_errors_carry_matlabs_identifiers(it):
+    run(it, "try, x = 1:3; x(5); catch e, a = e.identifier; end; "
+            "try, [1 2] + [1 2 3]; catch e, b = e.identifier; end; "
+            "try, nosuchfunction(1); catch e, c = e.identifier; end; "
+            "try, error('plain'); catch e, d = e.identifier; end")
+    assert val(it, "a") == "MATLAB:badsubscript"
+    assert val(it, "b") == "MATLAB:sizeDimensionsMustMatch"
+    assert val(it, "c") == "MATLAB:UndefinedFunction"
+    assert val(it, "d") == ""
+
+
+def test_short_circuit_operands_must_be_scalars(it):
+    """``true && []`` returned 0 and ``[] || true`` returned 1; MATLAB
+    errors. An ``if`` condition may still be empty."""
+    for text in ("true && [];", "[] || true;", "[1 1] && 1;"):
+        assert "convertible to logical scalar" in error_of(it, text)
+    run(it, "x = []; if isempty(x) || x(1) > 2, a = 1; end; "
+            "if [], b = 1; else, b = 0; end")
+    assert val(it, "a") == 1 and val(it, "b") == 0
+
+
+def test_damp_shows_no_negative_zero(it):
+    out = it.run_script("damp(tf(1,[1 0 4]))", "matlab")
+    assert "-0" not in "".join(r.output for r in out)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Bug-hunt 2, round 3 (2026-12-05)
+# ──────────────────────────────────────────────────────────────
+
+def _printed(it, source: str) -> str:
+    return "".join(r.output or "" for r in it.run_script(source, "matlab"))
+
+
+def test_warning_off_silences_a_warning(it):
+    """``warning('off', ...)`` was ignored; ``s = warning(...)`` and
+    ``warning(s)`` restore the state."""
+    assert "Warning: hello" in _printed(it, "warning('hello')")
+    assert _printed(it, "warning('off','all'); warning('hello')") == ""
+    assert "Warning: back" in _printed(it, "warning('on','all'); warning('back')")
+    out = _printed(it, "warning('off','my:id'); warning('my:id','x'); "
+                       "warning('other')")
+    assert "Warning: x" not in out and "Warning: other" in out
+    out = _printed(it, "s = warning('on','my:id'); warning('my:id','y'); "
+                       "warning(s); warning('my:id','z')")
+    assert "Warning: y" in out and "Warning: z" not in out
+    run(it, "s = warning('query','my:id');")
+    assert val(it, "s")["identifier"] == "my:id" and val(it, "s")["state"] == "off"
+
+
+def test_max_min_index_has_the_shape_of_the_value(it):
+    run(it, "[m,i] = max([1 2;3 0],[],2); a = size(i); "
+            "[m2,i2] = min([1 2;3 0],[],2); b = size(i2);")
+    assert list(val(it, "a")) == [2, 1] and list(val(it, "b")) == [2, 1]
+    assert list(val(it, "i").ravel()) == [2, 1]
+    assert list(val(it, "i2").ravel()) == [1, 2]
+
+
+def test_a_caught_error_is_an_mexception(it):
+    run(it, "try, error('Id:x','a'); catch ME, c = class(ME); t = isa(ME,'MException'); "
+            "n = size(ME.stack); end; M = MException('a:b','m'); c2 = class(M);")
+    assert val(it, "c") == "MException" and val(it, "c2") == "MException"
+    assert val(it, "t") == 1 or val(it, "t") is True
+    assert list(val(it, "n")) == [0, 1]
+
+
+def test_single_bracketed_output_is_a_plain_assignment(it):
+    run(it, "[a] = size([1 2 3]); [tok] = regexp('ab12','(\\d)','tokens'); "
+            "c = class(tok); t = tok{1}{1};")
+    assert list(val(it, "a")) == [1, 3]
+    assert val(it, "c") == "cell" and val(it, "t") == "1"
+
+
+def test_single_class_survives_statistics_and_constructors(it):
+    for expr in ("mean(single([1 2]))", "eye(2,'single')", "rand(2,'single')",
+                 "randn(1,'single')", "linspace(single(0),1,3)",
+                 "std(single([1 2 3]))", "var(single([1 2 3]))",
+                 "median(single([1 2 3]))", "dot(single([1 2]),single([1 2]))",
+                 "norm(single([3 4]))", "trapz(single([1 2]))",
+                 "polyval(single([1 2]),1)", "interp1([1 2],single([1 2]),1.5)"):
+        run(it, f"c = class({expr});")
+        assert val(it, "c") == "single", expr
+    run(it, "a = class(eye(2,'uint8')); b = class(mean(int8([1 2]))); "
+            "d = class(median(int8([1 2 4])));")
+    assert (val(it, "a"), val(it, "b"), val(it, "d")) == ("uint8", "double", "int8")
+
+
+def test_std_of_one_sample_is_zero_not_nan(it):
+    run(it, "a = std(5); b = std([1 2 3],0,1); c = std([1;2;3],0,2);")
+    assert val(it, "a") == 0
+    assert list(val(it, "b")) == [0, 0, 0]
+    assert list(np.ravel(val(it, "c"))) == [0, 0, 0]
+
+
+def test_pid_block_n_is_the_filter_coefficient_not_tf(it):
+    """Simulink's N puts the derivative filter pole at N rad/s: Tf = 1/N."""
+    run(it, "new_system('q2'); add_block('PID Controller','q2/C','N','100'); "
+            "tf = str2double(get_param('q2/C','Tf')); "
+            "n = str2double(get_param('q2/C','N')); "
+            "set_param('q2/C','N','50'); tf2 = str2double(get_param('q2/C','Tf'));")
+    assert val(it, "tf") == pytest.approx(0.01)
+    assert val(it, "n") == pytest.approx(100)
+    assert val(it, "tf2") == pytest.approx(0.02)
+    assert "must be positive" in error_of(it, "add_block('PID Controller','q2/D','N','0')")
+
+
+def test_error_with_an_id_formats_its_message(it):
+    run(it, "try, error('a:b','x\\ny'); catch ME, m = double(ME.message); end; "
+            "try, error('abc\\ndef'); catch ME, k = ME.message; end")
+    assert list(val(it, "m")) == [120, 10, 121]
+    assert val(it, "k") == "abc\\ndef"          # one argument: no formatting
+
+
+def test_strcat_keeps_the_blanks_of_strings(it):
+    run(it, 'a = strcat("a ","b"); b = strcat(\'a \',\'b\'); '
+            'c = strcat("a ",\'b\'); d = class(c);')
+    assert str(val(it, "a")) == "a b" and val(it, "b") == "ab"
+    assert str(val(it, "c")) == "a b" and val(it, "d") == "string"
+
+
+def test_sim_save_output_off_drops_yout(it):
+    run(it, "new_system('b4'); add_block('Ramp','b4/r','Slope','1'); "
+            "add_block('Out1','b4/y'); add_line('b4','r/1','y/1'); "
+            "o = sim('b4',1,'SaveOutput','off'); f = fieldnames(o); "
+            "o2 = sim('b4',1); f2 = fieldnames(o2);")
+    assert list(val(it, "f")) == ["tout"]
+    assert list(val(it, "f2")) == ["tout", "yout"]
+
+
+def test_sum_of_empty_along_a_dimension_keeps_the_other_size(it):
+    run(it, "a = size(sum([],1)); b = size(sum([],2)); c = sum([]); "
+            "d = size(regexp('abc','x','match')); e = size(regexp('abc','x','tokens'));")
+    assert list(val(it, "a")) == [1, 0] and list(val(it, "b")) == [0, 1]
+    assert val(it, "c") == 0
+    assert list(val(it, "d")) == [1, 0] and list(val(it, "e")) == [1, 0]
+
+
+def test_num2cell_and_struct_keep_an_nd_shape(it):
+    run(it, "c = num2cell(reshape(1:12,2,3,2)); a = size(c); v = c{2,3,2}; "
+            "s = struct('a',c); b = size(s); w = s(2,3,2).a;")
+    assert list(val(it, "a")) == [2, 3, 2] and val(it, "v") == 12
+    assert list(val(it, "b")) == [2, 3, 2] and val(it, "w") == 12
+
+
+def test_find_of_empties_and_direction(it):
+    run(it, "a = size(find(zeros(0,1))); b = size(find(zeros(1,0))); "
+            "c = size(find(0)); d = find([0 1 1 0 1],2,'last'); "
+            "e = find([0 1 1 0 1],'last'); f = find([0 1 1 0 1],1,'first');")
+    assert list(val(it, "a")) == [0, 1] and list(val(it, "b")) == [1, 0]
+    assert list(val(it, "c")) == [0, 0]
+    assert list(val(it, "d")) == [3, 5] and val(it, "e") == 5 and val(it, "f") == 2
+
+
+def test_a_failed_add_block_leaves_no_block(it):
+    assert "no parameter" in error_of(
+        it, "new_system('hb'); add_block('Gain','hb/G','Nope','1')")
+    run(it, "k = numel(find_system('hb'));")
+    assert val(it, "k") == 1                     # the model only
+    run(it, "add_block('Gain','hb/G','Gain','2');")
+
+
+def test_integer_literal_beyond_2_53_is_a_double(it):
+    run(it, "x = int64(9007199254740993); d = x - int64(9007199254740992);")
+    assert int(val(it, "x")) == 9007199254740992 and int(val(it, "d")) == 0
+
+
+def test_unspecified_sample_time_is_shown_as_unspecified(it):
+    out = _printed(it, "G = tf(1,[1 1],-1)")
+    assert "Sample time: unspecified" in out
+    assert "Sample time: 1 seconds" in _printed(it, "G = tf(1,[1 1],1)")
+
+
+def test_histcounts_takes_name_value_options(it):
+    run(it, "a = histcounts([1 2 2 3 5],'NumBins',2); "
+            "[b, e] = histcounts([1 2 2 3 5],'BinWidth',2); "
+            "c = histcounts([1 2 2 3 5],'NumBins',2,'Normalization','probability'); "
+            "h = histogram([1 2 2 3 5],'NumBins',2); d = h.Values;")
+    assert list(val(it, "a")) == [3, 2] and list(val(it, "b")) == [3, 2]
+    assert list(val(it, "e")) == [1, 3, 5]
+    assert list(val(it, "c")) == pytest.approx([0.6, 0.4])
+    assert list(val(it, "d")) == [3, 2]
+    assert "unknown option" in error_of(it, "histcounts([1 2],'Bogus',2)")
+
+
+def test_ode_solvers_pass_extra_parameters(it):
+    run(it, "[t,y] = ode45(@(t,y,a,b) -a*y-b,[0 1],1,[],2,1); r = y(end);")
+    assert val(it, "r") == pytest.approx(-0.5 + 1.5 * math.exp(-2), abs=1e-3)
+
+
+def test_python_warnings_do_not_reach_the_output(it):
+    out = _printed(it, "std([]); mean([]); evalfr(tf(1,[1 -1]),1)")
+    assert "Warning" not in out and ".py" not in out
+    run(it, "v = evalfr(tf(1,[1 -1]),1);")
+    assert val(it, "v") == math.inf
+
+
+def test_feedback_of_an_empty_array_is_a_matlab_error(it):
+    assert "empty array" in error_of(it, "feedback(tf(1,[1 1]),[]);")
+
+
+def test_simulink_parameter_names_are_accepted(it):
+    run(it, "new_system('s1'); add_block('Step','s1/r','Time','2','Before','1','After','3'); "
+            "a = get_param('s1/r','Time'); "
+            "add_block('Relay','s1/R','OnSwitchValue','0.5','OffSwitchValue','-0.5',"
+            "'OnOutputValue','2','OffOutputValue','-2'); b = get_param('s1/R','OffOutputValue'); "
+            "add_block('Rate Transition','s1/T','OutPortSampleTime','0.2'); "
+            "c = get_param('s1/T','OutPortSampleTime'); "
+            "add_block('Sum','s1/S','Inputs','|+-'); add_block('Gain','s1/g'); "
+            "add_line('s1','r/1','S/1'); add_line('s1','g/1','S/2'); "
+            "add_block('Out1','s1/y'); add_line('s1','S/1','y/1'); "
+            "o = sim('s1',1); n = size(o.yout,2);")
+    assert (val(it, "a"), val(it, "b"), val(it, "c")) == ("2", "-2", "0.2")
+    assert val(it, "n") == 1
+
+
+def test_siso_model_times_mimo_expands_like_a_scalar(it):
+    run(it, "G = tf(eye(2))*tf(1,[1 1]); a = size(G); d = dcgain(G); "
+            "H = tf(2,[1 3])*tf(eye(2)); b = size(H); e = dcgain(H); "
+            "K = ss(-1,1,1,0)*ss(tf(eye(2))); f = dcgain(K);")
+    assert list(val(it, "a")) == [2, 2] and list(val(it, "b")) == [2, 2]
+    assert np.allclose(val(it, "d"), np.eye(2))
+    assert np.allclose(val(it, "e"), np.eye(2) * 2 / 3)
+    assert np.allclose(val(it, "f"), np.eye(2))
+    assert "Incompatible dimensions" in error_of(it, "tf(eye(2))*tf(eye(3));")
+
+
+def test_model_properties_can_be_written_and_read_with_set_get(it):
+    run(it, "G = tf(1,[1 1]); G.Ts = 0.1; a = G.Ts; "
+            "G.Numerator = {[2 1]}; n = G.Numerator{1}; "
+            "H = set(G,'Ts',0.5); b = get(H,'ts'); c = G.Ts; "
+            "P = ss(-1,1,1,0); P.A = -3; p = P.A; q = pole(P);")
+    assert val(it, "a") == pytest.approx(0.1) and val(it, "c") == pytest.approx(0.1)
+    assert val(it, "b") == pytest.approx(0.5)
+    assert list(val(it, "n")) == [2, 1]
+    assert val(it, "p") == -3 and float(np.ravel(val(it, "q"))[0]) == pytest.approx(-3)
+    assert "Invalid property name" in error_of(it, "G.Foo = 1;")
+    assert "values" in error_of(it, "set(G,'Ts',1);")
+
+
+def test_c2d_takes_c2dOptions(it):
+    run(it, "G = tf(1,[1 1]); A = c2d(G,0.1,'tustin',5); "
+            "B = c2d(G,0.1,c2dOptions('Method','tustin','PrewarpFrequency',5)); "
+            "e = isequal(A,B); C = c2d(G,0.1,c2dOptions()); D = c2d(G,0.1);")
+    assert val(it, "e") == 1
+    assert val(it, "C").num[0][0][0] == pytest.approx(val(it, "D").num[0][0][0])
+    assert "needs the 'tustin'" in error_of(
+        it, "c2d(tf(1,[1 1]),0.1,c2dOptions('PrewarpFrequency',5));")
+
+
+def test_evalfr_and_freqresp_of_a_mimo_model(it):
+    """Ticket 351: both refused a MIMO model ("Argument must be a scalar")."""
+    run(it, "G = tf({1 2;3 4},{[1 1] [1 2];[1 3] [1 4]}); H = evalfr(G,1); "
+            "F = freqresp(G,[1 2]); n = size(F);")
+    assert np.allclose(val(it, "H"), [[1 / 2, 2 / 3], [3 / 4, 4 / 5]])
+    assert list(np.ravel(val(it, "n"))) == [2, 2, 2]
+    assert np.isclose(val(it, "F")[1, 0, 1], 3 / (1j * 2 + 3))
+
+
+def test_ss_displays_labelled_matrices(it):
+    """Ticket 352: ``ss`` printed numpy arrays and ``dt = True``."""
+    out = "".join(r.output or "" for r in it.run_script(
+        "G = ss([0 1;-2 -3],[0;1],[1 0],0,0.1)", "matlab"))
+    assert "[[" not in out and "dt =" not in out
+    for label in ("A =", "B =", "C =", "D =", "x1", "x2", "u1", "y1"):
+        assert label in out
+    assert "Sample time: 0.1" in out and "Discrete-time state-space model." in out
+    out = "".join(r.output or "" for r in it.run_script("ss(1,2,3,4)", "matlab"))
+    assert "Continuous-time state-space model." in out and "[[" not in out

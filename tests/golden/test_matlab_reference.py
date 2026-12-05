@@ -204,12 +204,12 @@ def same(a, b, rtol: float = RTOL) -> bool:
         return a[1] == b[1]
     if kind == "cell":
         return (a[1] == b[1] and len(a[2]) == len(b[2])
-                and all(same(p, q, rtol) for p, q in zip(a[2], b[2])))
+                and all(same(p, q, rtol) for p, q in zip(a[2], b[2], strict=False)))
     if kind == "struct":
         if a[1] != b[1] or a[2] != b[2] or len(a[3]) != len(b[3]):
             return False
-        return all(same(p, q, rtol) for r, s in zip(a[3], b[3])
-                   for p, q in zip(r, s))
+        return all(same(p, q, rtol) for r, s in zip(a[3], b[3], strict=False)
+                   for p, q in zip(r, s, strict=False))
     return a == b
 
 

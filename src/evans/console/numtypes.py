@@ -33,13 +33,15 @@ abs sum prod cumsum cumprod max min sort unique flip fliplr flipud reshape
 repmat diag mod rem floor ceil round fix sign real imag conj diff circshift
 triu tril horzcat vertcat cat transpose ctranspose fftshift ifftshift
 idivide bitand bitor bitxor bitshift bitcmp rot90 union intersect setdiff
+median
 """.split())
 
 #: Functions whose result is ``single`` for a ``single`` input (and double
 #: for an integer one): the floating-point maths.
 SINGLE_KEEP = frozenset("""
 sqrt exp log log10 log2 sin cos tan asin acos atan atan2 sinh cosh tanh
-hypot angle deg2rad rad2deg
+hypot angle deg2rad rad2deg mean std var dot norm trapz cumtrapz polyval
+interp1 linspace cross kron
 """.split())
 
 #: Functions that run on the values in double, then cast back (so ``abs`` of
@@ -52,7 +54,7 @@ round fix
 #: Functions that make typed values out of untyped inputs.
 BUILD = frozenset(list(INT_NAMES) + """
 single double logical cast zeros ones eye intmax intmin realmax realmin
-flintmax eps typecast audioread fread nan NaN inf Inf tic
+flintmax eps typecast audioread fread nan NaN inf Inf tic rand randn
 """.split())
 
 

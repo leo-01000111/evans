@@ -246,7 +246,7 @@ def _log_vector(params: PIDParams, kind: PIDKind) -> np.ndarray:
     gains = (params.Kp, params.Ki, params.Kd)
     free = _free(kind)
     return np.array([math.log(max(abs(g), 1e-12))
-                     for g, f in zip(gains, free) if f])
+                     for g, f in zip(gains, free, strict=True) if f])
 
 
 def tune_to_limits(G: ctl.TransferFunction,

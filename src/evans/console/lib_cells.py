@@ -14,6 +14,7 @@ its own: the two import each other.
 from __future__ import annotations
 
 import copy
+import math
 from collections.abc import Mapping
 
 import numpy as np
@@ -33,6 +34,7 @@ from .matlab_runtime import (
     _is_number,
     _is_sym,
     _nargout,
+    _nd,
     _normalise,
     _numel,
     _scalar,
@@ -82,6 +84,17 @@ def _shaped_numbers(values: list, shape: tuple[int, int], dtype):
     return _scalar(out) if not isinstance(out, np.ndarray) else out
 
 
+def _unfold(out, dims: tuple[int, ...]):
+    """An answer laid out as the 2-D view (``2×6``) of an N-D input, given
+    that input's full shape (``2×3×2``) again."""
+    if isinstance(out, np.ndarray) and out.size == math.prod(dims):
+        return _nd(out.reshape(dims, order="F"))
+    if isinstance(out, (Cell, StructArray)) and len(out) == math.prod(dims):
+        out.nd = tuple(dims)
+        out.rows = dims[0]
+    return out
+
+
 def _struct_array(items: list, shape: tuple[int, int]):
     """Structs in the shape of the input: one, or an array of them."""
     if len(items) == 1:
@@ -121,11 +134,11 @@ def _equal(a, b, nan_equal: bool) -> bool:
     if isinstance(a, Cell) or isinstance(b, Cell):
         return (isinstance(a, Cell) and isinstance(b, Cell)
                 and _dims_of(a) == _dims_of(b)
-                and all(_equal(x, y, nan_equal) for x, y in zip(a, b)))
+                and all(_equal(x, y, nan_equal) for x, y in zip(a, b, strict=False)))
     if isinstance(a, StructArray) or isinstance(b, StructArray):
         return (isinstance(a, StructArray) and isinstance(b, StructArray)
                 and _shape(a) == _shape(b)
-                and all(_equal(x, y, nan_equal) for x, y in zip(a, b)))
+                and all(_equal(x, y, nan_equal) for x, y in zip(a, b, strict=False)))
     if isinstance(a, Mapping) or isinstance(b, Mapping):
         # Field order does not matter, only the names and the values.
         return (isinstance(a, Mapping) and isinstance(b, Mapping)
@@ -134,8 +147,7 @@ def _equal(a, b, nan_equal: bool) -> bool:
     if _is_function(a) or _is_function(b):
         return a is b
     if _is_lti(a) or _is_lti(b):
-        raise MatlabError("isequal does not compare systems in Evans; "
-                          "compare their tfdata or ssdata instead.")
+        return _is_lti(a) and _is_lti(b) and _mr.lti_equal(a, b)
     if _is_sym(a) or _is_sym(b):
         if _shape(a) != _shape(b):
             return False
@@ -417,7 +429,7 @@ class CellLibrary:
             options = ()
         if len(options) % 2:
             raise MatlabError(f"{fn}: every option name needs a value.")
-        for name, value in zip(options[0::2], options[1::2]):
+        for name, value in zip(options[0::2], options[1::2], strict=False):
             key = str(name).lower()
             if key == "uniformoutput":
                 uniform = bool(np.all(_as_array(value)))
@@ -439,8 +451,9 @@ class CellLibrary:
             raise MatlabError(f"{fn}: the first input must be a function "
                               f"handle.")
         shape = _shape(inputs[0])
+        dims = _dims_of(inputs[0])
         for k, x in enumerate(inputs[1:], 3):
-            if _shape(x) != shape:
+            if _dims_of(x) != dims:
                 raise MatlabError(
                     f"All of the input arguments must be of the same size "
                     f"and shape.\nPrevious inputs had size "
@@ -460,10 +473,12 @@ class CellLibrary:
                                nargout=nargout)
             results.append(self.rt.unpack(out, count) if count > 1
                            else (out,))
-        if nargout == 0 and all(r[0] is None for r in results):
+        if nargout == 0 and results and all(r[0] is None for r in results):
             return None
         outputs = [self._collect(fn, [r[j] for r in results], shape, j,
                                  uniform) for j in range(count)]
+        if len(dims) > 2 and math.prod(dims) == len(results):
+            outputs = [_unfold(o, dims) for o in outputs]    # 2×3×2, not 2×6
         return tuple(outputs) if count > 1 else outputs[0]
 
     @staticmethod
@@ -632,7 +647,7 @@ class CellLibrary:
         grid = c.grid() if len(c) else []
         r, n = c.dims
         if dim == 2:                       # fields along the rows instead
-            grid = [list(col) for col in zip(*grid)] if grid else []
+            grid = [list(col) for col in zip(*grid, strict=False)] if grid else []
             r, n = n, r
         if len(names) != r:
             raise MatlabError("Number of field names must match number of "

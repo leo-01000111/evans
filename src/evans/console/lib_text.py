@@ -336,13 +336,23 @@ def _regexp_outputs(pattern: re.Pattern, s: str, flags: dict) -> dict:
         named = structs[0] if len(structs) == 1 else StructArray(structs)
     else:
         named = Struct()
+    def row_cell(items):                    # no match: 1×0, not 0×0
+        out = _cell_row(items)
+        if not out:
+            out.empty_dims = (1, 0)
+        return out
+
+    def row_vector(values):
+        out = _row(values)
+        return out if out.size else np.zeros((1, 0))
+
     return {
-        "start": _row(m.start() + 1 for m in found),
-        "end": _row(m.end() for m in found),
-        "tokenextents": _cell_row(_normalise(_token_extents(m))
-                                  for m in found),
-        "match": _cell_row(m.group(0) for m in found),
-        "tokens": _cell_row(_cell_row(_token_texts(m)) for m in found),
+        "start": row_vector(m.start() + 1 for m in found),
+        "end": row_vector(m.end() for m in found),
+        "tokenextents": row_cell(_normalise(_token_extents(m))
+                                 for m in found),
+        "match": row_cell(m.group(0) for m in found),
+        "tokens": row_cell(_cell_row(_token_texts(m)) for m in found),
         "names": named,
         "split": _cell_row(pieces),
     }
@@ -548,7 +558,7 @@ class TextLibrary:
                 raise MatlabError("The number of delimiters must be one less "
                                   "than the number of elements to join.")
             out = items[:1]
-            for d, item in zip(delimiter, items[1:]):
+            for d, item in zip(delimiter, items[1:], strict=False):
                 out += [d, item]
             return "".join(out)
         raise MatlabError("The delimiter must be a character vector or a "
@@ -684,7 +694,7 @@ class TextLibrary:
             if a.dims != b.dims:
                 raise MatlabError("Inputs must be the same size or either "
                                   "one can be a scalar.")
-            return _logical_shaped(a, [eq(x, y) for x, y in zip(a, b)])
+            return _logical_shaped(a, [eq(x, y) for x, y in zip(a, b, strict=False)])
         if isinstance(b, Cell):
             a, b = b, a
         if isinstance(a, Cell):
@@ -763,7 +773,7 @@ class TextLibrary:
                 elif len(s) == 1:
                     pairs, shape = [(s[0], e) for e in expr], expr
                 elif s.dims == expr.dims:
-                    pairs, shape = list(zip(s, expr)), s
+                    pairs, shape = list(zip(s, expr, strict=False)), s
                 else:
                     raise MatlabError(f"{fname}: the cell arrays of text "
                                       "and expressions must be the same "
@@ -822,7 +832,7 @@ class TextLibrary:
         patterns = [_compile(e, flags, "regexprep") for e in exprs]
 
         def one(t: str) -> str:
-            for pattern, rep in zip(patterns, reps):
+            for pattern, rep in zip(patterns, reps, strict=False):
                 count = [0]
 
                 def sub(m, rep=rep, count=count):

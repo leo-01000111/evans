@@ -22,9 +22,9 @@ Impulse response of a dynamic system: its output after a unit impulse at t = 0, 
 
 `impulse(sys, opts)` applies plot options made with [timeoptions](timeoptions). Evans uses the title and the axis limits (`XLim`, `YLim`) from them.
 
-With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column. Ask for outputs one system at a time.
+With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column. Ask for outputs one system at a time. A model with several inputs or outputs gives `y` as `N`-by-`ny`-by-`nu` and `[y, t, x] = impulse(sys)` the states of a state-space model, as for [step](step).
 
-For a discrete-time model, pass a time vector whose step is the sample time, for example `impulse(Gd, 0:0.1:5)` when `Gd` has `Ts = 0.1`. Evans does not yet pick the span for a discrete model on its own.
+A discrete-time model is simulated on its own sample grid, and the span is picked from its poles; to choose it, pass a time vector whose step is the sample time, for example `impulse(Gd, 0:0.1:5)` when `Gd` has `Ts = 0.1`.
 
 ## Example
 
