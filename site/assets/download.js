@@ -318,7 +318,71 @@
     });
   }
 
+  /*
+   * The file check under "Check your download": the visitor picks or drops
+   * the downloaded file, the browser computes its SHA-256 (Web Crypto), and
+   * it is compared with every file of the latest release, so a renamed
+   * download ("Evans-Setup (1).exe") is still recognised. Nothing leaves
+   * the browser.
+   */
+  function hexOf(buffer) {
+    return Array.prototype.map.call(new Uint8Array(buffer), function (b) {
+      return (b < 16 ? "0" : "") + b.toString(16);
+    }).join("");
+  }
+
+  function verify() {
+    var drop = document.querySelector("[data-verify]");
+    var result = document.querySelector("[data-verify-result]");
+    if (!drop || !result || !window.crypto || !crypto.subtle || !window.fetch) return;
+    var input = drop.querySelector("input");
+    drop.hidden = false;
+
+    function say(text, kind) {
+      result.textContent = text;
+      result.className = "verify-result" + (kind ? " verify-result--" + kind : "");
+      result.hidden = false;
+    }
+
+    function check(f) {
+      if (!f) return;
+      say("Checking " + f.name + "…");
+      Promise.all([f.arrayBuffer().then(function (b) {
+        return crypto.subtle.digest("SHA-256", b);
+      }), latest()]).then(function (got) {
+        var hex = hexOf(got[0]), rel = got[1];
+        var assets = (rel && rel.assets) || [];
+        var same = assets.filter(function (a) {
+          return String(a.digest || "").replace(/^sha256:/, "") === hex;
+        })[0];
+        if (same) {
+          say("Intact: it is " + same.name + " from " + rel.tag_name + ".", "ok");
+        } else if (!rel) {
+          say("GitHub did not answer, so there is nothing to compare with. " +
+              "Its SHA-256 is " + hex + ".");
+        } else {
+          say("This file matches no file of " + rel.tag_name +
+              ". Download it again; if it still differs, please report it. " +
+              "Its SHA-256 is " + hex + ".", "bad");
+        }
+      }, function () { say("This file could not be read."); });
+    }
+
+    input.addEventListener("change", function () { check(input.files[0]); });
+    drop.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      drop.classList.add("is-over");
+    });
+    drop.addEventListener("dragleave", function () { drop.classList.remove("is-over"); });
+    drop.addEventListener("drop", function (e) {
+      e.preventDefault();
+      drop.classList.remove("is-over");
+      check(e.dataTransfer.files[0]);
+    });
+  }
+
   function run() {
+    verify();
     var buttons = Array.prototype.slice.call(
       document.querySelectorAll("[data-download]"));
     installed();

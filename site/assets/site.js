@@ -1,5 +1,6 @@
-/* Evans docs: the filter box on the Commands and Blocks pages, and a Copy
-   button on every code block. Without JavaScript the box stays hidden and the
+/* Evans docs: the filter box on the Commands and Blocks pages, the site
+   search and where it lands, the example plots, and a Copy button on every
+   code block. Without JavaScript the box stays hidden and the
    code blocks are plain. */
 (function () {
   "use strict";
@@ -154,7 +155,13 @@
       });
       dlg.addEventListener("click", function (e) {
         if (e.target === dlg) dlg.close();                 // the backdrop
-        else if (e.target.closest && e.target.closest("a")) dlg.close();
+        else if (e.target.closest && e.target.closest("a")) {
+          var a = e.target.closest("a");
+          try { sessionStorage.setItem("evans-found", field.value.trim()); } catch (err) { /* private mode */ }
+          dlg.close();
+          // The same spot again: no hashchange, so land here.
+          if (a.pathname === location.pathname && a.hash === location.hash) setTimeout(land, 0);
+        }
       });
       load();
     };
@@ -169,6 +176,31 @@
       if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); open(); }
     });
   }
+
+  /* ——— Landing from a search ———
+     A result opened from the search scrolls to its entry and flashes it. On
+     Commands and Blocks the filter takes the query too, unless that would
+     hide the entry (Pagefind matches word stems, the filter only text). */
+  function land() {
+    var q = null;
+    try { q = sessionStorage.getItem("evans-found"); sessionStorage.removeItem("evans-found"); } catch (err) { /* private mode */ }
+    if (q === null || !location.hash) return;
+    var spot = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!spot) return;
+    var entry = spot.closest("article.ref") || spot.closest(".proj-section") || spot;
+    var filter = document.querySelector(".ref-filter:not([hidden]) input");
+    if (filter && q && entry.matches("article.ref")) {
+      filter.value = q;
+      filter.dispatchEvent(new Event("input"));
+      if (entry.hidden) { filter.value = ""; filter.dispatchEvent(new Event("input")); }
+    }
+    spot.scrollIntoView({ block: "start" });
+    entry.classList.remove("is-found");
+    void entry.offsetWidth;                                   // restart the flash
+    entry.classList.add("is-found");
+  }
+  land();
+  window.addEventListener("hashchange", land);
 
   /* ——— Example plots (Commands) ———
      Each slot names an SVG the build drew from the example above it. It is

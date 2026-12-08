@@ -20,6 +20,7 @@ Needs Evans's own dependencies (``pip install -e .``) and nothing else.
 from __future__ import annotations
 
 import argparse
+import html
 import re
 import shutil
 import sys
@@ -30,6 +31,7 @@ ROOT = SITE.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(SITE))
 
+import highlight  # noqa: E402
 import reference  # noqa: E402
 
 from evans import __version__  # noqa: E402
@@ -219,7 +221,7 @@ def build(out: Path) -> dict:
             title=reference.esc(title), description=reference.esc(description),
             url=URL + ("" if file == "index.html" else file), home=HOME,
             back=ARROW.format(r=180), releases=RELEASES, repo=REPO, kofi=KOFI,
-            version=__version__, nav=nav(file), body=heading_ids(body), head_extra="",
+            version=__version__, nav=nav(file), body=heading_ids(coloured(body)), head_extra="",
             main_attrs=f' data-pagefind-body data-pagefind-meta="section:{label}"')
         if "@@" in page:
             raise SystemExit(f"{file}: unfilled placeholder near "
@@ -249,6 +251,14 @@ def versions(notes: str) -> str:
                        for patch, ident in patches[1:])
         out.append(f'<span class="versions__minor">{head}{rest}</span>')
     return "".join(out)
+
+
+_MATLAB = re.compile(r'(<pre><code class="language-matlab">)(.*?)(</code></pre>)', re.S)
+
+
+def coloured(body: str) -> str:
+    """Colour every MATLAB code block (``class="language-matlab"``)."""
+    return _MATLAB.sub(lambda m: m[1] + highlight.matlab(html.unescape(m[2])) + m[3], body)
 
 
 _SECTION_HEADING = re.compile(
