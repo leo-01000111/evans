@@ -3592,3 +3592,22 @@ What is missing is what ties it together:
     `ny x nu x nw`); `ss` printed raw numpy (`A = [[1.]]`, `dt = True`), now MATLAB's
     labelled matrices (`x1..`, `u1..`, `y1..`) and the sample-time/model-kind footer, as
     `tf` does. `max(zeros(0,3))` stays 0x0, closed as unverified (needs MATLAB).
+
+- **ROADMAPv2 6.8, the site's search, example plots and page transitions (2026-12-08).**
+  - *Plots under the Commands examples:* `site/plots.py` types each command's help-page
+    example (the code the page shows) at a fresh `Interpreter`, catches its figures with
+    `set_figure_sink` and draws the last one with `figure_mpl.draw` to SVG, at every
+    build (about 12 s; 23 of 61 commands draw one). Placeholder colours become the site's
+    CSS variables and text uses its mono font, so `site.js` inlines each file as it nears
+    the screen and the plot follows Day and Night. matplotlib's `*{...}` style rule is
+    stripped (inlined, it would style the whole page) and ids are prefixed per command.
+    The Pages build needs no Qt for this; the block drawings, which do, stay committed.
+  - *Site-wide search:* the build writes `search.json` (every page, every element with an
+    id and a heading: sections, commands, blocks, releases; text capped at 600
+    characters, about 110 KB, fetched on first open). A Search button in the header and
+    "/" open a dialog; every word must match, title matches rank first. "/" moved from
+    the Commands and Blocks filter to it, as decided.
+  - *Page transitions:* cross-document view transitions in CSS only; the header nav's
+    current sign is named (the pinned bar's clone is not, or the two names would cancel
+    the transition); off with reduced motion.
+

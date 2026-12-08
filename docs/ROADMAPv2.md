@@ -100,7 +100,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 5 | 5.1, TeX text in labels |
-| Phase 6, platform and distribution | 9 | 6.1, when SignPath answers; 6.8 for the site |
+| Phase 6, platform and distribution | 8 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | 7.1, `tfest`; then 7.3, `serialport` |
 | Phase 8, scope bets | 3 | 8.4, code-first models, once 4.6 exists |
 
@@ -505,7 +505,7 @@ figure as MATLAB, and `h = plot(...)` returns a handle that `set` accepts.
       (`h = plot(1:3)` is a `double`) and properties go in as name-value pairs only.
       **L**
 
-## Phase 6 — Platform and distribution **9 open**
+## Phase 6 — Platform and distribution **8 open**
 
 Getting Evans onto machines and keeping work safe on them. Most items here wait on
 something outside the code.
@@ -552,17 +552,6 @@ of work.
         `llms.txt` from the web. Read what it installs first, and Leon approves it before it
         is added.
 
-- [ ] **6.8 Site: plots in the examples, a site-wide search, page transitions**
-      (*Decided* by Leon 2026-12-08). Three site-only pieces, one batch:
-      - *Plots in the Commands examples:* the plot each example draws (`bode`, `step`,
-        `margin`), made offscreen and committed like the block drawings
-        (`tools/build_block_drawings.py`), since the Pages build has no Qt.
-      - *Site-wide search:* one box in the header ("/") over commands, blocks, MATLAB
-        functions, Tour sections and patch notes, from an index file the build writes.
-        It takes over the "/" key from the Commands and Blocks filter.
-      - *Page transitions:* the nav's current sign slides to the new page with the
-        browser's cross-document view transitions; no JavaScript, no effect where
-        unsupported or with reduced motion. **S–M**
 - [ ] **6.9 "Run in Evans" on the site's examples** (*Decided* by Leon 2026-12-08). A
       button beside Copy that opens the example in Evans's console through an `evans://`
       link the installed app registers (Windows registry, macOS `CFBundleURLTypes`),

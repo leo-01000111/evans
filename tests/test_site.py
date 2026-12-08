@@ -27,6 +27,10 @@ def test_site_builds_with_every_command_and_block(tmp_path):
     stats = build.build(tmp_path)
 
     assert stats["undocumented"] == [], "commands with no docstring"
+    # The plotting commands' examples draw, and the plot ships beside the page.
+    assert {"bode", "step", "margin", "rlocus"} <= set(stats["plots"])
+    assert (tmp_path / "assets" / "plots" / "bode.svg").is_file()
+    assert (tmp_path / "search.json").is_file()
     for file, *_ in build.PAGES:
         assert (tmp_path / file).is_file(), file
 

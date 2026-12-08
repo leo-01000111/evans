@@ -377,15 +377,12 @@ pre { box-shadow: inset 3px 0 0 var(--ink-muted), inset 0 0 0 1px var(--rule); }
 .ref-filter[hidden], .ref-index [hidden], main [hidden] { display: none !important; }
 .ref-filter input {
   flex: 1 1 260px; min-width: 0; font: inherit; font-family: var(--font-mono); font-size: 14px; color: var(--ink);
-  background: var(--surface); border: 0; border-radius: 0; padding: 11px 44px 11px 14px;
+  background: var(--surface); border: 0; border-radius: 0; padding: 11px 14px;
   box-shadow: inset 0 0 0 var(--stroke-bold) var(--ink);
 }
 .ref-filter input:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 .ref-filter input::placeholder { color: var(--ink-muted); }
-.ref-filter kbd { position: absolute; left: min(calc(100% - 34px), 526px); top: 12px; pointer-events: none; }
-.ref-filter input:focus ~ kbd, .ref-filter input:not(:placeholder-shown) ~ kbd { display: none; }
 .ref-filter__count { font-family: var(--font-mono); font-size: 13px; color: var(--ink-muted); }
-@media (max-width: 640px) { .ref-filter kbd { display: none; } }
 
 /* ——— Code blocks: Copy button (added by site.js) ——— */
 .code-block { position: relative; margin: 0 0 var(--space-3); }
@@ -410,3 +407,54 @@ pre { box-shadow: inset 3px 0 0 var(--ink-muted), inset 0 0 0 1px var(--rule); }
   .ref__blk { justify-self: start; }
   .ref__blk .blk { width: 140px; }
 }
+
+/* ——— Page transitions ———
+   Going from page to page, the nav's current sign slides to its new place
+   (cross-document view transitions; browsers without them just switch).
+   Only the header's nav is named: the pinned bar clones it, and two
+   elements with one name would cancel the transition. */
+@view-transition { navigation: auto; }
+.site-header .docs-nav [aria-current="page"] { view-transition-name: nav-current; }
+::view-transition-group(nav-current) { animation-duration: var(--t-step); animation-timing-function: var(--ease-step); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 120ms; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
+/* ——— Site search (header button and "/"; site.js) ——— */
+.search-open kbd { font-size: 11px; padding: 0 5px; margin-left: 2px; text-transform: none; }
+@media (max-width: 640px) { .search-open span, .search-open kbd { display: none; } .search-open { padding: 0 var(--space-2); } }
+.search {
+  width: min(680px, calc(100vw - 2 * var(--space-4))); max-height: min(72vh, 640px); margin: 10vh auto auto; padding: 0;
+  border: 0; border-radius: 0; background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 var(--stroke-bold) var(--ink), 6px 6px 0 var(--ink);
+  display: none; flex-direction: column;
+}
+.search[open] { display: flex; }
+.search::backdrop { background: color-mix(in srgb, var(--ground) 70%, transparent); }
+.search__box { position: relative; padding: var(--space-3); border-bottom: var(--stroke-hair) solid var(--rule); }
+.search__box input {
+  width: 100%; font: inherit; font-family: var(--font-mono); font-size: 15px; color: var(--ink); background: var(--ground);
+  border: 0; border-radius: 0; padding: 12px 64px 12px 14px; box-shadow: inset 0 0 0 var(--stroke-bold) var(--ink);
+}
+.search__box input:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.search__box kbd { position: absolute; right: calc(var(--space-3) + 12px); top: 50%; transform: translateY(-50%); }
+.search__hits { list-style: none; margin: 0; padding: var(--space-2); overflow-y: auto; }
+.search__hits:empty { display: none; }
+.search__hits a {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); padding: var(--space-2) var(--space-3);
+  color: var(--ink); text-decoration: none;
+}
+.search__hits a[aria-selected="true"], .search__hits a:hover { background: var(--ground); box-shadow: inset 3px 0 0 var(--signal); }
+.search__title { font-family: var(--font-mono); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.search__page { font: 600 11px/20px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.search__text { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.search mark { background: color-mix(in srgb, var(--signal) 45%, transparent); color: inherit; padding: 0 1px; }
+.search__none { padding: var(--space-3); color: var(--ink-muted); font-family: var(--font-mono); font-size: 13px; }
+
+/* ——— Example plots (Commands; drawn by site/plots.py, inlined by site.js) ——— */
+.ref__plot { max-width: 560px; margin: 0 0 var(--space-3); }
+/* Empty until loaded, but still a box: a hidden one never reaches the screen. */
+.ref__plot:not(.is-in) { height: 1px; margin: 0; overflow: hidden; }
+.ref__plot .plot { display: block; width: 100%; height: auto; }
+.ref__plot .plot * { stroke-linejoin: round; stroke-linecap: butt; }

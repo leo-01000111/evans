@@ -93,7 +93,7 @@ def _hero(title: str, what: str = "") -> str:
     """The page title; with ``what``, a filter box under it (shown by site.js)."""
     box = (f'<div class="ref-filter" hidden><input type="search" placeholder="Filter {esc(what)}'
            f' by name or word" aria-label="Filter {esc(what)}" autocomplete="off" spellcheck="false" />'
-           f'<kbd>/</kbd><span class="ref-filter__count" aria-live="polite"></span></div>'
+           f'<span class="ref-filter__count" aria-live="polite"></span></div>'
            if what else "")
     return f'<section class="proj-hero"><h1>{esc(title)}</h1>{box}</section>'
 
@@ -101,16 +101,24 @@ def _hero(title: str, what: str = "") -> str:
 _EXAMPLE = re.compile(r"^## Example\s*\n+```[a-z]*\n(.*?)\n```", re.M | re.S)
 
 
-def _example(name: str) -> str:
-    """The Example section of a command's help page, as a code block."""
+def _example_code(name: str) -> str:
+    """The code of a command's help-page Example section ("" if none)."""
     from evans import help as help_pkg
     page = Path(help_pkg.__file__).parent / "pages" / f"{name}.md"
     if not page.exists():
         return ""
     m = _EXAMPLE.search(page.read_text(encoding="utf-8"))
-    if not m:
+    return m[1] if m else ""
+
+
+def _example(name: str, code: str, plotted: bool) -> str:
+    """The example as a code block, and a slot for the plot it draws, which
+    site.js fills from assets/plots/ as it scrolls into view."""
+    if not code:
         return ""
-    return f'<pre><code>{esc(m[1])}</code></pre>'
+    plot = (f'<div class="ref__plot" data-plot="assets/plots/{esc(name)}.svg"></div>'
+            if plotted else "")
+    return f'<pre><code>{esc(code)}</code></pre>{plot}'
 
 
 # ──────────────────────────────────────────────────────────────
@@ -159,6 +167,9 @@ def commands_page() -> tuple[str, dict]:
             "<pre><code>G = 1/(s^2 + 2*s + 1)\nstepinfo(G)\n"
             "[Gm, Pm, Wcg, Wcp] = margin(G)\nbode(G)</code></pre>")),
     ]
+    import plots  # site/plots.py; build.py puts site/ on the path  # pyright: ignore[reportMissingImports]
+    codes = {name: _example_code(name) for names in groups.values() for name, _ in names}
+    drawn = plots.example_plots({n: c for n, c in codes.items() if c})
     missing = []
     for group, names in groups.items():
         entries = []
@@ -171,9 +182,9 @@ def commands_page() -> tuple[str, dict]:
                 f'<article class="ref" id="{esc(name)}">'
                 f'<p class="ref__sig">{esc(_signature(name, fn))}'
                 f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}">#</a></p>'
-                f'<div class="ref__body">{body}{_example(name)}</div></article>')
+                f'<div class="ref__body">{body}{_example(name, codes[name], name in drawn)}</div></article>')
         parts.append(_card(group, "\n".join(entries), "group-" + _slug(group)))
-    return "\n".join(parts), {"commands": count, "undocumented": missing}
+    return "\n".join(parts), {"commands": count, "undocumented": missing, "plots": drawn}
 
 
 # ──────────────────────────────────────────────────────────────
