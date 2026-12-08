@@ -1,0 +1,17 @@
+<svg class="blk" viewBox="0 0 140 78" width="140" height="78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g fill="none" stroke="black" stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel">
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,70,39)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<path d="M-55,-34 L55,-34 L55,34 L-55,34 L-55,-34"/>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,70,39)" font-size="7" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-mono)">
+<text stroke="none" xml:space="preserve" x="-7.5" y="-4.5" font-size="7" font-weight="400" style="fill:var(--ink);font-family:var(--font-mono)">max</text>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,15,15)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,15,63)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,125,39)" font-size="9" font-weight="400" style="fill:var(--ink);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+</g></svg>

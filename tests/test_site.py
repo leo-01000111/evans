@@ -67,3 +67,17 @@ def test_patch_notes_cover_the_current_version_and_the_issues_page_has_the_form(
     assert 'id="bugs"' in issues and 'id="report"' in issues
     for file in ("index.html", "install.html", "patch-notes.html"):
         assert 'href="issues.html#report"' in (tmp_path / file).read_text(encoding="utf-8")
+
+
+def test_every_block_has_a_drawing():
+    """The Blocks page shows each block as the Model tab draws it. The
+    drawings are made with Qt by tools/build_block_drawings.py and
+    committed, since the site build runs without Qt: a new block, or one
+    whose look changed, needs that tool run again."""
+    from evans.sim import block_types
+
+    folder = ROOT / "site" / "assets" / "blocks"
+    names = {name for name, cls in block_types().items() if not cls.hidden}
+    drawn = {p.stem for p in folder.glob("*.svg")}
+    assert names - drawn == set(), "run python tools/build_block_drawings.py"
+    assert drawn - names == set(), "drawings of blocks that no longer exist"

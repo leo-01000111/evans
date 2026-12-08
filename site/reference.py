@@ -194,6 +194,17 @@ def _ports(names) -> str:
     return ", ".join(f"<code>{esc(n)}</code>" for n in names) or "none"
 
 
+_DRAWINGS = Path(__file__).resolve().parent / "assets" / "blocks"
+
+
+def _drawing(name: str) -> str:
+    """The block as the Model tab draws it (tools/build_block_drawings.py)."""
+    path = _DRAWINGS / f"{name}.svg"
+    if not path.exists():
+        return ""
+    return f'<div class="ref__blk">{path.read_text(encoding="utf-8").strip()}</div>'
+
+
 def blocks_page() -> tuple[str, dict]:
     from evans.sim import block_types, by_category, create
     grouped = by_category()
@@ -229,11 +240,13 @@ def blocks_page() -> tuple[str, dict]:
                 f"</thead><tbody>{rows}</tbody></table></div>"
                 if rows else "")
             entries.append(
-                f'<article class="ref" id="{esc(name)}">'
+                f'<article class="ref ref--block" id="{esc(name)}">'
+                f'<div class="ref__head"><div>'
                 f'<p class="ref__sig">{esc(name)}'
                 f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}">#</a></p>'
                 f'<div class="ref__body"><p>{inline(cls.description)}</p>'
                 f'<p class="muted small">Inputs {_ports(ins)} · outputs {_ports(outs)}</p>'
-                f"{table}</div></article>")
+                f"</div></div>{_drawing(name)}</div>"
+                f'<div class="ref__body">{table}</div></article>')
         parts.append(_card(cat, "\n".join(entries), "cat-" + _slug(cat)))
     return "\n".join(parts), {"blocks": count}

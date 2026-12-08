@@ -179,7 +179,8 @@ def nav(current: str) -> str:
 def build(out: Path) -> dict:
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(SITE / "assets", out / "assets")
+    # assets/blocks/ is inlined into blocks.html, not served.
+    shutil.copytree(SITE / "assets", out / "assets", ignore=shutil.ignore_patterns("blocks"))
     shutil.copy(ROOT / "src/evans/ui/icons/app.svg", out / "assets/evans.svg")
     (out / "assets/shots").mkdir()
     for shot in ("theme-day.png", "theme-night.png"):
