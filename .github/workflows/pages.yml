@@ -31,8 +31,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       # The reference pages are read out of the code, so the build needs
-      # Evans's own dependencies. It never imports Qt, so no display libraries.
-      - run: pip install -e .
+      # Evans's own dependencies, and the site extra (Pagefind, docutils).
+      # It never imports Qt, so no display libraries.
+      - run: pip install -e ".[site]"
       - run: python site/build.py
       - uses: actions/upload-pages-artifact@v3
         with:

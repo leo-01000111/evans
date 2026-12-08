@@ -30,7 +30,8 @@ def test_site_builds_with_every_command_and_block(tmp_path):
     # The plotting commands' examples draw, and the plot ships beside the page.
     assert {"bode", "step", "margin", "rlocus"} <= set(stats["plots"])
     assert (tmp_path / "assets" / "plots" / "bode.svg").is_file()
-    assert (tmp_path / "search.json").is_file()
+    # Pagefind indexed the pages for the site search.
+    assert (tmp_path / "pagefind" / "pagefind.js").is_file()
     for file, *_ in build.PAGES:
         assert (tmp_path / file).is_file(), file
 

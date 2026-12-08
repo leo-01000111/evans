@@ -13,7 +13,7 @@
     var input = box.querySelector("input");
     var count = box.querySelector(".ref-filter__count");
     var entries = [].map.call(document.querySelectorAll("article.ref"), function (el) {
-      return { el: el, name: el.id.toLowerCase(), text: el.textContent.toLowerCase() };
+      return { el: el, name: el.dataset.ref.toLowerCase(), text: el.textContent.toLowerCase() };
     });
     var cards = [].slice.call(document.querySelectorAll("main .proj-section"));
     var rows = [].map.call(document.querySelectorAll(".ref-index dd"), function (dd) {
@@ -26,7 +26,7 @@
       entries.forEach(function (e) {
         var ok = !q || e.name.indexOf(q) >= 0 || e.text.indexOf(q) >= 0;
         e.el.hidden = !ok;
-        if (ok) { shown++; hit[e.el.id] = true; }
+        if (ok) { shown++; hit[e.el.dataset.ref] = true; }
       });
       cards.forEach(function (card) {
         if (card.querySelector(".ref-index")) return;
@@ -48,7 +48,7 @@
       if (e.key === "Escape" && input.value) { input.value = ""; run(); e.preventDefault(); }
       if (e.key === "Enter") {
         var first = entries.filter(function (x) { return !x.el.hidden; })[0];
-        if (first) { location.hash = first.el.id; }
+        if (first) { location.hash = first.el.dataset.ref; }
       }
     });
     if (input.value) run();
@@ -56,62 +56,76 @@
 
   /* ——— Site search ———
      The header's Search button, or "/" anywhere outside a text field, opens
-     a dialog over search.json (written by the build: every page, section,
-     command, block and release). Every word typed must appear in the title
-     or the text; title matches rank first. Arrow keys move, Enter opens. */
+     a dialog over Pagefind's index (written by the build into pagefind/).
+     Pagefind finds and ranks; this lists its results, a page's matching
+     sections first and named ones before the rest. Arrow keys move, Enter
+     opens. A section's "-title" anchor (build.py, heading_ids) is opened as
+     the section itself. */
   var openBtn = document.querySelector(".search-open");
   if (openBtn && window.HTMLDialogElement) {
     openBtn.hidden = false;
-    var index = null, dlg = null, field, list, hits = [], active = 0;
+    var base = new URL(".", document.baseURI);
+    var engine = null, dlg = null, field, list, hits = [], active = 0;
     var esc = function (s) {
-      return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+      return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
     };
-    var mark = function (text, words) {
-      var out = esc(text);
-      words.forEach(function (w) {
-        if (!w) return;
-        var re = new RegExp("(" + esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
-        out = out.replace(re, "<mark>$1</mark>");
-      });
-      return out;
-    };
-    var snippet = function (text, words) {
-      var low = text.toLowerCase(), at = -1;
-      words.forEach(function (w) { var i = low.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; });
-      if (at < 0) return text.slice(0, 110);
-      var from = Math.max(0, at - 40);
-      return (from ? "…" : "") + text.slice(from, from + 120) + (from + 120 < text.length ? "…" : "");
-    };
-    var score = function (e, q, words) {
-      var t = e.t.toLowerCase(), x = e.x.toLowerCase(), s = 0;
-      for (var i = 0; i < words.length; i++) {
-        var w = words[i];
-        if (t.indexOf(w) < 0 && x.indexOf(w) < 0) return 0;
+    var target = function (url) { return url.replace(/-title$/, ""); };
+    var tidy = function (title) { return String(title || "").replace(/\s*#\s*$/, ""); };
+    var load = function () {
+      if (!engine) {
+        engine = import(new URL("pagefind/pagefind.js", base).href).then(function (pf) {
+          return pf.options({ baseUrl: base.pathname, excerptLength: 16 }).then(function () { pf.init(); return pf; });
+        });
       }
-      var name = t.split("(")[0];
-      if (name === q || t === q) s += 100;
-      else if (t.indexOf(q) === 0) s += 70;
-      else if (t.indexOf(q) >= 0) s += 50;
-      words.forEach(function (w) { if (t.indexOf(w) >= 0) s += 10; });
-      if (e.u.indexOf("#") < 0) s += 4;          // a whole page, over its parts
-      return s + 1;
+      return engine;
     };
-    var render = function () {
-      var q = field.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
-      if (!index || !q) { list.innerHTML = ""; hits = []; return; }
-      hits = index.map(function (e) { return { e: e, s: score(e, q, words) }; })
-        .filter(function (h) { return h.s > 0; })
-        .sort(function (a, b) { return b.s - a.s; })
-        .slice(0, 30);
+    var flatten = function (pages, q) {
+      var out = [];
+      pages.forEach(function (d) {
+        var section = (d.meta && d.meta.section) || "";
+        var subs = (d.sub_results || []).filter(function (s) { return s.url.indexOf("#") >= 0; });
+        subs.sort(function (a, b) {
+          var na = tidy(a.title).toLowerCase(), nb = tidy(b.title).toLowerCase();
+          var sa = na.split("(")[0] === q ? 2 : na.indexOf(q) >= 0 ? 1 : 0;
+          var sb = nb.split("(")[0] === q ? 2 : nb.indexOf(q) >= 0 ? 1 : 0;
+          return sb - sa;
+        });
+        if (!subs.length) out.push({ title: d.meta.title, section: section, url: d.url, text: d.excerpt });
+        subs.slice(0, 4).forEach(function (s) {
+          out.push({ title: tidy(s.title), section: section, url: target(s.url), text: s.excerpt });
+        });
+      });
+      // Named matches from any page before the rest.
+      return out.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) {
+        var ta = a.h.title.toLowerCase(), tb = b.h.title.toLowerCase();
+        var sa = ta.split("(")[0] === q ? 2 : ta.indexOf(q) >= 0 ? 1 : 0;
+        var sb = tb.split("(")[0] === q ? 2 : tb.indexOf(q) >= 0 ? 1 : 0;
+        return sb - sa || a.i - b.i;
+      }).map(function (x) { return x.h; }).slice(0, 30);
+    };
+    var show = function () {
       active = 0;
       list.innerHTML = hits.length ? hits.map(function (h, i) {
-        return '<li><a href="' + esc(h.e.u) + '" id="search-hit-' + i + '" role="option" aria-selected="' + (i === 0) + '">' +
-          '<span class="search__title">' + mark(h.e.t, words) + '</span>' +
-          '<span class="search__page">' + esc(h.e.p) + '</span>' +
-          (h.e.x ? '<span class="search__text">' + mark(snippet(h.e.x, words), words) + '</span>' : "") +
+        return '<li><a href="' + esc(h.url) + '" id="search-hit-' + i + '" role="option" aria-selected="' + (i === 0) + '">' +
+          '<span class="search__title">' + esc(h.title) + '</span>' +
+          '<span class="search__page">' + esc(h.section) + '</span>' +
+          (h.text ? '<span class="search__text">' + h.text + '</span>' : "") +   // Pagefind's excerpt: escaped, with <mark>
           "</a></li>";
       }).join("") : '<li class="search__none">Nothing found</li>';
       field.setAttribute("aria-activedescendant", hits.length ? "search-hit-0" : "");
+    };
+    var run = function () {
+      var q = field.value.trim();
+      if (!q) { hits = []; list.innerHTML = ""; return; }
+      load().then(function (pf) { return pf.debouncedSearch(q, {}, 120); }).then(function (search) {
+        if (!search) return;                                  // a newer search took over
+        return Promise.all(search.results.slice(0, 12).map(function (r) { return r.data(); }))
+          .then(function (pages) {
+            if (field.value.trim() !== q) return;
+            hits = flatten(pages, q.toLowerCase());
+            show();
+          });
+      }).catch(function () { list.innerHTML = '<li class="search__none">The search did not load.</li>'; });
     };
     var move = function (d) {
       if (!hits.length) return;
@@ -132,7 +146,7 @@
       document.body.appendChild(dlg);
       field = dlg.querySelector("input");
       list = dlg.querySelector("ul");
-      field.addEventListener("input", render);
+      field.addEventListener("input", run);
       field.addEventListener("keydown", function (e) {
         if (e.key === "ArrowDown") { move(1); e.preventDefault(); }
         else if (e.key === "ArrowUp") { move(-1); e.preventDefault(); }
@@ -142,8 +156,7 @@
         if (e.target === dlg) dlg.close();                 // the backdrop
         else if (e.target.closest && e.target.closest("a")) dlg.close();
       });
-      fetch("search.json").then(function (r) { return r.json(); }).then(function (d) { index = d; render(); },
-        function () { list.innerHTML = '<li class="search__none">The search index did not load.</li>'; });
+      load();
     };
     var open = function () {
       if (!dlg) build();
@@ -195,6 +208,8 @@
       document.body.removeChild(t);
     });
   };
+  /* The one copy on the site: download.js's checksum button uses it too. */
+  window.evansCopy = copyText;
   [].forEach.call(document.querySelectorAll("main pre"), function (pre) {
     var wrap = document.createElement("div");
     wrap.className = "code-block";
