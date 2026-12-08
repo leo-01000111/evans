@@ -17,8 +17,7 @@ body > .site-header, body > .site-footer {
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .header-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-signarray { max-width: 100%; }
-.docs-nav { margin-top: var(--space-3); display: flex; align-items: center; gap: var(--space-3); }
-.docs-nav .search-open { margin-left: auto; flex: none; }
+.docs-nav { margin-top: var(--space-3); }
 .pin-bar .search-open { flex: none; }
 /* As wide as its signs, as on the website: `flex` here stretched the
    frame's grey across the whole row, past the last sign. */
