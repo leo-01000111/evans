@@ -156,7 +156,9 @@
         copy.textContent = "Copied";
         setTimeout(function () { copy.textContent = "Copy"; }, 1600);
       };
-      if (navigator.clipboard) navigator.clipboard.writeText(hex).then(done);
+      // site.js's copy, with its fallback when the clipboard is refused.
+      var copyText = window.evansCopy || function (t) { return navigator.clipboard.writeText(t); };
+      copyText(hex).then(done, function () {});
     };
     box.hidden = false;
   }

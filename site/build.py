@@ -20,11 +20,9 @@ Needs Evans's own dependencies (``pip install -e .``) and nothing else.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shutil
 import sys
-from html.parser import HTMLParser
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -146,7 +144,7 @@ addEventListener("scroll",function(){{var y=scrollY,d=y-lastY;if(Math.abs(d)<6)r
 set(out&&d<0&&!h.classList.contains("nav-open"));}},{{passive:true}});}})();
   </script>
 
-  <main id="main" class="wrap">
+  <main id="main" class="wrap"{main_attrs}>
 {body}
   </main>
 
@@ -208,7 +206,6 @@ def build(out: Path) -> dict:
         "repo": REPO,
         "kofi": KOFI,
     }
-    index: list[dict] = []
     for file, label, title, description, source in PAGES:
         if source in generated:
             body = generated[source][0]
@@ -222,17 +219,16 @@ def build(out: Path) -> dict:
             title=reference.esc(title), description=reference.esc(description),
             url=URL + ("" if file == "index.html" else file), home=HOME,
             back=ARROW.format(r=180), releases=RELEASES, repo=REPO, kofi=KOFI,
-            version=__version__, nav=nav(file), body=body, head_extra="")
+            version=__version__, nav=nav(file), body=heading_ids(body), head_extra="",
+            main_attrs=f' data-pagefind-body data-pagefind-meta="section:{label}"')
         if "@@" in page:
             raise SystemExit(f"{file}: unfilled placeholder near "
                              f"{page[page.index('@@'):][:40]!r}")
         (out / file).write_text(page, encoding="utf-8")
-        index += search_entries(file, label, title, body)
-    (out / "search.json").write_text(
-        json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out / "404.html").write_text(not_found_page(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    search_index(out)
     return stats
 
 
@@ -255,65 +251,28 @@ def versions(notes: str) -> str:
     return "".join(out)
 
 
-class _Sections(HTMLParser):
-    """Every element with an id in a page body: its title (the first heading
-    inside it, or a command's or block's name line) and its text."""
-
-    VOID = {"br", "img", "input", "meta", "link", "hr", "source", "wbr"}
-    HIDDEN = {"script", "style", "svg", "select", "form"}
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.open: list[dict] = []
-        self.found: list[dict] = []
-
-    def handle_starttag(self, tag, attrs):
-        if tag in self.VOID:
-            return
-        a = dict(attrs)
-        entry = {"tag": tag, "id": a.get("id"), "title": None, "text": [], "for": None}
-        heading = tag in ("h1", "h2", "h3") or "ref__sig" in (a.get("class") or "")
-        self.open.append(entry)
-        if heading:
-            for owner in reversed(self.open):
-                if owner["id"] and owner["title"] is None:
-                    owner["title"] = []
-                    entry["for"] = owner
-                    break
-
-    def handle_endtag(self, tag):
-        while self.open:
-            entry = self.open.pop()
-            if entry["id"] and entry["title"]:
-                self.found.append(entry)
-            if entry["tag"] == tag:
-                break
-
-    def handle_data(self, data):
-        text = " ".join(data.split())
-        if not text or any(e["tag"] in self.HIDDEN for e in self.open):
-            return
-        for entry in self.open:
-            if entry["for"] is not None:
-                entry["for"]["title"].append(text)
-            elif entry["id"]:
-                entry["text"].append(text)
+_SECTION_HEADING = re.compile(
+    r'(<(?:section|div|article)\b[^>]*\sid="([^"]+)"[^>]*>\s*(?:<div\b[^>]*>\s*)?)<(h[1-3])>')
 
 
-def search_entries(file: str, label: str, title: str, body: str) -> list[dict]:
-    """The site search's entries for one page: the page, and every part of
-    it with an id and a heading (a command, a block, a release, a section).
-    Short texts only: the search matches titles first and text after."""
-    parser = _Sections()
-    parser.feed(body)
-    entries = [{"t": title, "p": label, "u": file, "x": ""}]
-    for e in parser.found:
-        raw = " ".join(e["title"])
-        heading = raw.rstrip("#").strip()
-        text = " ".join(e["text"])
-        text = text[len(raw):].strip() if text.startswith(raw) else text
-        entries.append({"t": heading, "p": label, "u": f"{file}#{e['id']}", "x": text[:600]})
-    return entries
+def heading_ids(body: str) -> str:
+    """Give a section's first heading an id, ``<section id>-title``, so the
+    search (Pagefind) can link to the section: it anchors its results on
+    headings with an id. site.js drops the suffix when it opens a result."""
+    return _SECTION_HEADING.sub(lambda m: f'{m[1]}<{m[3]} id="{m[2]}-title">', body)
+
+
+def search_index(out: Path) -> None:
+    """Index the built pages with Pagefind (the ``site`` extra), into
+    ``out/pagefind/``. Only the <main> of each page is indexed
+    (``data-pagefind-body``); the 404 page has none, so it is left out."""
+    import subprocess
+    try:
+        import pagefind  # noqa: F401
+    except ImportError:
+        raise SystemExit('Pagefind is missing: pip install -e ".[site]"') from None
+    subprocess.run([sys.executable, "-m", "pagefind", "--site", str(out), "--silent",
+                    "--include-characters", "_"], check=True)
 
 
 def sitemap() -> str:
@@ -340,7 +299,7 @@ def not_found_page() -> str:
     return TEMPLATE.format(
         title="Page not found", description="This page does not exist on the Evans site.",
         url=URL + "404.html", home=HOME, back=ARROW.format(r=180), releases=RELEASES,
-        repo=REPO, kofi=KOFI, version=__version__, nav=nav("404.html"), body=body,
+        repo=REPO, kofi=KOFI, version=__version__, nav=nav("404.html"), body=body, main_attrs="",
         head_extra=f'\n  <base href="{URL}" />\n  <meta name="robots" content="noindex" />')
 
 

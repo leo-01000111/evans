@@ -14,101 +14,65 @@ import inspect
 import re
 from pathlib import Path
 
-_INLINE = re.compile(
-    r"``(?P<lit>.+?)``"
-    r"|:[a-z]+:`~?(?P<role>[^`]+)`"
-    r"|`(?P<tick>[^`]+)`"
-    r"|\*\*(?P<strong>.+?)\*\*"
-    r"|\*(?P<em>[^\s*](?:[^*]*[^\s*])?)\*"
-)
-_UNDERLINE = re.compile(r"[=\-~^]{3,}")
+#: Sphinx roles (``:mod:`x```) that plain docutils does not know: read as literals.
+_ROLE = re.compile(r":[a-z]+:`~?([^`]+)`")
+_LITERAL = re.compile(r'<span class="docutils literal">(.*?)</span>', re.S)
+_DOCUTILS = {"report_level": 5, "halt_level": 5, "doctitle_xform": False,
+             "initial_header_level": 4, "embed_stylesheet": False}
 
 
 def esc(text) -> str:
     return html.escape(str(text), quote=True)
 
 
+def rst(text: str, prefix: str = "") -> str:
+    """
+    reStructuredText (a docstring, a block's description) as HTML, by
+    docutils. Single backticks are code, as in the docstrings; Sphinx roles
+    become literals; ids get ``prefix`` so two entries never share one.
+    """
+    from docutils.core import publish_parts
+    source = ".. default-role:: literal\n\n" + _ROLE.sub(r"``\1``", text)
+    body = publish_parts(source, writer="html5",
+                         settings_overrides={**_DOCUTILS, "id_prefix": prefix}).get("body", "")
+    return _LITERAL.sub(r"<code>\1</code>", body).strip()
+
+
 def inline(text: str) -> str:
-    """The reStructuredText inline markup the docstrings use, as HTML."""
-    def sub(m: re.Match) -> str:
-        if m["lit"] is not None:
-            return f"<code>{m['lit']}</code>"
-        if m["role"] is not None:
-            return f"<code>{m['role']}</code>"
-        if m["tick"] is not None:
-            return f"<code>{m['tick']}</code>"
-        if m["strong"] is not None:
-            return f"<strong>{m['strong']}</strong>"
-        return f"<em>{m['em']}</em>"
-    return _INLINE.sub(sub, esc(text))
-
-
-def rst(text: str) -> str:
-    """
-    A docstring as HTML paragraphs.
-
-    Covers what the source actually contains: paragraphs, indented literal
-    blocks, ``- `` bullet lists, underlined section titles and inline
-    literals, roles, emphasis and strong. It is not a reStructuredText parser.
-    """
-    out = []
-    for block in re.split(r"\n[ \t]*\n", text.strip("\n")):
-        lines = block.split("\n")
-        if not block.strip():
-            continue
-        if all(line.startswith("    ") or not line.strip() for line in lines):
-            body = "\n".join(line[4:] for line in lines)
-            out.append(f"<pre><code>{esc(body)}</code></pre>")
-            continue
-        if len(lines) >= 2 and _UNDERLINE.fullmatch(lines[1].strip()):
-            out.append(f'<p class="label">{inline(lines[0].strip())}</p>')
-            lines = lines[2:]
-            if not lines:
-                continue
-        if lines[0].lstrip().startswith(("- ", "* ")):
-            items: list[str] = []
-            for line in lines:
-                stripped = line.strip()
-                if stripped.startswith(("- ", "* ")):
-                    items.append(stripped[2:])
-                elif items:
-                    items[-1] += " " + stripped
-            out.append("<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
-            continue
-        out.append(f"<p>{inline(' '.join(line.strip() for line in lines))}</p>")
-    return "\n".join(out)
+    """One line of reStructuredText as HTML, without its paragraph."""
+    body = rst(text)
+    if body.startswith("<p>") and body.endswith("</p>") and body.count("<p>") == 1:
+        return body[3:-4]
+    return body
 
 
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def _card(title: str, body: str, anchor: str = "") -> str:
+def _card(title: str, body: str, anchor: str = "", searched: bool = True) -> str:
     ident = f' id="{anchor}"' if anchor else ""
-    return (f'<section class="proj-section"{ident}><div class="card prose">'
+    ignore = "" if searched else " data-pagefind-ignore"
+    return (f'<section class="proj-section"{ident}{ignore}><div class="card prose">'
             f"<h2>{esc(title)}</h2>\n{body}\n</div></section>")
 
 
 def _hero(title: str, what: str = "") -> str:
     """The page title; with ``what``, a filter box under it (shown by site.js)."""
-    box = (f'<div class="ref-filter" hidden><input type="search" placeholder="Filter {esc(what)}'
+    box = (f'<div class="ref-filter" hidden data-pagefind-ignore><input type="search" placeholder="Filter {esc(what)}'
            f' by name or word" aria-label="Filter {esc(what)}" autocomplete="off" spellcheck="false" />'
            f'<span class="ref-filter__count" aria-live="polite"></span></div>'
            if what else "")
     return f'<section class="proj-hero"><h1>{esc(title)}</h1>{box}</section>'
 
 
-_EXAMPLE = re.compile(r"^## Example\s*\n+```[a-z]*\n(.*?)\n```", re.M | re.S)
-
-
 def _example_code(name: str) -> str:
-    """The code of a command's help-page Example section ("" if none)."""
-    from evans import help as help_pkg
-    page = Path(help_pkg.__file__).parent / "pages" / f"{name}.md"
-    if not page.exists():
-        return ""
-    m = _EXAMPLE.search(page.read_text(encoding="utf-8"))
-    return m[1] if m else ""
+    """The code of a command's help-page example ("" if none), read by the
+    help system's own loader, the one tests/test_help.py runs every example
+    through."""
+    from evans import help as pages
+    page = pages.load(name)
+    return page.examples[0].strip() if page and page.examples else ""
 
 
 def _example(name: str, code: str, plotted: bool) -> str:
@@ -154,7 +118,7 @@ def commands_page() -> tuple[str, dict]:
         for group, names in groups.items())
     parts = [
         _hero("Console commands", "commands"),
-        _card("Index", f'<dl class="ref-index">{index}</dl>'),
+        _card("Index", f'<dl class="ref-index">{index}</dl>', searched=False),
         _card("Always available", (
             "<p>Besides the commands, a session starts with "
             "<code>np</code> (numpy) and <code>ctl</code> (python-control), "
@@ -177,11 +141,11 @@ def commands_page() -> tuple[str, dict]:
             doc = inspect.getdoc(fn)
             if not doc:
                 missing.append(name)
-            body = rst(doc) if doc else '<p class="ref__none">No description in the source yet.</p>'
+            body = rst(doc, f"{name}-") if doc else '<p class="ref__none">No description in the source yet.</p>'
             entries.append(
-                f'<article class="ref" id="{esc(name)}">'
-                f'<p class="ref__sig">{esc(_signature(name, fn))}'
-                f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}">#</a></p>'
+                f'<article class="ref" data-ref="{esc(name)}">'
+                f'<h3 class="ref__sig" id="{esc(name)}">{esc(_signature(name, fn))}'
+                f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}" data-pagefind-ignore>#</a></h3>'
                 f'<div class="ref__body">{body}{_example(name, codes[name], name in drawn)}</div></article>')
         parts.append(_card(group, "\n".join(entries), "group-" + _slug(group)))
     return "\n".join(parts), {"commands": count, "undocumented": missing, "plots": drawn}
@@ -213,7 +177,8 @@ def _drawing(name: str) -> str:
     path = _DRAWINGS / f"{name}.svg"
     if not path.exists():
         return ""
-    return f'<div class="ref__blk">{path.read_text(encoding="utf-8").strip()}</div>'
+    return (f'<div class="ref__blk" data-pagefind-ignore>'
+            f'{path.read_text(encoding="utf-8").strip()}</div>')
 
 
 def blocks_page() -> tuple[str, dict]:
@@ -227,7 +192,7 @@ def blocks_page() -> tuple[str, dict]:
         for cat, blocks in grouped.items())
     parts = [
         _hero("Simulator blocks", "blocks"),
-        _card("Index", f'<dl class="ref-index">{index}</dl>'),
+        _card("Index", f'<dl class="ref-index">{index}</dl>', searched=False),
     ]
     for cat, blocks in grouped.items():
         entries = []
@@ -251,10 +216,10 @@ def blocks_page() -> tuple[str, dict]:
                 f"</thead><tbody>{rows}</tbody></table></div>"
                 if rows else "")
             entries.append(
-                f'<article class="ref ref--block" id="{esc(name)}">'
+                f'<article class="ref ref--block" data-ref="{esc(name)}">'
                 f'<div class="ref__head"><div>'
-                f'<p class="ref__sig">{esc(name)}'
-                f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}">#</a></p>'
+                f'<h3 class="ref__sig" id="{esc(name)}">{esc(name)}'
+                f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}" data-pagefind-ignore>#</a></h3>'
                 f'<div class="ref__body"><p>{inline(cls.description)}</p>'
                 f'<p class="muted small">Inputs {_ports(ins)} · outputs {_ports(outs)}</p>'
                 f"</div></div>{_drawing(name)}</div>"
