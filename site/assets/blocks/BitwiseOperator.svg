@@ -1,0 +1,17 @@
+<svg class="blk" viewBox="0 0 140 66" width="140" height="66" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g fill="none" stroke="black" stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel">
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,70,33)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<path d="M-55,-30 L55,-30 L55,30 L-55,30 L-55,-30"/>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,70,33)" font-size="9" font-weight="760" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<text stroke="none" xml:space="preserve" x="-19.53" y="-10.5" font-size="9" font-weight="760" style="fill:var(--ink);font-family:var(--font-sans)">bitwise</text>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,70,33)" font-size="7" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-mono)">
+<text stroke="none" xml:space="preserve" x="-7.5" y="2.5" font-size="7" font-weight="400" style="fill:var(--ink);font-family:var(--font-mono)">AND</text>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,15,33)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,125,33)" font-size="9" font-weight="400" style="fill:var(--ink);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+</g></svg>

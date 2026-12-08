@@ -1,0 +1,8 @@
+<svg class="blk" viewBox="0 0 116 66" width="116" height="66" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g fill="none" stroke="black" stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel">
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,58,33)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<path d="M-55,-30 L55,-30 L55,30 L-55,30 L-55,-30"/>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,58,33)" font-size="7" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-mono)">
+<text stroke="none" xml:space="preserve" x="-15" y="-4.5" font-size="7" font-weight="400" style="fill:var(--ink);font-family:var(--font-mono)">action</text>
+</g>
+</g></svg>

@@ -1,0 +1,23 @@
+<svg class="blk" viewBox="0 0 140 100" width="140" height="100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g fill="none" stroke="black" stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel">
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,70,50)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<path d="M-55,-45 L55,-45 L55,45 L-55,45 L-55,-45"/>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,70,50)" font-size="9" font-weight="760" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<text stroke="none" xml:space="preserve" x="-18.52" y="-10.5" font-size="9" font-weight="760" style="fill:var(--ink);font-family:var(--font-sans)">switch</text>
+</g>
+<g stroke-width="1" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(1,0,0,1,70,50)" font-size="7" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-mono)">
+<text stroke="none" xml:space="preserve" x="-10" y="2.5" font-size="7" font-weight="400" style="fill:var(--ink);font-family:var(--font-mono)">case</text>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,15,50)" font-size="9" font-weight="400" style="fill:var(--surface);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,125,15)" font-size="9" font-weight="400" style="fill:var(--ink);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,125,50)" font-size="9" font-weight="400" style="fill:var(--ink);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+<g stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" transform="matrix(1,0,0,1,125,85)" font-size="9" font-weight="400" style="fill:var(--ink);stroke:var(--ink);font-family:var(--font-sans)">
+<rect x="-4.5" y="-4.5" width="9" height="9"/>
+</g>
+</g></svg>
