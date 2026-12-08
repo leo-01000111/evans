@@ -100,7 +100,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 5 | 5.1, TeX text in labels |
-| Phase 6, platform and distribution | 15 | 6.1, when SignPath answers |
+| Phase 6, platform and distribution | 12 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | 7.1, `tfest`; then 7.3, `serialport` |
 | Phase 8, scope bets | 3 | 8.4, code-first models, once 4.6 exists |
 
@@ -505,7 +505,7 @@ figure as MATLAB, and `h = plot(...)` returns a handle that `set` accepts.
       (`h = plot(1:3)` is a `double`) and properties go in as name-value pairs only.
       **L**
 
-## Phase 6 — Platform and distribution **15 open**
+## Phase 6 — Platform and distribution **12 open**
 
 Getting Evans onto machines and keeping work safe on them. Most items here wait on
 something outside the code.
@@ -559,26 +559,24 @@ of work.
       web page must never run code unasked, so Evans shows the code and waits for Enter.
       **M**
 
-- [ ] **6.10 Syntax highlighting on the site** (*Decided* by Leon 2026-12-08). Pygments'
-      MATLAB lexer at build time, colours from the site's tokens, so both themes follow.
-      **S**
 - [ ] **6.11 Tour screenshots taken by the app** (*Decided* by Leon 2026-12-08). A tool
       starts Evans offscreen, opens each Tour scene and saves it in both themes, so the
       pictures never fall behind the UI. **M**
+      - *The real work:* a scripted way to put the app into each scene (open a pane,
+        load an example, run a step); the saving is easy once that exists.
 - [ ] **6.12 Gallery of the example models** (*Decided* by Leon 2026-12-08). One card per
       File > Examples model, with its diagram drawn the way the block drawings are and its
       scope output. **M**
+      - *Build:* the outputs come from running each model at build time; like the block
+        drawings, the pictures are committed, since the Pages CI has no Qt.
 - [ ] **6.13 Data tips on the example plots** (*Decided* by Leon 2026-12-08). Hover or tap
       a line to read the value under it, from the data the build already has. **S–M**
+      - *How:* the build writes each plot's line points beside its SVG; a small script
+        maps the cursor to the nearest point.
 - [ ] **6.14 Full function reference** (*Decided* by Leon 2026-12-08). A page built from
       the help pages (`src/evans/help/pages/*.md`), grouped and filterable like Commands,
       and searched by Pagefind. **M**
-- [ ] **6.15 Check the download in the browser** (*Decided* by Leon 2026-12-08). Drop the
-      downloaded installer on the Install page; Web Crypto's SHA-256 is compared with the
-      published checksum, nothing is uploaded. **S**
-- [ ] **6.16 Search lands on the spot** (*Decided* by Leon 2026-12-08). A search result
-      scrolls to its entry, highlights it briefly, and fills the Commands or Blocks filter
-      with the query. **S**
+      - *Risk:* 626 pages make one long page; it may need one page per group.
 
 ## Phase 7 — Hardware, identification, symbolic **5 open**
 

@@ -8,7 +8,7 @@
           <span class="hp-btn__meta" data-download-size>Latest release on GitHub</span>
         </a>
       </div>
-      <p class="download-check" data-download-check hidden>SHA-256 <code></code> <button type="button">Copy</button> · <a href="#verify">What is this?</a></p>
+      <p class="download-check" data-download-check hidden>SHA-256 <code></code> <button type="button">Copy</button> · <a href="#verify">Check your file</a></p>
       <div class="download-note" id="download-note" role="status" hidden></div>
       <div class="support-row">
         <aside class="coffee" aria-label="Support Evans">
@@ -132,6 +132,8 @@
             <tr><td>macOS (Terminal)</td><td><code>shasum -a 256 Evans-@@version@@-macos-arm64.dmg</code></td></tr>
           </tbody>
         </table></div>
+        <label class="verify-drop" data-verify hidden><input type="file">Or drop the downloaded file here, or click to choose it. It is checked in this browser, not uploaded.</label>
+        <p class="verify-result" data-verify-result role="status" hidden></p>
         <p>A matching checksum does not prove who built the file; code signing would.</p>
       </div>
     </section>

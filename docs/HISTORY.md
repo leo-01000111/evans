@@ -3610,4 +3610,17 @@ What is missing is what ties it together:
   - *Page transitions:* cross-document view transitions in CSS only; the header nav's
     current sign is named (the pinned bar's clone is not, or the two names would cancel
     the transition); off with reduced motion.
-
+- **Site: library switches, then 6.10, 6.15 and 6.16** (2026-12-08).
+  - *Library switches:* search on Pagefind (the build indexes `<main>`, sections get
+    `-title` heading ids), replacing `search.json` and our matcher; docstrings through
+    docutils, replacing the hand-written reST parser; examples from the help loader;
+    `download.js` uses site.js's copy helper. All in the `site` extra, which CI installs.
+  - *6.10 Syntax highlighting:* Pygments' MATLAB lexer at build time
+    (`site/highlight.py`), on every `<pre><code class="language-matlab">`; five kinds
+    get a class, coloured from the design tokens.
+  - *6.15 Check the download:* a drop zone under "Check your download"; Web Crypto's
+    SHA-256 is compared with every file of the latest release, so a renamed download is
+    still recognised. Nothing is uploaded.
+  - *6.16 Search lands on the spot:* the query is kept in `sessionStorage` for the page
+    the result opens; it scrolls to the entry, flashes it, and fills the Commands or
+    Blocks filter, unless the filter would hide the entry (Pagefind stems words).

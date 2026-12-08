@@ -39,6 +39,11 @@ def test_site_builds_with_every_command_and_block(tmp_path):
     for names in api._GROUPS.values():
         for name in names:
             assert f'id="{name}"' in commands, name
+    # The examples are coloured at build time (site/highlight.py).
+    assert '<span class="hl-f">' in commands and '<span class="hl-s">' in commands
+
+    install = (tmp_path / "install.html").read_text(encoding="utf-8")
+    assert "data-verify" in install and "data-verify-result" in install
 
     blocks = (tmp_path / "blocks.html").read_text(encoding="utf-8")
     for name, cls in block_types().items():

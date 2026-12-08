@@ -458,3 +458,33 @@ pre { box-shadow: inset 3px 0 0 var(--ink-muted), inset 0 0 0 1px var(--rule); }
 .ref__plot:not(.is-in) { height: 1px; margin: 0; overflow: hidden; }
 .ref__plot .plot { display: block; width: 100%; height: auto; }
 .ref__plot .plot * { stroke-linejoin: round; stroke-linecap: butt; }
+
+/* ── MATLAB code colours (site/highlight.py) ── */
+.hl-k { color: var(--ink); font-weight: 700; }
+.hl-f { color: var(--edge); }
+.hl-s { color: var(--lamp-go); }
+.hl-n { color: var(--hold-ink); }
+.hl-c { color: var(--ink-muted); font-style: italic; }
+
+/* ── Checking the download in the browser (download.js) ── */
+.verify-drop {
+  display: block; margin: var(--space-3) 0; padding: var(--space-4);
+  position: relative; border: 1px dashed var(--ink-muted); text-align: center; cursor: pointer;
+  color: var(--ink-muted); font-size: 14px;
+}
+.verify-drop[hidden] { display: none; }
+.verify-drop:hover, .verify-drop.is-over, .verify-drop:focus-within {
+  border-color: var(--ink); border-style: solid; color: var(--ink);
+}
+.verify-drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.verify-result { overflow-wrap: anywhere; }
+.verify-result[hidden] { display: none; }
+.verify-result--ok { color: var(--lamp-go); font-weight: 700; }
+.verify-result--bad { color: var(--hold-ink); font-weight: 700; }
+
+/* ── Where a search result lands (site.js, land) ── */
+@keyframes found {
+  from { outline-color: var(--signal); }
+  to { outline-color: transparent; }
+}
+.is-found { outline: 3px solid transparent; outline-offset: 6px; animation: found 2.4s ease-in 0.2s both; }

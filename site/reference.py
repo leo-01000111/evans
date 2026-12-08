@@ -82,7 +82,7 @@ def _example(name: str, code: str, plotted: bool) -> str:
         return ""
     plot = (f'<div class="ref__plot" data-plot="assets/plots/{esc(name)}.svg"></div>'
             if plotted else "")
-    return f'<pre><code>{esc(code)}</code></pre>{plot}'
+    return f'<pre><code class="language-matlab">{esc(code)}</code></pre>{plot}'
 
 
 # ──────────────────────────────────────────────────────────────
