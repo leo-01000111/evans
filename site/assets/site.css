@@ -304,3 +304,98 @@ td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; whit
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .pin-bar [data-download] { display: none; }
 }
+
+/* ——— Quieter links ———
+   One yellow thing per page: its main button. Links in the text get a thin
+   grey underline that turns into the yellow bar on hover; the reference
+   indexes and the version list drop the underline altogether. */
+.wrap a:not([class]), .site-footer a {
+  text-decoration-color: color-mix(in srgb, var(--ink-muted) 60%, transparent);
+  text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.wrap a:not([class]):hover, .wrap a:not([class]):focus-visible,
+.site-footer a:hover, .site-footer a:focus-visible { text-decoration-color: var(--signal); text-decoration-thickness: 3px; }
+.ref-index dd a { text-decoration: none; padding: 1px 0; box-shadow: inset 0 -1px 0 var(--rule); }
+.ref-index dd a:hover, .ref-index dd a:focus-visible { box-shadow: inset 0 -3px 0 var(--signal); }
+pre { box-shadow: inset 3px 0 0 var(--ink-muted), inset 0 0 0 1px var(--rule); }
+
+/* ——— Patch notes as a timeline ———
+   The release sections hang off one line down the left: a small dot for a
+   patch, a big yellow block for a minor version (x.y.0). The version list at
+   the top is one entry per minor version with its patches beside it. */
+.versions { gap: 6px 18px !important; }
+.versions__minor { display: inline-flex; align-items: baseline; gap: 2px; }
+.versions__minor > a:first-child { font-weight: 700; }
+.versions__minor .versions__patch { color: var(--ink-muted); font-size: 12px; }
+.versions__minor .versions__patch:hover { color: var(--ink); }
+.proj-section[id^="v"], .proj-section#fauxmatlab { position: relative; padding-left: 56px; }
+.proj-section[id^="v"]::before, .proj-section#fauxmatlab::before {
+  content: ""; position: absolute; left: 19px; top: calc(-1 * var(--space-4)); bottom: 0;
+  width: 2px; background: var(--rule);
+}
+.proj-section[id^="v"]::after, .proj-section#fauxmatlab::after {
+  content: ""; position: absolute; left: 14px; top: 30px; width: 12px; height: 12px;
+  background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink-muted); border-radius: 50%;
+}
+.proj-section[id$=".0"]::after {
+  left: 8px; top: 24px; width: 24px; height: 24px; border-radius: var(--radius-plate);
+  background: var(--signal); box-shadow: inset 0 0 0 2px var(--ink);
+}
+.proj-section[id^="v"]:target::after { box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 4px color-mix(in srgb, var(--signal) 45%, transparent); }
+.proj-section[id^="v"] .card h2::before, .proj-section#fauxmatlab .card h2::before { display: none; }
+.proj-section[id^="v"]:not([id$=".0"]) .card h2 { font-size: 1.3rem; }
+@media (max-width: 640px) {
+  .proj-section[id^="v"], .proj-section#fauxmatlab { padding-left: 28px; }
+  .proj-section[id^="v"]::before, .proj-section#fauxmatlab::before { left: 9px; }
+  .proj-section[id^="v"]::after, .proj-section#fauxmatlab::after { left: 4px; }
+  .proj-section[id$=".0"]::after { left: 0; width: 20px; height: 20px; top: 26px; }
+}
+
+/* ——— Day/Night compare (home) ———
+   The Night shot lies over the Day one, cut at --pos; a range input across
+   the whole picture moves the cut, so a drag anywhere or the arrow keys work. */
+.compare__frame { position: relative; overflow: hidden; box-shadow: inset 0 0 0 var(--stroke-hair) var(--rule); touch-action: pan-y; }
+.compare__frame img { display: block; width: 100%; height: auto; }
+.compare__top { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+.compare__handle {
+  position: absolute; top: 0; bottom: 0; left: var(--pos); width: 3px; margin-left: -1px;
+  background: var(--signal); box-shadow: 0 0 0 1px var(--ink); pointer-events: none;
+}
+.compare__handle::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%);
+  background: var(--signal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l-6 6 6 6M15 6l6 6-6 6' fill='none' stroke='%23121314' stroke-width='2.6' stroke-linecap='square'/%3E%3C/svg%3E") center / 20px no-repeat;
+  box-shadow: inset 0 0 0 2px var(--ink); border-radius: var(--radius-plate);
+}
+.compare__range {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y;
+  -webkit-appearance: none; appearance: none;
+}
+.compare__frame:has(.compare__range:focus-visible) { outline: var(--stroke-bold) solid var(--focus); outline-offset: 2px; }
+
+/* ——— Filter box (Commands, Blocks; shown by site.js) ——— */
+.ref-filter { position: relative; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); max-width: 560px; }
+.ref-filter[hidden], .ref-index [hidden], main [hidden] { display: none !important; }
+.ref-filter input {
+  flex: 1 1 260px; min-width: 0; font: inherit; font-family: var(--font-mono); font-size: 14px; color: var(--ink);
+  background: var(--surface); border: 0; border-radius: 0; padding: 11px 44px 11px 14px;
+  box-shadow: inset 0 0 0 var(--stroke-bold) var(--ink);
+}
+.ref-filter input:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.ref-filter input::placeholder { color: var(--ink-muted); }
+.ref-filter kbd { position: absolute; left: min(calc(100% - 34px), 526px); top: 12px; pointer-events: none; }
+.ref-filter input:focus ~ kbd, .ref-filter input:not(:placeholder-shown) ~ kbd { display: none; }
+.ref-filter__count { font-family: var(--font-mono); font-size: 13px; color: var(--ink-muted); }
+@media (max-width: 640px) { .ref-filter kbd { display: none; } }
+
+/* ——— Code blocks: Copy button (added by site.js) ——— */
+.code-block { position: relative; margin: 0 0 var(--space-3); }
+.code-block > pre { margin: 0; padding-right: 76px; }
+.ref__body .code-block { margin-bottom: var(--space-2); }
+.code-copy {
+  position: absolute; top: 6px; right: 6px; font: 600 11px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-muted); background: var(--surface); border: 0; border-radius: 0; padding: 4px 8px; cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--rule); opacity: .75; transition: opacity var(--t-fast) var(--ease-out);
+}
+.code-block:hover .code-copy, .code-copy:focus-visible { opacity: 1; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-muted); }
+.code-copy.is-done { opacity: 1; color: var(--on-signal); background: var(--signal); box-shadow: inset 0 0 0 1px var(--ink); }
+.proj-section:not([id]) + .proj-section[id^="v"]::before { top: 30px; }
