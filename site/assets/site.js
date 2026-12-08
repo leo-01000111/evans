@@ -170,7 +170,10 @@
       dlg.showModal();
       field.select();
     };
-    openBtn.addEventListener("click", open);
+    // The header's button and its copy in the pinned bar (made later, by build.py's script).
+    document.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest(".search-open")) open();
+    });
     document.addEventListener("keydown", function (e) {
       var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
       if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); open(); }
