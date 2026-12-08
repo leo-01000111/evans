@@ -20,9 +20,11 @@ Needs Evans's own dependencies (``pip install -e .``) and nothing else.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -105,6 +107,7 @@ TEMPLATE = """<!DOCTYPE html>
         <span class="hp-sign hp-sign--location hp-sign--sm"><span>Evans</span></span>
       </nav>
       <div class="header-tools">
+        <button type="button" class="hp-btn hp-btn--ghost hp-btn--sm search-open" aria-label="Search the site" title="Search the site (/)" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><circle cx="10.5" cy="10.5" r="6"></circle><path d="M15 15l5.5 5.5"></path></g></svg><span>Search</span><kbd>/</kbd></button>
         <div class="hp-lang" role="group" aria-label="Theme" data-theme-toggle hidden><button type="button" data-set-theme="light" aria-pressed="false">Day</button><button type="button" data-set-theme="dark" aria-pressed="false">Night</button></div>
         <div class="header-actions">
         <a class="hp-btn hp-btn--ghost hp-btn--sm hp-btn--issue" href="issues.html#report" aria-label="Report an issue" title="Report an issue"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 9h8v6a4 4 0 0 1-8 0z"></path><path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9"></path><path d="M12 11v7"></path><path d="M8 12H4"></path><path d="M20 12h-4"></path><path d="M8.5 16.5L5 19"></path><path d="M15.5 16.5L19 19"></path><path d="M8.5 9.5L5 7"></path><path d="M15.5 9.5L19 7"></path></g></svg><span>Report an issue</span></a>
@@ -192,6 +195,9 @@ def build(out: Path) -> dict:
         if not source.endswith(".html"):
             generated[source] = getattr(reference, source)()
             stats.update(generated[source][1])
+    (out / "assets/plots").mkdir()
+    for name, svg in stats.get("plots", {}).items():
+        (out / "assets/plots" / f"{name}.svg").write_text(svg, encoding="utf-8")
 
     from evans.sim import block_types
     fields = {
@@ -202,7 +208,8 @@ def build(out: Path) -> dict:
         "repo": REPO,
         "kofi": KOFI,
     }
-    for file, _, title, description, source in PAGES:
+    index: list[dict] = []
+    for file, label, title, description, source in PAGES:
         if source in generated:
             body = generated[source][0]
         else:
@@ -220,6 +227,9 @@ def build(out: Path) -> dict:
             raise SystemExit(f"{file}: unfilled placeholder near "
                              f"{page[page.index('@@'):][:40]!r}")
         (out / file).write_text(page, encoding="utf-8")
+        index += search_entries(file, label, title, body)
+    (out / "search.json").write_text(
+        json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (out / "404.html").write_text(not_found_page(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
@@ -243,6 +253,67 @@ def versions(notes: str) -> str:
                        for patch, ident in patches[1:])
         out.append(f'<span class="versions__minor">{head}{rest}</span>')
     return "".join(out)
+
+
+class _Sections(HTMLParser):
+    """Every element with an id in a page body: its title (the first heading
+    inside it, or a command's or block's name line) and its text."""
+
+    VOID = {"br", "img", "input", "meta", "link", "hr", "source", "wbr"}
+    HIDDEN = {"script", "style", "svg", "select", "form"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open: list[dict] = []
+        self.found: list[dict] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        a = dict(attrs)
+        entry = {"tag": tag, "id": a.get("id"), "title": None, "text": [], "for": None}
+        heading = tag in ("h1", "h2", "h3") or "ref__sig" in (a.get("class") or "")
+        self.open.append(entry)
+        if heading:
+            for owner in reversed(self.open):
+                if owner["id"] and owner["title"] is None:
+                    owner["title"] = []
+                    entry["for"] = owner
+                    break
+
+    def handle_endtag(self, tag):
+        while self.open:
+            entry = self.open.pop()
+            if entry["id"] and entry["title"]:
+                self.found.append(entry)
+            if entry["tag"] == tag:
+                break
+
+    def handle_data(self, data):
+        text = " ".join(data.split())
+        if not text or any(e["tag"] in self.HIDDEN for e in self.open):
+            return
+        for entry in self.open:
+            if entry["for"] is not None:
+                entry["for"]["title"].append(text)
+            elif entry["id"]:
+                entry["text"].append(text)
+
+
+def search_entries(file: str, label: str, title: str, body: str) -> list[dict]:
+    """The site search's entries for one page: the page, and every part of
+    it with an id and a heading (a command, a block, a release, a section).
+    Short texts only: the search matches titles first and text after."""
+    parser = _Sections()
+    parser.feed(body)
+    entries = [{"t": title, "p": label, "u": file, "x": ""}]
+    for e in parser.found:
+        raw = " ".join(e["title"])
+        heading = raw.rstrip("#").strip()
+        text = " ".join(e["text"])
+        text = text[len(raw):].strip() if text.startswith(raw) else text
+        entries.append({"t": heading, "p": label, "u": f"{file}#{e['id']}", "x": text[:600]})
+    return entries
 
 
 def sitemap() -> str:
@@ -278,7 +349,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=SITE / "_build")
     args = parser.parse_args(argv)
     stats = build(args.out)
-    print(f"Built {len(PAGES)} pages into {args.out}: {stats['commands']} commands, "
+    print(f"Built {len(PAGES)} pages into {args.out}: {stats['commands']} commands "
+          f"({len(stats['plots'])} with a plot), "
           f"{stats['blocks']} blocks.")
     if stats["undocumented"]:
         print("Commands with no docstring: " + ", ".join(stats["undocumented"]))
