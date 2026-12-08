@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import inspect
 import re
+from pathlib import Path
 
 _INLINE = re.compile(
     r"``(?P<lit>.+?)``"
@@ -88,9 +89,28 @@ def _card(title: str, body: str, anchor: str = "") -> str:
             f"<h2>{esc(title)}</h2>\n{body}\n</div></section>")
 
 
-def _hero(kicker: str, title: str, lede: str) -> str:
-    return (f'<section class="proj-hero"><p class="label">{esc(kicker)}</p>'
-            f"<h1>{esc(title)}</h1><p class=\"lede\">{lede}</p></section>")
+def _hero(title: str, what: str = "") -> str:
+    """The page title; with ``what``, a filter box under it (shown by site.js)."""
+    box = (f'<div class="ref-filter" hidden><input type="search" placeholder="Filter {esc(what)}'
+           f' by name or word" aria-label="Filter {esc(what)}" autocomplete="off" spellcheck="false" />'
+           f'<kbd>/</kbd><span class="ref-filter__count" aria-live="polite"></span></div>'
+           if what else "")
+    return f'<section class="proj-hero"><h1>{esc(title)}</h1>{box}</section>'
+
+
+_EXAMPLE = re.compile(r"^## Example\s*\n+```[a-z]*\n(.*?)\n```", re.M | re.S)
+
+
+def _example(name: str) -> str:
+    """The Example section of a command's help page, as a code block."""
+    from evans import help as help_pkg
+    page = Path(help_pkg.__file__).parent / "pages" / f"{name}.md"
+    if not page.exists():
+        return ""
+    m = _EXAMPLE.search(page.read_text(encoding="utf-8"))
+    if not m:
+        return ""
+    return f'<pre><code>{esc(m[1])}</code></pre>'
 
 
 # ──────────────────────────────────────────────────────────────
@@ -125,11 +145,7 @@ def commands_page() -> tuple[str, dict]:
         + "</dd>"
         for group, names in groups.items())
     parts = [
-        _hero("Reference · generated from the code", "Console commands",
-              f"Every command the console installs, {count} in "
-              f"{len(groups)} groups. The prompt speaks MATLAB, as the Script "
-              "tab does; <code>s</code> is the Laplace variable. This page is built from "
-              "<code>evans/console/api.py</code> and its docstrings."),
+        _hero("Console commands", "commands"),
         _card("Index", f'<dl class="ref-index">{index}</dl>'),
         _card("Always available", (
             "<p>Besides the commands, a session starts with "
@@ -155,7 +171,7 @@ def commands_page() -> tuple[str, dict]:
                 f'<article class="ref" id="{esc(name)}">'
                 f'<p class="ref__sig">{esc(_signature(name, fn))}'
                 f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}">#</a></p>'
-                f'<div class="ref__body">{body}</div></article>')
+                f'<div class="ref__body">{body}{_example(name)}</div></article>')
         parts.append(_card(group, "\n".join(entries), "group-" + _slug(group)))
     return "\n".join(parts), {"commands": count, "undocumented": missing}
 
@@ -188,11 +204,7 @@ def blocks_page() -> tuple[str, dict]:
         + "</dd>"
         for cat, blocks in grouped.items())
     parts = [
-        _hero("Reference · generated from the code", "Simulator blocks",
-              f"The {count} block types in the Model workspace's palette, "
-              "by palette group, with their ports and every editable "
-              "parameter and its default. This page is built from the block "
-              "registry in <code>evans/sim</code>."),
+        _hero("Simulator blocks", "blocks"),
         _card("Index", f'<dl class="ref-index">{index}</dl>'),
     ]
     for cat, blocks in grouped.items():
@@ -215,7 +227,7 @@ def blocks_page() -> tuple[str, dict]:
                 '<div class="table-wrap"><table><thead><tr><th>Parameter</th>'
                 "<th>Label</th><th>Default</th><th>Kind</th><th>Notes</th></tr>"
                 f"</thead><tbody>{rows}</tbody></table></div>"
-                if rows else '<p class="muted">No parameters.</p>')
+                if rows else "")
             entries.append(
                 f'<article class="ref" id="{esc(name)}">'
                 f'<p class="ref__sig">{esc(name)}'

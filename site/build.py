@@ -20,6 +20,7 @@ Needs Evans's own dependencies (``pip install -e .``) and nothing else.
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -90,6 +91,7 @@ TEMPLATE = """<!DOCTYPE html>
   <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <script src="assets/theme.js"></script>
   <script src="assets/download.js" defer></script>
+  <script src="assets/site.js" defer></script>
   <link rel="stylesheet" href="assets/tokens.css" />
   <link rel="stylesheet" href="assets/components.css" />
   <link rel="stylesheet" href="assets/site.css" />
@@ -204,6 +206,8 @@ def build(out: Path) -> dict:
             body = generated[source][0]
         else:
             body = (SITE / "pages" / source).read_text(encoding="utf-8")
+            if "@@versions@@" in body:
+                body = body.replace("@@versions@@", versions(body))
             for key, value in fields.items():
                 body = body.replace(f"@@{key}@@", value)
         page = TEMPLATE.format(
@@ -221,6 +225,25 @@ def build(out: Path) -> dict:
     return stats
 
 
+_RELEASE = re.compile(r'<section class="proj-section" id="v(\d+)\.(\d+)\.(\d+)">')
+
+
+def versions(notes: str) -> str:
+    """The patch notes' list of releases, read from the release sections
+    themselves: one entry per minor version, its patches beside it."""
+    minors: dict[str, list[tuple[str, str]]] = {}
+    for major, minor, patch in _RELEASE.findall(notes):
+        minors.setdefault(f"{major}.{minor}", []).append((patch, f"v{major}.{minor}.{patch}"))
+    out = []
+    for name, patches in minors.items():
+        patches.sort(key=lambda p: int(p[0]))
+        head = f'<a href="#{patches[0][1]}">{name}</a>'
+        rest = "".join(f'<a class="versions__patch" href="#{ident}">.{patch}</a>'
+                       for patch, ident in patches[1:])
+        out.append(f'<span class="versions__minor">{head}{rest}</span>')
+    return "".join(out)
+
+
 def sitemap() -> str:
     """Every page, for search engines; the generated reference pages most of all."""
     urls = "".join(f"  <url><loc>{URL}{'' if file == 'index.html' else file}</loc></url>\n"
@@ -234,10 +257,8 @@ def not_found_page() -> str:
     """GitHub Pages serves this for any missing path under /evans/, at any
     depth, so the page pins its relative links to the site with <base>."""
     body = f"""    <section class="proj-hero">
-      <p class="label">Error 404</p>
       <h1>No page here</h1>
-      <p class="lede">The address may be mistyped, or the page may have moved. Everything on the
-      site is linked from the menu above; these are the pages most people want.</p>
+      <p class="lede">The address may be mistyped, or the page may have moved.</p>
       <div class="cta">
         <a class="hp-btn hp-btn--primary" href="index.html"><span>Evans home</span>{ARROW.format(r=0)}</a>
         <a class="hp-btn hp-btn--ghost" href="install.html"><span>Install</span></a>
