@@ -39,7 +39,7 @@ Evans tells you when there's a newer release. An Intel Mac or an older macOS can
 Evans from source.
 
 The documentation, with a tour and a reference for every console command and simulator
-block, is at [www.leongorecki.eu/evans](https://www.leongorecki.eu/evans/). Its source
+block, is at [evans.leongorecki.eu](https://evans.leongorecki.eu/). Its source
 is in [`site/`](site/); [`docs/CODEMAP.md`](docs/CODEMAP.md#the-site-site) says how it is built.
 
 ## Quick start

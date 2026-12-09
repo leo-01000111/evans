@@ -28,4 +28,4 @@ First release under the 1.x stability policy.
 - New models are saved as `.evx`, which releases before 0.20 cannot open; Save As still writes `.fmdl`.
 - Evans was called FauxMatlab before 0.9; models and settings from that time still open.
 
-Known limitations and the full release history are on the site ([issues](https://www.leongorecki.eu/evans/issues.html#limitations), [patch notes](https://www.leongorecki.eu/evans/patch-notes.html)).
+Known limitations and the full release history are on the site ([issues](https://evans.leongorecki.eu/issues.html#limitations), [patch notes](https://evans.leongorecki.eu/patch-notes.html)).

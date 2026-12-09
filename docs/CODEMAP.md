@@ -124,7 +124,7 @@ once (`tests/conftest.py`).
 ## The site (`site/`)
 
 The documentation and download site, served at
-[www.leongorecki.eu/evans](https://www.leongorecki.eu/evans/): plain HTML on the
+[evans.leongorecki.eu](https://evans.leongorecki.eu/): plain HTML on the
 Holding Point design system, the same CSS and fonts as leongorecki.eu. Build it from the
 repository root with Evans's dependencies installed: `python site/build.py` writes
 `site/_build/` (ignored); open `site/_build/index.html`, or serve it with

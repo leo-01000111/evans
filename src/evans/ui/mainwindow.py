@@ -2534,7 +2534,7 @@ class MainWindow(QMainWindow):
 
 # ── Helpers ───────────────────────────────────────────────────
 
-HOME_PAGE = "https://www.leongorecki.eu/evans/"
+HOME_PAGE = "https://evans.leongorecki.eu/"
 EVANS_WIKIPEDIA = "https://en.wikipedia.org/wiki/Walter_R._Evans"
 KOFI = "https://ko-fi.com/leongorecki"
 
