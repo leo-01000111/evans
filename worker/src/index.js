@@ -1,10 +1,11 @@
 /*
- * The download counter, at www.leongorecki.eu/evans/dl/.
+ * The download counter, at evans.leongorecki.eu/dl/ (and, for links from
+ * before the site moved to its subdomain, www.leongorecki.eu/evans/dl/).
  *
- *   /evans/dl/windows   the installer from the latest release
- *   /evans/dl/zip       the portable Windows zip
- *   /evans/dl/mac       the Apple Silicon disk image
- *   /evans/dl/count     the totals, as JSON
+ *   /dl/windows   the installer from the latest release
+ *   /dl/zip       the portable Windows zip
+ *   /dl/mac       the Apple Silicon disk image
+ *   /dl/count     the totals, as JSON
  *
  * A download is counted once per visitor per day: the visitor is a SHA-256
  * of the day, their IP, their browser and a secret salt, kept for two days
@@ -31,7 +32,7 @@ const BOT = /bot|crawl|spider|slurp|preview|monitor|headless|lighthouse/i;
 
 export default {
   async fetch(request, env, ctx) {
-    const what = new URL(request.url).pathname.replace(/^\/evans\/dl\/?/, "").replace(/\/$/, "");
+    const what = new URL(request.url).pathname.replace(/^(\/evans)?\/dl\/?/, "").replace(/\/$/, "");
     if (what === "count") return count(env);
     const file = FILES[what];
     if (!file) return new Response("Not found", { status: 404 });

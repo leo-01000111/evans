@@ -10,6 +10,8 @@ account_id = "132e27a21214b7c61521d15d056889f9"
 workers_dev = false
 
 routes = [
+  { pattern = "evans.leongorecki.eu/dl/*", zone_name = "leongorecki.eu" },
+  # The old address, still in installed apps and links from before 1.0.
   { pattern = "www.leongorecki.eu/evans/dl/*", zone_name = "leongorecki.eu" },
 ]
 

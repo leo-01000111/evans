@@ -7,8 +7,8 @@ Build the Evans documentation and download site.
     python site/build.py --out DIR  # somewhere else
 
 Plain HTML on the Holding Point design system, the same files leongorecki.eu
-is built from, so the docs read as part of that site (they are served from
-it, at /evans/). The hand-written pages are HTML fragments in ``pages/``; the
+is built from, so the docs read as part of that site (they are served on its
+subdomain, evans.leongorecki.eu). The hand-written pages are HTML fragments in ``pages/``; the
 reference pages are generated from the code by :mod:`reference`, from the
 checkout's ``src/`` rather than whatever copy of Evans happens to be
 installed. Every link is relative, so the output works from a local folder,
@@ -40,7 +40,7 @@ REPO = "https://github.com/leo-01000111/evans"
 RELEASES = f"{REPO}/releases/latest"
 KOFI = "https://ko-fi.com/leongorecki"
 HOME = "https://www.leongorecki.eu/"
-URL = "https://www.leongorecki.eu/evans/"
+URL = "https://evans.leongorecki.eu/"
 
 ARROW = ('<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate({r} 12 12)" '
          'fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square" '
@@ -230,6 +230,8 @@ def build(out: Path) -> dict:
         (out / file).write_text(page, encoding="utf-8")
     (out / "404.html").write_text(not_found_page(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
+    (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n",
+                                    encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     search_index(out)
     return stats
@@ -296,8 +298,7 @@ def sitemap() -> str:
 
 
 def not_found_page() -> str:
-    """GitHub Pages serves this for any missing path under /evans/, at any
-    depth, so the page pins its relative links to the site with <base>."""
+    """GitHub Pages serves this for any missing path, at any depth, so the page pins its relative links to the site with <base>."""
     body = f"""    <section class="proj-hero">
       <h1>No page here</h1>
       <p class="lede">The address may be mistyped, or the page may have moved.</p>

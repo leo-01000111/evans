@@ -100,4 +100,4 @@ class Splash(QSplashScreen):
         p.drawText(QPointF(x, bar_y - 10), f"{self._text}…")
         p.setPen(QColor(tok.ink_muted))
         p.drawText(QRectF(x, bar_y - 26, bar.width(), 20),
-                   Qt.AlignRight | Qt.AlignVCenter, "leongorecki.eu/evans")
+                   Qt.AlignRight | Qt.AlignVCenter, "evans.leongorecki.eu")

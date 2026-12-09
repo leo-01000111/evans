@@ -98,7 +98,7 @@ PICTURE_ASPECT = 2.2
 REDRAW_STEP = 8
 
 #: Where "What's new" goes: the site's patch notes, at this version.
-PATCH_NOTES_URL = "https://www.leongorecki.eu/evans/patch-notes.html#v{version}"
+PATCH_NOTES_URL = "https://evans.leongorecki.eu/patch-notes.html#v{version}"
 
 #: A preset's chip: method -> (short name, formula). The menu's long labels
 #: (``MainWindow._PRESETS``) stay the accessible names.

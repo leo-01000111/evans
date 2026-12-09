@@ -1,6 +1,8 @@
 name: Site
 
-# The documentation and download site, served at www.leongorecki.eu/evans/.
+# The documentation and download site, served at evans.leongorecki.eu
+# (the custom domain is set in Settings ▸ Pages; DNS is a CNAME to
+# leo-01000111.github.io).
 # Every pull request builds it, so a change that breaks a generated page
 # (a command without its group) fails
 # before it merges; only main deploys.

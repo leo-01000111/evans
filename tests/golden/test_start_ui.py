@@ -518,7 +518,7 @@ def test_the_links(win, app, monkeypatch):
     opened = []
     page._open_url = lambda url: opened.append(url.toString())
     page.new_button.click()
-    assert opened == ["https://www.leongorecki.eu/evans/patch-notes.html"
+    assert opened == ["https://evans.leongorecki.eu/patch-notes.html"
                       f"#v{__version__}"]
     assert __version__ in page.new_button.text()
     seen = []
