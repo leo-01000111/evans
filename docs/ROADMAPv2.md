@@ -142,19 +142,23 @@ help page or is on the shrinking allowed list.
 - [ ] **1.3 The edge probe's "left" list, checked against MATLAB.** Not crashes: places
       where MATLAB may answer and Evans refuses. Settle each at the school computer
       (1.7), then fix or write it on the help page. **S–M**
+      Settled and locked by a test (2026-12-12; the documentation gives the answer, and
+      Evans already agreed): vector `dim`, `'includenan'`, `mode(x, 'all')`,
+      `cumsum(..., 'reverse')`, `nonzeros` of char (stays char), `linspace` with vector end
+      points, `repmat` of a char with a row count. Still open:
       - Elementwise on char: `sqrt('a')`, `exp`, `sin`, `cos`, `sign`, `log`, `angle`
         (refused since 0.30.x from the recording; confirm against R2023a); `char(NaN)`,
         `char(65+1i)`; `atan2` and `hypot` of char.
-      - Reductions: a vector `dim` (`max(A, [], [1 2])`), `'includenan'`,
-        `mode(x, 'all')`, `cumsum(..., 'reverse')`, `nonzeros('abc')` (MATLAB keeps
-        char); the size of `max(zeros(0,3))` and `min` of it (Evans: 0×0; MATLAB
-        probably `1×0` or `1×3` empty; found by the 2026-12-04 bug loop, unverified).
-      - `[1 0;0 0]\[1;1]`: Evans gives `[NaN; Inf]` from LU; check MATLAB's answer
-        and warning for an exactly singular system (bug loop, 2026-12-04).
-      - `linspace` with vector end points, `logspace` with a complex end point,
-        `repmat` of a char with a row count (needs char matrices, 1.4).
-- [ ] **1.4 Char matrices inside other functions.** `char(a, b)` works since 2026-11-28;
-      most functions that take text still expect one row. Add `strvcat` with it. **S–M**
+      - The size of `max(zeros(0,3))` and `min` of it (Evans: 0×0; MATLAB probably `1×0`
+        or `1×3` empty; the documentation does not say).
+      - `[1 0;0 0]\[1;1]`: Evans gives `[NaN; Inf]` from LU with the singular warning;
+        check MATLAB's answer for an exactly singular system.
+      - `logspace` with a complex end point.
+- [ ] **1.4 Char matrices inside other functions.** Since 2026-12-12 `strvcat`, `[A; B]`,
+      `[A, B]`, `cat`, `isequal`, `num2str` and `sprintf('%s', A)` take them. Still one-row
+      only: `strtrim`, `regexprep`, `regexp`, `strfind`, `contains`, `strlength`, `sortrows`,
+      `unique(A, 'rows')`, `ismember(..., 'rows')`, `reshape`, `string`, `mat2str`,
+      `int2str`, `triu`; and `cellstr`, `strjust`, `validatestring` do not exist yet. **S–M**
 - [ ] **1.7 One run of the verification kit at the school computer.**
       `tools/matlab_reference/verif/build_verif.py` writes `~/Desktop/EvansVerif`; it
       runs for hours, resumes, and ends in `EvansVerif_results.zip` (about 34,700 probe
@@ -189,18 +193,11 @@ help page or is on the shrinking allowed list.
       - `mat2str('abc')` returns `'abc'` with single quotes (the 2026-11 tests assert it);
         the hunter says MATLAB writes `"abc"`. And `mat2str(single(pi))` now uses 7 digits
         (`3.141593`, the documented default); the hunter's `3.1415927` has 8.
-- [ ] **1.11 Model properties and discretisation gaps (2026-12-04).** **M**
-      - Properties still missing (writes, `set` and `get` work for `Ts`, `Numerator`,
-        `Denominator` of a SISO `tf` and `A..D` since 2026-12-05): `G.InputName`,
-        `OutputName` and `StateName` are read as empty cell arrays and cannot be set;
-        `Numerator`/`Denominator` of a MIMO model cannot be set; `set(G, ...)` without
-        an output (MATLAB changes `G` in place) is an error; `get(G)` lists nothing.
+- [ ] **1.11 Discretisation gap (2026-12-04).** **S**
+      Model properties (names, MIMO `Numerator`/`Denominator`, `set(G, ...)` in place,
+      `get(G)`), `format long` and the `damp` `Inf` were fixed on 2026-12-12.
       - `c2d(G, Ts, 'impulse')` is not supported; MATLAB's convention for the first
         sample (`g(0)`, is it halved?) is unverified, so none was guessed.
-      - `format long`: `pi` prints `3.14159265358979` (15 digits; R2023a gives
-        `3.141592653589793`), `single(pi)` prints the double's digits, and
-        `format long e` is ignored.
-      - `damp` writes `inf` for the time constant of an undamped pair; MATLAB writes `Inf`.
 
 ## Phase 2 — Teaching and the analysis workflow **18 open**
 

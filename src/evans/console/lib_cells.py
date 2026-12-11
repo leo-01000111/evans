@@ -171,6 +171,8 @@ def _codes(x):
     if isinstance(x, str):
         return np.array([[ord(ch) for ch in x]], dtype=float) if x \
             else np.zeros((0, 0))
+    if isinstance(x, _mr.CharMatrix):
+        return x.codes()
     if not (_is_number(x) or isinstance(x, (np.ndarray, list))):
         return None
     a = _as2d(_as_array(x))

@@ -3624,3 +3624,21 @@ What is missing is what ties it together:
   - *6.16 Search lands on the spot:* the query is kept in `sessionStorage` for the page
     the result opens; it scrolls to the entry, flashes it, and fills the Commands or
     Blocks filter, unless the filter would hide the entry (Pagefind stems words).
+- **Bug loop round 1: ROADMAPv2 1.3, 1.4 and 1.11** (2026-12-12).
+  - *Model properties:* `InputName`, `OutputName` and `StateName` can be set (kept in
+    python-control's labels; its default `u[0]` reads as empty) and survive `Ts` and
+    other property sets; `Numerator` and `Denominator` of a MIMO `tf` take a cell array of
+    the model's size; `set(G, ...)` with no output rebinds the variable `G` (compiled in
+    `matlab.py` `_expr_stmt`, `Runtime.set_target`), other variables holding the model are
+    untouched; `get(G)` returns a struct of all properties.
+  - *`format long`:* `pi` shows `3.141592653589793`, `single(pi)` `3.1415927` (7
+    decimals), `format long e` / `format short e` write the exponent form (documented in
+    MathWorks' `format` page). Digit counts for values above 10 are a guess (same number
+    of significant digits), not in the documentation.
+  - *`damp`* writes `Inf` for an infinite time constant.
+  - *Char matrices:* `[A; B]`, `[A, B]`, `cat`/`vertcat` of char matrices, `isequal`,
+    `num2str` (returns it) and `sprintf('%s', A)` (column order); new `strvcat`.
+  - *Edge probe "left" list:* vector `dim`, `'includenan'`, `mode(x,'all')`,
+    `cumsum(...,'reverse')`, `nonzeros` of char, `linspace` with vector end points and
+    `repmat` of a char with a row count already gave the documented answer; locked by a
+    test. The rest still needs MATLAB (ROADMAPv2 1.3, 1.7).

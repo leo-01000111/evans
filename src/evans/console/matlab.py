@@ -2059,6 +2059,16 @@ class _Emitter:
             self._put(i, f"{_RT}.bare({e.name!r}, globals(), locals(), "
                          f"{s.echo})", s.line)
             return
+        if (isinstance(e, _Index) and isinstance(e.target, _Name)
+                and e.target.name == "set" and "set" not in self.vars
+                and e.args and isinstance(e.args[0], _Name)
+                and e.args[0].name in self.vars):
+            # ``set(G, ...)`` with no output changes the model G in place.
+            held = e.args[0]
+            call = self.expr(e, nargout=0)
+            self._store(held, f"{_RT}.set_target({self._name_ref(held.name)}"
+                              f", {call})", i, s.line)
+            return
         self._put(i, f"{_RT}.statement({self.expr(e, nargout=0)}, "
                      f"{s.echo})", s.line)
 

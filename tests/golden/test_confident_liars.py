@@ -2423,7 +2423,44 @@ def test_model_properties_can_be_written_and_read_with_set_get(it):
     assert list(val(it, "n")) == [2, 1]
     assert val(it, "p") == -3 and float(np.ravel(val(it, "q"))[0]) == pytest.approx(-3)
     assert "Invalid property name" in error_of(it, "G.Foo = 1;")
-    assert "values" in error_of(it, "set(G,'Ts',1);")
+
+
+def test_set_without_an_output_changes_the_model_in_place(it):
+    run(it, "G = tf(1,[1 1]); H = G; set(G,'Ts',0.5); a = G.Ts; b = H.Ts; "
+            "set(G,'InputName','u','OutputName','y'); c = G.InputName; "
+            "d = get(G,'OutputName');")
+    assert val(it, "a") == pytest.approx(0.5) and val(it, "b") == 0
+    assert list(val(it, "c")) == ["u"] and list(val(it, "d")) == ["y"]
+
+
+def test_get_without_a_property_lists_them(it):
+    results = it.run_script("G = tf(1,[1 1]); get(G)", "matlab")
+    assert not results[-1].error
+    shown = results[-1].display() if hasattr(results[-1], "display") else ""
+    for word in ("Numerator", "Denominator", "InputName", "Ts"):
+        assert word in shown
+    run(it, "S = get(G); f = isstruct(S); n = S.Ts;")
+    assert val(it, "f") == 1 and val(it, "n") == 0
+
+
+def test_input_output_and_state_names_can_be_set(it):
+    run(it, "P = ss(-1,[1 0],[1;0],zeros(2,2)); P.InputName = {'a';'b'}; "
+            "P.OutputName = {'y1';'y2'}; P.StateName = {'x'}; "
+            "i = P.InputName; o = P.OutputName; s = P.StateName; "
+            "E = tf(1,[1 1]); E.InputName = 'in'; e = E.InputName; "
+            "z = tf(1,[1 2]).InputName;")
+    assert list(val(it, "i")) == ["a", "b"] and list(val(it, "o")) == ["y1", "y2"]
+    assert list(val(it, "s")) == ["x"] and list(val(it, "e")) == ["in"]
+    assert list(val(it, "z")) == [""]
+    assert "InputName" in error_of(it, "E.InputName = {'a','b','c'};")
+
+
+def test_mimo_numerator_and_denominator_can_be_set(it):
+    run(it, "M = tf({1 2;3 4},{[1 1] [1 2];[1 3] [1 4]}); "
+            "M.Numerator = {5 6;7 8}; n = M.Numerator{2,1}; m = M.Numerator{1,2}; "
+            "M.Denominator = {[1 5] [1 6];[1 7] [1 8]}; d = M.Denominator{2,2};")
+    assert list(val(it, "n")) == [0, 7] and list(val(it, "m")) == [0, 6]
+    assert list(val(it, "d")) == [1, 8]
 
 
 def test_c2d_takes_c2dOptions(it):
@@ -2455,3 +2492,43 @@ def test_ss_displays_labelled_matrices(it):
     assert "Sample time: 0.1" in out and "Discrete-time state-space model." in out
     out = "".join(r.output or "" for r in it.run_script("ss(1,2,3,4)", "matlab"))
     assert "Continuous-time state-space model." in out and "[[" not in out
+
+
+def _shown(it, source: str) -> str:
+    results = it.run_script(source, "matlab")
+    assert not results[-1].error, results[-1].error
+    return results[-1].display()
+
+
+def test_format_long_shows_sixteen_digits_of_pi_and_single_its_own(it):
+    try:
+        run(it, "format long")
+        assert _shown(it, "x = pi") == "x = 3.141592653589793"
+        assert _shown(it, "y = single(pi)") == "y = 3.1415927"
+        assert _shown(it, "z = 0.5") == "z = 0.500000000000000"
+        run(it, "format long e")
+        assert _shown(it, "x = pi") == "x = 3.141592653589793e+00"
+        assert _shown(it, "y = single(pi)") == "y = 3.1415927e+00"
+        run(it, "format short e")
+        assert _shown(it, "x = pi") == "x = 3.1416e+00"
+    finally:
+        run(it, "format")
+    assert _shown(it, "x = pi") == "x = 3.1416"
+
+
+def test_the_documented_reduction_options_the_probe_listed_as_left(it):
+    """Each is in MathWorks' documentation for max, min, mode, cumsum,
+    linspace, nonzeros and repmat (ROADMAPv2 1.3)."""
+    run(it, "A = magic(3); a = max(A,[],[1 2]); b = min(A,[],[1 2]); "
+            "c = max([1 NaN 3],[],'includenan'); d = max([1 NaN 3],[],2,'omitnan'); "
+            "e = mode([1 2 2;3 3 3],'all'); f = cumsum([1 2 3],'reverse'); "
+            "g = cumsum([1 2;3 4],1,'reverse'); h = nonzeros('abc'); "
+            "k = class(h); L = linspace([1 2],[3 4],3); R = repmat('ab',2,1);")
+    assert val(it, "a") == 9 and val(it, "b") == 1
+    assert np.isnan(val(it, "c")) and val(it, "d") == 3
+    assert val(it, "e") == 3
+    assert list(np.ravel(val(it, "f"))) == [6, 5, 3]
+    assert np.array_equal(val(it, "g"), [[4, 6], [3, 4]])
+    assert val(it, "k") == "char" and val(it, "h").ml_shape() == (3, 1)
+    assert np.array_equal(val(it, "L"), [[1, 2, 3], [2, 3, 4]])
+    assert val(it, "R").rows == ["ab", "ab"]

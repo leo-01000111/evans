@@ -380,3 +380,32 @@ def test_strtok_splits_off_the_first_token(it):
     assert it.namespace["u"] == "a"
     assert list(it.namespace["tc"]) == ["x", "z"]
     assert list(it.namespace["rc"]) == [" y", ""]
+
+
+def test_char_matrices_join_and_compare(it):
+    run(it, "A = char('ab','cde'); B = ['xy ';'zw ']; V = [A;B]; H = [A,B]; "
+            "s = size(V); h = size(H); r = V(3,:); e1 = isequal(A,A); "
+            "e2 = isequal(A,B); n = num2str(A); "
+            "c = cat(1,A,B); sc = size(c);")
+    assert list(it.namespace["s"]) == [4, 3] and list(it.namespace["h"]) == [2, 6]
+    assert it.namespace["r"] == "xy "
+    assert it.namespace["e1"] and not it.namespace["e2"]
+    assert it.namespace["n"].rows == ["ab ", "cde"]
+    assert list(it.namespace["sc"]) == [4, 3]
+    assert "not consistent" in error_of(it, "[A; 'abcd']")
+
+
+def test_sprintf_reads_a_char_matrix_down_its_columns(it):
+    run(it, "A = ['ab';'cd']; t = sprintf('%s', A);")
+    assert it.namespace["t"] == "acbd"
+
+
+def test_strvcat_stacks_text_and_drops_empty_rows(it):
+    run(it, "A = strvcat('a', '', 'bcd'); B = char('a', '', 'bcd'); "
+            "sa = size(A); sb = size(B); C = strvcat({'x','yz'}, 'w'); "
+            "sc = size(C); D = strvcat('only'); E = strvcat(65, 'b');")
+    assert list(it.namespace["sa"]) == [2, 3] and list(it.namespace["sb"]) == [3, 3]
+    assert it.namespace["A"].rows == ["a  ", "bcd"]
+    assert list(it.namespace["sc"]) == [3, 2]
+    assert it.namespace["D"] == "only"
+    assert it.namespace["E"].rows == ["A", "b"]

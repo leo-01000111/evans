@@ -122,6 +122,11 @@ def test_damp_displays_a_table_and_still_unpacks(it):
     assert it.namespace["zeta"][0] == pytest.approx(1 / np.sqrt(2), rel=1e-6)
 
 
+def test_damp_writes_Inf_for_an_undamped_time_constant(it):
+    shown = _run(it, "G = tf([1], [1, 0, 4])", "damp(G)").display()
+    assert "Inf" in shown and "inf" not in shown.replace("Inf", "")
+
+
 def test_errconst_matches_the_performance_tab(it):
     from evans.core.performance import analyse_performance
 
