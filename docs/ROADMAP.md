@@ -406,7 +406,10 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
         wording.
       - Done: The home page's overview video, remade with `/brag` (2026-11-30; the plugin is
         latent-spaces/brag).
-      - Open: Snapshots, now that there are projects: keep, change or drop? (Question below.)
+      - Done: Snapshots, now that there are projects (*Decided by Leon 2026-12-12:* keep them,
+        the bar off by default, and save them in the project's `loop.json`, since no other
+        way keeps more than one design of a loop). A snapshot taken or deleted makes the loop
+        unsaved; they open and close with the project.
 
 ## After 1.0
 
@@ -426,14 +429,6 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 - **The System tab's poles table repeats itself** (2026-11-30): *Pole* shows the complex
   value and *Re* and *Im* show it again. Dropping *Re* and *Im* would give the plot more
   room at 1280 px. Keep them, or drop them? (Not a 1.0 blocker.)
-
-- **Snapshots, now that there are projects** (2026-11-30). A snapshot is the whole
-  Analyse loop saved under a name in this session (not in a file), restorable, and
-  drawable in any plot pane's *Compare* menu, so "the design before I added the lead"
-  can be overlaid on the current one. Projects keep loops in files across sessions but
-  hold one loop. Keep snapshots as they are (off by default), save them into the
-  project's `loop.json`, or drop the bar and keep only *Compare ▸ Snapshot of this
-  loop*?
 
 None that block 1.0. (ROADMAPv2's own 12 questions are about work after 1.0; they are in
 its last section.)

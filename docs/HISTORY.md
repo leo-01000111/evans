@@ -3624,3 +3624,16 @@ What is missing is what ties it together:
   - *6.16 Search lands on the spot:* the query is kept in `sessionStorage` for the page
     the result opens; it scrolls to the entry, flashes it, and fills the Commands or
     Blocks filter, unless the filter would hide the entry (Pagefind stems words).
+- **Snapshots in `loop.json`, and the root-locus legend** (2026-12-12). Leon decided the
+  snapshot question: the bar stays off by default, and a project's `loop.json` keeps its
+  snapshots under `"snapshots"` (no key when there are none), since nothing else keeps
+  more than one design of a loop. Taking or deleting one marks the loop unsaved; they
+  load with the project, leave with it, come back from crash recovery, and an unreadable
+  list is dropped with a status-bar note rather than refusing the project. Found while
+  retaking the screenshots: a root locus with several branches added one empty legend row
+  per branch after the first; nameless curves now get no row.
+  Leon's hand check the same evening: snapshots, the amber and the dash patterns read fine;
+  the title bar's search field lost its left side at 125 % on some window widths (an edge
+  at a fractional device pixel is rounded out of the widget). Its geometry now snaps to
+  whole device pixels (`search_field.snap_to_device`). The screenshot tool hides the block
+  library in the Model scene and shows recent files under `~`.

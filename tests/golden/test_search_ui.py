@@ -759,3 +759,20 @@ def test_the_documentation_carries_the_same_sheet(win):
             assert entry.shortcut in shown, entry.id
     for _where, key, what in EXTRA_KEYS:
         assert f"- {key}: {what}" in text
+
+
+def test_the_field_snaps_to_whole_device_pixels():
+    """At 125 % an edge at 398.75 device pixels was rounded out of the
+    widget, and the frame's left side with it (2026-12-12)."""
+    from PySide6.QtCore import QRect
+
+    from evans.ui.search_field import snap_to_device
+    for ratio in (1.25, 1.5, 1.75):
+        for x in range(300, 340):
+            for width in (357, 360):
+                rect = snap_to_device(QRect(x, 4, width, 24), ratio)
+                for edge in (rect.left(), rect.left() + rect.width()):
+                    assert (edge * ratio).is_integer(), (ratio, x, width)
+                assert abs(rect.x() - x) <= 3
+                assert width - 8 < rect.width() <= width
+    assert snap_to_device(QRect(319, 4, 360, 24), 2.0) == QRect(319, 4, 360, 24)

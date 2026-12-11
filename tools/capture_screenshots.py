@@ -108,6 +108,10 @@ def _scene_start(win, workdir: Path) -> None:
     from evans.ui.workspace import Workspace
     folder = workdir / "Documents" / "Control systems" / "Lab assignments"
     folder.mkdir(parents=True, exist_ok=True)
+    # The page writes the home folder as ``~``: make the temporary folder
+    # the home one, so the list reads ~\Documents\... and not the temp path.
+    # A throwaway process, so nothing else sees the change.
+    Path.home = classmethod(lambda cls: workdir)        # type: ignore[method-assign]
     # Oldest first: ``add`` puts each at the top.
     for name in ("notes_bode.m", "pendulum_lqr.evx", "rootlocus_sweep.m",
                  "lab3_pid_design.m", "cruise_tuning.evx"):
@@ -173,6 +177,10 @@ def _scene_model(win, workdir: Path) -> None:
     # The docked scope narrowed the canvas after the first fit, and its tab
     # scrolled the panel's tab bar: fit again, to what is visible now, and
     # scroll the tabs back so "Properties" is not cut to "ERTIES".
+    # The block library is hidden: beside the docked scope it leaves the
+    # canvas too narrow, and the diagram fits it too small to read.
+    tab.set_palette_visible(False)
+    _settle(300)
     tab._canvas.fit_all()
     scroll_tabs_to_start(tab.side_panel)
     _settle(300)
