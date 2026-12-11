@@ -38,6 +38,35 @@ def chord_text() -> str:
     return keys.label("Ctrl+K")
 
 
+def snap_to_device(rect: QRect, ratio: float) -> QRect:
+    """
+    ``rect`` moved and narrowed by a few logical pixels so its left and
+    right edges fall on whole device pixels. At a fractional scale (125 %),
+    an edge at 398.75 device pixels is rounded out of the widget, and the
+    1 px frame drawn there with it: the field lost its left side.
+    """
+    if ratio <= 0 or float(ratio).is_integer():
+        return rect
+
+    def whole(x: int) -> bool:
+        return abs(x * ratio - round(x * ratio)) < 1e-6
+
+    left = rect.x()
+    for step in range(8):
+        if whole(left + step):
+            left += step
+            break
+        if whole(left - step):
+            left -= step
+            break
+    right = left + rect.width()
+    for step in range(8):
+        if whole(right - step):
+            right -= step
+            break
+    return QRect(left, rect.y(), max(0, right - left), rect.height())
+
+
 class SearchField(QWidget):
     """
     "Search…   Ctrl+K". Never what sets the window's minimum width: it is
@@ -125,7 +154,7 @@ class SearchField(QWidget):
         except RuntimeError:                  # the window is being destroyed
             return
         shown = rect.width() >= MIN_WIDTH
-        self.setGeometry(rect)
+        self.setGeometry(snap_to_device(rect, self.devicePixelRatioF()))
         self.setVisible(shown)
         if shown:
             self.raise_()

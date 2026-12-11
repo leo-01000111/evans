@@ -198,6 +198,52 @@ def test_save_on_analyse_writes_loop_json_in_place(app, win, tmp_path,
     assert win.windowTitle() == "P — Evans"
 
 
+# ── Snapshots live in loop.json ──────────────────────────────────────
+
+def test_snapshots_are_saved_in_loop_json_and_come_back(
+        app, win, tmp_path, monkeypatch):
+    _no_dialogs(monkeypatch)
+    root = tmp_path / "P"
+    win.new_project(root)
+    win._preset_unstable()                       # G = 1/(s - 1)
+    win._snapshot_bar.take("before the lead")
+    assert win.loop_unsaved() and "●" in win.windowTitle()
+    win.file_save()
+    data = json.loads((root / "loop.json").read_text(encoding="utf-8"))
+    assert [s["label"] for s in data["snapshots"]] == ["before the lead"]
+    assert data["snapshots"][0]["blocks"]["G"]["den"] == pytest.approx(
+        [1.0, -1.0])
+    assert not win.loop_unsaved()
+
+    assert win.close_project()
+    assert len(win.snapshots) == 0               # they left with the project
+    assert win.open_project(root)
+    assert win.snapshots.labels == ["before the lead"]
+    assert not win.loop_unsaved()
+
+
+def test_deleting_a_snapshot_makes_the_loop_unsaved(app, win, tmp_path):
+    win.new_project(tmp_path / "P")
+    win._snapshot_bar.take("one")
+    win.save_project_loop()
+    win._snapshot_bar.delete()
+    assert win.loop_unsaved()
+    win.save_project_loop()
+    data = json.loads((tmp_path / "P" / "loop.json").read_text(
+        encoding="utf-8"))
+    assert "snapshots" not in data               # none left, no empty key
+
+
+def test_a_loop_json_with_broken_snapshots_still_opens(app, win, tmp_path):
+    root = tmp_path / "P"
+    projects.create(root)
+    data = json.loads((root / "loop.json").read_text(encoding="utf-8"))
+    data["snapshots"] = [{"label": "bad", "blocks": {}}]
+    (root / "loop.json").write_text(json.dumps(data), encoding="utf-8")
+    assert win.open_project(root)
+    assert len(win.snapshots) == 0
+
+
 def test_undo_back_to_the_saved_loop_clears_the_mark(app, win, tmp_path):
     win.new_project(tmp_path / "P")
     win._preset_nmp()
