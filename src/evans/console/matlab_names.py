@@ -39,7 +39,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "ode113", "ode15i", "odeget", "dde23", "ddesd", "bvp4c", "bvp5c", "pdepe",
     ),
     "Strings": (
-        "strvcat", "sscanf", "validatestring", "strjust", "regexptranslate",
+        "sscanf", "validatestring", "strjust", "regexptranslate",
         "compose", "extractBetween", "extractAfter",
         "extractBefore", "insertAfter", "insertBefore", "erase",
         "eraseBetween", "replace", "replaceBetween", "reverse", "strip",

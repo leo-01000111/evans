@@ -119,7 +119,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
                 "split", "join", "upper", "lower", "pad", "strfind",
                 "strncmp", "strncmpi", "blanks", "deblank", "isspace",
                 "isletter", "isstrprop", "string", "strlength", "isstring",
-                "strtok"),
+                "strtok", "strvcat"),
     "Cells and structs": ("cellfun", "arrayfun", "cell2mat", "struct2cell",
                           "cell2struct", "isfield", "rmfield", "orderfields",
                           "getfield", "setfield", "iscellstr", "deal",

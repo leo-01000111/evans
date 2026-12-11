@@ -1565,7 +1565,7 @@ def _is_function(x) -> bool:
 #  Display
 # ──────────────────────────────────────────────────────────────
 
-_FORMAT = {"long": False}
+_FORMAT = {"long": False, "e": False}
 
 
 def _number(v) -> str:
@@ -1577,15 +1577,23 @@ def _number(v) -> str:
         return f"{_number(re_)} {sign} {_number(abs(im))}i"
     if isinstance(v, np.integer):
         return str(int(v))
+    single = isinstance(v, np.float32)
     v = float(v)
     if math.isnan(v):
         return "NaN"
     if math.isinf(v):
         return "Inf" if v > 0 else "-Inf"
-    if v.is_integer() and abs(v) < 1e10:
+    if v.is_integer() and abs(v) < 1e10 and not (_FORMAT["e"] and v):
         return str(int(v))
     if _FORMAT["long"]:
-        return f"{v:.15g}"
+        digits = 7 if single else 15
+        if _FORMAT["e"] or not (1e-3 <= abs(v) < 1e5):
+            return f"{v:.{digits}e}"
+        # 15 (single: 7) decimals up to 10, then the same digits in all.
+        mag = int(math.floor(math.log10(abs(v)))) if abs(v) >= 10 else 0
+        return f"{v:.{max(digits - mag, 0)}f}"
+    if _FORMAT["e"]:
+        return f"{v:.4e}"
     if 1e-3 <= abs(v) < 1e5:
         return f"{v:.4f}"
     return f"{v:.4e}"
@@ -3761,6 +3769,9 @@ class Runtime:
             if len(grid) == 1 and len(grid[0]) == 1:
                 return grid[0][0]
             return StructArray.from_grid(grid)
+        if any(isinstance(x, CharMatrix) for x in flat) and any(
+                isinstance(x, (str, CharMatrix)) for x in flat):
+            return self._concat_char_matrices(rows)
         if any(isinstance(x, str) for x in flat):
             texts = ["".join(_as_text(x) for x in row) for row in rows if row]
             texts = [t for t in texts if t] or texts[:1]
@@ -3877,6 +3888,40 @@ class Runtime:
             self.statement(self.call(target, (), nargout=0), echo)
         else:
             self.statement(target, echo)
+
+    @staticmethod
+    def set_target(current, result):
+        """The new value of ``G`` after the statement ``set(G, ...)``."""
+        return result.sys if isinstance(result, _InPlace) else current
+
+    @staticmethod
+    def _concat_char_matrices(rows):
+        """``[A, B; C]`` where some part is a char matrix: parts side by
+        side need the same number of rows, stacked ones the same width."""
+        blocks: list[list[str]] = []
+        for row in rows:
+            parts = []
+            for x in row:
+                if isinstance(x, CharMatrix):
+                    parts.append(list(x.rows))
+                elif isinstance(x, np.ndarray) and x.size == 0:
+                    continue
+                else:
+                    parts.append([str(_as_text(x))])
+            parts = [p for p in parts if p != [""]] or parts[:1]
+            if not parts:
+                continue
+            if len({len(p) for p in parts}) > 1:
+                raise MatlabError("Dimensions of arrays being concatenated "
+                                  "are not consistent.")
+            blocks.append(["".join(p[k] for p in parts)
+                           for k in range(len(parts[0]))])
+        blocks = [b for b in blocks if b != [""]] or blocks[:1]
+        out = [line for b in blocks for line in b]
+        if len({len(t) for t in out}) > 1:
+            raise MatlabError("Dimensions of arrays being concatenated "
+                              "are not consistent.")
+        return out[0] if len(out) == 1 else CharMatrix(out)
 
     def statement(self, value, echo: bool) -> None:
         if value is None:
@@ -5305,8 +5350,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     f_more = f_pkg = f_beep = f_shg = f_box
 
     def f_format(self, *args):
-        _FORMAT["long"] = bool(args) and str(args[0]).lower().startswith(
-            "long")
+        words = "".join(str(a).lower() for a in args)
+        _FORMAT["long"] = words.startswith("long")
+        _FORMAT["e"] = words in ("shorte", "longe")
 
     @_nargout
     def f_tic(self, nargout=0):
@@ -5687,7 +5733,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_num2str(self, x, spec=None) -> str:
         if isinstance(x, (Cell, Struct, StructArray)):
             raise MatlabError("Input to num2str must be numeric.")
-        if isinstance(x, str):
+        if isinstance(x, (str, CharMatrix)):
             return x
         if isinstance(spec, str):
             return self.f_sprintf(spec, x)
@@ -5887,6 +5933,22 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return rows[0]
         if not rows:
             return ""
+        width = max(len(r) for r in rows)
+        return CharMatrix([r.ljust(width) for r in rows])
+
+    def f_strvcat(self, *args):
+        """``strvcat``: like ``char``, but empty texts add no row."""
+        rows: list[str] = []
+        for a in args:
+            for v in (a if isinstance(a, Cell) else [a]):
+                if isinstance(v, Cell):
+                    raise MatlabError("Cell elements must be character "
+                                      "arrays.")
+                rows += [r for r in self._char_rows(v) if r]
+        if not rows:
+            return ""
+        if len(rows) == 1:
+            return rows[0]
         width = max(len(r) for r in rows)
         return CharMatrix([r.ljust(width) for r in rows])
 
@@ -8263,8 +8325,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("get: Evans reads the properties of models "
                               "only (tf, zpk, ss); use the dot, G.Ts.")
         if name is None:
-            raise MatlabError("get(G) is not supported in Evans; name the "
-                              "property: get(G, 'Ts').")
+            fields = Struct()
+            for key in _lti_property_names(sys):
+                fields[key] = _lti_property(sys, key)
+            return fields
         key = _as_text(name)
         found = _lti_property(sys, _lti_canonical(key))
         if found is _MISSING:
@@ -8280,12 +8344,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                               "only (tf, zpk, ss).")
         if not pairs or len(pairs) % 2:
             raise MatlabError("set: properties come in name-value pairs.")
-        if nargout < 1:
-            raise MatlabError("set: models are values in Evans; write "
-                              "G = set(G, 'Ts', 0.1) or G.Ts = 0.1.")
         for name, value in zip(pairs[::2], pairs[1::2], strict=False):
             sys = _lti_set(sys, _as_text(name), value)
-        return sys
+        # No output: MATLAB changes G itself. The compiler rebinds the
+        # variable named in the call to this (see ``set_target``).
+        return _InPlace(sys) if nargout < 1 else sys
 
     def f_pole(self, sys):
         """``pole(sys)``: a column, real when no pole has an imaginary part."""
@@ -9285,6 +9348,25 @@ def _lti_args(fn: str, args) -> tuple[list, object]:
 _MISSING = object()
 
 
+class _InPlace:
+    """What ``set(G, ...)`` with no output returns: the changed model."""
+
+    def __init__(self, sys) -> None:
+        self.sys = sys
+
+
+def _lti_property_names(sys) -> list[str]:
+    """The properties ``get(G)`` lists, in MATLAB's order."""
+    if isinstance(sys, ctl.StateSpace):
+        names = ["A", "B", "C", "D", "E", "Scaling", "StateName",
+                 "StateUnit"]
+    else:
+        names = ["Numerator", "Denominator", "Variable", "IODelay"]
+    names += ["InputDelay", "OutputDelay", "Ts", "TimeUnit", "InputName",
+              "OutputName", "Name", "Notes", "UserData"]
+    return [n for n in names if _lti_property(sys, n) is not _MISSING]
+
+
 def _lti_property(sys, name: str):
     """``G.Numerator``, ``G.Ts``, ``P.A`` ...: MATLAB's properties of a
     model, read-only here. ``_MISSING`` when ``name`` is none of them."""
@@ -9304,9 +9386,13 @@ def _lti_property(sys, name: str):
     if name in ("Name", "Notes", "UserData"):
         return "" if name == "Name" else np.zeros((0, 0))
     if name in ("InputName", "OutputName", "StateName"):
-        n = {"InputName": sys.ninputs, "OutputName": sys.noutputs,
-             "StateName": getattr(sys, "nstates", 0)}[name]
-        return Cell([""] * n, rows=max(n, 1))
+        labels = {"InputName": sys.input_labels,
+                  "OutputName": sys.output_labels,
+                  "StateName": getattr(sys, "state_labels", None) or []}[name]
+        # python-control's own defaults (u[0], y[0], x[0]) are no name.
+        names = ["" if re.fullmatch(r"[uyx]\[\d+\]", str(k)) else str(k)
+                 for k in labels]
+        return Cell(names, rows=max(len(names), 1))
     if isinstance(sys, ctl.StateSpace):
         if name in ("A", "B", "C", "D"):
             return _normalise(np.asarray(getattr(sys, name), float))
@@ -9343,7 +9429,53 @@ def _lti_set(sys, name: str, value):
     ``set(G, 'A', ...)``). Models are values: the original is unchanged."""
     name = _lti_canonical({"num": "Numerator", "den": "Denominator"}.get(
         name, name))
+    out = _lti_set_core(sys, name, value)
+    if out is not sys and name not in ("InputName", "OutputName",
+                                       "StateName"):
+        # The model keeps the names it had (when the sizes still agree).
+        for attr, n in (("input_labels", out.ninputs),
+                        ("output_labels", out.noutputs)):
+            old = list(getattr(sys, attr))
+            if len(old) == n:
+                setattr(out, attr, old)
+        if (isinstance(out, ctl.StateSpace) and isinstance(sys, ctl.StateSpace)
+                and out.nstates == sys.nstates):
+            out.state_labels = list(sys.state_labels)
+    return out
+
+
+def _lti_names(value, n: int, name: str) -> list[str]:
+    """A name list for ``n`` signals: a char row (one signal), or a cell of
+    char vectors."""
+    if isinstance(value, Cell):
+        items = [_as_text(v) for v in value]
+    else:
+        items = [_as_text(value)]
+    if len(items) != n:
+        raise MatlabError(f"The value of '{name}' must be a cell array of "
+                          f"{n} character vector{'s' if n != 1 else ''} "
+                          f"(one per {'state' if name == 'StateName' else 'channel'}), "
+                          f"not {len(items)}.")
+    return items
+
+
+def _lti_set_core(sys, name: str, value):
     dt = sys.dt
+    if name in ("InputName", "OutputName", "StateName"):
+        if name == "StateName" and not isinstance(sys, ctl.StateSpace):
+            raise MatlabError("A transfer function has no states: "
+                              "'StateName' applies to ss models.")
+        n = {"InputName": sys.ninputs, "OutputName": sys.noutputs,
+             "StateName": getattr(sys, "nstates", 0)}[name]
+        names = _lti_names(value, n, name)
+        new = copy.deepcopy(sys)
+        attr = {"InputName": "input_labels", "OutputName": "output_labels",
+                "StateName": "state_labels"}[name]
+        # An empty name goes back to python-control's default label.
+        default = {"InputName": "u", "OutputName": "y", "StateName": "x"}[name]
+        setattr(new, attr, [t if t else f"{default}[{k}]"
+                            for k, t in enumerate(names)])
+        return new
     if name == "Ts":
         ts = float(_scalar_of(value))
         if ts < 0 and ts != -1:
@@ -9365,9 +9497,25 @@ def _lti_set(sys, name: str, value):
     if isinstance(sys, ctl.TransferFunction) and name in ("Numerator",
                                                           "Denominator"):
         if sys.noutputs * sys.ninputs != 1:
-            raise MatlabError(f"Setting {name} of a MIMO model is not "
-                              f"supported in Evans yet; build it with "
-                              f"tf(num, den).")
+            ny, nu = sys.noutputs, sys.ninputs
+            if not isinstance(value, Cell) or len(value) != ny * nu or \
+                    value.rows != ny:
+                raise MatlabError(f"{name} of a {ny}-by-{nu} model must be "
+                                  f"a {ny}-by-{nu} cell array of row "
+                                  f"vectors.")
+            num = [[np.asarray(sys.num[i][j], float) for j in range(nu)]
+                   for i in range(ny)]
+            den = [[np.asarray(sys.den[i][j], float) for j in range(nu)]
+                   for i in range(ny)]
+            table = num if name == "Numerator" else den
+            for k, item in enumerate(value):
+                i, j = k % ny, k // ny
+                table[i][j] = np.atleast_1d(
+                    np.asarray(item, float)).reshape(-1)
+                if name == "Denominator" and not np.any(table[i][j]):
+                    raise MatlabError("The denominator must not be all "
+                                      "zeros.")
+            return ctl.TransferFunction(num, den, dt)
         coef = list(value)[0] if isinstance(value, Cell) else value
         coef = np.atleast_1d(np.asarray(coef, float)).reshape(-1)
         num, den = (coef, sys.den[0][0]) if name == "Numerator" else (
@@ -9644,6 +9792,9 @@ def _sprintf(fmt: str, args: tuple) -> str:
     for a in args:
         if isinstance(a, str):
             values.append(a)
+        elif isinstance(a, CharMatrix):
+            # A char array is read down its columns, as one text.
+            values.append("".join(ch for col in zip(*a.rows, strict=True) for ch in col))
         elif isinstance(a, (Cell, list, tuple)):
             values.extend(a)
         elif isinstance(a, np.ndarray):

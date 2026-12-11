@@ -231,8 +231,13 @@ class DampTable(tuple):
             sigma = abs(z * w) if np.isfinite(w) else math.inf
             tau = 1.0 / sigma if sigma > 1e-12 else math.inf
             rows.append(f"{_fmt_complex(p):>24s} {z:>10.4g} {w:>12.4g} "
-                        f"{tau:>15.4g}")
+                        f"{_inf_text(tau):>15s}")
         return "\n".join(rows)
+
+
+def _inf_text(x: float) -> str:
+    """``%.4g`` of a number, with MATLAB's ``Inf`` for an infinite one."""
+    return "Inf" if math.isinf(x) else f"{x:.4g}"
 
 
 def damp(sys):
