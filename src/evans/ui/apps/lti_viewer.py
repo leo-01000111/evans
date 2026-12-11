@@ -525,18 +525,21 @@ class LTIViewer(QWidget, GuardedPanel):
 
         for curve in data.curves_on(panel):
             pen = _pen(curve.colour, curve.style)
+            # A nameless curve (a root locus's second branch on) gets no
+            # legend row: pyqtgraph lists every name that is not None.
+            legend_name = curve.name or None
             if curve.style in ("poles", "zeros"):
                 item = plot.plot(curve.x, curve.y, pen=None,
                           symbol="x" if curve.style == "poles" else "o",
                           symbolSize=13,
                           symbolPen=curve_pen(curve.colour, 2.2),
-                          symbolBrush=None, name=curve.name)
+                          symbolBrush=None, name=legend_name)
             elif data.log_x:
                 item = plot_freq(plot, curve.x, curve.y, pen=pen,
-                                 name=curve.name if panel == "main" else None)
+                                 name=legend_name if panel == "main" else None)
             else:
                 item = plot.plot(curve.x, curve.y, pen=pen,
-                                 name=curve.name if panel == "main" else None)
+                                 name=legend_name if panel == "main" else None)
             self._live_items.append(item)
             if hover is not None:
                 hover.model.add_curve(
