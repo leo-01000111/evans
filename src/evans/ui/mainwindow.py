@@ -337,6 +337,9 @@ class MainWindow(QMainWindow):
         self._snapshot_bar.restored.connect(self._on_snapshot_restored)
         self._snapshot_bar.compare_requested.connect(self._compare_snapshots)
         self._snapshot_bar.setVisible(persist.snapshot_bar())
+        # A project's loop.json keeps its snapshots: a change to them
+        # makes the loop unsaved, as a change to a block does.
+        self._snapshot_bar.changed.connect(self._sync_title)
         main_lay.addWidget(self._snapshot_bar)
 
         # The pane grid *is* the analysis area. It used to sit beside a
@@ -968,7 +971,7 @@ class MainWindow(QMainWindow):
             return []
         return [recovery.Item(
             recovery.LOOP, "loop", f"{self._project.name} loop",
-            json.dumps(session_dict(self._arch), indent=2),
+            json.dumps(self._loop_data(), indent=2),
             str(self._project.loop_path),
             {"project": str(self._project.file)})]
 
@@ -2201,7 +2204,28 @@ class MainWindow(QMainWindow):
     def loop_unsaved(self) -> bool:
         """Whether a project's loop differs from its loop.json."""
         return (self._project is not None and self._loop_saved is not None
-                and session_dict(self._arch) != self._loop_saved)
+                and self._loop_data() != self._loop_saved)
+
+    def _loop_data(self) -> dict:
+        """What a project's loop.json holds: the loop's blocks and, when
+        there are any, its snapshots (the only way to keep more than one
+        design of a loop)."""
+        data = session_dict(self._arch)
+        if len(self.snapshots):
+            data["snapshots"] = self.snapshots.as_list()
+        return data
+
+    def _load_snapshots(self, data: dict) -> None:
+        """The snapshots a loop.json holds, in place of the store's; an
+        unreadable list is dropped with a note in the status bar."""
+        try:
+            self.snapshots.replace(data.get("snapshots", []))
+        except (ValueError, KeyError, TypeError) as exc:
+            self.snapshots.clear()
+            self._status.showMessage(
+                f"The loop's snapshots could not be read: {exc}", 8000)
+        self._snapshot_bar.refresh()
+        self._snapshot_bar.changed.emit()
 
     def _sync_title(self) -> None:
         if self._project is None:
@@ -2293,7 +2317,8 @@ class MainWindow(QMainWindow):
             load_session_dict(self._arch, loop)
         self.change_loop("Open project", load)
         self._loop_undo.clear()
-        self._loop_saved = session_dict(self._arch)
+        self._load_snapshots(loop)
+        self._loop_saved = self._loop_data()
         scripts = opened.root / "scripts"
         self._console.interpreter.set_project(
             str(opened.root), [str(scripts)] if scripts.is_dir() else [])
@@ -2315,6 +2340,8 @@ class MainWindow(QMainWindow):
         name = self._project.name
         self._project = None
         self._loop_saved = None
+        # The project's snapshots are in its loop.json; they leave with it.
+        self._load_snapshots({})
         project_files.set_project(None)
         self._files.set_project(None)
         self._model_files.set_project(None)
@@ -2343,7 +2370,7 @@ class MainWindow(QMainWindow):
         """The loop to the project's loop.json, in place."""
         if self._project is None:
             return False
-        data = session_dict(self._arch)
+        data = self._loop_data()
         try:
             projects.save_loop(self._project, data)
         except OSError as exc:
@@ -2402,6 +2429,8 @@ class MainWindow(QMainWindow):
             self.open_project(project_file, settled=True)
         self.change_loop("Recovered loop",
                          lambda: load_session_dict(self._arch, data))
+        if "snapshots" in data:
+            self._load_snapshots(data)
         self._stack.set_current(Workspace.ANALYSE)
 
     # ── Export ────────────────────────────────────────────────

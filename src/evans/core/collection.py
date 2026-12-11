@@ -269,6 +269,29 @@ class SnapshotStore:
     def clear(self) -> None:
         self._items.clear()
 
+    def as_list(self) -> list[dict[str, Any]]:
+        """The snapshots as JSON-safe dicts, oldest first (a project's
+        ``loop.json`` keeps them under ``"snapshots"``)."""
+        return [s.as_dict() for s in self._items]
+
+    def replace(self, entries: list[dict[str, Any]]) -> None:
+        """
+        Put ``entries`` (as `as_list` writes them) in place of the store's
+        snapshots. Every entry is read before any is kept, so a malformed
+        list leaves the store as it was; labels stay unique and the limit
+        holds.
+        """
+        if not isinstance(entries, list):
+            raise ValueError("snapshots must be a list")
+        read = [Snapshot.from_dict(e) for e in entries]
+        self._items = []
+        for snapshot in read:
+            label = self._unique(snapshot.label)
+            if label != snapshot.label:
+                snapshot = Snapshot(label, snapshot.blocks, snapshot.note)
+            self._items.append(snapshot)
+        del self._items[:-self.limit]
+
     def collection(self, input_sig: str = "r",
                    output_sig: str = "y") -> SystemCollection:
         """The stored snapshots as closed-loop systems, ready to plot."""

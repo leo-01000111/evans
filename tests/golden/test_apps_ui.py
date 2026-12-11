@@ -156,6 +156,23 @@ def test_the_viewer_renders_every_response_kind(app, viewer):
         assert viewer._plot_lay.count() >= 1, f"{kind.value} drew nothing"
 
 
+def test_a_root_locus_legend_has_no_nameless_rows(app):
+    """A second-order loop has two branches; only the first is named, and
+    the second used to add an empty row (a bare line) to the legend."""
+    widget = LTIViewer(SystemCollection())
+    widget.collection.add("L", ctl.tf([4], [1, 2, 4]))
+    widget.set_response(ResponseKind.RLOCUS)
+    widget.show()
+    _settle(app, 5)
+    try:
+        labels = [label.text for legend in widget._legends
+                  for _sample, label in legend.items]
+        assert labels and all(t.strip() for t in labels), labels
+    finally:
+        widget.hide()
+        widget.deleteLater()
+
+
 def test_the_response_kind_survives_the_combo_round_trip(app, viewer):
     """
     Qt hands a ``str``-mixin enum back as a plain ``str``, which compares
