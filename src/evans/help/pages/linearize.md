@@ -8,6 +8,8 @@ Linearise a block diagram model between an input port and an output signal, and 
 
 ## Description
 
+Evans needs the two blocks: `linearize('model', 'model/In', 'model/Out')`. With fewer arguments it says so (MATLAB's analysis points are not read from the model yet).
+
 `T = linearize(model, input, output)` perturbs the signal arriving at `input`, measures how `output` and the model's states respond, and returns the linear model from one to the other as a transfer function. Ports are named `'block.port'`. The port may be left out when the block has only one of that kind, so `'G'` means the input of `G` when used as `input` and its output when used as `output`.
 
 The input is a block's *input* port. The wire that normally feeds it is cut for the linearisation and replaced by the perturbation, so the choice of port decides which loop you get. In a unity-feedback loop with a sum `e` feeding a plant `G`:

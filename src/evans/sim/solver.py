@@ -612,6 +612,12 @@ def simulate(model: SimModel | CompiledModel,
     # The sample grid: every instant a discrete block must act.
     hits = _sample_hits(compiled.sample_times, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
+    if solver in FIXED_STEP and max_step and 0 < max_step <= t_end:
+        # A fixed-step solver outputs at its steps: 0, h, 2h, ... t_end.
+        steps = int(np.ceil(t_end / max_step - 1e-9))
+        t_grid = np.append(np.arange(steps) * max_step, t_end)
+        if len(hits):
+            t_grid = np.unique(np.concatenate([t_grid, hits]))
 
     times: list[float] = []
     states: list[np.ndarray] = []

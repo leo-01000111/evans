@@ -3761,3 +3761,40 @@ What is missing is what ties it together:
     is empty or an error).
   - *Deferred:* a real `missing` value and `strings(n)` (ROADMAPv2 3.6).
   - *README:* the test count is now about 7217 (this round added 78 tests).
+
+- **Bug loop round 5: tickets 401-439 from the round-4 hunt** (2026-12-12). Tests in
+  `tests/golden/test_bug_loop_5.py`.
+  - *Regressions from round 4:* a nested anonymous function keeps what the outer one
+    captured, also in `arrayfun`/`cellfun` bodies and in function files (422); the
+    `catch ME` identifier stays after the `try`, whatever its name (421).
+  - *Wrong answers fixed:* NaN in `if`, `&`, `|`, `~`, `&&`, `||` is MATLAB's "NaN's cannot
+    be converted to logicals", and `logical({1})` is an error (423); `find(0)`,
+    `strfind('abc','z')` and `regexp(..., 'once')` give a whole `[]` (409, 410); deleting
+    every element leaves 1x0, `x(:)=[]` leaves 0x0 (424); `x(false)` of a scalar is a
+    0x0 double, a char mask that selects nothing is `''`, a cell mask 1x0 (411); an empty
+    struct array from indexing or `repmat` keeps its fields and shape (428); a global
+    declared at the prompt is shared with function files (416); `clear fname` forgets a
+    function file's `persistent` values, and no longer empties the workspace when `fname`
+    is a function (404); `clear` brings back `s` and the other presets a variable hid
+    (413); a colon range ends at its limit (`0:0.1:0.3` ends at 0.3) (408); `rng(0)` is
+    MATLAB's default state, `rand` gives 0.8147 0.9058 0.1270 (420); a fixed-step solver
+    steps by `FixedStep`/`MaxStep` and `tout` is `0:h:StopTime` (406);
+    `find_system(m, 'Type', 'block')` leaves out the model (407); `help fname` prints a
+    function file's comment block (417); a string array deleted to one element is a
+    string, `disp` of a 1x1 struct array is the struct, `s.a = []` shows `a: []`, `{["a" "b"]}`
+    shows `{1×2 string}` (405, 414, 426, 427); `warning` alone returns the states (436);
+    names show in a model's display: `From input "u" to output "y":`, state names label A,
+    B, C, D (425); `format long` keeps 15 digits under a scale factor, `format short g`
+    has none (429, 430).
+  - *Raw errors made clean:* `polyfit([],[],1)` (412); recursion past 500 calls is MATLAB's
+    "Maximum recursion limit of 500 reached" and the traceback folds the repeats (415);
+    `linearize('m')` (419); `e.throw()`/`e.rethrow()` (431); `strcmp('abc',{})` (432);
+    a complex `set_param` value (437); every other library function that tripped on an
+    argument now says `name: Invalid input arguments.` instead of Python's text
+    (433-435, 438, 439).
+  - *Tickets moved off:* 401, 402 (no MathWorks page shows the display), 403 (the `sprintf`
+    and `fprintf` pages do not say what is printed with no data), 418 (the `mat2str` page
+    covers numeric input only; stays in 1.10).
+  - *Changed test:* `test_every_form_of_clear_in_a_script` used `s.a = 1; clear s; s.a`; `s`
+    is the transfer-function variable again after `clear s`, so it uses `q`.
+  - *Open:* ROADMAPv2 1.14.

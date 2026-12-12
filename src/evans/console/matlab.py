@@ -1673,11 +1673,14 @@ class _Emitter:
         elif isinstance(s, _Try):
             self._put(i, "try:", s.line)
             self._block(s.body, i + 1, s.line)
-            name = _py_name(s.var) if s.var else "_err"
-            self._put(i, f"except Exception as {name}:", s.line)
+            # Python unbinds ``as`` names when the handler ends; MATLAB keeps
+            # the identifier, so it is assigned from a throwaway name.
+            self._put(i, "except Exception as _err:", s.line)
             if s.var:
-                self._put(i + 1, f"{name} = {_RT}.MException.wrap({name})",
+                name = _py_name(s.var)
+                self._put(i + 1, f"{name} = {_RT}.MException.wrap(_err)",
                           s.line)
+                self._write_back(s.var, i + 1, s.line)
             self._block(s.handler, i + 1, s.line)
         elif isinstance(s, _Declare):
             self._declare(s, i)
@@ -2264,8 +2267,11 @@ class _Emitter:
             if self.cap:                 # nested: the outer one holds _cap
                 if not free:
                     return f"{_RT}.anon({body}, {text})"
+                # The outer lambda holds them: its parameters, or what it
+                # captured (a closure variable, which locals() would miss).
+                held = "".join(f"{_RT}.share({_py_name(n)}), " for n in free)
                 return (f"{_RT}.anon((lambda {names}: {body})"
-                        f"(*{_RT}.capture(locals(), ({keys}))), {text})")
+                        f"({held}), {text})")
             # Names that are not variables of this script may still be
             # variables of the workspace now; those are captured too, and a
             # variable made after the handle is not seen by it.

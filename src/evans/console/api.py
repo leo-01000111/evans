@@ -1274,6 +1274,39 @@ def command_names() -> set[str]:
     return set(build_namespace())
 
 
+#: Set by the MATLAB runtime: finds ``name.m`` in the folder and on the path.
+function_file_finder = None
+
+
+def _file_help(name: str) -> str | None:
+    """
+    ``help fname`` of a user's function file: its leading comment block (the
+    first one, after any ``function`` line), without the ``%`` signs.
+    """
+    if function_file_finder is None or not name.isidentifier():
+        return None
+    path = function_file_finder(name)
+    if path is None:
+        return None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    block: list[str] = []
+    for line in lines:
+        text = line.strip()
+        if text.startswith("%"):
+            block.append(text.lstrip("%").removeprefix(" ")
+                         if not text.startswith("%%") else text[1:])
+        elif block:
+            break
+        elif text and not text.startswith("function"):
+            break
+    return "\n".join(f" {b}" if b else "" for b in block) if block else \
+        f"No help found for {name}."
+
+
 def help_cmd(topic: str | None = None) -> None:
     """
     ``help`` lists the console's commands, grouped; ``help name`` prints the
@@ -1284,6 +1317,10 @@ def help_cmd(topic: str | None = None) -> None:
         return
     from .. import help as pages
     name = getattr(topic, "__name__", str(topic))
+    comment = _file_help(name)
+    if comment is not None:
+        print(comment)
+        return
     page = pages.load(name)
     if page is None:
         print(f"No help page for '{name}'. help lists the commands.")

@@ -13,6 +13,8 @@ Seed or save the random number generator used by rand, randn, randi and randperm
 
 ## Description
 
+Seed 0 is MATLAB's default generator state, so `rng(0)` and `rng('default')` followed by `rand(1,3)` give 0.8147, 0.9058, 0.1270.
+
 `rng(seed)` seeds the generator with a non-negative integer below 2^32, so that what follows repeats: `rng(1); a = rand; rng(1); b = rand;` gives `a == b`. `rng('default')` is seed 0; `rng('shuffle')` seeds from the clock.
 
 `s = rng` returns the current settings as a struct with fields `Type`, `Seed` and `State`, and `rng(s)` restores them, so the stream continues from where `s` was taken. `sprev = rng(seed)` returns the settings before the change.

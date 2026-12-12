@@ -82,6 +82,14 @@ def too_many_inputs() -> MatlabError:
     return MatlabError("Too many input arguments.", "MATLAB:TooManyInputs")
 
 
+#: MATLAB's default RecursionLimit, and the words it fails with.
+RECURSION_LIMIT = 500
+RECURSION_MESSAGE = ("Maximum recursion limit of 500 reached. Evans does "
+                     "not change this limit.")
+#: Python frames to allow: a MATLAB call takes several of them.
+_PYTHON_RECURSION = 12000
+
+
 def friendly(exc: BaseException) -> tuple[str, str]:
     """
     ``(message, identifier)`` for an exception, in MATLAB's words where the
@@ -90,6 +98,8 @@ def friendly(exc: BaseException) -> tuple[str, str]:
     """
     if isinstance(exc, MatlabError):
         return str(exc), exc.identifier or _builtin_identifier(str(exc))
+    if isinstance(exc, RecursionError):
+        return RECURSION_MESSAGE, "MATLAB:recursion:MaxRecursionLimit"
     capability = _capability_error(exc)
     if capability is not None:
         return capability
@@ -127,6 +137,15 @@ def friendly(exc: BaseException) -> tuple[str, str]:
     late = _capability_error(exc, late=True)
     if late is not None:
         return late
+    if isinstance(exc, (IndexError, KeyError, ValueError, TypeError,
+                        AttributeError, ArithmeticError)):
+        # A library function tripped over an argument it has no use for
+        # (an empty array, a cell, a handle): say so in MATLAB's words
+        # rather than showing Python's.
+        frame = _library_frame(exc)
+        if frame is not None:
+            return (f"{frame.f_locals['name']}: Invalid input arguments.",
+                    INVALID_VALUE)
     return str(exc), type(exc).__name__
 
 
@@ -556,6 +575,12 @@ class MException:
     def wrap(cls, exc: BaseException) -> MException:
         return cls(*friendly(exc))
 
+    def throw(self):
+        """``e.throw()``: raise the error."""
+        raise MatlabError(self.message, self.identifier)
+
+    rethrow = throw
+
     def getReport(self, *options) -> str:      # noqa: N802
         """The basic report: ``Error: message`` (Evans keeps no stack)."""
         return f"Error: {self.message}"
@@ -763,7 +788,7 @@ class Struct(dict):
         if not self:
             return "struct with no fields."
         width = max(len(k) for k in self)
-        return "\n".join(f"    {k:>{width}}: {_brief(v)}"
+        return "\n".join(f"    {k:>{width}}: {_field_brief(v)}"
                          for k, v in self.items())
 
 
@@ -1716,6 +1741,20 @@ def _float_array(values) -> np.ndarray:
     return a.astype(float)
 
 
+def _no_nan(x) -> None:
+    """A NaN has no truth value: MATLAB refuses to turn it into a logical."""
+    if isinstance(x, (float, np.floating)):
+        bad = x != x
+    elif isinstance(x, np.ndarray) and x.dtype.kind in "fc":
+        bad = bool(np.isnan(x).any())
+    elif isinstance(x, complex):
+        bad = x != x
+    else:
+        return
+    if bad:
+        raise MatlabError("NaN's cannot be converted to logicals.")
+
+
 def _is_function(x) -> bool:
     return isinstance(x, (types.FunctionType, types.BuiltinFunctionType,
                           types.MethodType, np.ufunc)) \
@@ -1830,11 +1869,21 @@ def _cell_brief(v) -> str:
                                      and v.shape[0] > 1):
         cls = "logical" if v.dtype == bool else _nt.num_class(v) or "double"
         return f"{v.shape[0]}×{v.shape[1]} {cls}"
+    if isinstance(v, StrArray):
+        return f"{_size_text(_dims_of(v))} string"
     if isinstance(v, Cell):
         return f"{_size_text(_dims_of(v))} cell"
     text = _brief(v)
     # "[1×1 struct]", "[1×1 tf]": a cell shows the size and class bare.
     return text[1:-1] if re.fullmatch(r"\[\d+×\d+ [\w.]+\]", text) else text
+
+
+def _field_brief(v) -> str:
+    """A struct field's value on one line: an empty double is ``[]``."""
+    if isinstance(v, np.ndarray) and v.shape == (0, 0) \
+            and v.dtype.kind == "f":
+        return "[]"
+    return _brief(v)
 
 
 def _brief(v) -> str:
@@ -2032,7 +2081,8 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
     fractional = (m.dtype.kind == "f"
                   and bool(np.any(np.isfinite(m) & (m != np.round(m)))))
     scale_head = ""
-    if fractional and not _FORMAT["e"] and m.dtype == np.float64:
+    if fractional and not _FORMAT["e"] and _FORMAT["mode"] != "g" \
+            and m.dtype == np.float64:
         finite = np.abs(m[np.isfinite(m)])
         if finite.size and finite.max() >= 1000:
             # format short: a common scale factor, "1.0e+03 *".
@@ -2053,7 +2103,8 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
                 return f"{float(v):.{max(digits - mag, 0)}f}"
             return f"{float(v):.4f}"
         if scale_head and np.isfinite(v):
-            return f"{float(v):.4f}"
+            # format long keeps its 15 digits under the common factor.
+            return f"{float(v):.{15 if _FORMAT['long'] else 4}f}"
         return _number(v)
 
     cells = [[entry(m[r, c]) for c in shown_cols] for r in range(rows)]
@@ -2148,16 +2199,43 @@ def _tf_lines(sys) -> list[str]:
         lines.pop(0)
     while lines and not lines[-1].strip():
         lines.pop()
+    ins, outs = _channel_names(sys, "input"), _channel_names(sys, "output")
+    if any(ins) or any(outs):
+        # Named channels head each block, as MATLAB prints them.
+        def head(i: int, o: int) -> str:
+            return (f'From input "{ins[i] or f"{i + 1}"}" to output '
+                    f'"{outs[o] or f"{o + 1}"}":')
+        if sys.ninputs == 1 and sys.noutputs == 1:
+            lines = [head(0, 0), *lines]
+        else:
+            lines = [
+                head(int(m.group(1)) - 1, int(m.group(2)) - 1)
+                if (m := re.fullmatch(r"\s*Input (\d+) to output (\d+):",
+                                      line)) else line for line in lines]
     return lines
+
+
+def _channel_names(sys, kind: str) -> list[str]:
+    """The names given to a system's inputs or outputs; python-control's
+    own defaults (``u[0]``, ``y[0]``) are no name."""
+    labels = list(getattr(sys, f"{kind}_labels", None) or [])
+    n = sys.ninputs if kind == "input" else sys.noutputs
+    names = ["" if re.fullmatch(r"[uyx]\[\d+\]", str(k)) else str(k)
+             for k in labels]
+    return (names + [""] * n)[:n]
 
 
 def _ss_lines(sys) -> list[str]:
     """``A``, ``B``, ``C``, ``D`` as MATLAB labels them: rows and columns
     named ``x1..``, ``u1..``, ``y1..``."""
     nx, nu, ny = sys.nstates, sys.ninputs, sys.noutputs
-    xs = [f"x{i + 1}" for i in range(nx)]
-    us = [f"u{i + 1}" for i in range(nu)]
-    ys = [f"y{i + 1}" for i in range(ny)]
+    named = _channel_names(sys, "input"), _channel_names(sys, "output")
+    states = [("" if re.fullmatch(r"x\[\d+\]", str(k)) else str(k))
+              for k in (getattr(sys, "state_labels", None) or [])]
+    states = (states + [""] * nx)[:nx]
+    xs = [states[i] or f"x{i + 1}" for i in range(nx)]
+    us = [named[0][i] or f"u{i + 1}" for i in range(nu)]
+    ys = [named[1][i] or f"y{i + 1}" for i in range(ny)]
     out: list[str] = []
     for name, mat, rows, cols in (("A", sys.A, xs, xs), ("B", sys.B, xs, us),
                                   ("C", sys.C, ys, xs), ("D", sys.D, ys, us)):
@@ -2784,6 +2862,9 @@ class Runtime:
         #: them; those declared at the prompt are mirrored in the workspace.
         self.global_vars: dict[str, Any] = {}
         self._workspace_globals: set[str] = set()
+        self._depth = 0                  # nested calls of MATLAB functions
+        if sys.getrecursionlimit() < _PYTHON_RECURSION:
+            sys.setrecursionlimit(_PYTHON_RECURSION)
         #: The :class:`~.interpreter.Interpreter` this runtime serves, if any.
         self.host = None
         #: Simulink models loaded with ``load_system`` and friends, by name.
@@ -2882,6 +2963,14 @@ class Runtime:
         if workspace:
             self._workspace_globals.add(name)
         return self.global_vars.setdefault(name, np.zeros((0, 0)))
+
+    def sync_workspace_globals(self) -> None:
+        """The workspace's copy of a global is what the prompt last
+        assigned: the shared value follows it."""
+        for name in self._workspace_globals:
+            if name in self.ns and name in self.global_vars \
+                    and self.ns[name] is not self.global_vars[name]:
+                self.global_vars[name] = self.ns[name]
 
     def get_global(self, name: str):
         return self.global_vars.get(name, np.zeros((0, 0)))
@@ -3234,7 +3323,18 @@ class Runtime:
             if library:
                 if name in _nt.COMPUTE and any(_nt.is_typed(a) for a in args):
                     args = tuple(_nt.to_double(a) for a in args)
-            result = f(*args, **kwargs)
+            if getattr(f, "_ml_function", False):
+                # MATLAB's recursion limit: 500 nested calls of functions.
+                self._depth += 1
+                try:
+                    if self._depth > RECURSION_LIMIT:
+                        raise MatlabError(RECURSION_MESSAGE,
+                                          "MATLAB:recursion:MaxRecursionLimit")
+                    result = f(*args, **kwargs)
+                finally:
+                    self._depth -= 1
+            else:
+                result = f(*args, **kwargs)
             if library:
                 result = _nt.finish(name, typed_args, result)
                 if name in _NARROWS_COMPLEX:
@@ -3248,6 +3348,11 @@ class Runtime:
             if isinstance(result, np.ndarray) and result.ndim == 2 \
                     and result.shape[0] == 1:
                 return _normalise(result)     # a 1×n row is a row vector here
+            if library and isinstance(result, np.ndarray) \
+                    and result.ndim == 1 and result.size == 0:
+                # A bare empty vector is no MATLAB shape: it is [] (0×0),
+                # as find(0) and strfind('abc', 'z') give.
+                return np.zeros((0, 0), dtype=result.dtype)
             return result
         return self.index(f, args)
 
@@ -3306,10 +3411,13 @@ class Runtime:
         if isinstance(x, str):
             # Index the positions, not a <U1 array: NumPy strips NULs.
             picked = self.index(np.arange(1.0, len(x) + 1), args)
-            return "".join(x[int(i) - 1] for i in np.atleast_1d(picked))
+            return "".join(x[int(i) - 1] for i in np.ravel(picked, order="F"))
         a = _as_array(x)
+        scalar_source = a.ndim == 0
         if a.ndim == 0:
             a = a.reshape(1)
+            if type(x) is int:              # a Python int is a double here
+                a = a.astype(float)
         if len(args) == 1:
             arg = args[0]
             if arg is COLON:
@@ -3318,6 +3426,11 @@ class Runtime:
             flat = a.reshape(-1, order="F") if a.ndim >= 2 else a
             idx = self._indices(arg, flat.size)
             out = flat[idx]
+            if scalar_source and not out.size \
+                    and isinstance(arg, (bool, np.bool_, np.ndarray)) \
+                    and np.asarray(arg).dtype == bool \
+                    and np.asarray(arg).size == 1:
+                return np.zeros((0, 0), dtype=out.dtype)  # x(false) is []
             if np.isscalar(idx) or np.ndim(idx) == 0:
                 return _scalar(out)
             shape = _linear_result_shape(a, _resolve(arg, flat.size),
@@ -3385,12 +3498,23 @@ class Runtime:
                 return out
             idx = np.atleast_1d(self._indices(args[0], len(c))).tolist()
             column = n == 1 and r > 1
-            return kind((c[i] for i in idx), rows=len(idx) if column else 1)
+            out = kind((c[i] for i in idx), rows=len(idx) if column else 1)
+            if not idx:
+                # Nothing picked: a vector keeps its orientation (1×0, 0×1);
+                # an index of [] (0×0) gives 0×0.
+                given = np.asarray(_resolve(args[0], len(c)))
+                if given.dtype == bool or given.shape != (0, 0):
+                    out.empty_dims = (0, 1) if column else (1, 0)
+                if kind is StructArray:
+                    out.fields = tuple(c[0]) if c else tuple(c.fields)
+            return out
         rows, cols = self._cell_subscripts(c, args)
         out = kind((c[i + j * r] for j in cols for i in rows),
                    rows=len(rows))
         if not len(out) and (len(rows), len(cols)) != (0, 0):
             out.empty_dims = (len(rows), len(cols))
+        if kind is StructArray and not out:
+            out.fields = tuple(c[0]) if c else tuple(c.fields)
         return out
 
     def _indices(self, arg, n: int, position: int = 0):
@@ -3690,7 +3814,10 @@ class Runtime:
         if (not rest and isinstance(obj, (Cell, StructArray))
                 and isinstance(value, np.ndarray) and value.shape == (0, 0)
                 and value.dtype != object):
-            return self._delete_items(obj, key)      # c(2) = [] deletes
+            kept = self._delete_items(obj, key)      # c(2) = [] deletes
+            if isinstance(obj, StrArray) and len(kept) == 1:
+                return _strarray(kept, 1)            # one string is a scalar
+            return kept
         if rest or isinstance(value, Mapping) or isinstance(
                 obj, StructArray):
             array = StructArray() if obj is None or (
@@ -4056,7 +4183,11 @@ class Runtime:
                             "dimension.") from None
                     raise
                 if delete:
-                    return np.delete(flat, idx)
+                    out = np.delete(flat, idx)
+                    if out.size == 0:        # every element: a 1×0 (A(:) 0×0)
+                        return np.zeros((0, 0) if arg is COLON else (1, 0),
+                                        dtype=a.dtype)
+                    return out
                 _check_count(v, idx)
                 flat[idx] = v.reshape(-1) if v.size > 1 else v
                 return flat.reshape(a.shape, order="F")
@@ -4077,6 +4208,12 @@ class Runtime:
                         int(r) - 1
             if delete:
                 out = np.delete(flat, idx)
+                if out.size == 0:
+                    # Every element gone: 1×0, or 0×1 of a column; x(:) = []
+                    # alone empties to 0×0.
+                    shape = (0, 0) if arg is COLON else (
+                        (0, 1) if column else (1, 0))
+                    return np.zeros(shape, dtype=flat.dtype)
                 return out.reshape(-1, 1) if column else out
             _check_count(v, idx)
             top = int(np.max(idx)) + 1 if np.size(idx) else 0
@@ -4384,6 +4521,17 @@ class Runtime:
         else:
             n = int(math.floor((stop - start) / step + 1e-10)) + 1
             out = start + step * np.arange(n, dtype=float)
+            ints = all(float(v) == int(v) for v in (start, step, stop)
+                       if math.isfinite(v))
+            if n > 1 and not ints and math.isfinite(stop):
+                # MATLAB builds the elements from both ends, so the last is
+                # the limit itself when the step reaches it: 0:0.1:0.3 ends
+                # at 0.3, never 0.30000000000000004.
+                last = start + step * (n - 1)
+                if abs(last - stop) <= abs(step) * 1e-9:
+                    k = np.arange(n)
+                    half = k > (n - 1) / 2
+                    out[half] = stop - step * (n - 1 - k[half])
         if chars:                                  # 'a':'e' is 'abcde'
             return "".join(chr(int(c)) for c in out.reshape(-1))
         return _nt.cast(out, cls) if cls else out
@@ -4501,6 +4649,7 @@ class Runtime:
         if isinstance(x, str):
             return bool(x)
         if isinstance(x, np.ndarray):
+            _no_nan(x)
             return bool(x.size) and bool(np.all(x != 0))
         if isinstance(x, (Cell, StructArray)):
             raise MatlabError("Conversion to logical from cell is not "
@@ -4508,6 +4657,7 @@ class Runtime:
         if isinstance(x, Struct):
             raise MatlabError("Conversion to logical from struct is not "
                               "possible.")
+        _no_nan(x)
         return bool(x)
 
     @classmethod
@@ -4937,11 +5087,13 @@ class Runtime:
 
     @staticmethod
     def logical_and(a, b):
+        _no_nan(a), _no_nan(b)
         out = np.logical_and(a, b)
         return bool(out) if np.ndim(out) == 0 else out
 
     @staticmethod
     def logical_or(a, b):
+        _no_nan(a), _no_nan(b)
         out = np.logical_or(a, b)
         return bool(out) if np.ndim(out) == 0 else out
 
@@ -4952,6 +5104,7 @@ class Runtime:
                 "string" if isinstance(a, StrArray) else "cell")
             raise MatlabError(f"Operator '~' is not supported for operands "
                               f"of type '{kind}'.")
+        _no_nan(a)
         out = np.logical_not(_char_operand(a))      # ~'a' is on its code
         return bool(out) if np.ndim(out) == 0 else out
 
@@ -5031,6 +5184,8 @@ class Runtime:
         self.script_folder = folder
         self._cwd = None
         self._listing.clear()
+        from . import api
+        api.function_file_finder = self.find_file     # help of a user file
 
     def clear(self, names: tuple[str, ...]) -> None:
         """
@@ -5058,7 +5213,12 @@ class Runtime:
         if word == "functions" or self._clear is None:
             return
         if names and word not in ("all", "variables", "v"):
-            targets = [n for n in self._clear_targets(names) if n not in keep]
+            named = self._clear_targets(names)
+            self._forget_named_functions(
+                [n for n in named if _ns_key(n) not in self.ns])
+            targets = [n for n in named if n not in keep]
+            if not targets:         # ``clear fname``: no variable to remove
+                return
             # The global keeps its value; the workspace loses its link.
             self._workspace_globals.difference_update(targets)
             self._clear(*targets)
@@ -5128,6 +5288,17 @@ class Runtime:
                 if isinstance(default, dict):
                     default.clear()
         self._files.clear()
+
+    def _forget_named_functions(self, names: list[str]) -> None:
+        """``clear cnt`` of a function file: it is loaded afresh, so its
+        persistent variables start empty."""
+        for path in list(self._files):
+            if os.path.splitext(os.path.basename(path))[0] in names:
+                for default in getattr(self._files[path][1], "__defaults__",
+                                       None) or ():
+                    if isinstance(default, dict):
+                        default.clear()
+                del self._files[path]
 
     def _clear_targets(self, names: tuple[str, ...]) -> list[str]:
         """
@@ -6428,8 +6599,16 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return items[0] if len(items) == 1 else StructArray(items, rows=len(items))
 
     @_nargout
-    def f_warning(self, message="", *args, nargout=0):
+    def f_warning(self, *given, nargout=0):
+        message, args = (given[0], given[1:]) if given else ("", ())
         states = self.rt.__dict__.setdefault("warning_states", {})
+        if not given:                    # warning: the states, not a warning
+            if nargout:
+                return self._warning_struct(
+                    [("all", self._warning_state("all"))])
+            print("All warnings have the state "
+                  f"'{self._warning_state('all')}'.")
+            return None
         if isinstance(message, (Struct, StructArray)):     # warning(s): restore
             for s in ([message] if isinstance(message, Struct) else message):
                 ident, state = _as_text(s.get("identifier")), _as_text(s.get("state"))
@@ -6484,6 +6663,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         elif x is None or (isinstance(x, np.ndarray) and x.size == 0):
             return None
         else:
+            if isinstance(x, StructArray) and len(x) == 1 and x.nd is None:
+                x = x[0]                    # a 1×1 struct array is a struct
             print(display(x))
 
     @_named
@@ -6675,6 +6856,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if not ca and not cb:
             return isinstance(a, str) and isinstance(b, str) and same(a, b)
         shape = a if ca else b
+        if (ca and not a) or (cb and not b):
+            # An empty cell compares to nothing: an empty logical of its size.
+            empty = a if ca and not a else b
+            return np.zeros(empty.dims, dtype=bool)
         if ca and cb and len(a) != len(b):
             if len(a) == 1:
                 shape = b
@@ -7077,7 +7262,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             def tile(P):                # numpy's tile would prepend axes
                 P = P.reshape(P.shape + (1,) * (len(reps) - P.ndim))
                 return np.tile(P, reps + (1,) * (P.ndim - len(reps)))
-            return _remap_cells("repmat", x, tile)
+            out = _remap_cells("repmat", x, tile)
+            if isinstance(out, StructArray) and not out:
+                out.fields = tuple(x[0]) if x else tuple(x.fields)
+            return out
         if len(sizes) > 2 or _is_nd(x):
             n_dims = max(len(sizes), len(_dims_of(x)))
             base = _padded(x, n_dims)
@@ -8078,6 +8266,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if _numel(x) != _numel(y):
             raise MatlabError("X and Y vectors must be the same size.",
                               "MATLAB:polyfit:XYSizeMismatch")
+        if _numel(x) == 0:
+            raise MatlabError("polyfit: X and Y must not be empty.",
+                              "MATLAB:polyfit:XYEmpty")
         return np.polyfit(np.asarray(x).reshape(-1),
                           np.asarray(y).reshape(-1), int(n))
 
