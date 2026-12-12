@@ -361,8 +361,11 @@ class TypesLibrary:
     def f_strlength(self, s):
         """``strlength(s)``: the number of characters of each string."""
         if isinstance(s, StrArray) or isinstance(s, Cell):
-            lengths = [self._len(v) for v in s]
-            return _normalise(np.array(lengths, dtype=float))
+            lengths = np.array([self._len(v) for v in s], dtype=float)
+            if s.nd is None and len(s):
+                r, c = s.dims
+                lengths = lengths.reshape((c, r)).T
+            return _normalise(lengths)
         return self._len(s)
 
     @staticmethod

@@ -35,6 +35,8 @@ import numpy as np
 
 from .api import build_namespace, command_names
 from .figures import set_figure_sink
+from .matlab import _py_name
+from .matlab_runtime import user_name
 from .tracer import Interrupted, Tracer, write_back
 
 
@@ -582,7 +584,7 @@ class Interpreter:
         paused = self.tracer.paused
         scope = paused.scope if paused is not None else self.namespace
         return {
-            name: value for name, value in scope.items()
+            user_name(name): value for name, value in scope.items()
             if not name.startswith("_")
             and name not in self._commands
             and not _is_module(value)
@@ -594,9 +596,10 @@ class Interpreter:
         if names:
             for name in names:
                 self.namespace.pop(name, None)
+                self.namespace.pop(_py_name(name), None)
             return
         for name in list(self.variables()):
-            self.namespace.pop(name, None)
+            self.namespace.pop(_py_name(name), None)
 
     def completions(self, prefix: str) -> list[str]:
         """Names starting with ``prefix``, commands last."""

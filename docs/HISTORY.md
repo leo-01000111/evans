@@ -3725,3 +3725,39 @@ What is missing is what ties it together:
   - *Existing behaviour changed:* `single(1) + int8(1)` is `int8` (MathWorks "Integers":
     integer with floating point is an integer); `1x0` empties print `row vector`, and the
     `x(0)` message lost its "(got 0)". Left open: ROADMAPv2 1.13.
+
+- **Bug loop round 4: tickets 301-345 from the round-3 hunt** (2026-12-12). Tests in
+  `tests/golden/test_bug_loop_4.py`.
+  - *Wrong answers fixed:* a variable named like a Python builtin or keyword (`str`, `list`,
+    `len`, `id`, `range`, `in`, `is`...) is found on the next line, by `exist`, `who`,
+    `clear`, `save`, `load`, `assignin` (301); `save`/`load` keep imaginary parts, and
+    `save(f, '-struct', 's')` saves the fields (302, 303); a handle held in a variable
+    shows itself instead of being called (310); `varargin` is a cell, in functions too, and
+    in an anonymous function (311); `isequal(@sin, @sin)` (312); `{@(x) x+1, 5}` and
+    `[@() 5]`, and `[@sin @cos]` is MATLAB's "Nonscalar arrays of function handles" (331);
+    an anonymous function captures the workspace variables it names when it is made, and
+    sees none made later (332); string arrays: growing pads with `<missing>`, a string
+    scalar grows, `unique`/`union`/`intersect`/`setdiff`/`reshape`/`sortrows` keep the
+    string class, `for` and `arrayfun` pass string scalars, `strcat`, `sprintf`, 2-D `==` and
+    `strlength` (305, 313-319); struct arrays: `struct([])`, empty ones keep their fields,
+    "Subscripted assignment between dissimilar structures", `x(2)=5` and `c(2)=5` are
+    MATLAB's conversion errors, `s(1)=[]` leaves a 1x0 struct with its fields, `x=[];
+    x(2)={5}` is a cell (321-325); `stepinfo` of a discrete model (309); `max`/`min`/`fft`/
+    `median`/`cummax`/`sort`/`trapz` results and `a(1)=3` narrow to real (307, 340);
+    `x={}` shows `0×0 empty cell array` (304); `{true(0,3)}`, `{1:0}`, `s.a=1:0` show
+    their class and size (335); `find([])` (308); `fullfile` of a cell (328); `zero` of a
+    system with none is 0x1 (330); `disp 'hello world'` (333); `format long` and `short e`
+    print every entry alike (334); `diff(x, n)` past the length (339).
+  - *Raw errors made clean:* `linearize` by model name (327); `load` of a text file that is
+    not numbers (329); empty struct arrays, char matrices, Maps, datetimes and durations
+    in a cell or field print as `{0×0 struct}`, `{2×2 char}`, `{1×1 containers.Map}`,
+    `{[01-Jan-2020]}` (336, 337); `hypot(3,4i)`, `fft(@sin)`, `fieldnames(@sin)`,
+    `var(1,{})`, `polyder(1,{})`, `mtimes`/`mrdivide`/`find` of cells, `fft(x,-1)`,
+    `num2str(5,-1)`, `diff(A,-1)`, `round(1e308,1e308)`, `zeros(1e308,1e308)` and the
+    other size overflows (MATLAB's "Requested array exceeds the maximum possible variable
+    size"), `interp1([],1)`, `trapz(A,3)` (341-345).
+  - *Tickets moved off:* 306 (a duplicate of ROADMAPv2 1.13), 338 (`max(5,[])`: MathWorks'
+    `max` page describes `max(A,[],dim)` only and does not say the two-argument empty form
+    is empty or an error).
+  - *Deferred:* a real `missing` value and `strings(n)` (ROADMAPv2 3.6).
+  - *README:* the test count is now about 7217 (this round added 78 tests).

@@ -221,7 +221,8 @@ def pole(sys):
 
 def zero(sys):
     """Zeros of a system, as an array."""
-    return np.real_if_close(np.atleast_1d(ctl.zeros(sys)))
+    found = np.real_if_close(np.atleast_1d(ctl.zeros(sys)))
+    return found if found.size else np.zeros((0, 1))     # none: 0×1
 
 
 def dcgain(sys):

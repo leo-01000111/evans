@@ -29,6 +29,7 @@ from .matlab_runtime import (
     StructArray,
     _as2d,
     _float_array,
+    _is_number,
     _nargout,
     _nd,
     _normalise,
@@ -287,6 +288,9 @@ class StatsLibrary:
             w = None
         if any(not isinstance(r, str) for r in rest):
             raise MatlabError("Too many input arguments.")
+        if w is not None and not (_is_number(w) or isinstance(w, np.ndarray)):
+            raise MatlabError("var: Invalid data type. Argument must be "
+                              "numeric or logical.", "Evans:invalidInputType")
         if w is not None and _numel(w) > 1:
             raise MatlabError("var: Evans does not support a weight vector; "
                               "use 0 or 1.")

@@ -270,10 +270,18 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
 
 def _command_form(segment: str) -> str:
     m = _COMMAND.match(segment)
-    if not m or m.group("name") in _KEYWORDS or "'" in m.group("args")[1:-1]:
+    if not m or m.group("name") in _KEYWORDS:
         return segment
-    words = m.group("args").split()
-    args = ", ".join(repr(w.strip("'")) for w in words)
+    # A quoted argument is one word, spaces and all: ``disp 'hello world'``.
+    words = []
+    for w in re.findall(r"'[^']*'(?=\s|$)|\S+", m.group("args")):
+        if len(w) >= 2 and w[0] == w[-1] == "'" and "'" not in w[1:-1]:
+            words.append(w[1:-1])
+        elif "'" in w[1:-1]:
+            return segment
+        else:
+            words.append(w.strip("'"))
+    args = ", ".join(repr(w) for w in words)
     comment = f" {m.group('comment')}" if m.group("comment") else ""
     return (f"{m.group('indent')}{m.group('name')}({args})"
             f"{m.group('end')}{comment}")
@@ -336,6 +344,7 @@ class _Lexer:
         self.line = 1
         self.out: list[_Tok] = []
         self.stack: list[str] = []
+        self._anon_close: set[int] = set()
 
     # helpers --------------------------------------------------------------
 
@@ -343,6 +352,8 @@ class _Lexer:
         if not self.out:
             return False
         t = self.out[-1]
+        if len(self.out) - 1 in self._anon_close:
+            return False                # ``@(x) x+1``: the body follows
         if t.kind in _VALUE_END:
             return True
         if t.kind == "kw" and t.text == "end" and self.stack:
@@ -451,11 +462,14 @@ class _Lexer:
                 self._error(f"unexpected character {c!r}")
             self.i += len(op)
             if op in "([{":
-                self.stack.append(op)
+                anon = op == "(" and self.out and self.out[-1].text == "@" \
+                    and self.out[-1].kind == "op"
+                self.stack.append("(@" if anon else op)
             elif op in ")]}":
                 if not self.stack:
                     self._error(f"unbalanced {op!r}")
-                self.stack.pop()
+                if self.stack.pop() == "(@":
+                    self._anon_close.add(len(self.out))
             if op in (",", ";") and not self.stack:
                 self._emit("sep", op)
             else:
@@ -463,7 +477,7 @@ class _Lexer:
             space = False
 
         if self.stack:
-            self._error(f"unclosed {self.stack[-1]!r}")
+            self._error(f"unclosed {self.stack[-1][0]!r}")
         self._emit("sep", "\n")
         self._emit("eof", "")
         return self.out
@@ -1583,6 +1597,10 @@ class _Emitter:
         #: Names written into (``x(k) = v``, ``x.f = v``, ``[x{:}] = …``),
         #: not merely rebound: such a name must not still be the caller's.
         self._written: set[str] = set()
+        #: Inside an anonymous function: the name of the dict holding the
+        #: workspace variables it captured, and the names it captured.
+        self.cap: str | None = None
+        self.captured: frozenset[str] = frozenset()
 
     def _bind(self, name: str) -> None:
         if name not in self.cleared:
@@ -1738,7 +1756,8 @@ class _Emitter:
             count = " + ".join(f"({_py_name(p)} is not None)" for p in params)
             self._put(body_indent, f"nargin = int({count})", f.line)
         if "varargin" in f.params:
-            self._put(body_indent, "varargin = list(varargin)", f.line)
+            self._put(body_indent, f"varargin = {_RT}.varargs(varargin)",
+                      f.line)
             if params:
                 self._put(body_indent, "nargin += len(varargin)", f.line)
             else:
@@ -2110,17 +2129,26 @@ class _Emitter:
         """A bare name: a variable as is; a function is called with no args."""
         if name in self.linked:
             return self._linked_read(name)
+        if name in self.captured:
+            return f"{_RT}.bound({_py_name(name)}, {name!r})"
         if name in self.vars:
             return _py_name(name)
+        if self.cap:
+            return f"{_RT}.read({name!r}, globals(), locals(), {self.cap})"
         return f"{_RT}.read({name!r}, globals(), locals())"
 
     def _callee(self, name: str) -> str:
         if name in self.linked:
             return self._linked_read(name)
+        if name in self.captured:
+            return f"{_RT}.bound({_py_name(name)}, {name!r})"
         if name in self.vars:
             return _py_name(name)
         if name in ("nargin", "nargout"):
             return f"{_RT}.lookup({name!r}, globals(), locals(), call=True)"
+        if self.cap:
+            return (f"{_RT}.lookup({name!r}, globals(), locals(), "
+                    f"cap={self.cap})")
         return f"{_RT}.lookup({name!r}, globals(), locals())"
 
     def expr(self, node: _Node, nargout: int = 1,
@@ -2212,6 +2240,12 @@ class _Emitter:
         if isinstance(node, _Lambda):
             inner = _Emitter(self.vars | set(node.params))
             inner.klass = self.klass
+            inner.cap = self.cap or "_cap"
+            used = _names_in(node.body) - set(node.params)
+            # MATLAB captures the variables' values when the handle is made;
+            # a Python lambda would read them when called.
+            free = sorted(n for n in used if n in self.vars)
+            inner.captured = (self.captured - set(node.params)) | set(free)
             params = ", ".join(_py_name(p) for p in node.params)
             # The caller's nargout reaches the call the body makes, as in
             # MATLAB: [a, b] = h() with h = @() f() asks f for two.
@@ -2220,21 +2254,28 @@ class _Emitter:
                 fixed = ", ".join(_py_name(p) for p in node.params[:-1])
                 lead = fixed + ", " if fixed else ""
                 body = (f"(lambda {lead}*_va, _nargout=1: (lambda varargin: "
-                        f"{expr})(list(_va)))")
+                        f"{expr})({_RT}.varargs(_va)))")
             else:
                 lead = params + ", " if params else ""
                 body = f"(lambda {lead}*, _nargout=1: {expr})"
             text = repr(node.text)
-            # MATLAB captures the variables' values when the handle is made;
-            # a Python lambda would read them when called.
-            free = sorted(n for n in _names_in(node.body) - set(node.params)
-                          if n in self.vars)
-            if not free:
-                return f"{_RT}.anon({body}, {text})"
             names = ", ".join(_py_name(n) for n in free)
             keys = "".join(f"{_py_name(n)!r}, " for n in free)
+            if self.cap:                 # nested: the outer one holds _cap
+                if not free:
+                    return f"{_RT}.anon({body}, {text})"
+                return (f"{_RT}.anon((lambda {names}: {body})"
+                        f"(*{_RT}.capture(locals(), ({keys}))), {text})")
+            # Names that are not variables of this script may still be
+            # variables of the workspace now; those are captured too, and a
+            # variable made after the handle is not seen by it.
+            dyn = sorted(n for n in used if n not in self.vars)
+            dynkeys = "".join(f"{n!r}, " for n in dyn)
+            names = ", ".join([*(_py_name(n) for n in free), "_cap"])
             return (f"{_RT}.anon((lambda {names}: {body})"
-                    f"(*{_RT}.capture(locals(), ({keys}))), {text})")
+                    f"(*{_RT}.capture(locals(), ({keys})), "
+                    f"{_RT}.capture_dyn(globals(), locals(), ({dynkeys}))), "
+                    f"{text})")
         if isinstance(node, _Handle):
             return self._callee(node.name)
         raise MatlabSyntaxError("unsupported expression", node.line)

@@ -34,6 +34,7 @@ from .matlab_runtime import (
     Cell,
     MatlabError,
     Struct,
+    StructArray,
     _is_function,
     _nargout,
     _normalise,
@@ -179,6 +180,9 @@ def _truthy(v) -> bool:
 
 def _poly_vec(p) -> np.ndarray:
     """A polynomial's coefficients as one real or complex vector."""
+    if isinstance(p, (Cell, Struct, StructArray)) or _is_function(p):
+        raise MatlabError("Invalid data type. Argument must be numeric or "
+                          "logical.", "Evans:invalidInputType")
     a = np.asarray(p)
     if a.ndim > 1 and 1 not in a.shape and a.size:
         raise MatlabError("Polynomial coefficients must be given as a "
@@ -1420,6 +1424,9 @@ class OptimLibrary:
             return self._op_poly_out(self._op_strip(self._op_deriv(u)))
         a = _poly_vec(u)
         b = _poly_vec(v)
+        if not a.size or not b.size:
+            raise MatlabError("polyder: the inputs must be non-empty "
+                              "numeric vectors.", "Evans:invalidInputValue")
         if nargout < 2:
             return self._op_poly_out(self._op_strip(self._op_deriv(np.convolve(a, b))))
         # d/dx (a/b) = (a' b - a b') / b²

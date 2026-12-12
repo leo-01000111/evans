@@ -10,12 +10,15 @@ Save workspace variables to a file.
     save filename -append
     save filename -v7.3
     save filename var -ascii
+    save(filename, '-struct', 's')
 
 ## Description
 
 `save` writes workspace variables to `filename`, resolved from the folder of the running script (the current folder at the prompt). With no variable names it saves them all; with names, only those. A name may contain the wildcards `*`, `?` and `[...]`, so `save('d.mat', 'a*')` saves every variable that starts with `a`. A name with no wildcard that is not a variable stops with "Variable 'x' not found." The default file name is `matlab.mat`, and `.mat` is added to a name with no extension.
 
 The default is a version 5 MAT-file. `-v7.3` writes an HDF5 MAT-file instead, and `-append` adds variables to an existing file, replacing those with the same name and keeping the others. Variables can be numbers, complex numbers, character vectors, cells and structs.
+
+`save(filename, '-struct', 's')` saves the fields of the scalar struct `s` as separate variables (`save(filename, '-struct', 's', 'a*')` only the fields that match); a name that is not a scalar struct stops with "The argument to -struct must be the name of a scalar structure variable." Complex values keep their imaginary parts through `save` and `load`.
 
 `-ascii` writes the numeric variables as plain text, eight significant digits in exponent form, with the variables stacked as rows. No `.mat` is added then, and `load` reads such a file back as a matrix.
 

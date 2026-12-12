@@ -318,9 +318,12 @@ sparse.
 - [ ] **3.5 Tables and dates, the rest:** time zones, `stack`/`unstack`,
       `retime`/`synchronize`, matrix-valued variables, `fitlm` interactions, a
       datetime's two-line display, `plot` with a datetime axis. **L**
-- [ ] **3.6 String arrays:** assigning into one keeps cell rules; `missing`,
-      `<missing>` and `strings(n)`; string `.^` and `*` errors name only the operator.
-      **S–M**
+- [ ] **3.6 String arrays:** `missing` as a value (growing a string array already pads
+      with a `<missing>` that only shows as such: `ismissing`, `strlength` giving `NaN`,
+      and comparisons treat it as `""` for now) and `strings(n)`; string `.^` and `*`
+      errors name only the operator. (Assigning into one, `unique`/set functions/`reshape`/
+      `sortrows`/`strcat`/`sprintf` keeping the class, 2-D comparisons and `for` over a
+      string array are done, bug loop round 4.) **S–M**
 - [ ] **3.7 Integer types and `containers.Map`:** integer-valued Map keys (stored as
       doubles today), key types other than text and double, `copy`, Map arrays, integer
       N-D arrays. **S–M**
