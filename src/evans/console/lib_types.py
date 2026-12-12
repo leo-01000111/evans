@@ -24,6 +24,7 @@ from .matlab_runtime import (
     Str,
     StrArray,
     Struct,
+    StructArray,
     _as_array,
     _normalise,
     _number,
@@ -129,6 +130,12 @@ class TypesLibrary:
             kind = "string" if type(x) is not str else "char"
             raise MatlabError(f"Conversion to logical from {kind} is not "
                               f"possible.")
+        if isinstance(x, Cell):
+            raise MatlabError("Conversion to logical from cell is not "
+                              "possible.")
+        if isinstance(x, (Struct, StructArray)):
+            raise MatlabError("Conversion to logical from struct is not "
+                              "possible.")
         a = np.asarray(x)
         if a.dtype.kind == "f" and np.any(np.isnan(a)):
             raise MatlabError("Conversion to logical from NaN is not "

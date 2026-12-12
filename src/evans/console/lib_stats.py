@@ -1005,8 +1005,9 @@ class StatsLibrary:
             if isinstance(o, str) and o.lower() in ("vector", "matrix"):
                 vector = o.lower() == "vector"
             else:
-                raise MatlabError(f"lu: Evans does not support the option "
-                                  f"{o!r}.")
+                raise MatlabError("lu: Evans does not support "
+                                  + (f"the option {o!r}." if isinstance(o, str)
+                                     else "an option that is not text."))
         if A.size == 0:
             e = np.zeros(A.shape)
             return (e,) * max(nargout, 1) if nargout > 1 else e
@@ -1033,8 +1034,9 @@ class StatsLibrary:
             if isinstance(o, str) and o.lower() in ("upper", "lower"):
                 lower = o.lower() == "lower"
             else:
-                raise MatlabError(f"chol: Evans does not support the option "
-                                  f"{o!r}.")
+                raise MatlabError("chol: Evans does not support "
+                                  + (f"the option {o!r}." if isinstance(o, str)
+                                     else "an option that is not text."))
         A = _square(a, "chol")
         potrf = lapack.zpotrf if np.iscomplexobj(A) else lapack.dpotrf
         c, info = potrf(A, lower=lower, clean=1)
@@ -1430,7 +1432,7 @@ class StatsLibrary:
                 seed = 0
             else:
                 raise MatlabError(f"rng: Evans does not support {arg!r}.")
-            np.random.seed(seed)
+            np.random.seed(5489 if seed == 0 else seed)   # MATLAB's seed 0
             StatsLibrary._rng_seed = seed
         else:
             s = np.asarray(arg, float).reshape(-1)
@@ -1439,6 +1441,6 @@ class StatsLibrary:
                                   "seed less than 2^32, 'shuffle', 'default',"
                                   " or generator settings captured "
                                   "previously using S = RNG.")
-            np.random.seed(int(s[0]))
+            np.random.seed(5489 if s[0] == 0 else int(s[0]))
             StatsLibrary._rng_seed = int(s[0])
         return previous if nargout >= 1 else None

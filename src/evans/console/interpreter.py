@@ -394,6 +394,9 @@ class Interpreter:
                 # workspace pane, a figure, on_result): arrays written in
                 # place before must be copied before they are written again.
                 disown_all()
+                # A global made at the prompt is assigned there by plain
+                # statements: hand the new value to the functions sharing it.
+                runtime.sync_workspace_globals()
                 try:
                     code = compile(chunk.python, filename, "exec")
                     self.tracer.watch(code, chunk.lines,
@@ -500,9 +503,19 @@ class Interpreter:
             inner = frames[-1]
             word = "using" if _is_matlab_error(exc) else "in"
             parts = [f"Error {word} {_where(*inner[:2])}" + nl + message]
-            for label, mline, src in reversed(frames[:-1]):
+            callers = list(reversed(frames[:-1]))
+            k = 0
+            while k < len(callers):
+                label, mline, src = callers[k]
+                same = 1                  # a recursion repeats one call
+                while k + same < len(callers) and callers[k + same] == \
+                        callers[k]:
+                    same += 1
                 parts.append(f"Error in {_where(label, mline)}"
-                             + (nl + "    " + src if src else ""))
+                             + (nl + "    " + src if src else "")
+                             + (nl + f"    (the same call, {same - 1} more "
+                                f"times)" if same > 3 else ""))
+                k += same if same > 3 else 1
             text = (nl + nl).join(parts)
         if self.debug_errors:
             text += nl + nl + "".join(traceback.format_exception(
@@ -597,9 +610,27 @@ class Interpreter:
             for name in names:
                 self.namespace.pop(name, None)
                 self.namespace.pop(_py_name(name), None)
+                self._restore_preset(name)
             return
         for name in list(self.variables()):
             self.namespace.pop(_py_name(name), None)
+        # A variable named like a preset (``s``, ``pi``) hid it: clearing
+        # it brings the preset back.
+        for name in list(self._presets):
+            self._restore_preset(name)
+
+    def _restore_preset(self, name: str) -> None:
+        for key in {name, _py_name(name)}:
+            preset = self._presets.get(key)
+            if key in self._presets and (
+                    key not in self.namespace
+                    or (self.namespace[key] is not preset
+                        and not key.startswith("_")
+                        and not _is_module(self.namespace[key])
+                        and not getattr(self.namespace[key], "_ml_function",
+                                        False))):
+                if not key.startswith("_"):
+                    self.namespace[key] = preset
 
     def completions(self, prefix: str) -> list[str]:
         """Names starting with ``prefix``, commands last."""

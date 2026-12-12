@@ -303,7 +303,7 @@ def test_a_cleared_name_finds_the_function_again(it):
     "x = 1; y = 2; clear; y",
     "x = 1; clear('x'); x",
     "x = 1; clear x*; x",
-    "s.a = 1; clear s; s.a",
+    "q.a = 1; clear q; q.a",
 ])
 def test_every_form_of_clear_in_a_script(it, source):
     assert "Unrecognized function or variable" in error_of(it, source)

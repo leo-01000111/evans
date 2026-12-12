@@ -286,6 +286,10 @@ class SimulinkLibrary:
         """``linearize('model', 'in', 'out')``: a model by name, too."""
         from ..sim.linearize import LinearizationError
         from . import api
+        if len(args) < 2:
+            raise MatlabError(
+                "linearize: Evans needs the model, an input block and an "
+                "output block: linearize('model', 'model/In', 'model/Out').")
         try:
             return api.linearize(self._model(model), *args, **kwargs)
         except LinearizationError as exc:
@@ -360,7 +364,16 @@ class SimulinkLibrary:
                 wanted["type"] = _block_type(_as_text(value))
             elif isinstance(key, str) and _norm(key) == "name":
                 wanted["name"] = _as_text(value)
+            elif isinstance(key, str) and _norm(key) == "type":
+                kind = _norm(_as_text(value))
+                if kind not in ("block", "blockdiagram"):
+                    raise MatlabError(
+                        f"find_system: Evans finds objects of Type 'block' "
+                        f"and 'block_diagram', not '{_as_text(value)}'.")
+                wanted["kind"] = kind
         paths = [model.name]
+        if wanted.get("kind") == "blockdiagram":
+            return Cell(paths, rows=1)
         for path, block in _walk(model, model.name):
             if "type" in wanted and block.type_name != wanted["type"]:
                 continue
@@ -839,6 +852,9 @@ def _param_value(block, param: str, value):
         return int(_number(value))
     if spec.kind in ("str", "choice"):
         return _as_text(value)
+    if np.iscomplexobj(value):
+        raise MatlabError(f"'{param}' must be real: Evans blocks take real "
+                          f"parameters.")
     arr = np.asarray(value, dtype=float)
     if spec.kind == "float":
         return float(arr.reshape(-1)[0]) if arr.size == 1 else arr.reshape(-1)

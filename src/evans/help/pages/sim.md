@@ -11,6 +11,8 @@ Run a Simulink model and return its output: the times, the top-level Outports, a
 
 ## Description
 
+With a fixed-step solver (`ode1` to `ode5`) and a `'FixedStep'` (or `MaxStep`), the run takes exactly those steps and `tout` is `0:h:StopTime`, so `ode1` with `h = 0.25` gives Euler's answer, not a finer one.
+
 `out = sim('model')` runs the model named `model`: the one on the Model tab if it has that name, one loaded with [load_system](load_system) or [new_system](new_system), or else `model.evx` (or the older `model.fmdl`) from the current folder or the path. It runs with the model's own settings (stop time, solver, step, tolerances), which the Model tab's toolbar shows and [set_param](set_param) changes. Name-value pairs override them for this run: `StopTime`, `Solver`, `MaxStep` (or `FixedStep`), `RelTol` and `AbsTol`. `'SaveOutput', 'off'` leaves `out.yout` out and `'SaveTime', 'off'` leaves out `out.tout`. A number after the name is the stop time.
 
 Block parameters written as workspace variables or expressions, such as a Gain of `Kp` or a frequency of `2*pi*f`, are evaluated in the workspace when the model runs. A loop that sets `Kp` and calls `sim` is therefore a parameter sweep.
