@@ -46,6 +46,8 @@ def tf(num, den=None, dt=None):
     ``tf('s')`` returns the Laplace variable so an expression can be written
     the way it is written on paper: ``G = 1/(s^2 + 2*s + 1)``.
     """
+    if dt is not None:
+        _sample_time(dt)                  # a scalar, or an error
     if isinstance(num, str):
         if num.strip() == "s":
             return ctl.tf([1, 0], [1])
@@ -67,6 +69,8 @@ def ss(A, B=None, C=None, D=None, dt=None):
     discrete ones, ``x[k+1] = A x[k] + B u[k]``, and ``Ts`` is only recorded.
     To discretise a continuous model use ``c2d(ss(A, B, C, D), Ts)``.
     """
+    if dt is not None:
+        _sample_time(dt)                  # a scalar, or an error
     if B is None:
         return ctl.tf2ss(A) if isinstance(A, ctl.TransferFunction) else A
     sys = _ss.state_space(A, B, C, D)
@@ -75,11 +79,15 @@ def ss(A, B=None, C=None, D=None, dt=None):
 
 def _sample_time(dt):
     """MATLAB's ``Ts = -1`` (unspecified) is python-control's ``True``."""
+    if dt is not True and np.size(dt) != 1:
+        raise _matlab_error("The sample time must be a scalar.")
     return True if dt is True or float(dt) == -1 else float(dt)
 
 
 def zpk(zeros, poles, gain, dt=None):
     """Zero-pole-gain model."""
+    if dt is not None:
+        _sample_time(dt)
     num = np.real(gain * np.poly(zeros)) if len(np.atleast_1d(zeros)) \
         else np.array([float(gain)])
     den = np.real(np.poly(poles)) if len(np.atleast_1d(poles)) \
@@ -136,6 +144,12 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
         np.real(np.poly(A - b @ C[i:i + 1, :])) + (D[i, k] - 1) * den
         if A.size else D[i, k:k + 1]
         for i in range(C.shape[0])])
+    # poly() of a matrix leaves rounding noise where MATLAB's answer is an
+    # exact zero (integer data): clear what is far below the coefficients.
+    scale = max(float(np.max(np.abs(num))), float(np.max(np.abs(den))), 1.0)
+    num = np.where(np.abs(num) < 1e-13 * scale, 0.0, num)
+    near = np.abs(num - np.round(num)) < 1e-13 * scale
+    num = np.where(near, np.round(num), num)
     return num, den
 
 
@@ -318,18 +332,36 @@ def stepinfo(sys, t=None, **kwargs) -> dict[str, float]:
                                       y=np.asarray(y), input_type="step")
     else:
         response = _time.step_response(sys, t=t)
+    y_raw = np.asarray(response.y, float).reshape(-1)
+    t_raw = np.asarray(response.t, float).reshape(-1)
     m = _time.compute_step_metrics(response)
+    y_inf = m.y_inf
+    if np.isfinite(y_inf) and abs(y_inf) > 1e-12 and y_inf < 0:
+        # MATLAB works on the response normalised by its final value
+        # (yinit = 0): a negative-gain system is measured on -y.
+        flipped = _time.TimeResponse(
+            t=response.t, y=-np.asarray(response.y), input_type="step",
+            metadata={"y_inf_exact": -y_inf})
+        m = _time.compute_step_metrics(flipped)
+    if np.isfinite(m.y_inf) and abs(m.y_inf) > 1e-12:
+        scale = abs(m.y_inf)
+        y_n = (y_raw * (1.0 if y_inf > 0 else -1.0)) / scale
+        # Undershoot (percent): how far the normalised response dips below 0.
+        under = max(0.0, -100.0 * float(np.min(y_n)))
+    else:
+        under = 0.0 if np.isnan(m.Mu_abs) else m.Mu_abs
+    k = int(np.argmax(np.abs(y_raw))) if y_raw.size else 0
     return {
         "RiseTime": m.tr_1090,
         "TransientTime": m.ts_2pct,
         "SettlingTime": m.ts_2pct,
-        "SettlingMin": float(np.min(response.y)),
-        "SettlingMax": m.y_max,
+        "SettlingMin": float(np.min(y_raw)),
+        "SettlingMax": float(np.max(y_raw)),
         "Overshoot": m.Mp_pct,
-        "Undershoot": 0.0 if np.isnan(m.Mu_abs) else m.Mu_abs,
-        "Peak": m.y_max,
-        "PeakTime": m.tp,
-        "SteadyState": m.y_inf,
+        "Undershoot": under,
+        "Peak": float(abs(y_raw[k])) if y_raw.size else m.y_max,
+        "PeakTime": float(t_raw[k]) if y_raw.size else m.tp,
+        "SteadyState": y_inf,
     }
 
 
@@ -341,6 +373,12 @@ def _settles(sys) -> bool:
     return bool(np.all(np.real(poles) < -1e-12))
 
 
+def _need_siso(sys) -> None:
+    if isinstance(sys, ctl.LTI) and (sys.ninputs != 1 or sys.noutputs != 1):
+        from .matlab_runtime import MIMO_MESSAGE
+        raise _matlab_error(MIMO_MESSAGE)
+
+
 def margin(sys):
     """
     ``(Gm, Pm, Wcg, Wcp)`` — MATLAB's order, with ``Gm`` in absolute units.
@@ -349,6 +387,7 @@ def margin(sys):
     margin's, which is the opposite of what the names suggest and a reliable
     source of confusion. ``allmargin`` below returns a labelled mapping.
     """
+    _need_siso(sys)
     gm, pm, _sm, wpc, wgc, _wms = ctl.stability_margins(sys)
     if not np.isfinite(wgc) and not ctl.isdtime(sys, strict=True):
         # The gain is exactly 1 at DC and falls from there: the crossover
@@ -369,6 +408,7 @@ def allmargin(sys) -> dict[str, float]:
     ``DelayMargin`` is in seconds, or in samples for a discrete loop, as
     MATLAB gives it.
     """
+    _need_siso(sys)
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
     delay = _freq.delay_margin(pm, wc) / _samples(sys)
     closed = ctl.feedback(sys, 1).poles()
@@ -544,6 +584,19 @@ def _split_trailing(systems, given, keyword: str):
                             f"{type(sys).__name__}")
     if given is not None and not np.isscalar(given):
         given = np.asarray(given, dtype=float).ravel()
+    if keyword == "t" and given is not None:
+        arr = np.atleast_1d(np.asarray(given, dtype=float))
+        if not np.all(np.isfinite(arr)):
+            raise _matlab_error("The time vector or final time must be "
+                                "finite.")
+        if arr.size == 1 and arr[0] <= 0:
+            raise _matlab_error("The final time must be positive.")
+        if arr.size > 1:
+            steps = np.diff(arr)
+            if np.any(steps <= 0) or not np.allclose(
+                    steps, steps[0], rtol=1e-6, atol=0.0):
+                raise _matlab_error("The time vector must be evenly spaced "
+                                    "and increasing.")
     return systems, given
 
 
@@ -852,7 +905,37 @@ def lqe(sys, W=None, V=None):
     return design.L, design.riccati, design.eigenvalues
 
 
-kalman = lqe
+def _matlab_error(message: str):
+    """A MATLAB-style error (no Python class name in front of the text)."""
+    from .matlab_runtime import MatlabError
+    return MatlabError(message)
+
+
+def kalman(sys, Qn=None, Rn=None):
+    """
+    MATLAB's ``[kest, L, P] = kalman(sys, Qn, Rn)``: the steady-state Kalman
+    estimator as a state-space model, its gain ``L`` and the error covariance
+    ``P``. ``Qn`` (inputs by inputs) is the covariance of the noise entering
+    through ``B``; ``Rn`` (outputs by outputs) that of the measurement noise.
+    ``kest`` takes the measurement ``y`` and returns ``[yhat; xhat]``.
+    """
+    if not isinstance(sys, ctl.StateSpace):
+        raise _matlab_error("kalman: the first argument must be a state-space "
+                         "model, ss(A,B,C,D).")
+    if ctl.isdtime(sys, strict=True):
+        raise _matlab_error("kalman: discrete-time models are not supported "
+                         "yet; use lqe.")
+    B = np.atleast_2d(np.asarray(sys.B, dtype=float))
+    m = B.shape[1]
+    q = np.eye(m) if Qn is None else np.asarray(Qn, dtype=float)
+    q = np.eye(m) * float(q) if q.size == 1 else q.reshape(m, m)
+    design = _obs.kalman(sys, B @ q @ B.T, Rn)
+    L, P = design.L, design.riccati
+    A, C = np.asarray(sys.A, float), np.asarray(sys.C, float)
+    n = A.shape[0]
+    kest = ctl.StateSpace(A - L @ C, L, np.vstack([C, np.eye(n)]),
+                          np.zeros((C.shape[0] + n, C.shape[0])))
+    return kest, L, P
 
 
 def estim(sys, poles):

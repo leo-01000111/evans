@@ -2154,6 +2154,10 @@ class _Emitter:
                     f"{e(node.stop)})")
         if isinstance(node, _Index):
             target = node.target
+            # ``x(round(end/2))``: a call inside an index; if its callee is a
+            # function, the ``end`` is the enclosing index's (decided when it
+            # runs, as the translator may not know every variable).
+            nested = end_dim is not None and isinstance(target, _Name)
             args = self._arglist(node.args)
             if self._is_map_class(target):
                 return (f"{_RT}.containers_map(globals(), locals(), "
@@ -2177,6 +2181,8 @@ class _Emitter:
                     names = ", names=(" + "".join(
                         f"{a.name!r}, " if isinstance(a, _Name) else "None, "
                         for a in node.args) + ")"
+                if nested:
+                    names += ", nested=True"
                 return (f"{_RT}.call({self._callee(target.name)}, ({args}), "
                         f"nargout={nargout}{names})")
             return f"{_RT}.call({e(target)}, ({args}), nargout={nargout})"

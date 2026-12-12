@@ -143,6 +143,14 @@ def _window_end(poles) -> float:
     return float(np.clip(t_end, 1e-3, 1000.0))
 
 
+def _final_time_grid(sys, t):
+    """A final time (``step(G, 5)``) as a grid: python-control cannot choose
+    one for a model with no states."""
+    if np.ndim(t) == 0 and not ctl.isdtime(sys, strict=True):
+        return np.linspace(0.0, float(t), 500)
+    return t
+
+
 def step_response(
     tf: ctl.TransferFunction,
     amplitude: float = 1.0,
@@ -159,11 +167,14 @@ def step_response(
     """
     if t is None:
         t = _auto_tspan(tf)
+    t = _final_time_grid(tf, t)
     t_out, y_out = ctl.step_response(tf, T=t)
 
     meta: dict[str, Any] = {}
     poles = np.atleast_1d(ctl.poles(tf))
-    if len(poles) and all(p.real < -1e-12 for p in poles):
+    discrete = ctl.isdtime(tf, strict=True)
+    if len(poles) and (all(abs(p) < 1 - 1e-12 for p in poles) if discrete
+                       else all(p.real < -1e-12 for p in poles)):
         from .tf_utils import dc_gain
         # dc_gain reads coefficients, so a state-space model asks
         # python-control instead; a MIMO gain is a matrix, and has no one value.
@@ -191,6 +202,7 @@ def impulse_response(
     """Compute impulse response scaled by amplitude."""
     if t is None:
         t = _auto_tspan(tf)
+    t = _final_time_grid(tf, t)
     t_out, y_out = ctl.impulse_response(tf, T=t)
     return TimeResponse(
         t=t_out, y=y_out * amplitude,

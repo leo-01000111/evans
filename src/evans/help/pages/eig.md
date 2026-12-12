@@ -12,7 +12,7 @@ Eigenvalues and eigenvectors of a square matrix, or the poles of a model.
 
 `eig(A)` returns the eigenvalues of the square matrix `A` as a column vector. For a state matrix these are the poles of the system: all with negative real part means the system is asymptotically stable.
 
-`[V, D] = eig(A)` returns the eigenvectors as the columns of `V` and the eigenvalues on the diagonal of `D`, so that `A*V = V*D` up to rounding. Each eigenvector has unit length.
+`[V, D] = eig(A)` returns the eigenvectors as the columns of `V` and the eigenvalues on the diagonal of `D`, so that `A*V = V*D` up to rounding. Each eigenvector has unit length. The eigenvalues of a symmetric (or Hermitian) matrix are real and in ascending order, as MATLAB gives them.
 
 `eig(sys)` with a `tf`, `zpk` or `ss` model returns its poles as a column vector, the same as [pole](pole).
 

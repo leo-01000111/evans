@@ -106,6 +106,9 @@ def _classify(v):
     """(class, value) of a scalar a uniform output may hold, else None."""
     if isinstance(v, (bool, np.bool_)):
         return "logical", bool(v)
+    if nt.is_typed(v) and (not isinstance(v, np.ndarray) or v.size == 1):
+        # An int8 or single result keeps its class (logical and char do too).
+        return nt.num_class(v), np.asarray(v).reshape(-1)[0]
     if _is_number(v):
         return "double", _scalar(v)
     if isinstance(v, str):
@@ -511,6 +514,11 @@ class CellLibrary:
                     f"MATLAB:{fn}:MismatchInOutputTypes")
             kind = got[0]
             picked.append(got[1])
+        if kind in nt.INTS or kind == "single":
+            a = np.array(picked, dtype=picked[0].dtype)
+            a = a.reshape(shape, order="F") if len(picked) != 1 or shape != (1, 1) \
+                else a.reshape(1, 1)
+            return a[0, 0] if a.size == 1 else a
         if kind == "logical":
             return _shaped_numbers(picked, shape, bool)
         if kind == "double":
