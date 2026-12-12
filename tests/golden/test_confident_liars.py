@@ -940,14 +940,13 @@ def test_concatenating_structs_gives_a_struct_array(it):
     assert "Names of fields in structure arrays being concatenated do "         "not match." in error_of(it, "[struct('a', 1), struct('b', 2)]")
 
 
-def test_single_plus_an_integer_is_an_integer(it):
-    """MathWorks, "Integers": arithmetic with an integer and a
-    floating-point number (single too) gives the integer class; only two
-    different integer classes are refused (bug loop 3, ticket 206)."""
+def test_single_plus_an_integer_is_an_error(it):
+    """MATLAB only combines an integer with a double scalar, never a
+    single (MATLAB R2023a: MATLAB:mixedClasses, reference probe 62; bug
+    loop 3's ticket 206 had reversed this and was itself reverted)."""
     msg = "Integers can only be combined with integers of the same class"
-    run(it, "a = class(single(1) + int8(1)); b = int16(2) .* single([1 2]);")
-    assert it.namespace["a"] == "int8"
-    assert msg in error_of(it, "int8(1) + int16(1)")
+    assert msg in error_of(it, "single(1) + int8(1)")
+    assert msg in error_of(it, "int16(2) .* single([1 2])")
 
 
 # ──────────────────────────────────────────────────────────────
