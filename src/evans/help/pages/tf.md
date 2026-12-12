@@ -37,6 +37,8 @@ H = 4/(s^2 + 2*s + 4)
 step(G, H)
 ```
 
+`'InputName'`, `'OutputName'` and (for `ss`) `'StateName'` given to the constructor are kept, and `set(G, 'InputName', 'u')` as a statement changes `G`. `'Variable', 'p'` prints the model in `p`; `'q'` and `'z^-1'` are not supported. A model with no dynamics prints its gain and `Static gain.`. Combining a tf with an ss gives an ss, in either order.
+
 ## See also
 
 [s](s) · [zpk](zpk) · [ss](ss) · [tfdata](tfdata) · [feedback](feedback) · [minreal](minreal)

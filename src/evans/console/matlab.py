@@ -2069,6 +2069,15 @@ class _Emitter:
             self._store(held, f"{_RT}.set_target({self._name_ref(held.name)}"
                               f", {call})", i, s.line)
             return
+        if (isinstance(e, _Index) and isinstance(e.target, _Name)
+                and e.target.name == "set" and "set" not in self.vars
+                and e.args and isinstance(e.args[0], _Name)
+                and e.args[0].name not in self.linked):
+            # ``set(G, ...)`` where G was made earlier (at the prompt): the
+            # runtime rebinds it when the call changed a model.
+            self._put(i, f"{_RT}.set_outer({e.args[0].name!r}, globals(), "
+                         f"locals(), {self.expr(e, nargout=0)})", s.line)
+            return
         self._put(i, f"{_RT}.statement({self.expr(e, nargout=0)}, "
                      f"{s.echo})", s.line)
 

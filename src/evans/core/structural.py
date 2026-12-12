@@ -199,21 +199,39 @@ def gramian(sys: ctl.StateSpace, which: str = "c") -> np.ndarray:
     B = np.atleast_2d(np.asarray(sys.B, dtype=float))
     C = np.atleast_2d(np.asarray(sys.C, dtype=float))
 
-    if not np.all(np.real(np.linalg.eigvals(A)) < 0):
+    discrete = getattr(sys, "dt", 0) not in (0, None)
+    poles = np.linalg.eigvals(A)
+    stable = (np.all(np.abs(poles) < 1) if discrete
+              else np.all(np.real(poles) < 0))
+    if not stable:
         raise StateSpaceError(
             "Gramians are only defined for a stable system: the integrals "
             "that define them do not converge otherwise.")
 
-    discrete = getattr(sys, "dt", 0) not in (0, None)
-    if which == "c":
+    factor = which in ("cf", "of")
+    kind = which[0] if factor else which
+    if kind == "c":
         Q = B @ B.T
-        return (solve_discrete_lyapunov(A, Q) if discrete
-                else solve_continuous_lyapunov(A, -Q))
-    if which == "o":
+        W = (solve_discrete_lyapunov(A, Q) if discrete
+             else solve_continuous_lyapunov(A, -Q))
+    elif kind == "o":
         Q = C.T @ C
-        return (solve_discrete_lyapunov(A.T, Q) if discrete
-                else solve_continuous_lyapunov(A.T, -Q))
-    raise ValueError(f"which must be 'c' or 'o', got {which!r}")
+        W = (solve_discrete_lyapunov(A.T, Q) if discrete
+             else solve_continuous_lyapunov(A.T, -Q))
+    else:
+        raise ValueError(f"which must be 'c', 'o', 'cf' or 'of', "
+                         f"got {which!r}")
+    if factor:
+        # The upper-triangular R with W = R'R, as MATLAB's 'cf' / 'of'.
+        from scipy.linalg import cholesky
+        W = (W + W.T) / 2
+        try:
+            return cholesky(W)
+        except np.linalg.LinAlgError:
+            raise StateSpaceError(
+                "The Cholesky factor needs a positive definite Gramian: "
+                "the system is not controllable (or observable).") from None
+    return W
 
 
 def hankel_singular_values(sys: ctl.StateSpace) -> np.ndarray:

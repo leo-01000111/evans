@@ -170,6 +170,9 @@ def _capability_error(exc: BaseException,
             isinstance(exc, ValueError)
             and text.startswith("Margin sysdata must be")):
         return MIMO_MESSAGE, INVALID_VALUE
+    if isinstance(exc, ValueError) and "must match sampling time" in text:
+        return ("The time vector of a discrete-time model must be evenly "
+                "spaced at the model's sample time.", INVALID_VALUE)
     if isinstance(exc, ValueError) and "non-proper" in text:
         return ("The model is improper (more zeros than poles), so it has "
                 "no state-space form.", INVALID_VALUE)
@@ -280,6 +283,7 @@ def _model_error(exc: BaseException) -> tuple[str, str] | None:
 #: ``switch e.identifier`` and ``strcmp(e.identifier, ...)`` rely on them.
 _BUILTIN_IDS = (
     ("Index exceeds the number of array elements", "MATLAB:badsubscript"),
+    ("Unrecognized field name", "MATLAB:nonExistentField"),
     ("Index exceeds array bounds", "MATLAB:badsubscript"),
     ("Array indices must be positive integers", "MATLAB:badsubscript"),
     ("Index in position", "MATLAB:badsubscript"),
@@ -755,10 +759,14 @@ class StructArray(list):
     grid = Cell.grid
     from_grid = classmethod(Cell.from_grid.__func__)
 
+    #: The field names an empty struct array still has: ``struct('a', {})``.
+    fields: tuple = ()
+
     def __repr__(self) -> str:
-        fields = list(self[0]) if self else []
+        fields = list(self[0]) if self else list(self.fields)
         r, c = self.dims
-        lines = [f"{r}×{c} struct array with fields:", ""]
+        empty = "empty " if not self else ""
+        lines = [f"{r}×{c} {empty}struct array with fields:", ""]
         lines += [f"    {f}" for f in fields]
         return "\n".join(lines)
 
@@ -1700,6 +1708,16 @@ def _number(v) -> str:
     if isinstance(v, complex) or isinstance(v, np.complexfloating):
         re_, im = v.real, v.imag
         sign = "+" if im >= 0 else "-"
+        if (not _FORMAT["mode"] and not _FORMAT["long"]
+                and not _FORMAT["e"] and math.isfinite(re_)
+                and math.isfinite(im) and not (
+                    float(re_).is_integer() and float(im).is_integer())):
+            # One format for both parts: -1.0000 + 0.0000i, not
+            # -1 + 1.2246e-16i.
+            big = max(abs(re_), abs(im))
+            if 1e-3 <= big < 1e3:
+                return f"{re_:.4f} {sign} {abs(im):.4f}i"
+            return f"{re_:.4e} {sign} {abs(im):.4e}i"
         return f"{_number(re_)} {sign} {_number(abs(im))}i"
     if isinstance(v, np.integer):
         return str(int(v))
@@ -1754,6 +1772,19 @@ def _rat_text(v: float, tol: float | None = None) -> str:
     return str(p1) if q1 == 1 else f"{p1}/{q1}"
 
 
+def _handle_text(v) -> str:
+    """A function handle as MATLAB prints it: ``@sin``, ``@(x)x+1``."""
+    text = getattr(v, "_ml_text", None)
+    if text:
+        return str(text)
+    owner = getattr(v, "__self__", None)
+    name = (getattr(owner, "func_names", {}) or {}).get(
+        id(getattr(v, "__func__", None))) or getattr(v, "__name__", "")
+    if name == "wrapper" or not name:           # a library function's wrapper
+        name = getattr(getattr(v, "__wrapped__", None), "__name__", name)
+    return "@" + (name[2:] if name.startswith("f_") else name)
+
+
 def _cell_brief(v) -> str:
     """What one cell shows between its braces: ``[1]``, ``'abc'``,
     ``2×2 double``, ``@sin``."""
@@ -1762,13 +1793,7 @@ def _cell_brief(v) -> str:
     if isinstance(v, str):
         return f"'{v}'"
     if _is_function(v):
-        text = getattr(v, "_ml_text", None)
-        if text:
-            return str(text)
-        owner = getattr(v, "__self__", None)
-        name = (getattr(owner, "func_names", {}) or {}).get(
-            id(getattr(v, "__func__", None))) or getattr(v, "__name__", "")
-        return "@" + (name[2:] if name.startswith("f_") else name)
+        return _handle_text(v)
     if _is_number(v):
         return f"[{_number(v)}]"
     if isinstance(v, np.ndarray) and v.ndim == 2 and v.size > 1 \
@@ -1786,6 +1811,8 @@ def _cell_brief(v) -> str:
 
 def _brief(v) -> str:
     """One-line description, for cells, structs and tables."""
+    if _is_function(v):
+        return _handle_text(v)
     if isinstance(v, Str):
         return f'"{v}"'
     if isinstance(v, str):
@@ -1800,7 +1827,7 @@ def _brief(v) -> str:
     if isinstance(v, np.ndarray):
         if v.ndim > 2:
             return f"[{_size_text(v.shape)} double]"
-        if v.size <= 6:
+        if v.size <= 6 and (v.ndim < 2 or v.shape[0] == 1):
             return "[" + " ".join(_number(x) for x in v.ravel()) + "]"
         r, c = _shape(v)
         return f"[{r}×{c} {_nt.num_class(v) or 'double'}]"
@@ -1822,6 +1849,8 @@ def _brief(v) -> str:
 
 def display(value) -> str:
     """How MATLAB shows a value after ``name =``."""
+    if _is_function(value):
+        return _handle_text(value)
     if isinstance(value, Str):
         return f'"{value}"'
     if isinstance(value, (StrArray, CharMatrix)):
@@ -1835,6 +1864,9 @@ def display(value) -> str:
             return _nd_text(value)
         if value.size == 0:
             return "[]"
+        if value.size == 1 and value.dtype.kind in "biufc" \
+                and not isinstance(value, np.matrix):
+            return display(value.reshape(-1)[0])    # a 1×1 is a scalar
         return _matrix_text(value)
     if value is None:
         return "[]"
@@ -1848,6 +1880,20 @@ def display(value) -> str:
 _ND_SHOWN = 2000            # elements of an N-D array printed before eliding
 
 
+def _empty_text(a: np.ndarray) -> str:
+    """``1×0 empty double row vector``: how MATLAB words an empty array."""
+    cls = _nt.num_class(a) or _class_name(a)
+    if a.ndim > 2:
+        kind = "array"
+    elif a.shape[0] == 1:
+        kind = "row vector"
+    elif a.shape[1] == 1:
+        kind = "column vector"
+    else:
+        kind = "matrix"
+    return f"{_size_text(a.shape)} empty {cls} {kind}"
+
+
 def _nd_text(a: np.ndarray, name: str = "") -> str:
     """
     An N-D array as MATLAB prints it: one ``(:,:,k) =`` block per 2-D page,
@@ -1855,7 +1901,7 @@ def _nd_text(a: np.ndarray, name: str = "") -> str:
     (``ans(:,:,1) = …``); ``disp`` leaves it empty.
     """
     if a.size == 0:
-        return f"  {_size_text(a.shape)} empty {_class_name(a)} array"
+        return f"  {_empty_text(a)}"
     if a.dtype == bool:
         a = a.astype(int)
     pages = math.prod(a.shape[2:])
@@ -1960,6 +2006,15 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
         return _number(v)
 
     cells = [[entry(m[r, c]) for c in shown_cols] for r in range(rows)]
+    if (m.dtype == np.float64 and not scale_head and not _FORMAT["e"]
+            and not _FORMAT["mode"] and not _FORMAT["long"]
+            and any("e" in x for row in cells for x in row)):
+        # One format for the whole matrix: a small or huge entry puts
+        # every nonzero entry in e-notation.
+        cells = [[f"{float(m[r, c]):.4e}" if np.isfinite(m[r, c])
+                  and m[r, c] != 0 else x
+                  for c, x in zip(shown_cols, row, strict=True)]
+                 for r, row in enumerate(cells)]
     width = max(width, max(len(x) for row in cells for x in row)
                 + (2 if integer else 3))
     lines = []
@@ -1999,6 +2054,9 @@ def _system_text(sys) -> str:
     """A system as MATLAB prints it: the model, then what kind it is."""
     lines = _ss_lines(sys) if isinstance(sys, ctl.StateSpace)         else _tf_lines(sys)
     dt = getattr(sys, "dt", 0)
+    gain = _static_gain_value(sys)
+    if gain is not None and not dt:
+        return f"{_number(gain)}\n\nStatic gain."
     kind = ("transfer function" if isinstance(sys, ctl.TransferFunction)
             else "state-space model")
     if dt:
@@ -2011,10 +2069,30 @@ def _system_text(sys) -> str:
     return "\n".join(lines + [""] + footer)
 
 
+def _static_gain_value(sys):
+    """The gain of a SISO model with no dynamics, else None."""
+    if sys.ninputs != 1 or sys.noutputs != 1:
+        return None
+    if isinstance(sys, ctl.StateSpace):
+        return float(np.asarray(sys.D).reshape(-1)[0]) \
+            if sys.nstates == 0 else None
+    num = np.trim_zeros(np.asarray(sys.num[0][0], float), "f")
+    den = np.trim_zeros(np.asarray(sys.den[0][0], float), "f")
+    if len(den) == 1 and len(num) <= 1:
+        return float(num[0] / den[0]) if len(num) else 0.0
+    return None
+
+
 def _tf_lines(sys) -> list[str]:
     lines = [line for line in str(sys).splitlines()
              if not line.startswith("<")
-             and not re.match(r"\s*(Inputs|Outputs|States) \(", line)]
+             and not re.match(r"\s*(Inputs|Outputs|States) \(", line)
+             and not re.match(r"\s*dt = ", line)]
+    var = getattr(sys, "_evans_variable", None)
+    if var and var != ("z" if sys.dt else "s"):
+        lines = [re.sub(r"(?<![A-Za-z])[sz](?![A-Za-z])", var, line)
+                 if not line.lstrip().startswith(("Input", "Output"))
+                 else line for line in lines]
     while lines and not lines[0].strip():
         lines.pop(0)
     while lines and not lines[-1].strip():
@@ -2516,6 +2594,66 @@ def _exact_int64(name: str, a, b, cls: str):
     return out[()] if out.ndim == 0 else out
 
 
+_NARROWS_COMPLEX = frozenset(("sum", "prod", "cumsum", "cumprod", "mean",
+                              "dot", "trace", "det", "conv", "polyval"))
+
+
+def _real_if_zero_imag(x):
+    """A computed complex value whose imaginary parts are all zero is real
+    (MathWorks, ``complex``); one made by ``complex(a, 0)`` stays complex
+    until arithmetic touches it."""
+    if type(x) in (complex, np.complex128):
+        return float(x.real) if x.imag == 0 else x
+    if type(x) is np.ndarray and x.dtype == np.complex128 \
+            and not np.any(x.imag):
+        return np.ascontiguousarray(x.real)
+    return x
+
+
+def _lti_options(fn: str):
+    """``tf/zpk/ss(..., 'InputName', 'u', 'Variable', 'p')``: the names and
+    the variable the model is built with."""
+    def decorate(method):
+        @functools.wraps(method)
+        def wrapper(self, *args):
+            sys = method(self, *args)
+            if not _is_lti(sys):
+                return sys
+            first = next((i for i, a in enumerate(args)
+                          if isinstance(a, str)), None)
+            if first is None:
+                return sys
+            opts = args[first:]
+            for name, value in zip(opts[::2], opts[1::2], strict=False):
+                key = str(name).lower()
+                if key in ("inputname", "outputname", "statename"):
+                    if key == "statename" and not isinstance(
+                            sys, ctl.StateSpace):
+                        continue
+                    sys = _lti_set(sys, key, value)
+                elif key == "variable" and isinstance(
+                        sys, ctl.TransferFunction):
+                    sys = copy.deepcopy(sys)
+                    sys._evans_variable = str(value)
+            return sys
+        return wrapper
+    return decorate
+
+
+def _promote_models(a, b):
+    """Models of different kinds combine as the higher one, ss over tf
+    (MathWorks, "Model Interconnection": ss outranks tf), whatever the
+    order of the operands."""
+    if _is_lti(a) and _is_lti(b):
+        if isinstance(a, ctl.StateSpace) and isinstance(
+                b, ctl.TransferFunction):
+            b = ctl.ss(b)
+        elif isinstance(b, ctl.StateSpace) and isinstance(
+                a, ctl.TransferFunction):
+            a = ctl.ss(a)
+    return a, b
+
+
 def _typed_binary(method):
     """
     Integer and single operands (see :mod:`.numtypes`) and string operands:
@@ -2541,7 +2679,8 @@ def _typed_binary(method):
         # numpy makes int64 of bool * int; MATLAB's answer is a double.
         # A logical array is numbers too: [true true] + [true true] is 2 2.
         a, b = _bool_to_double(a), _bool_to_double(b)
-        return _nt.plain(method(self, a, b))
+        a, b = _promote_models(a, b)
+        return _real_if_zero_imag(_nt.plain(method(self, a, b)))
     return operator
 
 
@@ -2987,6 +3126,10 @@ class Runtime:
                     return _cls.Dispatcher(self, name, self.ns, self.ns)(
                         *args, nargout=nargout)
             kwargs = {}
+            if nargout >= 1 and getattr(f, "_ml_outputs", None) == () \
+                    and getattr(f, "_ml_function", False):
+                raise MatlabError("Too many output arguments.",
+                                  "MATLAB:maxlhs")
             if getattr(f, "_ml_nargout", False):
                 kwargs["nargout"] = nargout
             elif getattr(f, "_ml_text", None) is not None and nargout != 1:
@@ -3011,6 +3154,10 @@ class Runtime:
                     isinstance(a, CharMatrix) for a in args):
                 args = tuple(a.codes() if isinstance(a, CharMatrix) else a
                              for a in args)
+            if library and name in ("series", "parallel", "feedback") \
+                    and len(args) >= 2:
+                first = _promote_models(args[0], args[1])
+                args = first + tuple(args[2:])
             if library and name in _nt.LOGICAL_DOUBLE:
                 args = tuple(float(a) if isinstance(a, (bool, np.bool_))
                              else _bool_to_double(a) for a in args)
@@ -3021,6 +3168,8 @@ class Runtime:
             result = f(*args, **kwargs)
             if library:
                 result = _nt.finish(name, typed_args, result)
+                if name in _NARROWS_COMPLEX:
+                    result = _real_if_zero_imag(result)
                 if name in _STRING_KEEP and any(
                         isinstance(a, (Str, StrArray)) for a in typed_args):
                     result = _restring(result)
@@ -3102,17 +3251,15 @@ class Runtime:
             out = flat[idx]
             if np.isscalar(idx) or np.ndim(idx) == 0:
                 return _scalar(out)
-            if not out.size and a.size and (a.ndim == 1 or (
-                    a.ndim == 2 and a.shape[0] == 1))                     and _shape(arg) != (0, 0):
-                return out.reshape(1, 0)    # a row picked by a mask: 1×0
-            if a.ndim == 2 and a.shape[1] == 1 and a.shape[0] > 1:
-                return out.reshape(-1, 1)
-            return out
+            shape = _linear_result_shape(a, _resolve(arg, flat.size),
+                                         len(idx))
+            out = out.reshape(shape, order="F")
+            return _normalise(out) if shape[0] == 1 and shape[1] else out
         if len(args) > 2 or a.ndim > 2:
             return self._index_nd(a, args)
         a2 = _as2d(a)
-        rows = self._indices(args[0], a2.shape[0])
-        cols = self._indices(args[1], a2.shape[1])
+        rows = self._indices(args[0], a2.shape[0], 1)
+        cols = self._indices(args[1], a2.shape[1], 2)
         out = a2[np.ix_(np.atleast_1d(rows), np.atleast_1d(cols))]
         return _normalise(out)
 
@@ -3120,8 +3267,9 @@ class Runtime:
         """``A(i, j, k, …)``: one subscript per dimension, the last one
         standing for all the dimensions beyond it."""
         base = _fold(a, len(args))
-        idx = [np.atleast_1d(self._indices(arg, n))
-               for arg, n in zip(args, base.shape, strict=False)]
+        idx = [np.atleast_1d(self._indices(arg, n, k))
+               for k, (arg, n) in enumerate(zip(args, base.shape,
+                                                strict=False), 1)]
         return _nd(base[np.ix_(*idx)])
 
     def _pick_list(self, items: list, args: tuple):
@@ -3176,8 +3324,9 @@ class Runtime:
             out.empty_dims = (len(rows), len(cols))
         return out
 
-    def _indices(self, arg, n: int):
-        """1-based MATLAB index → 0-based numpy index, checked."""
+    def _indices(self, arg, n: int, position: int = 0):
+        """1-based MATLAB index → 0-based numpy index, checked. With
+        several subscripts ``position`` names the one that is wrong."""
         if arg is COLON:
             return np.arange(n)
         arg = _resolve(arg, n)
@@ -3197,15 +3346,18 @@ class Runtime:
             raise MatlabError("Array indices must be positive integers.")
         a = a.real if np.iscomplexobj(a) else a
         if a.size and (np.any(a < 1) or np.any(a != np.round(a))):
-            bad = a.reshape(-1)[0]
-            raise MatlabError(f"Index in position 1 is invalid. Array "
-                              f"indices must be positive integers "
-                              f"(got {_number(bad)}).")
+            raise MatlabError("Index in position 1 is invalid. Array "
+                              "indices must be positive integers or "
+                              "logical values.")
         if a.size and np.max(a) > n:
+            if position:
+                raise MatlabError(f"Index in position {position} exceeds "
+                                  f"array bounds. Index must not exceed "
+                                  f"{n}.", "MATLAB:badsubscript")
             raise MatlabError(f"Index exceeds the number of array elements. "
                               f"Index must not exceed {n}.")
         out = a.astype(int) - 1
-        return int(out) if out.ndim == 0 else out.reshape(-1)
+        return int(out) if out.ndim == 0 else out.reshape(-1, order="F")
 
     def cell_index(self, c, args: tuple):
         if hasattr(c, "brace"):
@@ -3214,8 +3366,8 @@ class Runtime:
             picked = (self._pick_cell(c, args) if isinstance(c, Cell)
                       else self._pick_list(c, args))
             return picked[0] if len(picked) == 1 else tuple(picked)
-        raise MatlabError("Brace indexing is only for cell arrays; use "
-                          "() for this value.")
+        raise MatlabError("Brace indexing is not supported for variables "
+                          "of this type.", "MATLAB:cellRefFromNonCell")
 
     def cell_list(self, c, args: tuple) -> tuple:
         """``c{...}`` as a comma-separated list: always a tuple of values."""
@@ -3225,8 +3377,8 @@ class Runtime:
             picked = (self._pick_cell(c, args) if isinstance(c, Cell)
                       else self._pick_list(c, args))
             return tuple(picked)
-        raise MatlabError("Brace indexing is only for cell arrays; use "
-                          "() for this value.")
+        raise MatlabError("Brace indexing is not supported for variables "
+                          "of this type.", "MATLAB:cellRefFromNonCell")
 
     @staticmethod
     def _list_slots(c, args: tuple) -> list[tuple]:
@@ -3756,8 +3908,15 @@ class Runtime:
             arg = key[0]
             if a.ndim > 2 or (a.ndim == 2 and min(a.shape) > 1):
                 flat = a.reshape(-1, order="F")
-                idx = self._indices(arg, flat.size) if not delete else \
-                    self._indices(arg, flat.size)
+                try:
+                    idx = self._indices(arg, flat.size)
+                except MatlabError as exc:
+                    if not delete and str(exc).startswith(
+                            "Index exceeds the number of array elements"):
+                        raise MatlabError(
+                            "Attempt to grow array along ambiguous "
+                            "dimension.") from None
+                    raise
                 if delete:
                     return np.delete(flat, idx)
                 _check_count(v, idx)
@@ -4064,6 +4223,13 @@ class Runtime:
                              for v in (start, step, stop))
         start, step, stop = (_scalar_of(start), _scalar_of(step),
                              _scalar_of(stop))
+        if any(isinstance(v, (complex, np.complexfloating))
+               for v in (start, step, stop)):
+            print("Warning: Colon operands must be real scalars. Imaginary "
+                  "parts of complex colon operands will be ignored.")
+            start, step, stop = (v.real if isinstance(
+                v, (complex, np.complexfloating)) else v
+                for v in (start, step, stop))
         if step == 0 or (step > 0 and start > stop) or (step < 0
                                                         and start < stop):
             out = np.zeros((1, 0))        # 1:0 is 1×0, not 0×0
@@ -4077,17 +4243,20 @@ class Runtime:
     # ── statements ──────────────────────────────────────────────
 
     def show(self, name: str, value) -> None:
+        if isinstance(value, StructArray) and len(value) == 1 \
+                and value.nd is None:
+            value = value[0]                    # a 1×1 struct array
         if isinstance(value, np.ndarray) and value.ndim > 2 and value.size:
             print(_nd_text(value, name) + "\n")
             return
         if isinstance(value, _cls.ClassObject):
             _cls.show_object(self, name, value)
             return
-        if isinstance(value, np.ndarray) and value.ndim == 2 \
-                and value.size == 0 and value.shape != (0, 0):
+        if isinstance(value, np.ndarray) and value.size == 0 and (
+                value.ndim > 2 or value.shape != (0, 0)
+                or _nt.num_class(value)):
             # 0×3 is not []: MATLAB gives the size and class.
-            print(f"{name} =\n\n  {value.shape[0]}×{value.shape[1]} empty "
-                  f"{_nt.num_class(value) or _class_name(value)} matrix\n")
+            print(f"{name} =\n\n  {_empty_text(value)}\n")
             return
         text = display(value)
         if isinstance(value, (StrArray, CharMatrix)):
@@ -4118,6 +4287,13 @@ class Runtime:
             self.statement(self.call(target, (), nargout=0), echo)
         else:
             self.statement(target, echo)
+
+    @staticmethod
+    def set_outer(name: str, glob: dict, loc: dict, result):
+        """``set(G, ...)`` as a statement where ``G`` was made before this
+        script: a changed model replaces it."""
+        if isinstance(result, _InPlace):
+            (loc if name in loc else glob)[name] = result.sys
 
     @staticmethod
     def set_target(current, result):
@@ -4339,6 +4515,9 @@ class Runtime:
         a, b = _coerce(a, b)
         if isinstance(b, np.ndarray) and b.size > 1:
             A, B = _as2d(a), _as2d(b)
+            if A.shape[1] != B.shape[1]:
+                raise MatlabError("Matrix dimensions must agree.",
+                                  "MATLAB:dimagree")
             x = np.linalg.lstsq(B.T, A.T, rcond=None)[0].T
             return _normalise(x)
         return _divide(a, b)
@@ -4915,6 +5094,34 @@ def _fold(a: np.ndarray, k: int) -> np.ndarray:
     base = a if a.ndim > 2 else _as2d(a)
     dims = _fold_dims(base.shape, k)
     return base if dims == base.shape else base.reshape(dims, order="F")
+
+
+def _linear_result_shape(a: np.ndarray, arg, k: int) -> tuple[int, int]:
+    """
+    The shape of ``a(arg)`` with one subscript (MathWorks, "Array
+    indexing"): a vector indexed by a vector keeps its own orientation;
+    otherwise the result has the shape of the index, and a logical mask
+    gives what ``find(mask)`` gives (a row for a row mask, else a column).
+    """
+    ra = np.asarray(arg)
+    if ra.dtype == bool:
+        row = ra.ndim <= 1 or (ra.ndim == 2 and ra.shape[0] == 1)
+        shape = (1, k) if row else (k, 1)
+        index_is_vector = ra.ndim <= 1 or (ra.ndim == 2 and 1 in ra.shape)
+    else:
+        if ra.ndim == 2 and ra.shape == (0, 0):
+            return (0, 0)
+        if ra.ndim <= 1:
+            shape = (1, k)
+        elif ra.ndim == 2:
+            shape = ra.shape
+        else:
+            shape = (k, 1)
+        index_is_vector = ra.ndim <= 1 or (ra.ndim == 2 and 1 in ra.shape)
+    vector = a.size > 1 and (a.ndim == 1 or (a.ndim == 2 and 1 in a.shape))
+    if vector and index_is_vector:
+        return (1, k) if (a.ndim == 1 or a.shape[0] == 1) else (k, 1)
+    return shape
 
 
 def _linear_positions(dims: tuple, idx: list) -> list[int]:
@@ -6010,17 +6217,37 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     # ── text ────────────────────────────────────────────────────
 
-    def f_disp(self, x):
+    @_nargout
+    def f_disp(self, x, nargout=0):
+        """``disp(x)``; with an output, ``s = disp(x)`` is the text."""
+        if nargout >= 1:
+            import contextlib
+            import io
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                self.f_disp(x)
+            return buffer.getvalue()
         if isinstance(x, _cls.ClassObject):
             _cls.disp_object(self, x)
         elif isinstance(x, str):
             print(x)
+        elif isinstance(x, CharMatrix):
+            print("\n".join(x.rows))
         elif x is None or (isinstance(x, np.ndarray) and x.size == 0):
             return None
         else:
             print(display(x))
 
-    f_display = f_disp
+    @_named
+    def f_display(self, x, *extra, names=None):
+        """``display(x)`` shows ``x = ...`` when it is given a variable."""
+        if extra:
+            raise too_many_inputs()
+        name = names[0] if names and names[0] else None
+        if name is not None and not isinstance(x, _cls.ClassObject):
+            self.rt.show(name, x)
+        else:
+            self.f_disp(x)
 
     def f_sprintf(self, fmt, *args) -> str:
         for a in args:
@@ -6363,6 +6590,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                      if isinstance(v, Cell) else v
                      for k, v in zip(names, values, strict=False)})
              for i in range(math.prod(shape))), rows=shape[0])
+        out.fields = tuple(names)
         if len(shape) > 2:                  # struct('a', N-D cell): N-D
             out.nd = shape
         return out
@@ -6557,7 +6785,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 raise MatlabError("Inputs must be scalars or vectors of "
                                   "the same length.")
             A, B = np.broadcast_arrays(A, B)
+            if int(n) == 1:             # n = 1 gives the upper limit
+                return _normalise(B.reshape(-1, 1))
             return _normalise(np.linspace(A, B, max(int(n), 1), axis=1))
+        if int(n) == 1:
+            return float(b)
         return np.linspace(float(a), float(b), int(n))
 
     def f_logspace(self, a, b, n=50):
@@ -7419,6 +7651,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         V = np.asarray(v)
         if V.ndim == 2 and 1 in V.shape:
             V = V.reshape(-1)
+        if V.shape[0] != x.size:
+            raise MatlabError("The length of the sample points X must match "
+                              "the number of values V.",
+                              "MATLAB:interp1:YInvalidNumRows")
         order = np.argsort(x, kind="stable")
         x, V = x[order], V[order]
         if np.any(np.diff(x) == 0):
@@ -7534,6 +7770,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_roots(self, p):
         a = np.asarray(p)
+        if a.ndim > 1 and 1 not in a.shape and a.size:
+            raise MatlabError("Input to ROOTS must be a vector.",
+                              "MATLAB:roots:NonVectorInput")
         a = a.astype(complex if np.iscomplexobj(a) else float).reshape(-1)
         return np.roots(a).reshape(-1, 1)
 
@@ -7548,14 +7787,26 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return np.real_if_close(np.poly(r))
 
     def f_polyval(self, p, x):
+        pa = np.asarray(p)
+        if pa.ndim > 1 and 1 not in pa.shape and pa.size:
+            raise MatlabError("The first input, p, must be a vector.",
+                              "MATLAB:polyval:InvalidP")
         out = np.polyval(np.asarray(p).reshape(-1), x)
         return _scalar(out) if np.ndim(out) == 0 else out
 
     def f_polyfit(self, x, y, n):
+        if _numel(x) != _numel(y):
+            raise MatlabError("X and Y vectors must be the same size.",
+                              "MATLAB:polyfit:XYSizeMismatch")
         return np.polyfit(np.asarray(x).reshape(-1),
                           np.asarray(y).reshape(-1), int(n))
 
     def f_conv(self, a, b, shape="full"):
+        for v in (a, b):
+            va = np.asarray(v)
+            if va.ndim > 1 and 1 not in va.shape and va.size:
+                raise MatlabError("A and B must be vectors.",
+                                  "MATLAB:conv:AorBNotVector")
         u = np.atleast_1d(np.asarray(a)).reshape(-1)
         v = np.atleast_1d(np.asarray(b)).reshape(-1)
         if not u.size or not v.size:
@@ -8530,6 +8781,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     # ── systems ─────────────────────────────────────────────────
 
+    @_lti_options("tf")
     def f_tf(self, *args):
         _no_empty_model("tf", args)
         try:
@@ -8549,6 +8801,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 raise
             raise MatlabError(str(exc)) from None
 
+    @_lti_options("zpk")
     def f_zpk(self, *args):
         _no_empty_model("zpk", args)
         (z, *rest), dt = _lti_args("zpk", args)
@@ -8562,6 +8815,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                        np.atleast_1d(np.asarray(p, complex)).reshape(-1),
                        float(k), rest[2] if len(rest) > 2 else dt)
 
+    @_lti_options("ss")
     def f_ss(self, *args):
         _no_empty_model("ss", args)
         positional, dt = _lti_args("ss", args)
@@ -8596,15 +8850,26 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_tfdata(self, sys, form=None, nargout=1):
         _need_lti(self, "tfdata", sys)
         G = ctl.tf(sys)
-        num, den = G.num[0][0], G.den[0][0]
-        # MATLAB pads the numerator with leading zeros to the denominator's
-        # length: the coefficients of a common power of s (or z).
-        num = np.concatenate([np.zeros(max(len(den) - len(num), 0)), num])
+        ny, nu = G.noutputs, G.ninputs
+        if form == "v" and (ny, nu) != (1, 1):
+            raise MatlabError("tfdata: the 'v' option is only for a "
+                              "single-input, single-output model.")
+
+        def padded(i, j):
+            # MATLAB pads each numerator with leading zeros to its
+            # denominator's length.
+            num, den = G.num[i][j], G.den[i][j]
+            num = np.concatenate([np.zeros(max(len(den) - len(num), 0)),
+                                  num])
+            return np.asarray(num, float), np.asarray(den, float)
+
         if form == "v":
-            out = (np.asarray(num, float), np.asarray(den, float))
+            out = padded(0, 0)
         else:
-            out = (Cell([np.asarray(num, float)]),
-                   Cell([np.asarray(den, float)]))
+            parts = [[padded(i, j) for j in range(nu)] for i in range(ny)]
+            out = tuple(
+                Cell([parts[i][j][k] for j in range(nu) for i in range(ny)],
+                     rows=ny) for k in (0, 1))
         return out[:max(nargout, 1)] if nargout >= 2 else out[0]
 
     @_nargout
@@ -8713,8 +8978,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("pade: The time delay T must be a finite, "
                               "nonnegative real number.")
         if not _is_number(n) or isinstance(n, complex) or not (
-                float(n) >= 0 and float(n) == int(n)):
-            raise MatlabError("pade: The order N must be a nonnegative "
+                float(n) >= 1 and float(n) == int(n)):
+            raise MatlabError("pade: The order N must be a positive "
                               "whole number.")
         G = api.pade(float(np.real(_scalar_of(T))), int(n))
         if nargout >= 2:
@@ -9662,9 +9927,10 @@ def _lti_args(fn: str, args) -> tuple[list, object]:
         elif key == "ts":
             dt = value
         elif key == "variable":
-            if str(value) not in ("s", "z", "p", "q"):
+            if str(value) not in ("s", "z", "p"):
                 raise MatlabError(f"{fn}: 'Variable', {value!r} is not "
-                                  f"supported; write the model in s or z.")
+                                  f"supported; write the model in s, p "
+                                  f"or z.")
         elif key not in _COSMETIC_LTI:
             raise MatlabError(f"{fn}: unknown property '{name}'.")
     return positional, dt

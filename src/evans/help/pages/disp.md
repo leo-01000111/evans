@@ -28,6 +28,8 @@ zeta = 0.42;
 disp(['Damping ratio: ' num2str(zeta)])
 ```
 
+`disp` of a char matrix prints one line per row. With an output, `s = disp(x)` returns the text (with its line break) instead of printing it. `display(x)` of a variable prints `x = ...`.
+
 ## See also
 
 [fprintf](fprintf) · [sprintf](sprintf) · [num2str](num2str)

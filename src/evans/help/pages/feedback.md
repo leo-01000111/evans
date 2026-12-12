@@ -27,6 +27,8 @@ step(T)
 damp(T)
 ```
 
+The `sign` argument must be `+1` (positive feedback) or `-1` (negative feedback, the default); any other value is an error. When the two models are of different kinds the result is a state-space model (ss outranks tf).
+
 ## See also
 
 [series](series) · [parallel](parallel) · [pid](pid) · [minreal](minreal) · [step](step) · [margin](margin)

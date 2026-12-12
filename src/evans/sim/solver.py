@@ -597,8 +597,8 @@ def simulate(model: SimModel | CompiledModel,
     solver_label = _solver_label(requested, solver)
     compiled = model if isinstance(model, CompiledModel) \
         else compile_model(model, evaluate)
-    if t_end <= 0:
-        raise SimulationError(f"t_end must be positive, got {t_end}")
+    if t_end < 0:
+        raise SimulationError(f"t_end must not be negative, got {t_end}")
 
     for block in compiled.model:
         block.reset()
@@ -656,7 +656,7 @@ def simulate(model: SimModel | CompiledModel,
     # A StopSimulation block ends the run at the first sample where its input
     # goes non-zero. The check lives in record(), so it sees every logged
     # instant; the loops below stop as soon as it fires.
-    spans = _spans(hits, t_end)
+    spans = _spans(hits, t_end) if t_end > 0 else []     # t_end 0: one sample
     for span_start, span_end in spans:
         if compiled.n_states:
             x, steps = _integrate(ev, compiled, x, xd, span_start, span_end,

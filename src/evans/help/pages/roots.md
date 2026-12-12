@@ -22,6 +22,8 @@ r = roots(den)
 abs(r)
 ```
 
+The input must be a vector; a matrix is an error. The same holds for `conv`, `polyval`, `polyder` and `polyint`.
+
 ## See also
 
 [poly](poly) · [polyval](polyval) · [pole](pole) · [zero](zero) · [routh](routh)

@@ -26,6 +26,8 @@ G = zpk(-3, [-1 -2], 2);
 roots(den)
 ```
 
+For a MIMO model `num` and `den` are `ny`-by-`nu` cell arrays, one entry per input-output pair; the `'v'` flag is only for a single-input, single-output model.
+
 ## See also
 
 [tf](tf) · [zpkdata](zpkdata) · [ssdata](ssdata) · [pole](pole) · [zero](zero)

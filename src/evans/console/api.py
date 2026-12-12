@@ -157,6 +157,16 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
 #  Interconnection
 # ──────────────────────────────────────────────────────────────
 
+def _rank_up(a, b):
+    """Models of different kinds combine as the higher one: ss over tf."""
+    if isinstance(a, ctl.StateSpace) and isinstance(b, ctl.TransferFunction):
+        b = ctl.ss(b)
+    elif isinstance(b, ctl.StateSpace) and isinstance(
+            a, ctl.TransferFunction):
+        a = ctl.ss(a)
+    return a, b
+
+
 def series(*systems):
     """Cascade. ``series(G, H)`` is ``H·G`` — MATLAB's order, not the product's."""
     result = systems[0]
@@ -169,6 +179,7 @@ def parallel(*systems):
     """Sum of systems."""
     result = systems[0]
     for nxt in systems[1:]:
+        result, nxt = _rank_up(result, nxt)
         result = result + nxt
     return result
 
@@ -179,7 +190,12 @@ def feedback(forward, back=1, sign=-1):
         from .matlab_runtime import MatlabError
         raise MatlabError("feedback: the feedback path must be a model or "
                           "a numeric gain, not an empty array.")
-    return ctl.feedback(forward, back, sign=sign)
+    if np.size(sign) != 1 or float(np.real(sign)) not in (1.0, -1.0):
+        from .matlab_runtime import MatlabError
+        raise MatlabError("feedback: the sign must be +1 (positive "
+                          "feedback) or -1 (negative feedback).")
+    forward, back = _rank_up(forward, back)
+    return ctl.feedback(forward, back, sign=int(np.real(sign)))
 
 
 def minreal(sys, tol=1e-9):
@@ -981,6 +997,16 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None):
     or ``bilinear``, ``euler``, ``backward_diff`` or ``matched``. ``prewarp``
     makes ``tustin`` exact at one chosen frequency.
     """
+    if not isinstance(dt, (int, float, np.integer, np.floating)) \
+            or isinstance(dt, bool):
+        from .matlab_runtime import MatlabError
+        raise MatlabError("c2d: the sample time must be a positive "
+                          "number.")
+    if isinstance(prewarp, dict):              # c2d(G, Ts, 'tustin', opts)
+        method = {**prewarp, "Method": (prewarp.get("Method")
+                  if str(prewarp.get("Method", "zoh")).lower() != "zoh"
+                  else method)}
+        prewarp = None
     if isinstance(method, dict):               # c2dOptions(...)
         wp = method.get("PrewarpFrequency", 0.0)
         prewarp = float(np.asarray(wp, float).reshape(-1)[0]) or prewarp

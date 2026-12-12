@@ -30,6 +30,8 @@ y = step(G, t);
 fprintf('%d samples, y(end) = %.4f\n', numel(y), y(end))
 ```
 
+`linspace(a, b, 1)` returns `b`, the upper limit.
+
 ## See also
 
 [logspace](logspace) · [step](step) · [lsim](lsim) · [plot](plot) · [zeros](zeros)

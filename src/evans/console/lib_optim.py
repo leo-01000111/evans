@@ -180,6 +180,9 @@ def _truthy(v) -> bool:
 def _poly_vec(p) -> np.ndarray:
     """A polynomial's coefficients as one real or complex vector."""
     a = np.asarray(p)
+    if a.ndim > 1 and 1 not in a.shape and a.size:
+        raise MatlabError("Polynomial coefficients must be given as a "
+                          "vector.", "MATLAB:polyder:notVector")
     return a.astype(complex if np.iscomplexobj(a) else float).reshape(-1)
 
 

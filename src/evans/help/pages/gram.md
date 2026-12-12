@@ -29,6 +29,8 @@ Wo = gram(sys, 'o')
 eig(Wc)
 ```
 
+`gram(sys,'c')` and `'o'` give the Gramians of a stable continuous or discrete model (a discrete model is stable when its poles lie inside the unit circle). `'cf'` and `'of'` return the upper-triangular Cholesky factor R, with the Gramian equal to R'R.
+
 ## See also
 
 [hsvd](hsvd) · [balred](balred) · [ctrb](ctrb) · [obsv](obsv) · [ss](ss)
