@@ -46,6 +46,7 @@ from .matlab_runtime import (
     _nargout,
     _normalise,
     _shape,
+    user_name,
 )
 
 #: Seconds between looks at the Stop button while ``pause`` or ``system``
@@ -117,7 +118,7 @@ class SystemLibrary:
                 continue
             if inside and name in ("nargin", "nargout"):
                 continue
-            out[name] = value
+            out[user_name(name)] = value
         return out
 
     def _selected(self, args) -> tuple[dict, bool]:

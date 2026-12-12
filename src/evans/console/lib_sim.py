@@ -282,6 +282,15 @@ class SimulinkLibrary:
             out.pop("tout", None)
         return out
 
+    def f_linearize(self, model, *args, **kwargs):
+        """``linearize('model', 'in', 'out')``: a model by name, too."""
+        from ..sim.linearize import LinearizationError
+        from . import api
+        try:
+            return api.linearize(self._model(model), *args, **kwargs)
+        except LinearizationError as exc:
+            raise MatlabError(str(exc)) from None
+
     # ── models ──────────────────────────────────────────────────
 
     def f_new_system(self, name=None, *_):

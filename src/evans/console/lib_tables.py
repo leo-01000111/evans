@@ -30,6 +30,7 @@ from .matlab_runtime import (
     _named,
     _nargout,
     _normalise,
+    _restring_like,
     _shape,
 )
 from .tables import (
@@ -561,7 +562,7 @@ class TableLibrary:
             if not all(isinstance(v, str) for v in vals):
                 raise MatlabError("sortrows of a cell array needs text.")
             order = _sort_order([vals], _directions(direction, 1))
-            out = Cell([vals[i] for i in order], rows=A.dims[0])
+            out = _restring_like(Cell([vals[i] for i in order], rows=A.dims[0]), A)
             return (out, (order + 1.0).reshape(-1, 1)) if nargout > 1 else out
         a = _as2d(_as_array(A))
         if cols is None:

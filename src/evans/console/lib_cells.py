@@ -24,6 +24,7 @@ from . import numtypes as nt
 from .matlab_runtime import (
     Cell,
     MatlabError,
+    StrArray,
     Struct,
     StructArray,
     _as2d,
@@ -37,6 +38,7 @@ from .matlab_runtime import (
     _nd,
     _normalise,
     _numel,
+    _restring_like,
     _scalar,
     _shape,
 )
@@ -148,7 +150,8 @@ def _equal(a, b, nan_equal: bool) -> bool:
                 and set(a) == set(b)
                 and all(_equal(a[k], b[k], nan_equal) for k in a))
     if _is_function(a) or _is_function(b):
-        return a is b
+        # (``@sin`` is looked up afresh each time: a bound method)
+        return a is b or (_is_function(a) and _is_function(b) and a == b)
     if _is_lti(a) or _is_lti(b):
         return _is_lti(a) and _is_lti(b) and _mr.lti_equal(a, b)
     if _is_sym(a) or _is_sym(b):
@@ -468,7 +471,8 @@ class CellLibrary:
         columns = []
         for x in inputs:
             items = _elements(x)
-            if wrap_cells and isinstance(x, Cell):
+            if wrap_cells and isinstance(x, Cell) \
+                    and not isinstance(x, StrArray):
                 items = [Cell([v]) for v in items]
             columns.append(items)
         count = max(nargout, 1)
@@ -727,8 +731,8 @@ class CellLibrary:
 
     def f_isfield(self, s, name):
         fields = (list(s) if isinstance(s, Mapping) else
-                  list(s[0]) if isinstance(s, StructArray) and len(s)
-                  else None)
+                  (list(s[0]) if len(s) else list(s.fields))
+                  if isinstance(s, StructArray) else None)
         if isinstance(name, Cell):
             hits = [fields is not None and isinstance(n, str) and n in fields
                     for n in name]
@@ -792,15 +796,18 @@ class CellLibrary:
 
     @_nargout
     def f_union(self, a, b, *options, nargout=1):
-        return _set_operation("union", a, b, options, nargout)
+        return _restring_like(_set_operation("union", a, b, options, nargout),
+                         a, b)
 
     @_nargout
     def f_intersect(self, a, b, *options, nargout=1):
-        return _set_operation("intersect", a, b, options, nargout)
+        return _restring_like(_set_operation("intersect", a, b, options, nargout),
+                         a, b)
 
     @_nargout
     def f_setdiff(self, a, b, *options, nargout=1):
-        return _set_operation("setdiff", a, b, options, nargout)
+        return _restring_like(_set_operation("setdiff", a, b, options, nargout),
+                         a, b)
 
     @_nargout
     def f_ismember(self, a, s, *options, nargout=1):

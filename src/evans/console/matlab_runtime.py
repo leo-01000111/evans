@@ -401,7 +401,25 @@ def _conversion_kind(exc: BaseException) -> tuple[str, str] | None:
     """``(sentence, identifier)`` if ``exc`` is a failed conversion of an
     argument to a Python number, character or scalar."""
     text = str(exc)
+    if isinstance(exc, OverflowError) or (
+            isinstance(exc, ValueError)
+            and text.startswith("Maximum allowed dimension exceeded")):
+        if isinstance(exc, ValueError) or "index-sized" in text \
+                or "too big to convert" in text:
+            return ("Requested array exceeds the maximum possible variable "
+                    "size.", "MATLAB:pmaxsize")
+        return ("Invalid value. Argument is too large.", INVALID_VALUE)
+    if isinstance(exc, ValueError) and text.startswith((
+            "Invalid number of FFT data points", "order must be non-negative",
+            "Format specifier missing precision")):
+        return ("Invalid value. Argument must be a positive whole number.",
+                INVALID_VALUE)
     if isinstance(exc, TypeError):
+        if ("ufunc '" in text and "not supported for the input types" in text) \
+                or text.startswith(("can't multiply sequence by non-int",
+                                    "unsupported operand type(s)")):
+            return ("Invalid data type. Argument must be numeric or "
+                    "logical.", INVALID_TYPE)
         m = _NOT_NUMBER.match(text) or _NOT_INDEX.match(text)
         if m:
             kind = m.group(1)
@@ -605,7 +623,7 @@ class Cell(list):
         r, c = self.dims
         if self.nd is not None and len(self) == math.prod(self.nd):
             return _nd_cell_text(self)
-        if not len(self) and (r, c) != (0, 0):
+        if not len(self):
             return f"{r}×{c} empty cell array"
         lines = ("    " + "    ".join("{" + _cell_brief(v) + "}"
                                        for v in row)
@@ -623,6 +641,12 @@ class Str(str):
     __slots__ = ()
 
 
+class Missing(Str):
+    """The ``<missing>`` string: what growing a string array pads with."""
+
+    __slots__ = ()
+
+
 class StrArray(Cell):
     """
     A string array of more than one element (``["a" "b"]``), kept like a cell
@@ -632,9 +656,11 @@ class StrArray(Cell):
 
     def __repr__(self) -> str:
         r, c = self.dims
-        width = max((len(v) for v in self), default=0) + 2
-        lines = ["    " + "    ".join(f'"{v}"'.ljust(width)
-                                        for v in row).rstrip()
+        width = max((9 if isinstance(v, Missing) else len(v) + 2
+                     for v in self), default=0)
+        lines = ["    " + "    ".join(
+            ("<missing>" if isinstance(v, Missing) else f'"{v}"').ljust(width)
+            for v in row).rstrip()
                  for row in self.grid()]
         return f"  {r}×{c} string array\n\n" + "\n".join(lines)
 
@@ -706,7 +732,7 @@ def _char_from_grid(grid):
 
 def _strarray(items, rows: int = 1):
     """A string array of ``items``, or a string scalar when there is one."""
-    items = [Str(v) for v in items]
+    items = [v if isinstance(v, Str) else Str(v) for v in items]
     if len(items) == 1:
         return items[0]
     return StrArray(items, rows=rows)
@@ -766,6 +792,8 @@ class StructArray(list):
         fields = list(self[0]) if self else list(self.fields)
         r, c = self.dims
         empty = "empty " if not self else ""
+        if not fields:
+            return f"{r}×{c} {empty}struct array with no fields."
         lines = [f"{r}×{c} {empty}struct array with fields:", ""]
         lines += [f"    {f}" for f in fields]
         return "\n".join(lines)
@@ -1806,7 +1834,7 @@ def _cell_brief(v) -> str:
         return f"{_size_text(_dims_of(v))} cell"
     text = _brief(v)
     # "[1×1 struct]", "[1×1 tf]": a cell shows the size and class bare.
-    return text[1:-1] if re.fullmatch(r"\[\d+×\d+ \w+\]", text) else text
+    return text[1:-1] if re.fullmatch(r"\[\d+×\d+ [\w.]+\]", text) else text
 
 
 def _brief(v) -> str:
@@ -1827,10 +1855,13 @@ def _brief(v) -> str:
     if isinstance(v, np.ndarray):
         if v.ndim > 2:
             return f"[{_size_text(v.shape)} double]"
+        cls = "logical" if v.dtype == bool else _nt.num_class(v) or "double"
+        if v.size == 0 and v.shape != (0, 0):
+            return f"[{v.shape[0]}×{v.shape[1]} {cls}]"     # 1×0, 0×3
         if v.size <= 6 and (v.ndim < 2 or v.shape[0] == 1):
             return "[" + " ".join(_number(x) for x in v.ravel()) + "]"
         r, c = _shape(v)
-        return f"[{r}×{c} {_nt.num_class(v) or 'double'}]"
+        return f"[{r}×{c} {cls}]"
     if _is_lti(v):
         kind = "tf" if isinstance(v, ctl.TransferFunction) else "ss"
         return f"[1×1 {kind}]"
@@ -1844,6 +1875,18 @@ def _brief(v) -> str:
         return f"{{{_size_text(_dims_of(v))} cell}}"
     if isinstance(v, _cls.ClassObject):
         return f"[1×1 {v.cls.name}]"
+    if isinstance(v, CharMatrix):
+        r, c = v.ml_shape()
+        return f"[{r}×{c} char]"
+    if isinstance(v, StructArray):
+        r, c = v.dims
+        return f"[{r}×{c} struct]"
+    if isinstance(v, MapObject):
+        return "[1×1 containers.Map]"
+    kind = getattr(v, "ml_class", None)
+    if kind in ("datetime", "duration"):
+        r, c = _shape(v)
+        return f"[{display(v)}]" if r * c == 1 else f"[{r}×{c} {kind}]"
     return type(v).__name__
 
 
@@ -1986,7 +2029,7 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
                 shown_cols = list(range(m.shape[1]))
     # A matrix with any fractional entry prints every nonzero entry with its
     # decimals (1.5000 2.0000); only an exact zero stays bare.
-    fractional = (m.dtype.kind == "f" and not _FORMAT["long"]
+    fractional = (m.dtype.kind == "f"
                   and bool(np.any(np.isfinite(m) & (m != np.round(m)))))
     scale_head = ""
     if fractional and not _FORMAT["e"] and m.dtype == np.float64:
@@ -2000,6 +2043,14 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
     def entry(v) -> str:
         if (fractional and v != 0 and np.isfinite(v) and v == round(v)
                 and abs(v) < 1e5):
+            if _FORMAT["e"]:
+                return _number(v)
+            if _FORMAT["long"]:
+                # 1 beside 2.5 is 1.000000000000000: every entry the same
+                digits = 7 if m.dtype == np.float32 else 15
+                mag = int(math.floor(math.log10(abs(v)))) if abs(v) >= 10 \
+                    else 0
+                return f"{float(v):.{max(digits - mag, 0)}f}"
             return f"{float(v):.4f}"
         if scale_head and np.isfinite(v):
             return f"{float(v):.4f}"
@@ -2595,13 +2646,17 @@ def _exact_int64(name: str, a, b, cls: str):
 
 
 _NARROWS_COMPLEX = frozenset(("sum", "prod", "cumsum", "cumprod", "mean",
-                              "dot", "trace", "det", "conv", "polyval"))
+                              "dot", "trace", "det", "conv", "polyval",
+                              "max", "min", "median", "cummax", "cummin",
+                              "fft", "sort", "cumtrapz", "trapz"))
 
 
 def _real_if_zero_imag(x):
     """A computed complex value whose imaginary parts are all zero is real
     (MathWorks, ``complex``); one made by ``complex(a, 0)`` stays complex
     until arithmetic touches it."""
+    if type(x) is tuple:
+        return tuple(_real_if_zero_imag(v) for v in x)
     if type(x) in (complex, np.complex128):
         return float(x.real) if x.imag == 0 else x
     if type(x) is np.ndarray and x.dtype == np.complex128 \
@@ -2744,7 +2799,7 @@ class Runtime:
     # ── names ───────────────────────────────────────────────────
 
     def lookup(self, name: str, glob: dict, loc: dict, dispatch: bool = True,
-               call: bool = False):
+               call: bool = False, cap: dict | None = None):
         """
         Resolve a name the script never assigns.
 
@@ -2753,20 +2808,30 @@ class Runtime:
         library (whose ``zeros(3)`` is 3×3, unlike numpy's); then the
         console's commands.
         """
-        if loc is not glob and name in loc and not (
+        key = _ns_key(name)
+        if cap is not None:
+            # Inside an anonymous function: what it captured, then functions;
+            # variables made since are not visible.
+            if name in cap:
+                return cap[name]
+            glob = loc = {k: v for k, v in glob.items()
+                           if v is self.base.get(k, object())
+                           or (_is_function(v) and user_name(k) in
+                               self.script_functions)}
+        if loc is not glob and key in loc and not (
                 call and name in ("nargin", "nargout")
-                and type(loc[name]) is int):
+                and type(loc[key]) is int):
             # (inside a function ``nargin`` is the call's count, but
             # ``nargin('f')`` still asks about a function)
-            return loc[name]
+            return loc[key]
         if dispatch and name in self.method_index:
-            held = glob.get(name, glob)
-            if held is glob or held is self.base.get(name, object()):
+            held = glob.get(key, glob)
+            if held is glob or held is self.base.get(key, object()):
                 return _cls.Dispatcher(self, name, glob, loc)
-        if name in glob:
-            value = glob[name]
+        if key in glob:
+            value = glob[key]
             if not (name in self.lib.names
-                    and value is self.base.get(name, object())):
+                    and value is self.base.get(key, object())):
                 return value
         path = self.find_file(name)
         if path is not None:
@@ -2986,16 +3051,20 @@ class Runtime:
             self.tracer.watch(code, lines, debuggable=True, quiet=quiet,
                               file=key)
 
-    def read(self, name: str, glob: dict, loc: dict):
+    def read(self, name: str, glob: dict, loc: dict, cap: dict | None = None):
         """
         A bare name in an expression. A variable is its value, even a
         function handle (``cellfun(f, c)``); a command or function file is
         called with no inputs.
         """
-        value = self.lookup(name, glob, loc)
+        if cap is not None and name in cap:
+            return cap[name]
+        value = self.lookup(name, glob, loc, cap=cap)
         if _is_function(value):
-            held = loc[name] if loc is not glob and name in loc                 else glob.get(name)
-            if held is value and value is not self.base.get(name, object()):
+            key = _ns_key(name)
+            held = loc[key] if loc is not glob and key in loc \
+                else glob.get(key)
+            if held is value and value is not self.base.get(key, object()):
                 return value
         return self.value(value)
 
@@ -3526,6 +3595,14 @@ class Runtime:
     # ── assignment ──────────────────────────────────────────────
 
     def assign(self, obj, path: list, value, owned: bool = False):
+        out = self._assign(obj, path, value, owned)
+        if path and path[-1][0] == "()" and (
+                type(out) is np.ndarray and out.dtype == np.complex128
+                or type(out) in (complex, np.complex128)):
+            out = _real_if_zero_imag(out)         # a(1) = 3 leaves a real
+        return out
+
+    def _assign(self, obj, path: list, value, owned: bool = False):
         """
         ``obj`` with ``path`` set to ``value``. Cells and structs are values
         in MATLAB, so each level written to is copied first: after
@@ -3606,6 +3683,10 @@ class Runtime:
             else:
                 obj.put(key[0], share(value))
             return obj
+        if (not rest and isinstance(obj, Struct)
+                and isinstance(value, np.ndarray) and value.shape == (0, 0)
+                and value.dtype != object):
+            obj = StructArray([obj])                 # s(1) = [] on a scalar
         if (not rest and isinstance(obj, (Cell, StructArray))
                 and isinstance(value, np.ndarray) and value.shape == (0, 0)
                 and value.dtype != object):
@@ -3619,8 +3700,17 @@ class Runtime:
             if not isinstance(array, StructArray):
                 raise MatlabError("Cannot index into this value with "
                                   "a field.")
-            template = array[0] if array else (value if isinstance(
-                value, Mapping) else {})
+            if not rest and not isinstance(value, Mapping):
+                raise MatlabError(
+                    f"Conversion to struct from {self.lib.f_class(value)} "
+                    f"is not possible.")
+            template = array[0] if array else (
+                dict.fromkeys(array.fields) if array.fields else (
+                    value if isinstance(value, Mapping) else {}))
+            if not rest and (array or array.fields) \
+                    and set(value) != set(template):
+                raise MatlabError("Subscripted assignment between "
+                                  "dissimilar structures.")
             k = self._cell_slot(array, key, lambda: Struct(
                 {f: np.zeros((0, 0)) for f in template}))
             element = array[k]
@@ -3634,8 +3724,24 @@ class Runtime:
                         array[i] = Struct({**other, **{
                             f: np.zeros((0, 0)) for f in missing}})
             return array
+        if isinstance(obj, (Str, StrArray)):
+            return self._assign_strings(obj, key, value)
+        if isinstance(value, Cell) and (obj is None or (
+                isinstance(obj, np.ndarray) and obj.size == 0
+                and obj.dtype != object)):
+            obj = Cell()                         # x = []; x(2) = {5}
         if isinstance(obj, Cell):
+            if not isinstance(value, Cell):
+                raise MatlabError(
+                    f"Conversion to cell from {self.lib.f_class(value)} is "
+                    f"not possible.")
             return self._assign_cells(obj, key, value)
+        if isinstance(value, Cell) and (
+                _is_number(obj) or isinstance(obj, np.ndarray)
+                and obj.size and obj.dtype != object):
+            raise MatlabError(
+                f"Conversion to {self.lib.f_class(obj)} from cell is not "
+                f"possible.")
         if isinstance(obj, str) and not isinstance(obj, Str) and (
                 isinstance(value, str) and not isinstance(value, Str)
                 or isinstance(value, np.ndarray) and value.size == 0
@@ -3693,6 +3799,29 @@ class Runtime:
             _take(result)
         return result
 
+    def _assign_strings(self, obj, key: tuple, value):
+        """``s(k) = "text"`` on a string scalar or array: it grows, padded
+        with ``<missing>``; char is converted; a number is refused."""
+        array = obj if isinstance(obj, StrArray) else StrArray([obj])
+        if isinstance(value, np.ndarray) and value.shape == (0, 0) \
+                and value.dtype != object:
+            kept = self._delete_items(array, key)
+            return _strarray(kept, kept.rows) if len(kept) else kept
+        if isinstance(value, StrArray):
+            pass
+        elif isinstance(value, str):
+            value = Str(value)
+        else:
+            raise MatlabError(
+                f"Unable to perform assignment because value of type "
+                f"'{self.lib.f_class(value)}' is not convertible to "
+                f"'string'.")
+        out = self._assign_cells(array, key, value)
+        for i, v in enumerate(out):
+            if not isinstance(v, Str):
+                out[i] = Missing("")
+        return _strarray(out, out.rows) if len(out) else out
+
     def _delete_items(self, obj, key: tuple):
         """``c(k) = []`` and ``s(k) = []`` on a cell or struct array: the
         elements are removed (a cell keeps its row or column shape; a matrix
@@ -3702,6 +3831,15 @@ class Runtime:
         if obj.nd is not None:
             raise MatlabError("Deleting elements of an N-D cell or struct "
                               "array is not supported.")
+        if kind is StructArray:
+            out = self._delete_items_of(obj, key)
+            out.fields = tuple(obj[0]) if obj else tuple(obj.fields)
+            return out
+        return self._delete_items_of(obj, key)
+
+    def _delete_items_of(self, obj, key: tuple):
+        kind = type(obj)
+        r, n = obj.dims
         if len(key) == 1:
             idx = np.atleast_1d(self._indices(key[0], len(obj)))
             drop = set(int(i) for i in idx)
@@ -4062,6 +4200,11 @@ class Runtime:
             return concat_objects(rows)
         if any(_is_sym(x) for x in flat):
             return _symbolic.concat(rows)
+        if any(_is_function(x) for x in flat):
+            if len(flat) == 1:
+                return flat[0]          # [@sin] is the handle
+            raise MatlabError("Nonscalar arrays of function handles are "
+                              "not allowed; use cell arrays instead.")
         if any(isinstance(x, MapObject) for x in flat):
             return _concat_maps(rows)
         if any(_is_lti(x) for x in flat):
@@ -4207,6 +4350,11 @@ class Runtime:
     def cell(rows: list[list]) -> Cell:
         return Cell.from_grid(rows)
 
+    @staticmethod
+    def varargs(values) -> Cell:
+        """``varargin``: a 1×n cell (0×0 when no argument was passed)."""
+        return Cell(values)
+
     def colon(self, start, step, stop):
         if _any_deferred(start, step, stop):
             return _defer(self.colon, start, step, stop)
@@ -4277,9 +4425,13 @@ class Runtime:
         in MATLAB; a function runs and its result becomes ``ans``.
         """
         target = self.lookup(name, glob, loc)
-        scope = loc if name in loc else glob
-        if not _is_function(target) and scope.get(name) is target \
-                and target is not self.base.get(name, object()):
+        key = _ns_key(name)
+        scope = loc if key in loc else glob
+        if scope.get(key) is target \
+                and target is not self.base.get(key, object()) \
+                and (not _is_function(target)
+                     or name not in self.script_functions):
+            # (a handle held in a variable shows itself, ``p = @(x)x+1``)
             if echo:
                 self.show(name, target)
             return
@@ -4395,6 +4547,10 @@ class Runtime:
             if x.shape[0] == 1:
                 return [_scalar(v) for v in x[0]]
             return [x[:, k:k + 1] for k in range(x.shape[1])]
+        if isinstance(x, StrArray):
+            r = x.dims[0]
+            return [_strarray(x[k:k + r], r) for k in range(0, len(x), r)] \
+                if r else []
         if isinstance(x, Cell):
             # A for loop takes a cell a column at a time, as a matrix.
             r = x.dims[0]
@@ -4405,6 +4561,8 @@ class Runtime:
                 return list(x)
             return [StructArray(x[k:k + r], rows=r)
                     for k in range(0, len(x), r)]
+        if isinstance(x, Str):
+            return [x]                # for k = "abc" runs once
         if isinstance(x, str):
             return list(x)
         return [x]
@@ -4420,7 +4578,35 @@ class Runtime:
         ``a = 10`` does not change it. A Python lambda would read ``a`` when
         called. A name with no value yet is captured as ``None``.
         """
-        return tuple(share(scope.get(n)) for n in names)
+        return tuple(share(scope.get(n, _UNBOUND)) for n in names)
+
+    def capture_dyn(self, glob: dict, loc: dict, names: tuple) -> dict:
+        """
+        The workspace variables an anonymous function's body names that the
+        script did not make itself (made at the prompt, say), as they are
+        when the handle is made. A function or a variable made later is not
+        among them.
+        """
+        out = {}
+        for n in names:
+            key = _ns_key(n)
+            if loc is not glob and key in loc:
+                out[n] = share(loc[key])
+            elif key in glob:
+                value = glob[key]
+                if value is not self.base.get(key, object()) \
+                        and not (_is_function(value)
+                                 and n in self.script_functions):
+                    out[n] = share(value)
+        return out
+
+    @staticmethod
+    def bound(value, name: str):
+        """A captured name's value; an error if it had none when captured."""
+        if value is _UNBOUND:
+            from .matlab_names import missing_message
+            raise MatlabError(missing_message(name))
+        return value
 
     def case_matches(self, subject, value) -> bool:
         if isinstance(value, Cell):
@@ -4673,7 +4859,15 @@ class Runtime:
                 raise MatlabError("Arrays have incompatible sizes for this "
                                   "operation.")
             out = [bool(op(x, y)) for x, y in zip(left, right, strict=False)]
-            return out[0] if len(out) == 1 else np.array(out, dtype=bool)
+            if len(out) == 1:
+                return out[0]
+            big = a if isinstance(a, StrArray) and len(a) == len(out) else b
+            if isinstance(big, StrArray) and len(big) == len(out) \
+                    and big.nd is None:
+                r, c = big.dims
+                return _normalise(
+                    np.array(out, dtype=bool).reshape((c, r)).T)
+            return np.array(out, dtype=bool)
         if _nt.is_int(a) and _nt.is_int(b) and (
                 _nt.num_class(a) != _nt.num_class(b)):
             # Relational operators take two integer classes, and compare
@@ -4941,7 +5135,7 @@ class Runtime:
         after ``-regexp`` by regular expression. Taken literally, both
         matched no variable and removed nothing without a word.
         """
-        user = [n for n, v in self.ns.items()
+        user = [user_name(n) for n, v in self.ns.items()
                 if not n.startswith("_")
                 and not isinstance(v, types.ModuleType)
                 and v is not self.base.get(n, object())]
@@ -4960,12 +5154,36 @@ class Runtime:
     def workspace(self) -> dict[str, Any]:
         """The script's variables, as ``save`` and ``whos`` see them."""
         return {
-            name: value for name, value in self.ns.items()
+            user_name(name): value for name, value in self.ns.items()
             if not name.startswith("_")
             and value is not self.base.get(name, object())
             and (value is None or _is_number(value) or isinstance(
                 value, (str, np.ndarray, Struct, StructArray, Cell)))
         }
+
+
+class _Unbound:
+    """What an anonymous function captured for a name with no value."""
+
+    def __repr__(self) -> str:
+        return "<unbound>"
+
+
+_UNBOUND = _Unbound()
+
+
+def _ns_key(name: str) -> str:
+    """The Python name a MATLAB variable lives under in a namespace."""
+    from .matlab import _py_name
+    return _py_name(name)
+
+
+def user_name(key: str) -> str:
+    """The MATLAB name of a namespace key (``str_`` is the variable ``str``)."""
+    from .matlab import _PY_RESERVED
+    if key.endswith("_") and key[:-1] in _PY_RESERVED:
+        return key[:-1]
+    return key
 
 
 def _remap_cells(name: str, x, fn):
@@ -5486,6 +5704,26 @@ def _nargout(fn):
     fn._ml_nargout = True
     fn._ml_function = True
     return fn
+
+
+def _restring_like(result, *inputs):
+    """
+    A set function's or reshape's answer in the class of its inputs: text
+    from a string (array) comes back a string (array), not a cell.
+    """
+    if not any(isinstance(i, (Str, StrArray)) for i in inputs):
+        return result
+
+    def conv(v):
+        if isinstance(v, Cell) and not isinstance(v, StrArray) \
+                and v.nd is None and all(isinstance(e, str) for e in v):
+            return _strarray(v, v.rows) if len(v) else StrArray(
+                v, rows=v.rows)
+        return v
+
+    if isinstance(result, tuple):
+        return (conv(result[0]), *result[1:])
+    return conv(result)
 
 
 def _named(fn):
@@ -6114,10 +6352,20 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         elif where != "base":
             raise MatlabError("The first input must be 'base' or 'caller' "
                               "(the name of a workspace).")
-        self.rt.ns[name] = value
+        self.rt.ns[_ns_key(name)] = value
         return None
 
     def f_fullfile(self, *parts):
+        cells = [p for p in parts if isinstance(p, Cell)]
+        if cells:
+            # A cell of names gives a cell of paths, one per name.
+            big = max(cells, key=len)
+            if any(len(c) not in (1, len(big)) for c in cells):
+                raise MatlabError("Dimensions of arrays being concatenated "
+                                  "are not consistent.")
+            return Cell([self.f_fullfile(*(
+                (p[k if len(p) > 1 else 0]) if isinstance(p, Cell) else p
+                for p in parts)) for k in range(len(big))], rows=big.rows)
         return os.path.join(*(_as_text(p) for p in parts)) if parts else ""
 
     @_nargout
@@ -6250,6 +6498,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             self.f_disp(x)
 
     def f_sprintf(self, fmt, *args) -> str:
+        # the elements of a string array are arguments in their own right
+        args = tuple(v for a in args
+                     for v in (list(a) if isinstance(a, StrArray) else [a]))
         for a in args:
             # c{:} spreads a cell into arguments; the cell itself is not one.
             if isinstance(a, (Cell, Struct, StructArray)):
@@ -6397,6 +6648,19 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     if isinstance(p, Cell) else _as_text(p)
                     for p in parts))
             return Cell(out, rows=big.rows)
+        arrays = [p for p in parts if isinstance(p, StrArray)]
+        if arrays:
+            # A string array: each element joins the others' (a scalar
+            # is repeated); the result is a string array of its shape.
+            big = max(arrays, key=len)
+            for a in arrays:
+                if len(a) not in (1, len(big)):
+                    raise MatlabError("Dimensions of arrays being "
+                                      "concatenated are not consistent.")
+            joined = ["".join(
+                _as_text(p[k]) if isinstance(p, StrArray) else _as_text(p)
+                for p in parts) for k in range(len(big))]
+            return _strarray(joined, big.rows)
         if any(isinstance(p, Str) for p in parts):
             # Only char inputs lose trailing blanks; any string makes the
             # result a string: strcat("a ", 'b') is "a b".
@@ -6552,13 +6816,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_fieldnames(self, s):
         if isinstance(s, (str, Cell, np.ndarray, np.generic, bool, int,
-                          float, complex)):
+                          float, complex)) or _is_function(s):
             raise MatlabError(
                 f"Invalid input argument of type '{self.f_class(s)}'. Input "
                 f"must be a structure or a Java or COM object.",
                 "MATLAB:fieldnames:InvalidInput")
         if isinstance(s, StructArray):
-            s = s[0] if s else {}
+            s = s[0] if s else dict.fromkeys(s.fields)
         return Cell(s.keys(), rows=len(s))           # a column, as MATLAB's
 
     def f_struct(self, *pairs):
@@ -6569,6 +6833,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         if len(pairs) == 1 and isinstance(pairs[0], (Struct, StructArray)):
             return pairs[0]
+        if len(pairs) == 1 and isinstance(pairs[0], np.ndarray) \
+                and pairs[0].shape == (0, 0):
+            return StructArray()                    # struct([]): 0×0
         if len(pairs) % 2:
             raise MatlabError("Field and value input arguments must come in "
                               "pairs.", "MATLAB:struct:FieldValuePairs")
@@ -6862,7 +7129,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         while len(dims) > 2 and dims[-1] == 1:
             dims.pop()
         if isinstance(x, Cell):
-            out = Cell(x, rows=dims[0])
+            out = type(x)(x, rows=dims[0])
             out.nd = tuple(dims) if len(dims) > 2 else None
             if not len(x) and len(dims) == 2 and tuple(dims) != (0, 0):
                 out.empty_dims = (dims[0], dims[1])
@@ -7311,8 +7578,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return np.diff(a, int(n), axis=axis)
         if np.ndim(x) == 0:
             return np.zeros((0, 0))       # diff(5) is [], as MATLAB's
-        return np.diff(np.asarray(x), int(n), axis=0 if np.ndim(x) > 1
-                       and np.shape(x)[0] > 1 else -1)
+        out = np.diff(np.asarray(x), int(n), axis=0 if np.ndim(x) > 1
+                      and np.shape(x)[0] > 1 else -1)
+        return out.reshape(1, 0) if out.ndim == 1 and not out.size else out
 
     def f_any(self, x, dim=None):
         return self._logical_reduce(np.any, x, dim)
@@ -7531,14 +7799,20 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     @_nargout
     def f_unique(self, x, *options, nargout=1):
-        if isinstance(x, StrArray):
-            return np.unique(np.asarray(x))
         from .lib_cells import unique_values
+        if isinstance(x, StrArray):
+            x = Cell(list(x), rows=x.rows)      # (plain text, then back)
+            return _restring_like(unique_values(x, options, nargout),
+                                  Str(""))
         return unique_values(x, options, nargout)
 
     @_nargout
     def f_find(self, x, n=None, direction=None, nargout=1):
         a = np.asarray(x)
+        if a.shape == (0, 0) and (n is None or isinstance(n, str)
+                                  or _numel(n) == 1):
+            empty = np.zeros((0, 0))                # find([]) is []
+            return (empty,) * nargout if nargout >= 2 else empty
         idx = np.nonzero(a.reshape(-1, order="F"))[0] + 1.0
         if isinstance(n, str):                      # find(x, 'last')
             n, direction = None, n
@@ -7599,6 +7873,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_trapz(self, x, y=None, dim=None):
         from scipy.integrate import trapezoid
         Y, step, axis = self._integrand(x, y, dim)
+        if axis >= Y.ndim:                    # a size-1 dimension: area 0
+            return _normalise(np.zeros(Y.shape))
         out = trapezoid(Y, axis=axis, **step)
         if Y.ndim == 2 and np.ndim(out) == 1:
             out = np.expand_dims(out, axis)    # trapz(A, 2) is a column
@@ -7648,6 +7924,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if extrapolate is None:
             extrapolate = method in ("spline", "pchip", "cubic", "makima")
         x = np.asarray(x, float).reshape(-1)
+        if x.size < 2:
+            raise MatlabError("The grid vectors must contain at least two "
+                              "sample points.", "MATLAB:interp1:NotEnoughPts"
+                              )
         V = np.asarray(v)
         if V.ndim == 2 and 1 in V.shape:
             V = V.reshape(-1)
@@ -8684,24 +8964,33 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         scope, inside = self._caller_scope()
         if inside:
             workspace = {
-                k: v for k, v in scope.items()
+                user_name(k): v for k, v in scope.items()
                 if not k.startswith("_") and k not in ("nargin", "nargout")
                 and v is not None and (_is_number(v) or isinstance(
                     v, (str, np.ndarray, Struct, StructArray, Cell)))}
             unsaveable = {
-                k: v for k, v in scope.items()
+                user_name(k): v for k, v in scope.items()
                 if not k.startswith("_") and k not in ("nargin", "nargout")
-                and k not in workspace and v is not None}
+                and user_name(k) not in workspace and v is not None}
         else:
             workspace = self.rt.workspace()
             base = self.rt.base
             unsaveable = {
-                k: v for k, v in self.rt.ns.items()
-                if not k.startswith("_") and k not in workspace
+                user_name(k): v for k, v in self.rt.ns.items()
+                if not k.startswith("_") and user_name(k) not in workspace
                 and v is not base.get(k, object())}
         chosen: dict[str, Any] = {}
         skipped: dict[str, Any] = {}
         patterns = names[1:] or ["*"]
+        if "-struct" in flags:
+            # save(file, '-struct', 's'): the fields of s, as variables.
+            holder = workspace.get(names[1]) if len(names) > 1 else None
+            if not isinstance(holder, Struct):
+                raise MatlabError("The argument to -struct must be the name "
+                                  "of a scalar structure variable.")
+            workspace = dict(holder)
+            unsaveable = {}
+            patterns = names[2:] or ["*"]
         for pattern in patterns:
             hits = [k for k in workspace if fnmatch.fnmatchcase(k, pattern)]
             bad = [k for k in unsaveable if fnmatch.fnmatchcase(k, pattern)]
@@ -8758,13 +9047,34 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             for warning in skipped:
                 print("Warning: " + warning)
         elif path.lower().endswith(".mat"):
-            raw = scipy.io.loadmat(path, squeeze_me=False, mat_dtype=True,
-                                   struct_as_record=False,
-                                   chars_as_strings=True)
+            import warnings
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                raw = scipy.io.loadmat(path, squeeze_me=False,
+                                       mat_dtype=True,
+                                       struct_as_record=False,
+                                       chars_as_strings=True)
+            if any(issubclass(w.category, np.exceptions.ComplexWarning)
+                   for w in caught):
+                # mat_dtype=True casts a complex array to real; read the
+                # variables that hold one as stored.
+                plain = scipy.io.loadmat(path, squeeze_me=False,
+                                         struct_as_record=False,
+                                         chars_as_strings=True)
+                raw.update({k: v for k, v in plain.items()
+                            if not k.startswith("__")
+                            and _mat_has_complex(v)})
             values = {k: _from_mat(v) for k, v in raw.items()
                       if not k.startswith("__")}
         else:                                  # a text file of numbers
-            matrix = _normalise(np.loadtxt(path, ndmin=2))
+            try:
+                matrix = _normalise(np.loadtxt(path, ndmin=2))
+            except ValueError:
+                raise MatlabError(
+                    f"Unable to read file '{_as_text(filename)}'. Input must "
+                    f"be a MAT-file or an ASCII file containing numeric data "
+                    f"with same number of columns in each row.",
+                    "MATLAB:load:unableToReadAsciiFile") from None
             if nargout:
                 return matrix
             stem = re.sub(r"\W", "_", os.path.splitext(
@@ -8776,7 +9086,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                       if any(fnmatch.fnmatchcase(k, p) for p in patterns)}
         if nargout:
             return Struct(values)
-        self.rt.ns.update(values)
+        self.rt.ns.update({_ns_key(k): v for k, v in values.items()})
         return None
 
     # ── systems ─────────────────────────────────────────────────
@@ -9007,7 +9317,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 if not np.isfinite(info.get("SteadyState", np.nan)) or (
                         np.isfinite(settle) and settle < 0.9 * t[-1]):
                     break
-                span = np.linspace(0.0, 2.0 * t[-1], 4000)
+                ts = getattr(sys, "dt", 0)
+                if ts and ts > 0:        # a discrete model: whole samples
+                    span = ts * np.arange(int(round(2.0 * t[-1] / ts)) + 1)
+                else:
+                    span = np.linspace(0.0, 2.0 * t[-1], 4000)
         return _matlab_stepinfo(info, t.reshape(-1), y)
 
     @_nargout
@@ -9729,6 +10043,19 @@ def _to_mat(value):
     if value is None:
         return np.zeros((0, 0))
     return value
+
+
+def _mat_has_complex(value) -> bool:
+    """Whether a value ``loadmat`` read holds a complex array anywhere."""
+    from scipy.io.matlab import mat_struct
+    if isinstance(value, mat_struct):
+        return any(_mat_has_complex(getattr(value, f))
+                   for f in value._fieldnames)
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            return any(_mat_has_complex(v) for v in value.reshape(-1))
+        return value.dtype.kind == "c"
+    return False
 
 
 def _from_mat(value):
