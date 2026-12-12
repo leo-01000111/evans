@@ -7,6 +7,42 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.1 - 2026-12-12
+
+A bug-fixing release: three more rounds of the bug-fixing loop fixed about 100
+wrong answers and raw errors, each with a test.
+
+### Fixed
+
+- Indexing: a matrix indexed with one subscript takes the index's shape
+  (`x(x>5)` is a column); deleting every element keeps the row shape; empty
+  masks, `find(0)` and `strfind` with no match give a real `[]`; empty struct
+  arrays keep their fields.
+- The language: variables named `str`, `list`, `len`, `id` or `range` are kept;
+  anonymous functions capture variables when they are made, nested ones too;
+  the `catch` variable stays after `try`; a global declared at the prompt is
+  shared with functions; `clear` resets persistents and brings back `s` and
+  `pi`; `NaN` in `if` or `&` is an error, as in MATLAB; recursion stops at 500
+  calls with MATLAB's message; `x = f()` for a function with no outputs is an
+  error; `0:0.1:0.3` ends at exactly 0.3.
+- Numbers: integer with single gives the integer class; complex results with a
+  zero imaginary part are real; `linspace(a,b,1)` is `b`; `rng(0)` gives
+  MATLAB's `rand` stream; `save` and `load` keep imaginary parts and
+  `-struct`.
+- Strings: string arrays through `unique`, the set functions, `reshape`,
+  `strcat`, `sprintf`, `for` and `arrayfun`, and growing a string array.
+- Control: `ss` outranks `tf` in arithmetic and interconnections; `feedback`
+  checks its sign; `tfdata` of MIMO models; `gram` of discrete models;
+  `InputName`, `OutputName` and `StateName` in the constructors and in the
+  display; `stepinfo` of discrete models; `c2d` with `c2dOptions`.
+- The simulator: `FixedStep` and `MaxStep` are honoured by `ode1` to `ode5`;
+  Pulse Generator `PulseWidth` is a percent of the period; `sim` with a stop
+  time of 0; `find_system` with `'Type','block'`; `linearize` by model name.
+- Display: 1×1 arrays, empty arrays, function handles, static gains,
+  `format long` and `short g` with large values, nested structs, char matrices
+  and Maps in cells; `help` of a function file prints its comment block.
+- Many more raw Python errors from unusual arguments now read like MATLAB's.
+
 ## 0.38.0 - 2026-12-12
 
 A bug-fixing release: two rounds of the bug-fixing loop fixed about 60 wrong
