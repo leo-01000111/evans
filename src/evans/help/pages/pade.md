@@ -26,6 +26,8 @@ D = pade(0.5, 2)
 step(series(D, G))
 ```
 
+The order `N` must be a positive whole number.
+
 ## See also
 
 [tf](tf) · [series](series) · [margin](margin) · [allmargin](allmargin) · [bode](bode)

@@ -3691,3 +3691,37 @@ What is missing is what ties it together:
     and 102 (`margin` of unit DC gain was set from a MATLAB R2023a probe).
   - *Existing behaviour changed:* `kalman` no longer is an alias of `lqe` (its help page said
     so); a `containers.Map` with `ValueType 'double'` refuses text.
+
+- **Bug loop round 3: tickets 201-238 from the round-2 hunt** (2026-12-12). Tests in
+  `tests/golden/test_bug_loop_3.py`.
+  - *Wrong answers fixed:* `x(idx)` with one subscript takes the shape of the index (a
+    matrix source: `x(x>5)` is a column, `x([1 2;3 4])` is 2x2; a vector source keeps its
+    orientation for a vector index) and reads a matrix index down its columns (201); `x=h()`
+    of a function with no outputs is "Too many output arguments" (203); a result with all-zero
+    imaginary part is real (`(1+2i)*(1-2i)`, `1i^2`, `sum`, `prod`...; `complex(a,0)` stays
+    complex) (204); `linspace(a,b,1)` is `b` (205); an integer with a single is the integer
+    class (206, two older tests changed); `tfdata` of a MIMO model gives `ny`-by-`nu` cells
+    (210); `gram` of a stable discrete model, and `'cf'`/`'of'` Cholesky factors (211, 233);
+    `'InputName'`/`'OutputName'`/`'StateName'` and `'Variable','p'` in the constructors, and
+    `set(G, ...)` as a statement on a variable made on an earlier line (212, 213); `feedback`
+    sign must be +1 or -1 (214); a static gain prints its value and `Static gain.` (215);
+    ss outranks tf in `+`, `*`, `series`, `parallel`, `feedback` (220); polynomial functions
+    refuse matrices (221); Pulse Generator `PulseWidth` is a percent of the period (222);
+    `s = disp(x)` returns the text, `disp` of a char matrix, `display(x)` (216, 223);
+    `sim(m, 0)` runs one sample (224); error identifiers and texts for a missing field, brace
+    indexing a non-cell, out-of-range subscripts and ambiguous growth (225).
+  - *Display:* a 1x1 array prints as a scalar (202); empty arrays say `row vector` or
+    `column vector`, and `int8([])` shows its class (209); complex values with rounding noise
+    use one format (217); `struct('a',{})` shows `empty` and its fields, a 1x1 struct array
+    prints as a struct (218); a matrix field shows `[2×2 double]` (219); a row with a tiny or
+    huge entry is all in e-notation (226); a function handle prints `@sin` (229); the stray
+    `dt = 0.1` line of a discrete model is gone (351).
+  - *Raw errors made clean:* discrete `step` with off-grid times, `c2d` with text for `Ts`,
+    `c2d` with `c2dOptions` after the method, a complex colon end (real part, with a warning),
+    `pade(T, 0)` (the order is a positive integer), `interp1`/`polyfit` length mismatch,
+    `5/[1 2]` (230-232, 234-238).
+  - *Tickets moved off:* 207 (`tand(45)`), 208 (`mat2str`: the page agrees with Evans),
+    227 (`isa(tf,'DynamicSystem')`): MathWorks' pages do not say it.
+  - *Existing behaviour changed:* `single(1) + int8(1)` is `int8` (MathWorks "Integers":
+    integer with floating point is an integer); `1x0` empties print `row vector`, and the
+    `x(0)` message lost its "(got 0)". Left open: ROADMAPv2 1.13.

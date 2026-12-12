@@ -96,13 +96,13 @@ def dominant(values) -> str | None:
 
 
 def check_pair(a, b, opname: str = "+", single: bool = True) -> str | None:
-    """The result class of ``a op b``. Two integer classes are an error,
-    and so is an integer with a single: an integer only combines with its
-    own class or a double. ``single=False`` lets a single through, for
-    the comparisons."""
+    """The result class of ``a op b``. Two different integer classes are an
+    error; an integer combines with its own class, a double or a single
+    (MathWorks, "Integers": integer with floating point is an integer).
+    ``single`` is kept for the callers' signature."""
     from .matlab_runtime import MatlabError
     ca, cb = num_class(a), num_class(b)
-    other = set(INTS) | {"single"} if single else set(INTS)
+    other = set(INTS)
     if ca != cb and (ca in INTS and cb in other or cb in INTS and ca in other):
         raise MatlabError(
             f"Binary operator '{opname}' not supported for integer classes "

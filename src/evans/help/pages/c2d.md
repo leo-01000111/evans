@@ -35,6 +35,8 @@ step(G, Gd, 0:0.1:5)
 pole(Gd)
 ```
 
+The sample time must be a positive number. A `c2dOptions` struct may follow the method: `c2d(sys, Ts, 'tustin', c2dOptions('PrewarpFrequency', w))`.
+
 ## See also
 
 [c2dOptions](c2dOptions) · [d2c](d2c) · [deadbeat](deadbeat) · [jury](jury) · [step](step) · [pzmap](pzmap)

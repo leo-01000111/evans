@@ -399,6 +399,8 @@ class SimulinkLibrary:
         if _is_filter_coefficient(name, param):     # N is 1/Tf
             tf = float(block.raw_params()[param])
             return _param_text(1.0 / tf if tf else float("inf"))
+        if _is_pulse_width(name, param):            # percent of the period
+            return _param_text(_number(block.raw_params()[param]) * 100.0)
         return _param_text(block.raw_params()[param])
 
     def f_set_param(self, obj, *args):
@@ -793,8 +795,17 @@ def _is_filter_coefficient(name, param: str) -> bool:
     return param == "Tf" and _norm(_as_text(name)) == "n"
 
 
+def _is_pulse_width(name, param: str) -> bool:
+    """``'PulseWidth'``: Simulink's percent of the period; Evans stores
+    the fraction as ``duty``."""
+    return param == "duty" and _norm(_as_text(name)) == "pulsewidth"
+
+
 def _filter_value(name, param: str, value):
-    """The value to store: N from MATLAB becomes ``Tf = 1/N``."""
+    """The value to store: N from MATLAB becomes ``Tf = 1/N``; a pulse
+    width in percent becomes the duty fraction."""
+    if _is_pulse_width(name, param):
+        return _number(value) / 100.0
     if not _is_filter_coefficient(name, param):
         return value
     n = _number(value)

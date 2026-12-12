@@ -46,6 +46,8 @@ for Kp = [1 4]
 end
 ```
 
+`sim('model', 0)` runs one sample at t = 0; a negative stop time is an error. A Pulse Generator's `PulseWidth` is a percent of the period, as in Simulink.
+
 ## See also
 
 [new_system](new_system) · [set_param](set_param) · [get_param](get_param) · [linearize](linearize) · [lsim](lsim)

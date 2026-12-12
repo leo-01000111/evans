@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 9 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 10 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -106,7 +106,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **9 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **10 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
@@ -208,6 +208,16 @@ help page or is on the shrinking allowed list.
       - `mat2str('abc')` returns `'abc'` with single quotes (the 2026-11 tests assert it);
         the hunter says MATLAB writes `"abc"`. And `mat2str(single(pi))` now uses 7 digits
         (`3.141593`, the documented default); the hunter's `3.1415927` has 8.
+- [ ] **1.13 Left over from bug loop round 3 (2026-12-12).** **S each**
+      - `c(idx)` on a cell array with a matrix index still returns a row or column by the
+        cell's own shape; `x(idx)` on numbers follows MathWorks' rule since ticket 201.
+      - `'Variable'` `'p'` is only a printing change kept on the model (arithmetic loses
+        it); `'q'` and `'z^-1'` are refused. A complex matrix mixing whole and fractional
+        entries prints the whole ones bare (`1 + 2i   3.5000 - 1.0000i`).
+      - Unverifiable from MathWorks' pages (tickets moved off): `tand(45)` exactly 1 (207),
+        `isa(tf, 'DynamicSystem')` (227). `mat2str` was already right (208).
+      - `Sample time: 0.1000 seconds` in a discrete model's display: MATLAB prints `0.1`;
+        `tests/golden/test_sipro.py` asserts the four decimals, so it needs a MATLAB check.
 - [ ] **1.11 Discretisation gap (2026-12-04).** **S**
       Model properties (names, MIMO `Numerator`/`Denominator`, `set(G, ...)` in place,
       `get(G)`), `format long` and the `damp` `Inf` were fixed on 2026-12-12.
