@@ -3655,3 +3655,39 @@ What is missing is what ties it together:
     `cumsum(...,'reverse')`, `nonzeros` of char, `linspace` with vector end points and
     `repmat` of a char with a row count already gave the documented answer; locked by a
     test. The rest still needs MATLAB (ROADMAPv2 1.3, 1.7).
+- **Bug loop round 2: tickets 101-155 from the round-1 hunt** (2026-12-12). Tests in
+  `tests/golden/test_bug_loop_2.py`.
+  - *Wrong answers fixed:* arithmetic on logical arrays is double (`[true true]+[true true]`
+    is `2 2`, unary and binary minus too); `==`, `~=`, `>` on a char matrix are element-wise;
+    `eig` of a symmetric matrix is ascending (`eigh`); `A\b` for a non-square `A` is the
+    pivoted-QR basic solution, not the minimum-norm one; `end` inside a function call inside
+    an index (`x(round(end/2))`, `c{max(end-1,1)}`, also in assignments and handles; the
+    translator marks the call, `Runtime.call(..., nested=True)` defers it until the index
+    knows its length); `kalman` returns `[kest, L, P]` (continuous models; the estimator
+    takes `y` and returns `[yhat; xhat]`); `pid(Kp,0,Kd,Tf)` filters only the derivative term;
+    `stepinfo` works on the response normalised by its final value (negative gain, Undershoot
+    in percent as MathWorks' page defines it, Peak is the largest `|y|`) and a discrete model
+    uses its exact DC gain; `format short` writes a scalar from 1000 in e-notation and gives a
+    matrix with such values a common `1.0e+03 *` factor; `format bank/rat/hex/short g/long g`
+    and an error for an unknown option; one-field structs print under their name; a cell shows
+    `{[1]}`, `{2×2 double}`, `{@sin}`; `cellfun`/`arrayfun` keep int and single classes;
+    `plus`, `power`, ... and `permute`, `squeeze`, `mode`, `cummax`, `nonzeros`, `kron`, `gcd`
+    keep int and single classes; `det`, `inv`, `eig`, `svd`, `expm`, `conv`, `filter`,
+    `polyfit`, `roots`, `gamma`, `factorial` return single for single; `abs`, `diff`, `real`...
+    of a logical are double (and `diff` is a real difference); `containers.Map` refuses a
+    value that does not fit its `ValueType`, `m.keys`/`m.values` work without parentheses and
+    `[m; n]` merges; `ss(1,1)` is an error; `ss2tf` of integer data is exact; `sprintf` knows
+    `\xHH`, `\ooo` and `%#o`; `trace` of a non-square matrix and `plot` with different lengths
+    are errors.
+  - *Raw errors made clean:* MIMO operations that need Slycot (one message, ROADMAPv2 1.12),
+    improper transfer functions, `step(G, Inf)` and uneven time vectors, models in operators
+    with cells and tfs, arguments that are not models (`zero(5)`, `ctrb([])`), strings given
+    to numeric design functions, a bad initial state, `zeros(1e10)` (out of memory), field
+    assignment on a non-struct, `set(G,...)` with no semicolon, `'a':'e'` (a char range),
+    char matrices in `abs`, `floor`, `mod`... (character codes), `ss([],[],[],5)` and `tf` of it,
+    a sample time that is not a scalar, a static-gain `step(tf(2,1),2)`. The mapping is in
+    `matlab_runtime.friendly` (`_capability_error`).
+  - *Tickets moved off:* 106 (`bandwidth` drops by `dbdrop` dB literally, so 9.9763 is right)
+    and 102 (`margin` of unit DC gain was set from a MATLAB R2023a probe).
+  - *Existing behaviour changed:* `kalman` no longer is an alias of `lqe` (its help page said
+    so); a `containers.Map` with `ValueType 'double'` refuses text.

@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 8 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 9 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -106,7 +106,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **8 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **9 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
@@ -124,6 +124,21 @@ local and out of git (academic licence).
 list holds only what the README lists as known limitations; every callable name has a
 help page or is on the shrinking allowed list.
 
+- [ ] **1.12 MIMO models need Slycot (bug loop round 2, 2026-12-12).** **L**
+      python-control without Slycot cannot do MIMO `feedback`, `zero`/`zpkdata`,
+      `step`/`impulse`/`initial`/`stepinfo` of a MIMO `tf`, `ss`/`minreal`/`tf2ss`/`norm`/`inv`
+      of one, `margin`/`allmargin`/`bandwidth`/`pzmap`/`rlocus`, or `tfdata`/`ss2tf`/`errconst`
+      of a MIMO `ss`. Round 2 turned every one of these leaks into one clean message
+      ("This operation is not supported for MIMO models in Evans yet ...",
+      `matlab_runtime.MIMO_MESSAGE`, tickets 109, 110, 138-140); the capability itself is
+      the open work: either ship Slycot (a compiled dependency, hard on Windows) or write
+      the MIMO paths ourselves (a transfer-function matrix to state space by minimal
+      realisation, `zero` by the Rosenbrock matrix, the loop `feedback` as a matrix
+      inverse). Also open from the same round: `plot(1:3,'foo')` (an invalid line
+      specification) still draws; `containers.Map({'a','b'},{1,2}).ValueType` and the
+      `KeyType` of `containers.Map(int32(1),5)` are Evans's guess (MathWorks' page does not
+      say); a transfer function with a delay in `kalman` is refused for discrete models
+      (use `lqe`).
 - [ ] **1.2 `persistent` in the MATLAB Function block keeps no memory.** Checked
       2026-12-04: a model with `persistent n; n = n + u; y = n;` ran, and gave 3, 5, 7, ...
       for a constant `u = 1`, the same under RK45, RK23 and LSODA: the counter counts

@@ -16,9 +16,11 @@ Rise time, settling time, overshoot and the other numbers that describe a step r
 - `SettlingTime`: time after which the response stays within 2 % of the final value. `TransientTime` holds the same number.
 - `SettlingMin`, `SettlingMax`: the smallest and largest values after the response has first reached 90 % of the final value.
 - `Overshoot`: how far the peak goes past the final value, in percent.
-- `Undershoot`: how far the response first goes the wrong way (a right half-plane zero does this), 0 if it never does.
-- `Peak`, `PeakTime`: the largest value of the response and when it happens.
+- `Undershoot`: how far the response first goes the wrong way (a right half-plane zero does this), in percent of the final value like `Overshoot`; 0 if it never does.
+- `Peak`, `PeakTime`: the largest value of `|y|` and when it happens.
 - `SteadyState`: the final value.
+
+All of them are measured on the response divided by its final value, so a model with negative DC gain gives `Overshoot` 0 and a positive `RiseTime`. For a discrete model `SteadyState` is the exact DC gain.
 
 The simulation runs long enough for the response to settle: if the default time span ends before it has, Evans doubles the span and tries again.
 

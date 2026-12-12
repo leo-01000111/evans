@@ -130,8 +130,9 @@ def pid_tf(params: PIDParams) -> ctl.TransferFunction:
         # Numerator: (Kp·Tf + Kd)·s² + (Kp + Ki·Tf)·s + Ki
         # Denominator: Tf·s² + s
         if abs(Ki) < 1e-12:
-            # PD with filter: (Kd·s + Kp)/(Tf·s+1)
-            return ctl.TransferFunction([Kd, Kp], [Tf, 1])
+            # PD, filter on the derivative only: Kp + Kd·s/(Tf·s+1)
+            #   = ((Kp·Tf + Kd)·s + Kp)/(Tf·s + 1)
+            return ctl.TransferFunction([Kp * Tf + Kd, Kp], [Tf, 1])
         num = [Kp * Tf + Kd, Kp + Ki * Tf, Ki]
         den = [Tf, 1, 0]
         return ctl.TransferFunction(num, den)

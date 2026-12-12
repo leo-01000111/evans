@@ -33,7 +33,8 @@ abs sum prod cumsum cumprod max min sort unique flip fliplr flipud reshape
 repmat diag mod rem floor ceil round fix sign real imag conj diff circshift
 triu tril horzcat vertcat cat transpose ctranspose fftshift ifftshift
 idivide bitand bitor bitxor bitshift bitcmp rot90 union intersect setdiff
-median
+median plus minus times rdivide ldivide mtimes mrdivide mldivide power mpower
+uminus uplus permute squeeze mode cummax cummin nonzeros kron gcd lcm
 """.split())
 
 #: Functions whose result is ``single`` for a ``single`` input (and double
@@ -41,7 +42,14 @@ median
 SINGLE_KEEP = frozenset("""
 sqrt exp log log10 log2 sin cos tan asin acos atan atan2 sinh cosh tanh
 hypot angle deg2rad rad2deg mean std var dot norm trapz cumtrapz polyval
-interp1 linspace cross kron
+interp1 linspace cross det inv eig svd expm conv filter polyfit roots gamma
+factorial
+""".split())
+
+#: Functions that read a logical argument as the numbers 0 and 1 (and so give
+#: a double): ``abs(true)`` is 1, ``diff(logical([1 0 1]))`` is ``[-1 1]``.
+LOGICAL_DOUBLE = frozenset("""
+abs diff real imag conj floor ceil round fix cumsum cumprod
 """.split())
 
 #: Functions that run on the values in double, then cast back (so ``abs`` of
@@ -55,6 +63,7 @@ round fix
 BUILD = frozenset(list(INT_NAMES) + """
 single double logical cast zeros ones eye intmax intmin realmax realmin
 flintmax eps typecast audioread fread nan NaN inf Inf tic rand randn
+cellfun arrayfun
 """.split())
 
 
@@ -191,6 +200,8 @@ def finish(name: str, args: tuple, result):
                 plain(r) for r in result[1:])
         return _keep(result, cls)
     if name in SINGLE_KEEP and dominant(typed) == "single":
+        if type(result) is tuple:
+            return tuple(_keep(r, "single") for r in result)
         return _keep(result, "single")
     return plain(result)
 

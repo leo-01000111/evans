@@ -90,6 +90,9 @@ def friendly(exc: BaseException) -> tuple[str, str]:
     """
     if isinstance(exc, MatlabError):
         return str(exc), exc.identifier or _builtin_identifier(str(exc))
+    capability = _capability_error(exc)
+    if capability is not None:
+        return capability
     if isinstance(exc, TypeError):
         text = str(exc)
         if "positional argument" in text and "<lambda>" in text:
@@ -108,13 +111,111 @@ def friendly(exc: BaseException) -> tuple[str, str]:
         generic = _conversion_error(exc)
         if generic is not None:
             return generic
+        if _top_level_only(exc):
+            # Raised inside Evans's own code, called straight from the
+            # typed line (no user function between): say it without the
+            # Python text.
+            kind = _conversion_kind(exc)
+            if kind is not None:
+                return kind[0], kind[1]
     known = _library_error(exc)
     if known is not None:
         return known
     model = _model_error(exc)
     if model is not None:
         return model
+    late = _capability_error(exc, late=True)
+    if late is not None:
+        return late
     return str(exc), type(exc).__name__
+
+
+MIMO_MESSAGE = ("This operation is not supported for MIMO models in Evans "
+                "yet (it needs python-control's Slycot).")
+_MODEL_ATTRIBUTES = ("zeros", "poles", "A", "B", "C", "D", "num", "den",
+                     "dt", "ninputs", "noutputs", "nstates", "pole", "zero")
+
+
+def _top_level_only(exc: BaseException) -> bool:
+    """True when the traceback holds exactly one frame of the user's own
+    translated code (the typed statement) and the error was raised
+    deeper, inside Evans (no function or handle of the user's ran after
+    the library was entered)."""
+    n, last = 0, ""
+    tb = exc.__traceback__
+    while tb is not None:
+        name = tb.tb_frame.f_code.co_filename
+        if name.startswith("<matlab"):
+            n += 1
+        last = name
+        tb = tb.tb_next
+    return n == 1 and not last.startswith("<")
+
+
+def _capability_error(exc: BaseException,
+                      late: bool = False) -> tuple[str, str] | None:
+    """
+    MATLAB-style words for what python-control cannot do (MIMO models
+    without Slycot, improper transfer functions) and for an argument that
+    is not a model where one is needed, so no Python class name or
+    library text reaches the user.
+    """
+    text = str(exc)
+    name = type(exc).__name__
+    if late:
+        return _late_capability_error(exc, text)
+    if name == "ControlMIMONotImplemented" or (
+            isinstance(exc, (NotImplementedError, ValueError))
+            and re.search(r"MIMO|SISO|slycot|Slycot", text)) or (
+            isinstance(exc, ValueError)
+            and text.startswith("Margin sysdata must be")):
+        return MIMO_MESSAGE, INVALID_VALUE
+    if isinstance(exc, ValueError) and "non-proper" in text:
+        return ("The model is improper (more zeros than poles), so it has "
+                "no state-space form.", INVALID_VALUE)
+    if isinstance(exc, TypeError) and re.search(
+            r"TransferFunction|StateSpace|FrequencyResponseData", text):
+        if "not supported between" in text or "unsupported operand" in text \
+                or "can't multiply" in text or "float() argument" in text:
+            return ("This operation is not defined for a model and an "
+                    "operand of that type.", INVALID_TYPE)
+    if isinstance(exc, TypeError) and re.search(
+            r"must be an I/O system|must be a StateSpace|"
+            r"inputs must be scalars or vectors|Can't convert given type to "
+            r"TransferFunction|must be a linear system", text):
+        return "The input must be a dynamic system model (tf, ss or zpk).", \
+            INVALID_TYPE
+    return None
+
+
+def _late_capability_error(exc, text):
+    m = re.match(r"'([\w.]+)' object has no attribute '(\w+)'$", text)
+    if isinstance(exc, AttributeError) and m:
+        if m.group(2) in ("A", "B", "C", "D"):
+            return ("The input must be a state-space model; convert it "
+                    "with ss(...).", INVALID_TYPE)
+        if m.group(2) in _MODEL_ATTRIBUTES and m.group(1) not in (
+                "TransferFunction", "StateSpace", "ZeroPoleGain"):
+            return ("The input must be a dynamic system model (tf, ss or "
+                    "zpk).", INVALID_TYPE)
+    if "expected a transfer function" in text or text.startswith(
+            "ss2tf(sys): sys must be"):
+        return ("The input must be a dynamic system model (tf, ss or zpk).",
+                INVALID_TYPE)
+    if isinstance(exc, ValueError) and re.search(
+            r"Parameter ``X0``: Wrong shape", text):
+        return ("The initial state must have one entry per state of the "
+                "model.", INVALID_VALUE)
+    if (isinstance(exc, (ValueError, MemoryError))
+            and "array is too big" in text) or isinstance(exc, MemoryError):
+        return ("Out of memory. Type HELP MEMORY for your options.",
+                "MATLAB:nomem")
+    if isinstance(exc, OverflowError) and "too large to convert" in text:
+        return ("Invalid value. The number is too large.", INVALID_VALUE)
+    if isinstance(exc, IndexError) and text == "tuple index out of range" \
+            and _top_level_only(exc):
+        return "Not enough input arguments.", "MATLAB:minrhs"
+    return None
 
 
 _MULTIPLY = re.compile(r"A has (\d+) column\(s\).*B has (\d+) row\(s\)",
@@ -314,9 +415,16 @@ def _conversion_kind(exc: BaseException) -> tuple[str, str] | None:
         if text.startswith(("only length-1 arrays can be converted",
                             "only 0-dimensional arrays can be converted")):
             return "Invalid size. Argument must be a scalar.", INVALID_VALUE
+        if text.startswith("Cannot convert expression to float") or (
+                "not supported between instances of 'str'" in text):
+            return ("Invalid data type. Argument must be numeric or "
+                    "logical.", INVALID_TYPE)
         return None
     if text.startswith(("could not convert string to float",
-                        "invalid literal for int()")):
+                        "invalid literal for int()",
+                        "setting an array element with a sequence",
+                        "Cannot convert expression to float")) or (
+            "not supported between instances of 'str'" in text):
         return ("Invalid data type. Argument must be numeric or logical.",
                 INVALID_TYPE)
     if text.startswith(("cannot convert float NaN to integer",
@@ -495,7 +603,8 @@ class Cell(list):
             return _nd_cell_text(self)
         if not len(self) and (r, c) != (0, 0):
             return f"{r}×{c} empty cell array"
-        lines = ("    {" + "    ".join(_brief(v) for v in row) + "}"
+        lines = ("    " + "    ".join("{" + _cell_brief(v) + "}"
+                                       for v in row)
                  for row in self.grid())
         return f"{r}×{c} cell array\n" + "\n".join(lines)
 
@@ -906,7 +1015,23 @@ class MapObject:
         return self.data[k]
 
     def put(self, k, v) -> None:
-        self.data[self.key(k)] = v
+        key = self.key(k)
+        self._check_value(v)
+        self.data[key] = v
+
+    def _check_value(self, v) -> None:
+        """A map with a ValueType only takes values of that kind."""
+        t = self.value_type
+        if t == "any":
+            return
+        bad = (not isinstance(v, str) if t == "char"
+               else not isinstance(v, (bool, np.bool_)) if t == "logical"
+               else (isinstance(v, (str, Cell, Mapping, MapObject))
+                     or not (_is_number(v) or (isinstance(v, np.ndarray)
+                                               and v.size == 1))))
+        if bad:
+            raise MatlabError("Specified value type does not match the "
+                              "type of this container.")
 
     def __repr__(self) -> str:
         return "\n".join(["  Map with properties:", "",
@@ -1565,7 +1690,8 @@ def _is_function(x) -> bool:
 #  Display
 # ──────────────────────────────────────────────────────────────
 
-_FORMAT = {"long": False, "e": False}
+_FORMAT = {"long": False, "e": False, "mode": None}   # mode: bank rat hex g
+_SCALE_HEAD = re.compile(r"^   1\.0e[+-]\d\d \*$")
 
 
 def _number(v) -> str:
@@ -1583,6 +1709,17 @@ def _number(v) -> str:
         return "NaN"
     if math.isinf(v):
         return "Inf" if v > 0 else "-Inf"
+    mode = _FORMAT["mode"]
+    if mode == "hex":
+        import struct
+        return struct.pack(">f" if single else ">d", v).hex()
+    if mode == "bank":
+        return f"{v:.2f}"
+    if mode == "rat":
+        return _rat_text(v)
+    if mode == "g":
+        return f"{v:.{7 if single else 15}g}" if _FORMAT["long"] \
+            else f"{v:.5g}"
     if v.is_integer() and abs(v) < 1e10 and not (_FORMAT["e"] and v):
         return str(int(v))
     if _FORMAT["long"]:
@@ -1594,9 +1731,57 @@ def _number(v) -> str:
         return f"{v:.{max(digits - mag, 0)}f}"
     if _FORMAT["e"]:
         return f"{v:.4e}"
-    if 1e-3 <= abs(v) < 1e5:
+    if 1e-3 <= abs(v) < 1e3:       # format short: 1234.5678 is 1.2346e+03
         return f"{v:.4f}"
     return f"{v:.4e}"
+
+
+def _rat_text(v: float, tol: float | None = None) -> str:
+    """``format rat``: the continued-fraction approximation, as ``p/q``."""
+    if v == 0:
+        return "0"
+    tol = 1e-6 * abs(v) if tol is None else tol
+    x, a = v, math.floor(v + 0.5)
+    p0, q0, p1, q1 = 1, 0, a, 1
+    frac = x - a
+    while abs(v - p1 / q1) >= tol and frac != 0:
+        x = 1 / frac
+        a = math.floor(x + 0.5)
+        frac = x - a
+        p0, q0, p1, q1 = p1, q1, a * p1 + p0, a * q1 + q0
+    if q1 < 0:
+        p1, q1 = -p1, -q1
+    return str(p1) if q1 == 1 else f"{p1}/{q1}"
+
+
+def _cell_brief(v) -> str:
+    """What one cell shows between its braces: ``[1]``, ``'abc'``,
+    ``2×2 double``, ``@sin``."""
+    if isinstance(v, Str):
+        return f'["{v}"]'
+    if isinstance(v, str):
+        return f"'{v}'"
+    if _is_function(v):
+        text = getattr(v, "_ml_text", None)
+        if text:
+            return str(text)
+        owner = getattr(v, "__self__", None)
+        name = (getattr(owner, "func_names", {}) or {}).get(
+            id(getattr(v, "__func__", None))) or getattr(v, "__name__", "")
+        return "@" + (name[2:] if name.startswith("f_") else name)
+    if _is_number(v):
+        return f"[{_number(v)}]"
+    if isinstance(v, np.ndarray) and v.ndim == 2 and v.size > 1 \
+            and min(v.shape) > 1 or (isinstance(v, np.ndarray)
+                                     and v.ndim == 2 and v.shape[1] == 1
+                                     and v.shape[0] > 1):
+        cls = "logical" if v.dtype == bool else _nt.num_class(v) or "double"
+        return f"{v.shape[0]}×{v.shape[1]} {cls}"
+    if isinstance(v, Cell):
+        return f"{_size_text(_dims_of(v))} cell"
+    text = _brief(v)
+    # "[1×1 struct]", "[1×1 tf]": a cell shows the size and class bare.
+    return text[1:-1] if re.fullmatch(r"\[\d+×\d+ \w+\]", text) else text
 
 
 def _brief(v) -> str:
@@ -1757,10 +1942,20 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
     # decimals (1.5000 2.0000); only an exact zero stays bare.
     fractional = (m.dtype.kind == "f" and not _FORMAT["long"]
                   and bool(np.any(np.isfinite(m) & (m != np.round(m)))))
+    scale_head = ""
+    if fractional and not _FORMAT["e"] and m.dtype == np.float64:
+        finite = np.abs(m[np.isfinite(m)])
+        if finite.size and finite.max() >= 1000:
+            # format short: a common scale factor, "1.0e+03 *".
+            power = int(math.floor(math.log10(finite.max())))
+            m = m / 10.0 ** power
+            scale_head = f"   1.0e{power:+03d} *"
 
     def entry(v) -> str:
         if (fractional and v != 0 and np.isfinite(v) and v == round(v)
                 and abs(v) < 1e5):
+            return f"{float(v):.4f}"
+        if scale_head and np.isfinite(v):
             return f"{float(v):.4f}"
         return _number(v)
 
@@ -1790,6 +1985,8 @@ def _matrix_text(a: np.ndarray, max_columns: int = 10, width: int = 0) -> str:
         lines += body
         if start + max_columns < len(shown_cols):
             lines.append("")
+    if scale_head:
+        lines = [scale_head, ""] + lines
     if row_gap or col_gap:
         note = f"  ({full_rows}×{full_cols} {suffix}"
         if col_gap:
@@ -2342,6 +2539,8 @@ def _typed_binary(method):
                 return _nt.cast(out, cls)
             return out
         # numpy makes int64 of bool * int; MATLAB's answer is a double.
+        # A logical array is numbers too: [true true] + [true true] is 2 2.
+        a, b = _bool_to_double(a), _bool_to_double(b)
         return _nt.plain(method(self, a, b))
     return operator
 
@@ -2763,10 +2962,16 @@ class Runtime:
 
     # ── calls and indexing ──────────────────────────────────────
 
-    def call(self, f, args: tuple, nargout: int = 1, names=None):
+    def call(self, f, args: tuple, nargout: int = 1, names=None,
+             nested: bool = False):
         if _is_function(f) or (callable(f) and not _is_lti(f)
                                and not isinstance(f, (np.ndarray, str,
                                                       Mapping, list))):
+            if nested and any(isinstance(a, Deferred) for a in args):
+                # A function called inside an index with ``end`` in its
+                # arguments: wait until the index knows its length.
+                return _defer(
+                    lambda *vals: self.call(f, vals, nargout, names), *args)
             if any(isinstance(a, Deferred) for a in args) and not getattr(
                     f, "ml_class", None):
                 raise MatlabError("'end' can only be used inside an index.")
@@ -2802,6 +3007,13 @@ class Runtime:
                 disown_all()
             if library and (name in _DATA_ARGS or name in _DATA_NO_TEXT):
                 args = _data_args(self.lib, name, args)
+            if library and name in _CHAR_AS_NUMBERS and any(
+                    isinstance(a, CharMatrix) for a in args):
+                args = tuple(a.codes() if isinstance(a, CharMatrix) else a
+                             for a in args)
+            if library and name in _nt.LOGICAL_DOUBLE:
+                args = tuple(float(a) if isinstance(a, (bool, np.bool_))
+                             else _bool_to_double(a) for a in args)
             typed_args = args
             if library:
                 if name in _nt.COMPUTE and any(_nt.is_typed(a) for a in args):
@@ -3132,6 +3344,9 @@ class Runtime:
             found = _lti_property(obj, name)
             if found is not _MISSING:
                 return found
+        if call and isinstance(obj, MapObject) and name in (
+                "keys", "values", "length", "numel"):
+            return getattr(obj, name)()        # m.keys is m.keys()
         try:
             return getattr(obj, name)
         except AttributeError:
@@ -3212,8 +3427,12 @@ class Runtime:
                 if rest:
                     value = self.assign(_lti_property(obj, key), rest, value)
                 return _lti_set(obj, key, value)
-            raise MatlabError(f"Cannot set field '{key}' on a "
-                              f"{type(obj).__name__}.")
+            if isinstance(obj, StructArray):
+                raise MatlabError("Scalar structure required for this "
+                                  "assignment.")
+            raise MatlabError("Unable to perform assignment because dot "
+                              "indexing is not supported for variables of "
+                              "this type.")
         if kind == "{}":
             cell = Cell() if obj is None else obj
             if type(cell) is list:                       # varargin
@@ -3684,6 +3903,8 @@ class Runtime:
             return concat_objects(rows)
         if any(_is_sym(x) for x in flat):
             return _symbolic.concat(rows)
+        if any(isinstance(x, MapObject) for x in flat):
+            return _concat_maps(rows)
         if any(_is_lti(x) for x in flat):
             if len(flat) == 1:
                 return flat[0]
@@ -3837,6 +4058,10 @@ class Runtime:
                                   f"'{self.lib.f_class(v)}'.",
                                   "MATLAB:UndefinedFunction")
         cls = _nt.dominant((start, step, stop))
+        chars = (type(start) is str and type(stop) is str
+                 and len(start) == 1 and len(stop) == 1)
+        start, step, stop = (ord(v) if type(v) is str and len(v) == 1 else v
+                             for v in (start, step, stop))
         start, step, stop = (_scalar_of(start), _scalar_of(step),
                              _scalar_of(stop))
         if step == 0 or (step > 0 and start > stop) or (step < 0
@@ -3845,6 +4070,8 @@ class Runtime:
         else:
             n = int(math.floor((stop - start) / step + 1e-10)) + 1
             out = start + step * np.arange(n, dtype=float)
+        if chars:                                  # 'a':'e' is 'abcde'
+            return "".join(chr(int(c)) for c in out.reshape(-1))
         return _nt.cast(out, cls) if cls else out
 
     # ── statements ──────────────────────────────────────────────
@@ -3866,8 +4093,11 @@ class Runtime:
         if isinstance(value, (StrArray, CharMatrix)):
             print(f"{name} =\n\n{text}\n")
         elif "\n" in text or (isinstance(value, np.ndarray) and value.size > 1) \
-                or _is_lti(value) or _is_sym(value) or isinstance(value, Str):
-            body = "\n".join("    " + line for line in text.splitlines())
+                or _is_lti(value) or _is_sym(value) or isinstance(value, Str) \
+                or (isinstance(value, Struct) and value):
+            body = "\n".join(
+                line if _SCALE_HEAD.match(line) or not line else "    " + line
+                for line in text.splitlines())
             print(f"{name} =\n\n{body}\n")
         else:
             print(f"{name} = {text}")
@@ -3924,7 +4154,7 @@ class Runtime:
         return out[0] if len(out) == 1 else CharMatrix(out)
 
     def statement(self, value, echo: bool) -> None:
-        if value is None:
+        if value is None or isinstance(value, _InPlace):
             return
         if type(value) is tuple:
             # A comma-separated list (c{:}, s.a) as a statement: each value
@@ -4140,7 +4370,7 @@ class Runtime:
                         lu = scipy.linalg.lu_factor(A, check_finite=False)
                         x = scipy.linalg.lu_solve(lu, B, check_finite=False)
             else:
-                x = np.linalg.lstsq(A, B, rcond=None)[0]
+                x = _basic_solution(A, B)
             return _normalise(x)
         return _divide(b, a)
 
@@ -4151,6 +4381,10 @@ class Runtime:
             return _defer(self.mpower, a, b)
         a, b = _coerce(a, b)
         if _is_lti(a):
+            if _is_lti(b) or np.size(b) != 1 or isinstance(
+                    b, (str, Cell, Struct, StructArray)):
+                raise MatlabError("A system can only be raised to an "
+                                  "integer power.")
             if float(b) != int(b):
                 raise MatlabError("A system can only be raised to an "
                                   "integer power.")
@@ -4239,6 +4473,9 @@ class Runtime:
 
     def _compare(self, a, b, op, sym="=="):
         a, b = _one_operand(a), _one_operand(b)
+        if isinstance(a, CharMatrix) or isinstance(b, CharMatrix):
+            # A char matrix compares element by element, on its codes.
+            a, b = _char_operand(a), _char_operand(b)
         strings = isinstance(a, (Str, StrArray)) or isinstance(
             b, (Str, StrArray))      # a string meets text in a cell fine
         for x in (a, b):
@@ -4356,7 +4593,7 @@ class Runtime:
                 or _is_function(a):
             raise MatlabError(f"Operator '-' is not supported for operands "
                               f"of type '{self.lib.f_class(a)}'.")
-        a = _char_operand(_one_operand(a))
+        a = _bool_to_double(_char_operand(_one_operand(a)))
         if type(a) is int and a == 0:
             return -0.0                  # a double: 1 / -0 is -Inf
         return -a
@@ -4799,6 +5036,62 @@ def dim_arg(dim, *, all_ok: bool = False, vector_ok: bool = False):
             raise MatlabError(message, ident)
         return tuple(sorted(int(v) for v in a))
     return int(a[0])
+
+
+def _basic_solution(A, B):
+    """
+    ``A\\B`` for a matrix that is not square: the least-squares solution with
+    at most ``rank(A)`` non-zeros (a pivoted QR), as MATLAB's mldivide gives,
+    not the minimum-norm one (that is ``pinv(A)*B`` or ``lsqminnorm``).
+    """
+    import scipy.linalg
+    m, n = A.shape
+    Q, R, piv = scipy.linalg.qr(A, mode="economic", pivoting=True)
+    d = np.abs(np.diag(R))
+    if not d.size or d[0] == 0:
+        return np.zeros((n, B.shape[1]), dtype=np.result_type(A, B, float))
+    rank = int(np.sum(d > max(m, n) * np.finfo(float).eps * d[0]))
+    c = Q[:, :rank].conj().T @ B
+    xb = scipy.linalg.solve_triangular(R[:rank, :rank], c)
+    x = np.zeros((n, B.shape[1]), dtype=xb.dtype)
+    x[piv[:rank], :] = xb
+    # Rounding noise in a component that is exactly zero (MATLAB shows 0).
+    top = np.abs(x).max(axis=0, keepdims=True)
+    x[np.abs(x) < 64 * np.finfo(float).eps * top] = 0
+    return x
+
+
+#: Numeric functions that read a char matrix as its character codes.
+_CHAR_AS_NUMBERS = frozenset("""
+abs floor ceil round fix mod rem sign sqrt exp log log2 log10 sin cos tan
+sum prod cumsum cumprod max min mean median diff real imag conj double
+""".split())
+
+
+def _concat_maps(rows):
+    """``[m; n]``: a new map holding the keys of both (the later wins)."""
+    maps = [x for row in rows for x in row]
+    if not all(isinstance(m, MapObject) for m in maps) or any(
+            len(r) != 1 for r in rows):
+        raise MatlabError("Only vertical concatenation of containers.Map "
+                          "objects is supported.")
+    first = maps[0]
+    if any(m.key_type != first.key_type for m in maps):
+        raise MatlabError("Cannot concatenate maps with different key "
+                          "types.")
+    types = {m.value_type for m in maps}
+    out = MapObject(first.key_type, first.value_type if len(types) == 1
+                    else "any")
+    for m in maps:
+        out.data.update(m.data)
+    return out
+
+
+def _bool_to_double(x):
+    """A logical array as doubles (arithmetic never returns logical)."""
+    if isinstance(x, np.ndarray) and x.dtype == bool:
+        return x.astype(float)
+    return x
 
 
 def _coerce(a, b):
@@ -5351,8 +5644,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_format(self, *args):
         words = "".join(str(a).lower() for a in args)
+        known = {"", "short", "long", "shorte", "longe", "shortg", "longg",
+                 "shorteng", "longeng", "bank", "hex", "rat", "compact",
+                 "loose", "+"}
+        if words not in known:
+            raise MatlabError(f"Unknown format option '{' '.join(map(str, args))}'.")
+        if words in ("compact", "loose", "+"):
+            return                       # spacing only: nothing to change
         _FORMAT["long"] = words.startswith("long")
         _FORMAT["e"] = words in ("shorte", "longe")
+        _FORMAT["mode"] = (words if words in ("bank", "hex", "rat")
+                           else "g" if words in ("shortg", "longg") else None)
 
     @_nargout
     def f_tic(self, nargout=0):
@@ -7177,7 +7479,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return int(np.linalg.matrix_rank(a)) if a.size else 0
 
     def f_trace(self, a):
-        return _scalar(np.trace(_as2d(a)))
+        M = _as2d(a)
+        if M.shape[0] != M.shape[1]:
+            raise MatlabError("Matrix must be square.")
+        return _scalar(np.trace(M))
 
     def f_norm(self, x, p=2):
         if _is_lti(x):
@@ -7212,7 +7517,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_eig(self, a, nargout=1):
         if _is_lti(a):
             return api.pole(a).reshape(-1, 1)
-        vals, vecs = np.linalg.eig(_as2d(a))
+        M = _as2d(a)
+        if M.size and M.shape[0] == M.shape[1] and np.all(
+                np.isfinite(M)) and np.array_equal(M, M.conj().T):
+            # A symmetric (Hermitian) matrix: real eigenvalues, ascending.
+            vals, vecs = np.linalg.eigh(M)
+        else:
+            vals, vecs = np.linalg.eig(M)
         vals = np.real_if_close(vals)
         if nargout >= 2:
             return np.real_if_close(vecs), np.diag(vals)
@@ -8260,6 +8571,20 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise too_many_inputs()
         if len(positional) == 1 and not _is_lti(positional[0]):
             return _static_gain("ss", positional[0])
+        if len(positional) >= 4 and all(
+                not _is_lti(p) and np.size(p) == 0 for p in positional[:3]):
+            # ss([],[],[],D): no states, y = D*u
+            gain = _static_gain("ss", positional[3])
+            if len(positional) > 4:
+                gain = ctl.ss(gain.A, gain.B, gain.C, gain.D,
+                              api._sample_time(positional[4]))
+            return gain
+        if len(positional) in (2, 3) and not any(
+                _is_lti(p) for p in positional) and (
+                _as2d(np.asarray(positional[0], dtype=float)).shape[0]
+                == _as2d(np.asarray(positional[0], dtype=float)).shape[1]):
+            raise MatlabError("ss: use ss(A,B,C,D) with all four matrices "
+                              "(or ss(D) for a static gain).")
         if len(positional) >= 4:
             positional = _expand_scalar_d(positional)
         try:
@@ -9732,9 +10057,18 @@ _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", "r": "\r", "a": "\a",
             "b": "\b", "f": "\f", "v": "\v", "'": "'", '"': '"'}
 
 
+def _escape(m: re.Match) -> str:
+    body = m.group(1)
+    if body[0] == "x" and len(body) > 1:
+        return chr(int(body[1:], 16))           # \x41
+    if body[0] in "01234567":
+        return chr(int(body, 8))                # \101
+    return _ESCAPES.get(body, "\\" + body)
+
+
 def _escapes(text: str) -> str:
-    return re.sub(r"\\(.)", lambda m: _ESCAPES.get(m.group(1),
-                                                   "\\" + m.group(1)), text)
+    return re.sub(r"\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)", _escape, text,
+                  flags=re.S)
 
 
 def _cum_extreme(pick):
@@ -9894,6 +10228,13 @@ def _convert(m: re.Match, value, width=None, prec=None,
     if conv in "diouxX":
         if float(value).is_integer() and math.isfinite(value):
             code = "d" if conv in "diu" else conv
+            if conv == "o" and "#" in flags:
+                # C's '#' on %o is a leading 0 (Python writes 0o).
+                digits = (head.replace("#", "") + (f".{prec}" if prec else "")
+                          + "o") % int(value)
+                return digits if digits.lstrip().startswith("0") else (
+                    digits.replace(digits.lstrip(), "0" + digits.lstrip(), 1)
+                    if digits == digits.lstrip() else digits)
             return (head + (f".{prec}" if prec else "") + code) % int(value)
         return (head + (f".{prec}" if prec else "") + "e") % float(value)
     return (head + (f".{prec}" if prec else "") + conv) % float(value)

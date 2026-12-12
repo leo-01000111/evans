@@ -1209,13 +1209,13 @@ def _wrap_structure() -> None:
             return _concat(self, rows, orig_concat)
         return orig_concat(self, rows)
 
-    def call(self, f, args, nargout=1, names=None):
+    def call(self, f, args, nargout=1, names=None, nested=False):
         if _seen[0] and args \
                 and getattr(f, "__self__", None) is self.lib \
                 and not getattr(f, "_ml_sparse_ok", False) \
                 and any(isinstance(a, Sparse) for a in args):
             args = tuple(dense(a) for a in args)
-        return orig_call(self, f, args, nargout, names)
+        return orig_call(self, f, args, nargout, names, nested)
     Runtime.index = index
     Runtime.assign = assign
     Runtime.concat = concat

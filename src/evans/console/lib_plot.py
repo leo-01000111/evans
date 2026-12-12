@@ -573,6 +573,8 @@ class PlotLibrary:
                 if y.shape[0] == x.size else [y[r] for r in range(y.shape[0])])
             for col in columns:
                 xs, ys = x.reshape(-1), np.asarray(col).reshape(-1)
+                if xs.size != ys.size:
+                    raise MatlabError("Vectors must be the same length.")
                 kind = style or _style(linespec)
                 if kind == "stairs":           # hold each value to the next x
                     xs, ys = np.repeat(xs, 2)[1:], np.repeat(ys, 2)[:-1]
