@@ -7,6 +7,40 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.0 - 2026-12-12
+
+A bug-fixing release: two rounds of the bug-fixing loop fixed about 60 wrong
+answers and raw errors, each with a test, and a project now keeps its snapshots.
+
+### Added
+
+- A project's `loop.json` keeps the loop's snapshots; they open, close and
+  come back from crash recovery with the project.
+- `strvcat`; char matrices join with `[A; B]`, `cat` and `vertcat`, and
+  `isequal`, `num2str` and `sprintf('%s', A)` take them.
+- Model properties `InputName`, `OutputName` and `StateName` can be set;
+  `Numerator` and `Denominator` of a MIMO `tf` too; `set(G, ...)` without an
+  output changes `G`; `get(G)` returns every property.
+- `format long e`, `format short e`, `format bank`, `rat`, `hex`, `short g`
+  and `long g`.
+
+### Fixed
+
+- Wrong answers: arithmetic on logical arrays (`[true true]+[true true]` is
+  `2 2`); `==` and `>` on a char matrix; `eig` of a symmetric matrix is
+  ascending; `A\b` for a non-square `A` is the basic solution; `end` inside a
+  call in an index (`x(round(end/2))`); `kalman` returns `[kest, L, P]`;
+  `stepinfo` of a negative-gain or discrete model and its Undershoot;
+  `pid(Kp,0,Kd,Tf)` filters only the derivative; `format long` digits and
+  `format short` e-notation and scale factors; display of one-field structs
+  and cells; int and single kept by `cellfun`, `arrayfun`, `plus` and many
+  others; `damp` writes `Inf`.
+- Raw Python errors now read like MATLAB's: MIMO operations that need Slycot,
+  improper transfer functions, arguments that are not models, `'a':'e'`,
+  static-gain `step`, field assignment on a non-struct, and more.
+- The title bar's search field lost its left edge at 125 % scaling; a root
+  locus added empty legend rows.
+
 ## 0.37.0 - 2026-12-05
 
 A bug-fixing release: about 70 wrong answers and raw errors found by running
