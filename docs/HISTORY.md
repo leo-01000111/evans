@@ -3586,9 +3586,6 @@ What is missing is what ties it together:
     `5/[1 2]` (230-232, 234-238).
   - *Tickets moved off:* 207 (`tand(45)`), 208 (`mat2str`: the page agrees with Evans),
     227 (`isa(tf,'DynamicSystem')`): MathWorks' pages do not say it.
-  - *Existing behaviour changed:* `single(1) + int8(1)` is `int8` (MathWorks "Integers":
-    integer with floating point is an integer); `1x0` empties print `row vector`, and the
-    `x(0)` message lost its "(got 0)". Left open: ROADMAPv2 1.13.
 
 - **Bug loop round 4: tickets 301-345 from the round-3 hunt** (2026-12-12). Tests in
   `tests/golden/test_bug_loop_4.py`.

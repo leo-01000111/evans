@@ -25,7 +25,7 @@ wrong answers and raw errors, each with a test.
   `pi`; `NaN` in `if` or `&` is an error, as in MATLAB; recursion stops at 500
   calls with MATLAB's message; `x = f()` for a function with no outputs is an
   error; `0:0.1:0.3` ends at exactly 0.3.
-- Numbers: integer with single gives the integer class; complex results with a
+- Numbers: complex results with a
   zero imaginary part are real; `linspace(a,b,1)` is `b`; `rng(0)` gives
   MATLAB's `rand` stream; `save` and `load` keep imaginary parts and
   `-struct`.
