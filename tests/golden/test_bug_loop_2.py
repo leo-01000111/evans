@@ -270,7 +270,6 @@ RAW_CASES = [
     (MIMO + "bandwidth(G)", "MIMO"),
     (MIMO + "zpkdata(G)", "MIMO"),
     ("H=ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); margin(H)", "MIMO"),
-    ("H=ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); tfdata(H)", "MIMO"),
     ("step(tf([1 0 0],[1 1]))", "improper"),
     ("stepinfo(tf([1 0 0],[1 1]))", "improper"),
     ("ss(tf([1 0 0],[1 1]))", "improper"),

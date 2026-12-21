@@ -419,8 +419,35 @@ def test_437_complex_block_parameter(it):
     "histcounts(1:5, 5:-1:1)", "hist(magic(3), -1)",
     "sortrows(magic(3), 1, 2)", "addtodate(737791, 1, 2)",
     "evalfr(tf(1, [1 1]), 'abc')", "initial(tf(1, [1 1]), 'abc')",
-    "minus(tf(1, [1 1]), 0:0.1:1)", "sparse(zeros(0,3), 1)",
+    "sparse(zeros(0,3), 1)",
     "reshape({[]})", "cheby1(1, 1, 1, 1, 1)", "fill(magic(3), 1, 2)",
     "tfdata(ss(-1, 1, 1, 0), 1:5)", "xlsread(1:5, 1:5, 1:5)"])
 def test_439_assorted_bad_calls(it, call):
     clean(error_of(it, call))
+
+
+# CI, 2026-12-19: python-control 0.10.2 converts a MIMO state-space model
+# and expands a SISO model against a matrix, where 0.10.1 raised. Evans now
+# does both itself, so the answer no longer depends on the version.
+
+def test_tfdata_of_a_mimo_state_space_model(it):
+    run(it, "H = ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); [n,d] = tfdata(H);"
+            " t = size(n); g11 = polyval(n{1,1},1)/polyval(d{1,1},1);"
+            " g22 = polyval(n{2,2},1)/polyval(d{2,2},1); z = any(n{1,2});")
+    assert val(it, "t").tolist() == [2, 2]
+    assert val(it, "g11") == pytest.approx(1 / 2)
+    assert val(it, "g22") == pytest.approx(1 / 3)
+    assert not val(it, "z")
+
+
+@pytest.mark.parametrize("source, gains", [
+    ("G = minus(tf(1, [1 1]), 0:0.5:1);", [[1.0, 0.5, 0.0]]),
+    ("G = [1 2] - tf(1, [1 1]);", [[0.0, 1.0]]),
+    ("G = plus(tf(1, [1 1]), [1 2]);", [[2.0, 3.0]]),
+    ("G = ss(-1, 1, 1, 0) - [1 2; 3 4];", [[0.0, -1.0], [-2.0, -3.0]]),
+])
+def test_siso_model_expands_against_a_matrix(it, source, gains):
+    run(it, source + " k = dcgain(G);")
+    np.testing.assert_allclose(np.atleast_2d(val(it, "k")), gains,
+                               atol=1e-12)
+

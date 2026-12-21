@@ -7,7 +7,24 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## 0.38.1 - 2026-12-12
+## 0.38.2 - 2026-12-21
+
+The first published release since 0.37.0: 0.38.0 and 0.38.1 failed CI and were
+not released, so their fixes ship here. CI installs the newest python-control,
+numpy and scipy, where five console cases gave a different answer than with
+the versions they were tested on. Evans now handles them itself.
+
+### Fixed
+
+- `tfdata` of a MIMO state-space model gives cell arrays, as `tf` does.
+- A SISO model plus or minus a matrix is expanded to the matrix's size:
+  `tf(1,[1 1]) - [1 2]` is a 1×2 model, where it was a raw error.
+- `errconst` given something other than a model says so.
+- `initial` with an initial state of the wrong length says so.
+- `lsqnonlin`, `lsqcurvefit`, `fsolve` and `fminunc` refuse a `FUN` that is
+  not a function, as `fmincon` does.
+
+## 0.38.1 - 2026-12-12 (not released, see 0.38.2)
 
 A bug-fixing release: three more rounds of the bug-fixing loop fixed about 100
 wrong answers and raw errors, each with a test.
@@ -43,7 +60,7 @@ wrong answers and raw errors, each with a test.
   and Maps in cells; `help` of a function file prints its comment block.
 - Many more raw Python errors from unusual arguments now read like MATLAB's.
 
-## 0.38.0 - 2026-12-12
+## 0.38.0 - 2026-12-12 (not released, see 0.38.2)
 
 A bug-fixing release: two rounds of the bug-fixing loop fixed about 60 wrong
 answers and raw errors, each with a test, and a project now keeps its snapshots.

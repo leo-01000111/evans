@@ -4774,11 +4774,13 @@ class Runtime:
     @_symbolic_aware("plus")
     @_typed_binary
     def plus(self, a, b):
+        a, b = _expand_siso_model(a, b)
         return self._arith(a, b, lambda x, y: x + y)
 
     @_symbolic_aware("minus")
     @_typed_binary
     def minus(self, a, b):
+        a, b = _expand_siso_model(a, b)
         return self._arith(a, b, lambda x, y: x - y)
 
     @_symbolic_aware("times")
@@ -9350,7 +9352,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @_nargout
     def f_tfdata(self, sys, form=None, nargout=1):
         _need_lti(self, "tfdata", sys)
-        G = ctl.tf(sys)
+        G = _to_tf(sys)
         ny, nu = G.noutputs, G.ninputs
         if form == "v" and (ny, nu) != (1, 1):
             raise MatlabError("tfdata: the 'v' option is only for a "
@@ -9701,7 +9703,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @_nargout
     def f_initial(self, sys, x0, t=None, nargout=1):
         _need_lti(self, "initial", sys)
-        out = api.initial(sys, np.asarray(x0).reshape(-1), t=t,
+        x0 = np.asarray(x0).reshape(-1)
+        n = getattr(sys, "nstates", None)
+        if n is not None and x0.size not in (1, n):
+            # Checked here, not left to python-control, whose wording for
+            # it changes between versions.
+            raise MatlabError("The initial state must have one entry per "
+                              "state of the model.", INVALID_VALUE)
+        out = api.initial(sys, x0, t=t,
                           plot=(nargout == 0))
         if nargout == 0:
             return None
@@ -10745,6 +10754,50 @@ def _cell_tf(num, den, dt):
     cols = [[entry(den, i, j) for j in range(shape[1])]
             for i in range(shape[0])]
     return api.tf(rows, cols, dt)
+
+
+def _expand_siso_model(a, b):
+    """
+    ``G + M`` and ``G - M`` with a SISO model ``G`` and a numeric matrix
+    ``M``: ``G`` is expanded like a scalar to ``M``'s size, as MATLAB does.
+    Done here because python-control only expands from 0.10.2 on.
+    """
+    def expand(g, shape):
+        p, m = shape
+        if isinstance(g, ctl.TransferFunction):
+            num, den = g.num[0][0], g.den[0][0]
+            return ctl.TransferFunction([[num] * m for _ in range(p)],
+                                        [[den] * m for _ in range(p)], g.dt)
+        return ctl.StateSpace(g.A, g.B @ np.ones((1, m)),
+                              np.ones((p, 1)) @ g.C,
+                              g.D @ np.ones((1, m)) * np.ones((p, 1)), g.dt)
+
+    def matrix(x):
+        return isinstance(x, np.ndarray) and x.ndim in (1, 2) \
+            and x.size > 1 \
+            and np.issubdtype(x.dtype, np.number)
+
+    def siso(x):
+        return isinstance(x, (ctl.TransferFunction, ctl.StateSpace)) \
+            and x.ninputs == 1 and x.noutputs == 1
+
+    def static(m, like):
+        # The matrix as a static model of the same kind, so numpy never
+        # takes the model for an array element.
+        m = np.atleast_2d(np.asarray(m, float))
+        p, n = m.shape
+        if isinstance(like, ctl.TransferFunction):
+            return ctl.TransferFunction(
+                [[[m[i, j]] for j in range(n)] for i in range(p)],
+                [[[1.0]] * n for _ in range(p)], like.dt)
+        return ctl.StateSpace(np.zeros((0, 0)), np.zeros((0, n)),
+                              np.zeros((p, 0)), m, like.dt)
+
+    if siso(a) and matrix(b):
+        return expand(a, np.atleast_2d(b).shape), static(b, a)
+    if siso(b) and matrix(a):
+        return static(a, b), expand(b, np.atleast_2d(a).shape)
+    return a, b
 
 
 def _to_tf(sys):

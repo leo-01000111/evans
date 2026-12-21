@@ -567,6 +567,12 @@ class OptimLibrary:
             raise MatlabError(f"Evans's {who} does not take a problem "
                               "structure; pass the arguments directly.")
 
+    @staticmethod
+    def _op_need_function(fun, who):
+        """The objective must be a handle or a function name, as in MATLAB."""
+        if not (_is_function(fun) or isinstance(fun, str)):
+            raise MatlabError(f"{who}: FUN must be a function handle.")
+
     # ── least squares and equations ─────────────────────────────
 
     def _op_least_squares(self, who, residual, x0, lb, ub, options, jac_fn=None):
@@ -623,6 +629,7 @@ class OptimLibrary:
                       options=None, *rest, nargout=1):
         """``[x, resnorm, residual, exitflag, output] = lsqcurvefit(...)``."""
         self._op_refuse_problem(fun, "lsqcurvefit")
+        self._op_need_function(fun, "lsqcurvefit")
         if rest:
             raise MatlabError("Evans's lsqcurvefit takes lb and ub as its "
                               "only constraints (no A, b, Aeq, beq, nonlcon).")
@@ -663,6 +670,7 @@ class OptimLibrary:
                     nargout=1):
         """``[x, resnorm, residual, exitflag, output] = lsqnonlin(...)``."""
         self._op_refuse_problem(fun, "lsqnonlin")
+        self._op_need_function(fun, "lsqnonlin")
         if rest:
             raise MatlabError("Evans's lsqnonlin takes lb and ub as its only "
                               "constraints (no A, b, Aeq, beq, nonlcon).")
@@ -713,6 +721,7 @@ class OptimLibrary:
         """
         from scipy.optimize import least_squares, root
         self._op_refuse_problem(fun, "fsolve")
+        self._op_need_function(fun, "fsolve")
         o = self._op_opts(options, "fsolve")
         shape = np.shape(np.asarray(x0, float))
         call = self._op_fn(fun, shape, "fsolve")
@@ -799,6 +808,7 @@ class OptimLibrary:
         """``[x, fval, exitflag, output, grad, hessian] = fminunc(...)``."""
         from scipy.optimize import minimize
         self._op_refuse_problem(fun, "fminunc")
+        self._op_need_function(fun, "fminunc")
         o = self._op_opts(options, "fminunc")
         shape = np.shape(np.asarray(x0, float))
         start = np.asarray(x0, float).reshape(-1)
@@ -855,8 +865,7 @@ class OptimLibrary:
         """
         from scipy.optimize import minimize
         self._op_refuse_problem(fun, "fmincon")
-        if not (_is_function(fun) or isinstance(fun, str)):
-            raise MatlabError("fmincon: FUN must be a function handle.")
+        self._op_need_function(fun, "fmincon")
         if not (nonlcon is None or _is_function(nonlcon)
                 or isinstance(nonlcon, str) or _numel(nonlcon) == 0):
             raise MatlabError("fmincon: NONLCON must be a function handle "

@@ -17,9 +17,22 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v0.38.2">
+      <div class="card prose notes">
+        <h2>0.38.2 &middot; 21 December 2026</h2>
+        <p>The first published release since 0.37.0: 0.38.0 and 0.38.1 failed CI and were not released, so their fixes ship here. Five console cases behaved differently with the newest python-control, numpy and scipy; Evans now handles them itself.</p>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>tfdata</code> of a MIMO state-space model gives cell arrays, as <code>tf</code> does.</li>
+          <li>A SISO model plus or minus a matrix is expanded to the matrix's size: <code>tf(1,[1 1]) - [1 2]</code> is a 1&times;2 model, where it was a raw error.</li>
+          <li><code>errconst</code> and <code>initial</code> say what is wrong with a bad argument, and <code>lsqnonlin</code>, <code>lsqcurvefit</code>, <code>fsolve</code> and <code>fminunc</code> refuse a <code>FUN</code> that is not a function.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v0.38.1">
       <div class="card prose notes">
-        <h2>0.38.1 &middot; 12 December 2026</h2>
+        <h2>0.38.1 &middot; 12 December 2026 &middot; not released, see 0.38.2</h2>
         <p>A bug-fixing release: about 100 more wrong answers and raw errors fixed with a test each.</p>
         <h3>Fixed</h3>
         <ul>
@@ -35,7 +48,7 @@
 
     <section class="proj-section" id="v0.38.0">
       <div class="card prose notes">
-        <h2>0.38.0 &middot; 12 December 2026</h2>
+        <h2>0.38.0 &middot; 12 December 2026 &middot; not released, see 0.38.2</h2>
         <p>A bug-fixing release: about 60 wrong answers and raw errors fixed with a test each, and a project now keeps its snapshots.</p>
         <h3>Added</h3>
         <ul>
