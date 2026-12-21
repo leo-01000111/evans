@@ -1093,6 +1093,12 @@ def errconst(sys) -> dict[str, float]:
     Writing ``z = w + 1`` turns those into the continuous limits at ``w = 0``,
     so the same analysis answers both once the scale ``Ts`` is put back.
     """
+    if not isinstance(sys, ctl.LTI):
+        # Checked here: what python-control raises for a string, a cell or
+        # a matrix differs between its versions.
+        from .matlab_runtime import MatlabError
+        raise MatlabError("The input must be a dynamic system model (tf, ss "
+                          "or zpk).")
     if not isinstance(sys, ctl.TransferFunction):
         sys = ctl.tf(sys)
     ts = None
