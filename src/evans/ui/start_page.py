@@ -108,7 +108,7 @@ PRESET_CHIPS = {
     "_preset_so_over": ("2nd order", "ζ = 2"),
     "_preset_double_int": ("Double integrator", "1/s²"),
     "_preset_unstable": ("Unstable", "1/(s−1)"),
-    "_preset_nmp": ("Non-minimum phase", "(−s+1)/(s+1)"),
+    "_preset_nmp": ("Non-minimum phase", "(−s+1)/(s+1)²"),
 }
 
 

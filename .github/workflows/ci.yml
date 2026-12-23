@@ -54,7 +54,7 @@ jobs:
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
             libxcb-xinerama0 libxcb-xfixes0
 
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev]" -c constraints.txt
 
       # `tests/conftest.py` pins the Qt binding and the offscreen platform, so
       # the UI tests build real widgets with no display attached.
@@ -85,7 +85,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev]" -c constraints.txt
       - run: pyinstaller --clean --noconfirm packaging/evans.spec
 
       # A build that cannot pass its own self-test is not a release.
@@ -167,7 +167,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev]" -c constraints.txt
       - run: pyinstaller --clean --noconfirm packaging/evans.spec
 
       # Unsigned, not unsigned at all: Apple Silicon refuses to run code with

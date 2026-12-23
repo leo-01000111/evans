@@ -7,6 +7,9 @@ Rise time, settling time, overshoot and the other numbers that describe a step r
     S = stepinfo(sys)
     S = stepinfo(y, t)
     S = stepinfo(y)
+    S = stepinfo(y, t, yfinal)
+    S = stepinfo(y, t, yfinal, yinit)
+    S = stepinfo(___, 'SettlingTimeThreshold', ST, 'RiseTimeLimits', RT)
 
 ## Description
 
@@ -26,7 +29,7 @@ The simulation runs long enough for the response to settle: if the default time 
 
 `S = stepinfo(y, t)` computes the same fields from a response you already have, such as the outputs of [step](step) or [lsim](lsim). `y` is a vector with one sample per time in `t`; a matrix `y` holds one response per column and gives one struct for each. `stepinfo(y)` uses the sample index `0, 1, 2, ...` as the time.
 
-Evans uses fixed thresholds (10 to 90 % rise, 2 % settling). After a system, MATLAB's `'SettlingTimeThreshold'` and `'RiseTimeLimits'` options are accepted but ignored; after a data vector they cause an error. A third `yfinal` argument in `stepinfo(y, t, yfinal)` is ignored, and the final value is taken from the data.
+`yfinal` is the final value the response is measured against, instead of the last sample, and `yinit` (0 if not given) the value it starts from. `'SettlingTimeThreshold'` sets the settling band as a fraction (0.02) and `'RiseTimeLimits'` the two fractions of the way from `yinit` to `yfinal` that the rise time is measured between (`[0.1 0.9]`). A time that the samples never reach is `NaN`.
 
 For a system that does not settle (a pole in the right half-plane or on the imaginary axis, an integrator included, or outside the unit circle for a discrete model), every field is `NaN` except `Peak` and `PeakTime`, which are `Inf`, as in MATLAB.
 

@@ -7,11 +7,15 @@ Discretises a continuous-time model with sample time Ts, giving the discrete-tim
     sysd = c2d(sys, Ts)
     sysd = c2d(sys, Ts, method)
     sysd = c2d(sys, Ts, 'tustin', wp)
+    sysd = c2d(sys, Ts, 'prewarp', wp)
+    sysd = c2d(sys, Ts, 'tustin', 'PrewarpFrequency', wp)
     sysd = c2d(sys, Ts, options)
 
 ## Description
 
 `c2d(sys, Ts)` samples the continuous model `sys` every `Ts` seconds with a zero-order hold (`'zoh'`), which models a D/A converter holding each value for one period. It is exact for piecewise-constant inputs. `Ts` must be positive.
+
+A controller made by [pid](pid) stays a PID, with `Kp`, `Ki`, `Kd` and `Tf`, after `'zoh'` (forward Euler form, with new `Kd` and `Tf` when the derivative is filtered) or `'tustin'` (trapezoidal form, the same gains). The other methods give a plain model, and so does arithmetic on a PID.
 
 `c2d(sys, Ts, method)` picks the discretisation method:
 

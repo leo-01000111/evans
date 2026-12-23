@@ -36,7 +36,7 @@ import numpy as np
 
 from .freqresp import bode, response
 from .timeresp import StepMetrics, compute_step_metrics, step_response
-from .tuning import PIDParams, pid_tf
+from .tuning import PIDParams, discrete_pid_tf, pid_tf
 
 
 class PIDKind(str, Enum):
@@ -44,6 +44,12 @@ class PIDKind(str, Enum):
     PI = "PI"
     PD = "PD"
     PID = "PID"
+    #: Integral only: ``pidtune`` has it, the tuners' lists do not.
+    I = "I"  # noqa: E741 - MATLAB's name for the type
+
+
+#: The kinds the tuners offer.
+PANEL_KINDS = tuple(k for k in PIDKind if k is not PIDKind.I)
 
 
 #: The ``Ti/Td`` ratio that spends a PID's third degree of freedom. Four is
@@ -141,6 +147,7 @@ NEUTRAL_PHASE: dict[str, float] = {
     "PI": -25.0,
     "PD": +25.0,
     "PID": 0.0,
+    "I": -90.0,
 }
 
 
@@ -158,7 +165,10 @@ def default_crossover(G: ctl.TransferFunction, pm_deg: float = 60.0,
     −180° everywhere — fall back to the geometric mean of their non-zero pole
     and zero magnitudes, which is where their dynamics actually live.
     """
-    omega = np.logspace(-3, 3, 2000)
+    top = 3.0
+    if ctl.isdtime(G, strict=True):     # nothing above the Nyquist frequency
+        top = min(top, float(np.log10(0.999 * np.pi / _period(G))))
+    omega = np.logspace(min(-3.0, top - 3.0), top, 2000)
     _, phase = response(G, omega)
     phase_deg = np.degrees(np.unwrap(phase))
     target = -180.0 + float(pm_deg) - float(controller_phase_deg)
@@ -220,8 +230,60 @@ def tune(G: ctl.TransferFunction, kind: PIDKind | str = PIDKind.PI,
     thing when both are 1.
     """
     kind = PIDKind(kind)
-    H = sensor if sensor is not None else _unity()
-    K1 = feedforward if feedforward is not None else _unity()
+    Ts = _period(G) if ctl.isdtime(G, strict=True) else 0.0
+    H = sensor if sensor is not None else _unity(Ts)
+    K1 = feedforward if feedforward is not None else _unity(Ts)
+    sign = -1.0 if _negative_gain(G * H) else 1.0
+
+    def attempt(at):
+        result = _tune_signed(sign, G, kind, at, pm_deg, Tf, ti_over_td, H, K1)
+        if not result.stable and _has_unstable_pole(G * H):
+            # The gain at low frequency says nothing about the sign an
+            # unstable plant needs: the other one, if only it is stable.
+            other = _tune_signed(-sign, G, kind, at, pm_deg, Tf, ti_over_td,
+                                 H, K1)
+            if other.stable:
+                return other
+        return result
+
+    result = attempt(wc)
+    if wc is None and not (result.feasible and result.stable):
+        # The crossover is ours to choose: look for one that works, the
+        # nearest to the default first.
+        for factor in (0.5, 2.0, 0.25, 4.0, 0.1, 10.0, 0.03, 30.0):
+            other = attempt(result.target_wc * factor)
+            if other.feasible and other.stable:
+                return other
+    return result
+
+
+def _tune_signed(sign: float, G, kind: PIDKind, wc: float | None,
+                 pm_deg: float, Tf: float, ti_over_td: float,
+                 H, K1) -> TuneResult:
+    """
+    :func:`tune` for gains of one sign. A negative one tunes the loop with its
+    sign turned round, then turns the gains back.
+    """
+    if sign > 0:
+        return _tune_positive(G, kind, wc, pm_deg, Tf, ti_over_td, H, K1)
+    result = _tune_positive(-G, kind, wc, pm_deg, Tf, ti_over_td, H, K1)
+    if result.feasible:
+        p = result.params
+        result.params = PIDParams(Kp=-p.Kp, Ki=-p.Ki, Kd=-p.Kd, Tf=p.Tf)
+        result.C = -result.C
+    return result
+
+
+def _has_unstable_pole(G) -> bool:
+    poles = np.atleast_1d(ctl.poles(G))
+    if ctl.isdtime(G, strict=True):
+        return bool(np.any(np.abs(poles) > 1 + 1e-7))
+    return bool(np.any(poles.real > 1e-7))
+
+
+def _tune_positive(G, kind: PIDKind, wc: float | None, pm_deg: float,
+                   Tf: float, ti_over_td: float, H, K1) -> TuneResult:
+    Ts = _period(G) if ctl.isdtime(G, strict=True) else 0.0
     G_plant, G = G, G * H          # from here on, G is what the controller sees
     if wc is None:
         wc = default_crossover(G, pm_deg, NEUTRAL_PHASE[kind.value])
@@ -240,11 +302,27 @@ def tune(G: ctl.TransferFunction, kind: PIDKind | str = PIDKind.PI,
     M = 1.0 / gain_G
     theta = _wrap(-180.0 + float(pm_deg) - phase_G)
 
+    if Ts:
+        if wc >= np.pi / Ts:
+            return _infeasible(
+                kind, G_plant, H, K1, wc, pm_deg, theta,
+                f"The crossover must be below the Nyquist frequency, "
+                f"{np.pi / Ts:.4g} rad/s.")
+        filtered = float(Tf) if kind in (PIDKind.PD, PIDKind.PID) else 0.0
+        params, problem = _tune_sampled(kind, M, theta, wc, ti_over_td,
+                                        Ts, filtered)
+        if problem:
+            return _infeasible(kind, G_plant, H, K1, wc, pm_deg, theta,
+                               problem)
+        params.Tf = filtered
+        return _finish(kind, params, G_plant, H, K1, wc, pm_deg, theta)
+
     builder = {
         PIDKind.P: _tune_p,
         PIDKind.PI: _tune_pi,
         PIDKind.PD: _tune_pd,
         PIDKind.PID: _tune_pid,
+        PIDKind.I: _tune_i,
     }[kind]
     params, problem = builder(M, theta, wc, ti_over_td)
     if problem:
@@ -263,6 +341,59 @@ def _tune_p(M: float, theta: float, wc: float,
     reported rather than targeted — a P controller has no way to change it.
     """
     return PIDParams(Kp=M), ""
+
+
+def _tune_i(M: float, theta: float, wc: float,
+            _ratio: float) -> tuple[PIDParams, str]:
+    """``C = Ki/s``: one free parameter, so only the crossover is honoured."""
+    return PIDParams(Kp=0.0, Ki=M * wc), ""
+
+
+def _tune_sampled(kind: PIDKind, M: float, theta: float, wc: float,
+                  ratio: float, Ts: float,
+                  Tf: float) -> tuple[PIDParams, str]:
+    """
+    The same two conditions on the sampled controller, whose integral is
+    ``I = Ts/(z−1)`` and derivative ``D = (z−1)/(Tf·(z−1) + Ts)`` at
+    ``z = e^{jωc·Ts}``.
+    """
+    z = np.exp(1j * wc * Ts)
+    integral = Ts / (z - 1)
+    slope = (z - 1) / (Tf * (z - 1) + Ts)
+    want = M * np.exp(1j * np.radians(theta))
+    cannot = (f"A sampled {kind.value} controller cannot supply "
+              f"{theta:+.1f}° at ω = {wc:.4g} rad/s. Move the crossover or "
+              f"the phase margin, or choose another type.")
+    Kp = Ki = Kd = 0.0
+    if kind is PIDKind.P:
+        Kp = M
+    elif kind is PIDKind.I:
+        Ki = M / abs(integral)
+    elif kind in (PIDKind.PI, PIDKind.PD):
+        term = integral if kind is PIDKind.PI else slope
+        gain = want.imag / term.imag
+        Kp = want.real - gain * term.real
+        if gain < -1e-12 or Kp < -1e-12:
+            return PIDParams(), cannot
+        if kind is PIDKind.PI:
+            Ki = gain
+        else:
+            Kd = gain
+    else:
+        turn = np.exp(-1j * np.radians(theta))
+        roots = np.roots([(slope * turn).imag, turn.imag,
+                          (integral * turn).imag / ratio])
+        for Td in sorted((r.real for r in roots
+                          if abs(r.imag) < 1e-12 and r.real > 0),
+                         reverse=True):
+            shape = 1 + integral / (ratio * Td) + Td * slope
+            if (shape * turn).real > 0:
+                Kp = M / abs(shape)
+                Ki, Kd = Kp / (ratio * Td), Kp * Td
+                break
+        else:
+            return PIDParams(), cannot
+    return PIDParams(Kp=float(Kp), Ki=float(Ki), Kd=float(Kd)), ""
 
 
 def _tune_pi(M: float, theta: float, wc: float,
@@ -332,13 +463,18 @@ def _tune_pid(M: float, theta: float, wc: float,
 def _finish(kind: PIDKind, params: PIDParams, G: ctl.TransferFunction,
             H: ctl.TransferFunction, K1: ctl.TransferFunction,
             wc: float, pm_deg: float, theta: float) -> TuneResult:
-    C = pid_tf(params)
+    C = discrete_pid_tf(params, _period(G)) \
+        if ctl.isdtime(G, strict=True) else pid_tf(params)
     L = C * G * H
     T = reference_to_output(C, G, H, K1)
     bd = bode(L)
     # Stability is the loop's, so K₁ (outside it) must not hide or add modes.
     poles = np.atleast_1d(ctl.poles(ctl.feedback(L, 1)))
-    stable = bool(len(poles)) and all(p.real < 0 for p in poles)
+    stable = bool(len(poles)) and all(
+        # A pole on the boundary is not stable, round-off apart.
+        abs(p) < 1 - 1e-9 if ctl.isdtime(L, strict=True)
+        else p.real < -1e-9 * max(abs(p), wc)
+        for p in poles)
 
     metrics = None
     note = ""
@@ -377,7 +513,7 @@ def _finish(kind: PIDKind, params: PIDParams, G: ctl.TransferFunction,
 def _infeasible(kind: PIDKind, G: ctl.TransferFunction,
                 H: ctl.TransferFunction, K1: ctl.TransferFunction, wc: float,
                 pm_deg: float, theta: float, why: str) -> TuneResult:
-    unity = _unity()
+    unity = _unity(_period(G) if ctl.isdtime(G, strict=True) else 0.0)
     return TuneResult(
         kind=kind, params=PIDParams(Kp=0.0), C=unity, L=G * H,
         T=reference_to_output(unity, G, H, K1),
@@ -404,8 +540,33 @@ def reference_to_output(C: ctl.TransferFunction, G: ctl.TransferFunction,
     return K1 * ctl.feedback(C * G, H)
 
 
-def _unity() -> ctl.TransferFunction:
-    return ctl.TransferFunction([1], [1])
+def _unity(Ts: float = 0.0) -> ctl.TransferFunction:
+    return ctl.TransferFunction([1], [1], Ts)
+
+
+def _period(G) -> float:
+    """A discrete model's sample time, 1 s when it has none set."""
+    return 1.0 if G.dt is True else float(G.dt)
+
+
+def _negative_gain(G) -> bool:
+    """Whether the plant's gain at low frequency is negative."""
+    try:
+        tf = ctl.tf(G)
+        num = np.asarray(tf.num[0][0], dtype=float)
+        den = np.asarray(tf.den[0][0], dtype=float)
+    except Exception:                                       # noqa: BLE001
+        return False
+    if ctl.isdtime(G, strict=True):     # about z = 1
+        shift = np.poly1d([1.0, 1.0])
+        num = np.atleast_1d(np.poly1d(num)(shift).coeffs)
+        den = np.atleast_1d(np.poly1d(den)(shift).coeffs)
+
+    def lowest(c):
+        c = c[np.abs(c) > 1e-12 * max(1.0, float(np.abs(c).max()))]
+        return c[-1] if c.size else 0.0
+
+    return bool(lowest(num) * lowest(den) < 0)
 
 
 def _has_integrator(G: ctl.TransferFunction) -> bool:

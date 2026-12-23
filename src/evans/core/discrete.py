@@ -19,6 +19,8 @@ import control as ctl
 import numpy as np
 from scipy.linalg import logm
 
+from .stability import inside_stable_region
+
 #: Discretisation methods ``c2d`` accepts.
 METHODS = ("zoh", "foh", "tustin", "bilinear", "euler", "backward_diff",
            "matched")
@@ -57,9 +59,40 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp: float | None = None):
         if prewarp is not None and method in ("tustin", "bilinear"):
             return ctl.sample_system(sys, dt, method="bilinear",
                                      prewarp_frequency=prewarp)
+        if method == "matched" and sys.ninputs == sys.noutputs == 1:
+            held = _matched_at_origin(sys, dt)
+            if held is not None:
+                return held
         return ctl.sample_system(sys, dt, method=method)
     except Exception as exc:
         raise DiscreteError(f"discretisation failed: {exc}") from exc
+
+
+def _matched_at_origin(sys, dt: float):
+    """
+    Zero-pole matching for a model with a pole or a zero at ``s = 0``, or
+    None without one. There is no DC gain to match then, so the gain is
+    matched on what is left once ``s`` (here ``(z − 1)/T``) is taken out.
+    """
+    G = ctl.tf(sys)
+    num = np.trim_zeros(np.asarray(G.num[0][0], dtype=float), "f")
+    den = np.trim_zeros(np.asarray(G.den[0][0], dtype=float), "f")
+    if not num.size:
+        return None
+    zeros, poles = np.roots(num), np.roots(den)
+    # A trailing zero coefficient is a root at the origin, exactly.
+    nz = len(num) - len(np.trim_zeros(num, "b"))
+    np_ = len(den) - len(np.trim_zeros(den, "b"))
+    if not nz and not np_:
+        return None
+    zc, pc = zeros[zeros != 0], poles[poles != 0]
+    zd, pd = np.exp(zeros * dt), np.exp(poles * dt)
+    gain = (num[0] / den[0]) * np.prod(-zc) / np.prod(-pc)
+    gain *= np.prod(1 - np.exp(pc * dt)) / np.prod(1 - np.exp(zc * dt))
+    gain /= dt ** (nz - np_)
+    H = ctl.tf(np.real(gain * np.atleast_1d(np.poly(zd))),
+               np.real(np.atleast_1d(np.poly(pd))), dt)
+    return H if isinstance(sys, ctl.TransferFunction) else ctl.tf2ss(H)
 
 
 def d2c(sys, method: str = "zoh"):
@@ -360,7 +393,7 @@ def sample_rate_sweep(sys, sample_times, method: str = "zoh",
             "closed_loop": analysed if close_loop else None,
             "poles": poles,
             "max_magnitude": float(np.max(np.abs(poles))) if len(poles) else 0.0,
-            "stable": bool(np.all(np.abs(poles) < 1.0)),
+            "stable": bool(np.all(inside_stable_region(analysed, poles))),
             "nyquist": float(np.pi / dt),
             # Extra phase lag the hold contributes where it matters.
             "phase_lag_at_wc_deg": (float(np.degrees(wc * dt / 2.0))

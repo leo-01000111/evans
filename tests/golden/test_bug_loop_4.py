@@ -195,10 +195,10 @@ def test_319_two_d_string_arrays(it):
     assert list(val(it, "sz")) == [2, 2]
 
 
-def test_320_number_into_string_array_is_a_clean_error(it):
-    msg = error_of(it, 'x = ["a" "b"]; x(1) = 1')
-    assert "not convertible to 'string'" in msg
-    assert "TypeError" not in msg and "len()" not in msg
+def test_320_number_into_string_array_is_converted(it):
+    """Indexed assignment converts to the class of the array."""
+    run(it, 'x = ["a" "b"]; x(1) = 1; y = x(1) + "!"; c = class(x);')
+    assert val(it, "y") == "1!" and val(it, "c") == "string"
 
 
 # ── struct arrays: 321-326 ──────────────────────────────────────────

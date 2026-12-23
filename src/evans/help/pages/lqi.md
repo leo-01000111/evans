@@ -18,6 +18,8 @@ The integrator is what removes steady-state error under a constant disturbance o
 
 `[K, S, e] = lqi(sys, Q, R)` also returns the Riccati solution `S` of the augmented problem and the closed-loop eigenvalues `e` of the augmented system.
 
+For a discrete model the integrator is `xi[n+1] = xi[n] + Ts*(r[n] - y[n])`, as in MATLAB.
+
 `sys` must be a state-space model with a `C` matrix. Assign at least `K`, since with no output the three results print together unformatted.
 
 ## Example

@@ -6,7 +6,8 @@ a sampled cosine, aliasing, zero-padding), C2 (an audio file's spectrum, a
 crude FFT codec through ``codeur.m`` / ``decodeur.m``, playback) and C3
 (c2d of a resonator) — with the function files they call. Each live script's
 code cells are run in order from a copy of that folder, as MATLAB would run
-them with it as the current folder.
+them with it as the current folder. The scripts are the
+author's own; ``musique.wav`` is a generated tune, not the lab's recording.
 """
 
 from __future__ import annotations

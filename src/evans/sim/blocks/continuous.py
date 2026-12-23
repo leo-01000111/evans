@@ -2,19 +2,30 @@
 
 from __future__ import annotations
 
+import bisect
+import re
+
 import control as ctl
 import numpy as np
 
-from ..block import Block, BlockError, ModeLatch, ParamSpec, as_array, register
+from ..block import (
+    Block,
+    BlockError,
+    ModeLatch,
+    ParamSpec,
+    PerChannel,
+    as_array,
+    register,
+)
 
 _CAT = "Continuous"
 
 
 def _parse_vector(value) -> np.ndarray:
-    """Accept a list, tuple, array or comma-separated string of numbers."""
+    """Accept a list, tuple, array or a string of numbers separated by
+    spaces, commas or semicolons."""
     if isinstance(value, str):
-        parts = [p.strip() for p in value.replace(";", ",").split(",")]
-        value = [float(p) for p in parts if p]
+        value = [float(p) for p in re.split(r"[\s,;]+", value) if p]
     arr = np.atleast_1d(np.asarray(value, dtype=float)).ravel()
     if arr.size == 0:
         raise BlockError("empty coefficient list")
@@ -135,7 +146,7 @@ def _as_matrix(value) -> np.ndarray:
 
 
 @register
-class Integrator(ModeLatch, Block):
+class Integrator(PerChannel, ModeLatch, Block):
     """
     1/s, with an optional limit and an optional reset port.
 
@@ -153,6 +164,7 @@ class Integrator(ModeLatch, Block):
     type_name = "Integrator"
     category = _CAT
     description = "1/s, optionally saturating — the windup demonstration."
+    new_params = {"upper": float("inf"), "lower": float("-inf")}
     params_spec = (
         ParamSpec("x0", "Initial condition", 0.0),
         ParamSpec("limit", "Limit output", False, kind="bool"),
@@ -164,11 +176,22 @@ class Integrator(ModeLatch, Block):
                        "to the initial condition; 'level' holds it there "
                        "while the reset is non-zero."),
     )
+    channel_params = ("x0", "upper", "lower")
 
     def configure(self) -> None:
         self.inputs = ["in"] if self.params["reset"] == "none" \
             else ["in", "reset"]
         self.reset()
+
+    def _channels(self, input_widths) -> int:
+        return super()._channels(input_widths[:1])
+
+    def validate_widths(self, input_widths):
+        super().validate_widths(input_widths[:1])
+        if self.params["reset"] != "none" and input_widths[1:] not in ([], [1]):
+            raise BlockError(
+                f"Integrator {self.block_id!r}: the reset signal must be a "
+                f"scalar")
 
     def reset(self) -> None:
         ModeLatch.reset(self)
@@ -177,25 +200,29 @@ class Integrator(ModeLatch, Block):
 
     @property
     def n_states(self) -> int:
-        return 1
+        return self._width
 
     @property
     def direct_feedthrough(self) -> bool:
         return False
 
     def initial_continuous_state(self):
-        return np.array([float(self.params["x0"])])
+        return self._value("x0").astype(float)
 
     def output(self, t, x, xd, u):
         # No direct feedthrough: the output reads the latched mode, never the
         # input. Held, the state stopped within the event tolerance of the
         # limit; the output is the limit itself.
-        held = self._mode[0] if self.params["limit"] and self._latched \
-            and self._mode is not None else 0.0
-        if held:
-            return [np.array([self.params["upper"] if held > 0
-                              else self.params["lower"]])]
-        return [self._clamp(x.copy())]
+        held = self._latched_held() if self.params["limit"] else None
+        y = self._clamp(x.copy())
+        if held is not None:
+            y = np.where(held > 0, self._value("upper"),
+                         np.where(held < 0, self._value("lower"), y))
+        return [y]
+
+    def _latched_held(self):
+        return self._mode if self._latched and self._mode is not None \
+            else None
 
     # ── the limits ──
     # The upper limit's value is (x - upper) below the limit and the rate at
@@ -203,34 +230,28 @@ class Integrator(ModeLatch, Block):
     # limit; while held there only the rate's sign is watched. The lower
     # limit mirrors it (held below zero, as Saturation's lower limit is).
 
-    def _limit_values(self, x: float, rate: float) -> np.ndarray:
-        lo, hi = self.params["lower"], self.params["upper"]
-        held = self._mode[0] if self._latched and self._mode is not None \
-            else 0.0
-        up = rate if held > 0 or x >= hi else x - hi
-        dn = rate if held < 0 or x <= lo else x - lo
-        return np.array([up, dn])
+    def _limit_values(self, x, rate) -> np.ndarray:
+        lo, hi = self._value("lower"), self._value("upper")
+        held = self._latched_held()
+        if held is None:
+            held = 0.0
+        up = np.where((held > 0) | (x >= hi), rate, x - hi)
+        dn = np.where((held < 0) | (x <= lo), rate, x - lo)
+        return np.concatenate([up, dn])
 
-    def _fresh_held(self, x: float, rate: float) -> float:
-        lo, hi = self.params["lower"], self.params["upper"]
-        if x >= hi and rate > 0:
-            return 1.0
-        if x <= lo and rate < 0:
-            return -1.0
-        return 0.0
+    def _fresh_held(self, x, rate):
+        lo, hi = self._value("lower"), self._value("upper")
+        return np.where((x >= hi) & (rate > 0), 1.0,
+                        np.where((x <= lo) & (rate < 0), -1.0, 0.0))
 
-    @staticmethod
-    def _rate(u) -> float:
-        return float(np.atleast_1d(u[0])[0]) if u else 0.0
-
-    def _held(self, x, u) -> float:
-        return float(self._mode_or(np.array(
-            [self._fresh_held(float(x[0]), self._rate(u))]))[0])
+    def _held(self, x, u):
+        return self._mode_or(self._fresh_held(x, self._signal(u)))
 
     def _clamp(self, x):
         if not self.params["limit"]:
             return x
-        return np.clip(x, self.params["lower"], self.params["upper"])
+        return np.minimum(np.maximum(x, self._value("lower")),
+                          self._value("upper"))
 
     # ── the reset port ──
     # Its signal r is watched as −r (and r, for 'level'), so that "high"
@@ -250,8 +271,7 @@ class Integrator(ModeLatch, Block):
     def update_modes(self, t, x, xd, u):
         changed = False
         if self.params["limit"]:
-            changed = self._latch(
-                [self._fresh_held(float(x[0]), self._rate(u))])
+            changed = self._latch(self._fresh_held(x, self._signal(u)))
         if self.params["reset"] != "none":
             side = self._fresh_side(u)
             changed = changed or side != self._side
@@ -260,7 +280,7 @@ class Integrator(ModeLatch, Block):
 
     def init_modes(self, t, x, xd, u):
         if self.params["limit"]:
-            self._latch([self._fresh_held(float(x[0]), self._rate(u))])
+            self._latch(self._fresh_held(x, self._signal(u)))
         if self.params["reset"] != "none":
             self._side = self._acted = self._fresh_side(u)
 
@@ -276,9 +296,9 @@ class Integrator(ModeLatch, Block):
         sl = ev.c.plans[self.block_id].x_slice
         clamped = False
         if self.params["limit"]:
-            lo, hi = self.params["lower"], self.params["upper"]
-            if x[sl][0] > hi or x[sl][0] < lo:
-                x[sl] = min(max(x[sl][0], lo), hi)
+            inside = self._clamp(x[sl])
+            if np.any(inside != x[sl]):
+                x[sl] = inside
                 clamped = True
         return self._fire_reset(ev, x) or clamped
 
@@ -297,27 +317,25 @@ class Integrator(ModeLatch, Block):
         return True
 
     def derivative(self, t, x, xd, u):
-        rate = np.atleast_1d(u[0])[:1] if u else np.zeros(1)
+        rate = self._signal(u)
         if self.params["reset"] == "level" and self._side:
-            return np.zeros(1)              # held at x0 while reset is high
+            return np.zeros(self._width)    # held at x0 while reset is high
         if not self.params["limit"]:
             return rate
         # Anti-windup: hold the state at the limit while the input pushes
         # further out, so the integrator does not accumulate a charge it must
         # later discharge. Without this, a saturating loop overshoots wildly
         # long after the error has changed sign.
-        if self.params["limit"] and self._held(x, u):
-            return np.zeros(1)
-        return rate
+        return np.where(self._held(x, u) != 0, 0.0, rate)
 
     def zero_crossings(self, t, x, xd, u):
-        limits = self._limit_values(float(x[0]), self._rate(u)) \
+        limits = self._limit_values(x, self._signal(u)) \
             if self.params["limit"] else np.zeros(0)
         return np.concatenate([limits, self._reset_values(u)])
 
     def n_zero_crossings(self, input_widths):
         kind = self.params["reset"]
-        return (2 if self.params["limit"] else 0) + \
+        return (2 * self._width if self.params["limit"] else 0) + \
             (0 if kind == "none" else 2 if kind == "level" else 1)
 
     def label(self):
@@ -325,7 +343,7 @@ class Integrator(ModeLatch, Block):
 
 
 @register
-class Derivative(Block):
+class Derivative(PerChannel, Block):
     type_name = "Derivative"
     category = _CAT
     description = "Filtered derivative  s/(Tf·s + 1)."
@@ -334,9 +352,10 @@ class Derivative(Block):
                   help="An ideal derivative cannot be simulated; this is the "
                        "filtered form every real implementation uses."),
     )
+    channel_params = ("Tf",)
 
     def configure(self) -> None:
-        if self.params["Tf"] <= 0:
+        if np.any(np.less_equal(self.params["Tf"], 0)):
             raise BlockError(
                 "Derivative needs Tf > 0. An ideal derivative has infinite "
                 "high-frequency gain and no state-space realisation; pick a "
@@ -345,24 +364,20 @@ class Derivative(Block):
 
     @property
     def n_states(self) -> int:
-        return 1
+        return self._width
 
     def output(self, t, x, xd, u):
-        Tf = self.params["Tf"]
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
-        return [np.array([(uu - x[0]) / Tf])]
+        return [(self._signal(u) - x) / self.params["Tf"]]
 
     def derivative(self, t, x, xd, u):
-        Tf = self.params["Tf"]
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
-        return np.array([(uu - x[0]) / Tf])
+        return (self._signal(u) - x) / self.params["Tf"]
 
     def label(self):
         return "du/dt"
 
 
 @register
-class PID(ModeLatch, Block):
+class PID(PerChannel, ModeLatch, Block):
     """
     Kp + Ki/s + Kd·s/(Tf·s+1). With "Limit output", the output is clipped
     and the integrator is clamped: it stops while the output sits on a limit
@@ -378,6 +393,7 @@ class PID(ModeLatch, Block):
     type_name = "PID"
     category = _CAT
     description = "Kp + Ki/s + Kd·s/(Tf·s+1), with anti-windup clamping."
+    new_params = {"Ki": 1.0, "upper": float("inf"), "lower": float("-inf")}
     params_spec = (
         ParamSpec("Kp", "Kp", 1.0),
         ParamSpec("Ki", "Ki", 0.0),
@@ -388,70 +404,80 @@ class PID(ModeLatch, Block):
         ParamSpec("lower", "Lower limit", -1.0),
     )
 
+    channel_params = ("Kp", "Ki", "Kd", "Tf", "upper", "lower")
+
     @property
     def n_states(self) -> int:
-        # One integrator state, one derivative-filter state.
-        return 2
+        # An integrator state and a derivative-filter state for each channel.
+        return 2 * self._width
+
+    def _tf(self):
+        return np.maximum(self.params["Tf"], 1e-12)
 
     def _unclamped(self, x, uu):
         p = self.params
-        d_term = p["Kd"] * (uu - x[1]) / max(p["Tf"], 1e-12)
-        return p["Kp"] * uu + p["Ki"] * x[0] + d_term
+        w = self._width
+        d_term = p["Kd"] * (uu - x[w:]) / self._tf()
+        return p["Kp"] * uu + p["Ki"] * x[:w] + d_term
 
     def _fresh_mode(self, x, uu):
+        """``[clip, run]``, one of each per channel."""
         p = self.params
         v = self._unclamped(x, uu)
-        clip = 1.0 if v - p["upper"] >= 0 else (
-            -1.0 if v - p["lower"] < 0 else 0.0)
-        run = 0.0 if (clip > 0 and uu > 0) or (clip < 0 and uu < 0) else 1.0
-        return np.array([clip, run])
+        clip = np.where(v - p["upper"] >= 0, 1.0,
+                        np.where(v - p["lower"] < 0, -1.0, 0.0))
+        run = np.where(((clip > 0) & (uu > 0)) | ((clip < 0) & (uu < 0)),
+                       0.0, 1.0)
+        return np.concatenate([clip, run])
 
     def _mode_at(self, x, uu):
         return self._mode_or(self._fresh_mode(x, uu))
 
     def output(self, t, x, xd, u):
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
+        uu = self._signal(u)
         v = self._unclamped(x, uu)
         p = self.params
         if p["limit"]:
-            clip = self._mode_at(x, uu)[0]
-            if clip:
-                v = p["upper"] if clip > 0 else p["lower"]
+            clip = self._mode_at(x, uu)[:self._width]
+            v = np.where(clip > 0, p["upper"],
+                         np.where(clip < 0, p["lower"], v))
             # Where the modes are recomputed only between steps (a fixed-step
             # solver, a chattering span), a latched "between the limits" can
             # lag a step behind. The limit is a hard one all the same.
-            v = min(max(v, p["lower"]), p["upper"])
-        return [np.array([v])]
+            v = np.minimum(np.maximum(v, p["lower"]), p["upper"])
+        return [np.atleast_1d(v)]
 
     def derivative(self, t, x, xd, u):
         p = self.params
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
+        uu = self._signal(u)
         di = uu
-        if p["limit"] and not self._mode_at(x, uu)[1]:
-            di = 0.0
-        return np.array([di, (uu - x[1]) / max(p["Tf"], 1e-12)])
+        if p["limit"]:
+            run = self._mode_at(x, uu)[self._width:]
+            di = np.where(run != 0, uu, 0.0)
+        return np.concatenate([di, (uu - x[self._width:]) / self._tf()])
 
     def zero_crossings(self, t, x, xd, u):
         if not self.params["limit"]:
             return np.zeros(0)
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
+        uu = self._signal(u)
         v = self._unclamped(x, uu)
         # The error's sign decides whether a clipped integrator charges, and
         # matters only then. Watched between the limits too, it fires on
         # every rounding error once the loop settles with zero error, which
         # is exactly where an integral action leaves it.
-        clipped = self._mode is None or self._mode[0] != 0
-        return np.array([v - self.params["upper"], v - self.params["lower"],
-                         uu if clipped else 1.0])
+        clipped = True if self._mode is None \
+            else self._mode[:self._width] != 0
+        return np.concatenate([v - self.params["upper"],
+                               v - self.params["lower"],
+                               np.where(clipped, uu, 1.0)])
 
     def n_zero_crossings(self, input_widths):
-        return 3 if self.params["limit"] else 0
+        return 3 * self._width if self.params["limit"] else 0
 
     def update_modes(self, t, x, xd, u):
         if not self.params["limit"]:
             return False
-        uu = np.atleast_1d(u[0])[0] if u else 0.0
-        return self._latch(self._fresh_mode(x, uu))
+        return self._latch(self._fresh_mode(x, self._signal(u)))
 
     labels_expressions = True
 
@@ -459,7 +485,7 @@ class PID(ModeLatch, Block):
         p = self.params
         parts = [f"Kp={self.shown('Kp')}"]
         for name in ("Ki", "Kd"):
-            if p[name] or name in self.expressions:
+            if np.any(p[name]) or name in self.expressions:
                 parts.append(f"{name}={self.shown(name)}")
         return "PID\n" + " ".join(parts)
 
@@ -469,19 +495,32 @@ class TransportDelay(Block):
     type_name = "TransportDelay"
     category = _CAT
     description = "True delay y(t) = u(t − T), by interpolating the input history."
+    new_params = {"delay": 1.0}
     params_spec = (
         ParamSpec("delay", "Delay (s)", 0.1),
         ParamSpec("initial", "Output before t = T", 0.0),
     )
 
     def configure(self) -> None:
+        if np.size(self.params["delay"]) != 1:
+            raise BlockError("TransportDelay takes one delay; use one block "
+                             "per channel for different delays")
         if self.params["delay"] < 0:
             raise BlockError("TransportDelay needs a non-negative delay")
         self.reset()
 
     def reset(self) -> None:
-        self._times: list[float] = []
-        self._values: list[np.ndarray] = []
+        # The input's history: pieces (start, end, samples at even spacing),
+        # each smooth inside; the input may jump where two pieces meet.
+        self._starts: list[float] = []
+        self._pieces: list[tuple[float, float, np.ndarray]] = []
+        self._first: float | None = None
+        self._last_t = 0.0
+        self._last_v = np.zeros(1)
+        #: Times at which the output jumps or starts, for the solver to stop on.
+        self._breaks: list[float] = []
+        #: History up to here is past: at a jump there, read the new value.
+        self.horizon = np.inf
 
     @property
     def direct_feedthrough(self) -> bool:
@@ -490,31 +529,90 @@ class TransportDelay(Block):
         # usual reason to reach for this block.
         return self.params["delay"] <= 0.0
 
+    @staticmethod
+    def _tol(t: float) -> float:
+        return 1e-9 * max(1.0, abs(t))
+
+    @staticmethod
+    def _jumped(a: np.ndarray, b: np.ndarray) -> bool:
+        return bool(np.any(np.abs(a - b) > 1e-6 * (1.0 + np.abs(a))))
+
+    def _break(self, t: float) -> None:
+        bisect.insort(self._breaks, t + self.params["delay"])
+
+    def next_break(self, t: float) -> float:
+        i = bisect.bisect_right(self._breaks, t + self._tol(t))
+        return self._breaks[i] if i < len(self._breaks) else np.inf
+
     def record(self, t: float, value: np.ndarray) -> None:
         """
         Append an accepted solver step to the history.
 
         Called by the solver only for accepted steps: recording every internal
         stage would fill the buffer with points the trajectory never visited.
+        A second value at the same instant is a jump there.
         """
-        if self._times and t <= self._times[-1]:
+        t = float(t)
+        value = np.array(value, dtype=float)
+        if self._first is None:
+            self._first = self._last_t = t
+            self._last_v = value
+            initial = as_array(self.params["initial"], value.size)
+            if self._jumped(initial, value):
+                self._break(t)
+        elif t > self._last_t + self._tol(t):
+            self._append(self._last_t, t, np.array([self._last_v, value]))
+        elif t >= self._last_t - self._tol(t) and self._jumped(self._last_v, value):
+            self._last_v = value
+            self._break(self._last_t)
+
+    def record_piece(self, a: float, b: float, samples: np.ndarray) -> None:
+        """A smooth stretch of the input: samples evenly spaced over [a, b]."""
+        if b <= self._last_t:
             return
-        self._times.append(float(t))
-        self._values.append(np.array(value, dtype=float))
+        if self._jumped(self._last_v, samples[0]):
+            self._break(a)
+        self._append(a, b, samples)
+
+    def _append(self, a: float, b: float, samples: np.ndarray) -> None:
+        self._starts.append(a)
+        self._pieces.append((a, b, samples))
+        self._last_t, self._last_v = b, samples[-1]
+
+    def _past(self, target: float, width: int) -> np.ndarray:
+        initial = as_array(self.params["initial"], width)
+        tol = self._tol(target)
+        if self._first is None or target < self._first - tol:
+            return initial
+        if target >= self._last_t - tol:
+            if self.horizon >= self._last_t - tol or not self._pieces:
+                if not self._pieces and self.horizon < self._first - tol:
+                    return initial
+                return self._last_v
+            return self._pieces[-1][2][-1]
+        i = bisect.bisect_right(self._starts, target + tol) - 1
+        if abs(target - self._starts[i]) <= tol and self.horizon < self._starts[i] - tol:
+            return self._pieces[i - 1][2][-1] if i else initial
+        a, b, samples = self._pieces[i]
+        n = len(samples) - 1
+        s = min(max((target - a) / (b - a), 0.0), 1.0) * n
+        if n == 1:
+            return samples[0] + s * (samples[1] - samples[0])
+        out = np.zeros(samples.shape[1])
+        for k in range(n + 1):
+            weight = 1.0
+            for m in range(n + 1):
+                if m != k:
+                    weight *= (s - m) / (k - m)
+            out += weight * samples[k]
+        return out
 
     def output(self, t, x, xd, u):
         delay = self.params["delay"]
         if delay <= 0:
             return [np.atleast_1d(u[0]) if u else np.zeros(1)]
-        target = t - delay
-        if not self._times or target <= self._times[0]:
-            width = len(np.atleast_1d(u[0])) if u else 1
-            return [np.full(width, float(self.params["initial"]))]
-        times = np.asarray(self._times)
-        values = np.asarray(self._values)
-        out = np.array([np.interp(target, times, values[:, i])
-                        for i in range(values.shape[1])])
-        return [out]
+        width = len(np.atleast_1d(u[0])) if u else 1
+        return [np.array(self._past(t - delay, width))]
 
     def label(self):
         return f"e^(−{self.params['delay']:g}s)"
@@ -526,9 +624,9 @@ class ZeroPole(_StateSpaceBlock):
     category = _CAT
     description = "K·Π(s−zᵢ) / Π(s−pⱼ) — the form the course speaks in."
     params_spec = (
-        ParamSpec("zeros", "Zeros", "", kind="vector",
+        ParamSpec("zeros", "Zeros", "", kind="vector", complex=True,
                   help="Comma-separated; leave empty for none."),
-        ParamSpec("poles", "Poles", "-1", kind="vector"),
+        ParamSpec("poles", "Poles", "-1", kind="vector", complex=True),
         ParamSpec("gain", "Gain K", 1.0),
         ParamSpec("x0", "Initial state", 0.0),
     )
@@ -545,6 +643,12 @@ class ZeroPole(_StateSpaceBlock):
         num = np.atleast_1d(self.params["gain"] * np.poly(zeros)) if len(zeros) \
             else np.array([float(self.params["gain"])])
         den = np.poly(poles) if len(poles) else np.array([1.0])
+        for poly, what in ((num, "zeros"), (den, "poles")):
+            if np.iscomplexobj(poly) and np.any(
+                    np.abs(poly.imag) > 1e-10 * max(1.0, np.abs(poly).max())):
+                raise BlockError(
+                    f"ZeroPole {self.block_id!r}: complex {what} must come "
+                    f"in conjugate pairs.")
         self.tf = ctl.TransferFunction(np.real(num), np.real(den))
         ss = ctl.tf2ss(self.tf)
         self._A = np.atleast_2d(np.asarray(ss.A, dtype=float))
@@ -569,4 +673,6 @@ def _parse_optional_vector(value) -> np.ndarray:
         return np.zeros(0)
     if isinstance(value, (list, tuple, np.ndarray)) and len(value) == 0:
         return np.zeros(0)
+    if np.iscomplexobj(value):
+        return np.atleast_1d(np.asarray(value)).ravel()
     return _parse_vector(value)

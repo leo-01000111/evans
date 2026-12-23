@@ -34,7 +34,7 @@ import control as ctl
 import numpy as np
 from scipy.linalg import solve_continuous_are, solve_discrete_are
 
-from .statefbk import DesignError, acker, place
+from .statefbk import DesignError, acker, place, unweighted_axis_modes
 from .statespace import StateSpaceError, state_space
 from .structural import analyse_structure
 
@@ -97,12 +97,12 @@ def observer(sys: ctl.StateSpace, desired, method: str = "place") -> ObserverDes
     return ObserverDesign(
         L=L,
         eigenvalues=np.atleast_1d(np.linalg.eigvals(A - L @ C)),
-        requested=np.atleast_1d(np.asarray(desired, dtype=complex)),
+        requested=np.asarray(desired, dtype=complex).ravel(),
         method=f"Luenberger observer ({method})",
     )
 
 
-def kalman(sys: ctl.StateSpace, W=None, V=None) -> ObserverDesign:
+def kalman(sys: ctl.StateSpace, W=None, V=None, N=None) -> ObserverDesign:
     """
     Steady-state Kalman filter: the observer that minimises estimation
     variance given process noise ``W`` and measurement noise ``V``.
@@ -110,7 +110,8 @@ def kalman(sys: ctl.StateSpace, W=None, V=None) -> ObserverDesign:
     The dual of :func:`evans.core.statefbk.lqr`, and the same trade-off
     read the other way: a large ``V`` (noisy sensor) makes the filter trust
     its model and respond slowly, a large ``W`` (uncertain model) makes it
-    trust the measurement and respond fast.
+    trust the measurement and respond fast. ``N`` (states by outputs) is the
+    covariance between the two noises, for continuous time.
     """
     A, C = _matrices(sys)
     B = np.atleast_2d(np.asarray(sys.B, dtype=float))
@@ -134,20 +135,34 @@ def kalman(sys: ctl.StateSpace, W=None, V=None) -> ObserverDesign:
                         if not m.observable and not m.stable))
 
     discrete = getattr(sys, "dt", 0) not in (0, None)
+    Ar, Wr = A, W
+    if N is not None and not discrete:
+        cross = np.atleast_2d(N)
+        Ar = A - cross @ np.linalg.solve(V, C)
+        Wr = W - cross @ np.linalg.solve(V, cross.T)
+    hidden = unweighted_axis_modes(Ar.T, Wr, discrete)
+    if hidden:
+        raise DesignError(
+            f"there is no stabilising filter: the process noise does not "
+            f"reach the mode(s) at {', '.join(f'{p:.4g}' for p in hidden)}, "
+            f"on the stability boundary.")
     try:
         # The filter Riccati equation is the control one on (Aᵀ, Cᵀ).
         P = (solve_discrete_are(A.T, C.T, W, V) if discrete
-             else solve_continuous_are(A.T, C.T, W, V))
+             else solve_continuous_are(A.T, C.T, W, V, s=N))
     except Exception as exc:
         raise DesignError(
             f"the filter Riccati equation could not be solved: {exc}") from exc
 
     L = (P @ C.T @ np.linalg.inv(C @ P @ C.T + V) if discrete
-         else P @ C.T @ np.linalg.inv(V))
+         else (P @ C.T + (0 if N is None else N)) @ np.linalg.inv(V))
 
+    # In discrete time L is the filter gain M, x[k|k] = x[k|k-1] + M*(...),
+    # so the prediction error follows A - A*M*C, as dlqe documents.
+    closed = A - (A @ L if discrete else L) @ C
     design = ObserverDesign(
         L=np.atleast_2d(L),
-        eigenvalues=np.atleast_1d(np.linalg.eigvals(A - L @ C)),
+        eigenvalues=np.atleast_1d(np.linalg.eigvals(closed)),
         method="Kalman filter", covariances=(W, V), riccati=P,
     )
     if not report.observable:
@@ -274,11 +289,11 @@ def compensator(sys: ctl.StateSpace, K: np.ndarray,
                      [np.zeros((n, n)), A - L @ C]])
     augmented = ctl.ss(full, np.vstack([B, np.zeros((n, B.shape[1]))]),
                        np.hstack([C, np.zeros((C.shape[0], n))]),
-                       np.zeros((C.shape[0], B.shape[1])))
+                       np.zeros((C.shape[0], B.shape[1])), sys.dt)
 
     # The compensator on its own: input y, output u.
     controller = ctl.ss(A - B @ K - L @ C, L, -K,
-                        np.zeros((K.shape[0], C.shape[0])))
+                        np.zeros((K.shape[0], C.shape[0])), sys.dt)
 
     control_poles = np.linalg.eigvals(A - B @ K)
     observer_poles = np.linalg.eigvals(A - L @ C)

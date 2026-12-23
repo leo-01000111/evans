@@ -28,6 +28,8 @@ from ...sim.block import block_types, create
 from ...sim.compile import CompileError, compile_model
 from ...sim.linearize import LinearizationError, plant_seen_by
 from ...sim.model import ModelError, PortRef, SimModel
+from ...sim.scripts import ScriptError
+from ...sim.workspace import has_code
 from .. import theme
 from . import commands as cmd
 from .items import (
@@ -85,12 +87,30 @@ class _LockableStack(QUndoStack):
         super().redo()
 
 
+#: What :meth:`SimCanvas.validate` says of a model it may not compile.
+UNTRUSTED = ("This model contains MATLAB code and is not trusted yet, so it "
+             "was not checked. Run asks first.")
+
+
+def _payload_has_code(payload: dict) -> bool:
+    """Whether pasted blocks carry code; unreadable ones count as code."""
+    try:
+        return has_code(SimModel.from_dict(
+            {"name": "clipboard", "blocks": payload["blocks"]}))
+    except Exception:                                      # noqa: BLE001
+        return True
+
+
 class SimCanvas(QGraphicsView):
     """Editable block-diagram canvas."""
 
     model_changed = Signal()
     #: A different model was put on the canvas (not an edit of this one).
     model_replaced = Signal()
+    #: Blocks with code of unknown origin are about to be pasted.
+    code_pasted = Signal()
+    #: The last selection copied here from a model that may run its code.
+    _own_copy: str | None = None
     selection_changed = Signal(object)      # BlockItem | None
     status = Signal(str)
     path_changed = Signal(list)             # breadcrumb, outermost first
@@ -109,6 +129,13 @@ class SimCanvas(QGraphicsView):
         #: Reads block parameters written as workspace expressions; the app
         #: sets it to the console's (see :mod:`evans.sim.workspace`).
         self.evaluate = None
+        #: Whether the model may be compiled, which runs the code it carries;
+        #: ``ask`` lets it put the question. The Model tab sets it.
+        self.may_compile = None
+        #: Run what a model runs before it is compiled (InitFcn).
+        self.before_compile = None
+        #: False for a model recovered from a file that was not trusted.
+        self.vouched = True
 
         self._scene = QGraphicsScene(self)
         self._scene.setSceneRect(-2000, -2000, 4000, 4000)
@@ -122,6 +149,12 @@ class SimCanvas(QGraphicsView):
         #: Stack of (parent model, subsystem block id, parent undo stack) for
         #: each level we have descended into.
         self._stack: list[tuple[SimModel, str, QUndoStack]] = []
+        #: The outer wires of each subsystem in ``_stack``, as it was opened.
+        self._wiring: list[tuple] = []
+        #: Each open subsystem's contents as they were when it was opened.
+        self._opened: list[dict] = []
+        #: The model on screen as last drawn: what a console edit started from.
+        self._known: dict = {}
         self._blocks: dict[str, BlockItem] = {}
         self._wires: list[WireItem] = []
         self._pending_port: PortItem | None = None
@@ -178,9 +211,12 @@ class SimCanvas(QGraphicsView):
 
     # ── model ↔ scene ───────────────────────────────────────────
 
-    def set_model(self, model: SimModel) -> None:
+    def set_model(self, model: SimModel, vouched: bool = True) -> None:
+        self.vouched = vouched
         self.model = model
         self._stack.clear()
+        self._wiring.clear()
+        self._opened.clear()
         self.undo_stack.clear()
         self.rebuild()
         self.model_changed.emit()
@@ -190,12 +226,16 @@ class SimCanvas(QGraphicsView):
         """
         Replace the model wholesale — used by undo/redo.
 
-        The run settings are not part of the history: undoing a block move
-        must not also put back the stop time it was made under.
+        The history is of the diagram only: the run settings, the model
+        scripts, the name and the file are kept as they are now, so undoing
+        a block move does not put back what was set or saved since.
         """
-        settings = self.model.settings
+        old = self.model
         self.model = SimModel.from_dict(data)
-        self.model.settings = settings
+        self.model.settings = old.settings
+        self.model.scripts = old.scripts
+        self.model.name = old.name
+        self.model.path = old.path      # its file, which says if it is trusted
         self.rebuild()
         self.model_changed.emit()
 
@@ -230,6 +270,7 @@ class SimCanvas(QGraphicsView):
             self._scene.addItem(item)
 
         self._scene.blockSignals(False)
+        self._known = self.model.to_dict()
         self._apply_lock()
         self.validate()
         self.model_changed.emit()
@@ -254,6 +295,9 @@ class SimCanvas(QGraphicsView):
             item.set_error("")
         if len(self.model) == 0:
             return ""
+
+        if self.may_compile is not None and not self.may_compile(ask=False):
+            return UNTRUSTED
 
         prefix = self._flat_prefix()
         try:
@@ -294,7 +338,44 @@ class SimCanvas(QGraphicsView):
         return QPointF(snap(centre.x()), snap(centre.y()))
 
     def _on_block_moved(self, block_id: str, x: float, y: float) -> None:
-        self.undo_stack.push(cmd.MoveBlock(self, block_id, x, y))
+        place = self.model.placement(block_id)
+        if not self._move_group(self._blocks[block_id],
+                                x - place.x, y - place.y):
+            self.undo_stack.push(cmd.MoveBlock(self, block_id, x, y))
+
+    def _move_group(self, grabbed, dx: float, dy: float) -> bool:
+        """
+        A drag of a selection, as one step: Qt moves every selected item but
+        only the grabbed one hears the release, so the others are given its
+        (snapped) offset. False when ``grabbed`` was dragged alone.
+        """
+        if not grabbed.isSelected():
+            return False
+        items = [i for i in self._scene.selectedItems()
+                 if isinstance(i, (BlockItem, AnnotationItem))]
+        if len(items) < 2:
+            return False
+        ids = [i.block_id for i in items if isinstance(i, BlockItem)]
+        notes = [i.index for i in items if isinstance(i, AnnotationItem)]
+        # Wires between two moved blocks take their dragged bend with them.
+        bends = {str(w.connection): dx if w._axis == "x" else dy
+                 for w in self._wires
+                 if w.bend is not None and w.src_port.block_id in ids
+                 and w.dst_port.block_id in ids}
+
+        def move(model):
+            for block_id in ids:
+                place = model.placement(block_id)
+                model.move(block_id, place.x + dx, place.y + dy)
+            for index in notes:
+                note = model.annotations[index]
+                note.update(x=note["x"] + dx, y=note["y"] + dy)
+            for key, shift in bends.items():
+                if key in model.bends:
+                    model.bends[key] += shift
+
+        self._edit(f"move {len(items)} items", move)
+        return True
 
     def _show_guides(self, guides: list) -> None:
         """
@@ -365,6 +446,12 @@ class SimCanvas(QGraphicsView):
         ids = [b.block_id for b in self.selected_blocks()]
         if not ids:
             self.status.emit("Select the blocks to put in a subsystem")
+            return None
+        from ...sim.model import ModelError
+        try:
+            group_into_subsystem(self.model.copy(), ids, name)
+        except ModelError as exc:
+            self.status.emit(str(exc))
             return None
         made: list[str] = []
         self._edit(f"create subsystem from {len(ids)} block(s)",
@@ -461,6 +548,14 @@ class SimCanvas(QGraphicsView):
         self._edit("edit note", change)
 
     def _on_note_moved(self, index: int, x: float, y: float) -> None:
+        note = self.model.annotations[index]
+        item = next((i for i in self._scene.items()
+                     if isinstance(i, AnnotationItem) and i.index == index),
+                    None)
+        if item is not None and self._move_group(item, x - note["x"],
+                                                 y - note["y"]):
+            return
+
         def move(model):
             model.annotations[index].update(x=x, y=y)
         self._edit("move note", move)
@@ -495,19 +590,28 @@ class SimCanvas(QGraphicsView):
                 if c["src"].split(".")[0] in ids and c["dst"].split(".")[0] in ids
             ],
         }
-        QApplication.clipboard().setText(json.dumps(payload))
+        text = json.dumps(payload)
+        trusted = self.may_compile is None or self.may_compile(ask=False)
+        SimCanvas._own_copy = text if trusted else None
+        QApplication.clipboard().setText(text)
         self.status.emit(f"Copied {len(payload['blocks'])} block(s)")
 
     def paste(self) -> None:
         if self.locked:
             self.refuse_edit()
             return
+        text = QApplication.clipboard().text()
         try:
-            payload = json.loads(QApplication.clipboard().text())
+            payload = json.loads(text)
         except (ValueError, TypeError):
             return
         if not isinstance(payload, dict) or "blocks" not in payload:
             return
+        if text != SimCanvas._own_copy and _payload_has_code(payload):
+            # Code from an untrusted model, a web page or an email: this
+            # model is no longer all the user's own work.
+            self.vouched = False
+            self.code_pasted.emit()
         self.undo_stack.push(cmd.PasteBlocks(self, payload, GRID * 3, GRID * 3))
 
     # ── wiring ──────────────────────────────────────────────────
@@ -656,6 +760,14 @@ class SimCanvas(QGraphicsView):
                 f" — a wire runs from an output to an input.")
             return
         src, dst = (target, start) if start.is_input else (start, target)
+        try:
+            # Tried on a copy: an error inside a command's redo cannot be
+            # caught here, and would leave an empty step behind.
+            self.model.copy().connect(f"{src.block_id}.{src.port}",
+                                      f"{dst.block_id}.{dst.port}")
+        except ModelError as exc:
+            self.status.emit(str(exc))
+            return
         bend = self._branch_bend(src, dst)
         if bend is not None:
             self.undo_stack.beginMacro("branch wire")
@@ -669,8 +781,6 @@ class SimCanvas(QGraphicsView):
                            lambda model: model.bends.__setitem__(key, bend))
             self.status.emit(f"Connected {src.block_id}.{src.port} → "
                              f"{dst.block_id}.{dst.port}")
-        except ModelError as exc:
-            self.status.emit(str(exc))
         finally:
             if bend is not None:
                 self.undo_stack.endMacro()
@@ -801,14 +911,18 @@ class SimCanvas(QGraphicsView):
             error = ("Tuning needs the whole loop, but this subsystem only "
                      "shows part of it. Go up to the level where the PID and "
                      "its plant are both visible.")
+        elif self.may_compile is not None and not self.may_compile(ask=True):
+            error = UNTRUSTED
         else:
             try:
                 from ...sim.workspace import resolve_model
+                if self.before_compile is not None:
+                    self.before_compile()
                 found = plant_seen_by(
                     resolve_model(self.model, self.evaluate), block_id)
                 plant, notes = found.tf, found.notes
             except (LinearizationError, CompileError, ModelError,
-                    ValueError) as exc:
+                    ScriptError, ValueError) as exc:
                 error = str(exc)
         return PIDTuneDialog(block, plant, error, notes, self)
 
@@ -841,9 +955,11 @@ class SimCanvas(QGraphicsView):
         """
         block = self.model.block(block_id)
         self._stack.append((self.model, block_id, self.undo_stack))
+        self._wiring.append(self.model.port_wiring(block_id))
         inner = block.inner_model()
         inner.name = block.params.get("name", block_id)
         self.model = inner
+        self._opened.append(inner.to_dict())
         self.undo_stack = _LockableStack(self)
         self.rebuild()
         self.fit_all()
@@ -857,12 +973,41 @@ class SimCanvas(QGraphicsView):
         parent, block_id, parent_stack = self._stack.pop()
         self.model = parent
         self.undo_stack = parent_stack
-        if not self.locked:
+        wiring = self._wiring.pop()
+        # Undo what root_model() wrote while the subsystem was open.
+        parent.set_contents(block_id, wiring[0], wiring)
+        # Only looking inside is not an edit: no step, and Redo is kept.
+        contents = inner.to_dict()
+        if contents != self._opened.pop() and not self.locked:
             self.undo_stack.push(
-                cmd.SetParams(self, block_id, {"model": inner.to_dict()}))
+                cmd.SetParams(self, block_id, {"model": contents}))
         self.rebuild()
         self.fit_all()
         self.path_changed.emit(self.breadcrumb())
+
+    # ── edits made outside the canvas ───────────────────────────
+
+    def top_model(self) -> SimModel:
+        """The top-level model, without folding the open subsystem in."""
+        return self._stack[0][0] if self._stack else self.model
+
+    def will_be_edited(self) -> None:
+        """
+        The console is about to change the diagram: close any open
+        subsystem first, so its edits are a step of their own and are not
+        written over the console's.
+        """
+        while self._stack:
+            self.ascend()
+
+    def adopt_edit(self) -> None:
+        """Make what the console changed since the last drawing a step."""
+        before, after = self._known, self.model.to_dict()
+        keys = ("blocks", "connections", "annotations", "signal_names")
+        if any(before.get(k) != after.get(k) for k in keys):
+            self.undo_stack.push(cmd.ConsoleEdit(self, before, after))
+        else:
+            self.rebuild()
 
     def breadcrumb(self) -> list[str]:
         """Names from the top level down to what is on screen."""
@@ -888,8 +1033,9 @@ class SimCanvas(QGraphicsView):
         if not self._stack:
             return self.model
         inner = self.model
-        for parent, block_id, _stack in reversed(self._stack):
-            parent.block(block_id).set_param("model", inner.to_dict())
+        for (parent, block_id, _stack), wiring in zip(
+                reversed(self._stack), reversed(self._wiring), strict=True):
+            parent.set_contents(block_id, inner.to_dict(), wiring)
             inner = parent
         return inner
 

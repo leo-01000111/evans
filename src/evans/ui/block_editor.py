@@ -37,6 +37,8 @@ from ..core.tf_utils import (
     from_coefficients,
     from_expression,
     from_zpk,
+    parse_coefficients,
+    parse_values,
     pure_delay_pade,
     second_order,
     unity,
@@ -253,29 +255,18 @@ class BlockEditor(QWidget):
     def _parse(self) -> ctl.TransferFunction:
         mode = self._mode_combo.currentIndex()
         if mode == 0:   # Coefficients
-            num = [float(x) for x in self._num_edit.text().split(",")]
-            den = [float(x) for x in self._den_edit.text().split(",")]
+            num = parse_coefficients(self._num_edit.text())
+            den = parse_coefficients(self._den_edit.text())
             return from_coefficients(num, den)
         elif mode == 1: # Expression
             return from_expression(self._expr_edit.text().strip())
         elif mode == 2: # ZPK
-            def parse_cplx(s: str) -> list[complex]:
-                if not s.strip():
-                    return []
-                results = []
-                for tok in s.split(","):
-                    tok = tok.strip()
-                    if not tok:
-                        continue
-                    try:
-                        results.append(complex(tok.replace("j", "j")))
-                    except ValueError:
-                        results.append(complex(float(tok)))
-                return results
-            z = parse_cplx(self._zpk_z.text())
-            p = parse_cplx(self._zpk_p.text())
-            k = float(self._zpk_k.text())
-            return from_zpk(z, p, k)
+            z = parse_values(self._zpk_z.text())
+            p = parse_values(self._zpk_p.text())
+            k = parse_coefficients(self._zpk_k.text())
+            if len(k) != 1:
+                raise ValueError("the gain is one number")
+            return from_zpk(z, p, k[0])
         elif mode == 3: # 1st-order
             return first_order(K=self._fo_K.value(),
                                tau=self._fo_tau.value())

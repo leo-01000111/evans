@@ -6,6 +6,7 @@ Steady-state Kalman filter gain: the observer gain that minimises the variance o
 
     L = lqe(sys, W, V)
     L = lqe(sys)
+    L = lqe(A, G, C, Q, R)
     [L, P, e] = lqe(sys, W, V)
 
 ## Description
@@ -18,9 +19,9 @@ The ratio of the two sets the speed of the filter. A large `V` (a noisy sensor) 
 
 `[L, P, e] = lqe(sys, W, V)` also returns `P`, the steady-state covariance of the estimation error (the solution of the filter Riccati equation), and `e`, the eigenvalues of `A - L*C` as a row vector.
 
-The model must be detectable: unstable modes the output cannot see make `lqe` stop with an error. A discrete-time model gets the discrete-time filter.
+The model must be detectable: unstable modes the output cannot see make `lqe` stop with an error. The process noise must also reach every mode on the imaginary axis (the unit circle in discrete time), or there is no stabilising filter. A discrete-time model gets the discrete-time filter, and `L` is then the gain `M` of `dlqe`: the measurement corrects the estimate as `x[n|n] = x[n|n-1] + L*(y[n] - C*x[n|n-1] - D*u[n])`, `e` holds the estimator poles `eig(A - A*L*C)`, and the gain of the one-step predictor (what [estim](estim) takes) is `A*L`.
 
-MATLAB's `lqe(A, G, C, Q, R)` is not supported: build the model with [ss](ss) and pass `W = G*Q*G'`. [kalman](kalman) is the same function under another name. Assign at least `L`, since with no output the three results print together unformatted.
+MATLAB's matrix form `lqe(A, G, C, Q, R)`, for `x' = A*x + G*w`, works too and is the same as `W = G*Q*G'` and `V = R`; its cross-covariance argument `N` is not supported. [kalman](kalman) is the same function under another name. Assign at least `L`, since with no output the three results print together unformatted.
 
 ## Example
 

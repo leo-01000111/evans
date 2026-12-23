@@ -74,6 +74,7 @@ from ...console.live import (
     to_live_m,
     workspace_evaluator,
 )
+from ...console.live.document import InterpolationError
 from ...console.live.markup import inline_html, to_html
 from ...console.live.render import MathError, math_png, png_size
 from ...console.live.report import (
@@ -85,17 +86,19 @@ from ...console.live.report import (
     write_tex,
 )
 from ...console.live.template import ReportTemplate, resolve_template
-from .. import iconset, keys, theme
+from ...sim.scripts import path_key
+from .. import iconset, keys, persist, theme
 from ..code.completion import code_request
 from ..code.latex import labels_in, latex_request
 from ..code.popup import CompletionController
 from ..design import NORMAL, TIGHT
+from ..project_files import moved
 from ..sim.arrange import (
     attach_overflow_menu,
     hidden_actions,
     style_overflow_button,
 )
-from ..unsaved import ask_to_save, marked
+from ..unsaved import ask_overwrite, ask_to_save, disk_bytes, marked
 from . import report_template
 from .figure_view import FigureView
 
@@ -661,14 +664,13 @@ class LiveScriptEditor(QWidget):
         self.pdf_finished.connect(self._on_pdf_finished)
         QShortcut(QKeySequence("Ctrl+Shift+Return"), self,
                   activated=self.run_all)
-        save = QShortcut(QKeySequence.Save, self)
-        save.setContext(Qt.WidgetWithChildrenShortcut)
-        save.activated.connect(lambda: self.save())
         preview = QShortcut(QKeySequence(PREVIEW_SHORTCUT), self)
         preview.setContext(Qt.WidgetWithChildrenShortcut)
         preview.activated.connect(self.preview_button.toggle)
         #: The script as its file holds it (None: never matches, unsaved).
         self._baseline: str | None = None
+        #: The file's bytes as last read or saved here (None: unknown).
+        self._on_disk: bytes | None = None
         # Typing is checked against the file a moment after it stops, not
         # on every key: the check writes out the whole script.
         self._unsaved_check = QTimer(self)
@@ -816,6 +818,9 @@ class LiveScriptEditor(QWidget):
 
     def set_document(self, document: LiveDocument) -> None:
         self.document = document
+        self._ran_here = False
+        self._on_disk = (disk_bytes(document.path)
+                         if document.path else None)
         if not document.cells:
             document.append(Cell.code(""))
         self._current = document.cells[0]
@@ -916,6 +921,23 @@ class LiveScriptEditor(QWidget):
     # labels and template but no outputs, so running cells never makes a
     # script unsaved.
 
+    def follow_rename(self, old: Path, new: Path) -> None:
+        """Its file was renamed: Save writes the new name."""
+        target = moved(self.path, old, new)
+        if target is None:
+            return
+        saved = not self.is_unsaved()
+        self.document.path = target
+        if saved:
+            self.mark_saved()
+        self._show_unsaved()
+
+    def follow_delete(self, path: Path) -> None:
+        if moved(self.path, path, path) is not None:
+            self._baseline = None
+            self._on_disk = None
+            self._show_unsaved()
+
     def is_unsaved(self) -> bool:
         """Whether the script differs from its file (or has none to match)."""
         return self._as_text() != self._baseline
@@ -943,17 +965,21 @@ class LiveScriptEditor(QWidget):
 
     def recovery_items(self) -> list:
         """The live script, when it differs from its file, for recovery."""
-        from ..recovery import LIVE, Item
+        from ..recovery import LIVE, Item, based_on
         text = self._as_text()
         if text == self._baseline:
             return []
         return [Item(LIVE, "live", self.path.name if self.path
                      else "Untitled live script", text,
-                     str(self.path) if self.path else None)]
+                     str(self.path) if self.path else None,
+                     based_on(self._on_disk))]
 
-    def restore_text(self, text: str, path: str | None = None) -> None:
-        """A recovered copy on screen, unsaved; Save writes it to ``path``."""
+    def restore_text(self, text: str, path: str | None = None,
+                     on_disk: bytes | None = None) -> None:
+        """A recovered copy on screen, unsaved; Save writes it to ``path``,
+        asking first when the file is not ``on_disk``."""
         self.set_document(parse_live_document(text, path))
+        self._on_disk = on_disk
         self._baseline = None
         self._show_unsaved()
 
@@ -1036,11 +1062,32 @@ class LiveScriptEditor(QWidget):
 
     # ── running ─────────────────────────────────────────────────
 
+    def _own(self) -> bool:
+        """Whether this script's placeholders may run code: one written here
+        or saved from Evans, or one the user has run a cell of."""
+        return (self.path is None or self._ran_here
+                or path_key(self.path) in set(persist.trusted_models()))
+
     def _evaluator(self):
-        return workspace_evaluator(self.interpreter)
+        """
+        Fills ``{{expr}}``. In a script from someone else, only a workspace
+        variable's value is shown until the user runs a cell: opening a
+        file must not run what is in it.
+        """
+        evaluate = workspace_evaluator(self.interpreter)
+        if self._own():
+            return evaluate
+        namespace = self.interpreter.namespace
+
+        def lookup(expr: str):
+            if expr.strip().isidentifier() and expr.strip() in namespace:
+                return evaluate(expr)
+            raise InterpolationError("run the script to fill this in")
+        return lookup
 
     def _run(self, job) -> bool:
         self._sync()
+        self._ran_here = True
         QGuiApplication.setOverrideCursor(Qt.WaitCursor)
         self.runner.on_cell_done = lambda cell: self.widget_for(cell).refresh()
         try:
@@ -1069,7 +1116,8 @@ class LiveScriptEditor(QWidget):
         cell = cell or self._current
         if cell is None or not cell.is_code:
             return False
-        return self._run(lambda: self.runner.run_cell(cell, self.folder).ok)
+        return self._run(lambda: self.runner.run_cell(
+            cell, self.folder, self.document).ok)
 
     def run_current(self) -> bool:
         return self.run_cell(self._current)
@@ -1202,6 +1250,10 @@ class LiveScriptEditor(QWidget):
         self.set_document(document)
         return True
 
+    def _ask_overwrite(self, path: Path) -> str:
+        """'overwrite' or 'cancel'. A method so tests can answer it."""
+        return ask_overwrite(self, path)
+
     #: Save as… filters, by format. The current file's format comes first.
     SAVE_FILTERS = {".mlx": "MATLAB live scripts (*.mlx)",
                     ".m": "Plain-text live scripts (*.m)"}
@@ -1256,13 +1308,22 @@ class LiveScriptEditor(QWidget):
                 return None
             if choice == "m":
                 path = path.with_suffix(".m")
+        same = self.path is not None and Path(path) == self.path
+        if same and self._on_disk is not None \
+                and disk_bytes(path) not in (None, self._on_disk) \
+                and self._ask_overwrite(path) != "overwrite":
+            return None
+        own = self._own()
         try:
             written = save(self.document, path)
         except OSError as exc:
             self._inform("Could not save", str(exc), warning=True)
             return None
+        if own:
+            persist.trust_model(written)
         self._status.setText(f"Saved {written.name}")
         self.mark_saved()
+        self._on_disk = disk_bytes(written)
         return written
 
     def _mlx_would_lose(self) -> bool:

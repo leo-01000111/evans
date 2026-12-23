@@ -129,7 +129,8 @@ def test_positive_margins_do_not_imply_stability_for_unstable_plant():
     assert bd.stable is False
     nd = nyquist(ctl.tf([1], [1, -1]))
     assert nd.P == 1
-    assert nd.Z == 1
+    # The closed-loop pole is at s = 0: on the boundary, not beyond it.
+    assert nd.Z == 0 and nd.on_axis == 1
 
 
 def test_bode_covers_low_frequencies():

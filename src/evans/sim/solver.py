@@ -572,7 +572,8 @@ def simulate(model: SimModel | CompiledModel,
              atol: float = 1e-9,
              n_points: int = 2000,
              progress=None,
-             evaluate=None) -> SimResult:
+             evaluate=None,
+             output_times=None) -> SimResult:
     """
     Run a model from ``t = 0`` to ``t_end``.
 
@@ -591,6 +592,8 @@ def simulate(model: SimModel | CompiledModel,
 
     ``evaluate`` reads parameters written as workspace expressions (see
     :mod:`.workspace`); without it they are evaluated in an empty workspace.
+
+    ``output_times`` are instants the result must have a sample at.
     """
     requested = solver
     solver, _ = resolve_solver(solver)
@@ -612,18 +615,26 @@ def simulate(model: SimModel | CompiledModel,
     # The sample grid: every instant a discrete block must act.
     hits = _sample_hits(compiled.sample_times, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
+    if output_times is not None:
+        wanted = np.asarray(output_times, dtype=float).reshape(-1)
+        t_grid = _with_hits(_with_hits(t_grid, wanted), hits)
     if solver in FIXED_STEP and max_step and 0 < max_step <= t_end:
         # A fixed-step solver outputs at its steps: 0, h, 2h, ... t_end.
         steps = int(np.ceil(t_end / max_step - 1e-9))
         t_grid = np.append(np.arange(steps) * max_step, t_end)
-        if len(hits):
-            t_grid = np.unique(np.concatenate([t_grid, hits]))
+        t_grid = _with_hits(t_grid, hits)
 
     times: list[float] = []
     states: list[np.ndarray] = []
     logged: dict[PortRef, list[np.ndarray]] = {}
-    delays = [p for p in compiled.plans.values()
-              if p.block.type_name == "TransportDelay"]
+    delays = _delays(compiled)
+    if delays and compiled.n_states and solver not in FIXED_STEP:
+        shortest = min(p.block.params["delay"] for p in delays)
+        if t_end / shortest > _MAX_STRETCHES:
+            raise SimulationError(
+                f"a Transport Delay of {shortest:g} s over {t_end:g} s needs "
+                f"more than {_MAX_STRETCHES:,} solver restarts. Shorten the "
+                f"run, raise the delay, or use a fixed-step solver.")
     stoppers = [p for p in compiled.plans.values()
                 if p.block.type_name == "StopSimulation"]
     stopped: list[float] = []
@@ -658,6 +669,7 @@ def simulate(model: SimModel | CompiledModel,
     ev.init_modes(0.0, x, xd)
     ev.fire_events(0.0, x, xd)
     record(t_now, x, xd)
+    _check_widths(compiled, logged)
 
     # A StopSimulation block ends the run at the first sample where its input
     # goes non-zero. The check lives in record(), so it sees every logged
@@ -668,17 +680,12 @@ def simulate(model: SimModel | CompiledModel,
             x, steps = _integrate(ev, compiled, x, xd, span_start, span_end,
                                   solver, max_step, rtol, atol,
                                   t_grid, record, stop_flag=stopped,
-                                  pulse=pulse)
+                                  pulse=pulse, delays=delays)
             n_steps += steps
         else:
-            for t in t_grid[(t_grid > span_start) & (t_grid <= span_end)]:
-                pulse(float(t))
-                ev.update_modes(float(t), x, xd)
-                if ev.fire_events(float(t), x, xd):
-                    record(float(t), x, xd)     # the jump's riser
-                record(float(t), x, xd)
-                if stopped:
-                    break
+            points = t_grid[(t_grid > span_start) & (t_grid <= span_end)]
+            _stateless(ev, x, xd, span_start, points, record, stopped, pulse,
+                       locate=solver not in FIXED_STEP)
             n_steps += 1
         if stopped:
             run_warnings.append(
@@ -705,7 +712,64 @@ def simulate(model: SimModel | CompiledModel,
     ev.release_modes()
     result = _assemble(compiled, times, states, logged, run_warnings,
                        solver_label, n_steps)
+    warning = _not_finite_warning(result)
+    if warning:
+        result.warnings.append(warning)
     return result
+
+
+#: With no states, more crossings than this between two output points are not
+#: chased one by one.
+_EVENTS_PER_POINT = 50
+
+
+def _stateless(ev, x, xd, t_s, points, record, stop_flag, pulse,
+               locate) -> None:
+    """
+    A span of a model with no continuous states: every output point is
+    computed directly. A variable-step solver still finds the zero crossings
+    between them, as with states: the time is bisected, and the signals are
+    recorded before and after the modes change. A fixed-step one acts on its
+    steps.
+    """
+    layout = ev.zero_crossing_layout(t_s, x, xd) if locate else []
+
+    def sides_at(t):
+        return _sides(ev.zero_crossings(t, x, xd, ev.evaluate(t, x, xd),
+                                        layout))
+
+    sides = sides_at(t_s) if layout else None
+    for point in points:
+        t = float(point)
+        pulse(t)
+        for _ in range(_EVENTS_PER_POINT if layout else 0):
+            changed = sides_at(t) != sides
+            if not changed.any():
+                break
+            lo, hi = t_s, t
+            while hi - lo > 1e-12 * max(1.0, abs(hi)):
+                mid = 0.5 * (lo + hi)
+                if (sides_at(mid)[changed] != sides[changed]).any():
+                    hi = mid
+                else:
+                    lo = mid
+            if t - hi <= _same_instant(t):
+                break                           # at the output point itself
+            record(hi, x, xd)                   # the left limit
+            ev.update_modes(hi, x, xd)
+            ev.fire_events(hi, x, xd)
+            record(hi, x, xd)                   # the right limit
+            if stop_flag:
+                return
+            t_s, sides = hi, sides_at(hi)
+        ev.update_modes(t, x, xd)
+        if ev.fire_events(t, x, xd):
+            record(t, x, xd)                    # the jump's riser
+        record(t, x, xd)
+        if stop_flag:
+            return
+        if layout:
+            t_s, sides = t, sides_at(t)
 
 
 #: Wall-clock seconds between progress reports from inside a span.
@@ -754,8 +818,19 @@ def _sample_hits(sample_times: list[float], t_end: float) -> np.ndarray:
                 f"a sample time of {ts:g} s over {t_end:g} s needs {n:,} "
                 f"steps. Raise the sample time or shorten the run."
             )
-        hits.update(float(k * ts) for k in range(1, n + 1) if k * ts <= t_end)
-    return np.array(sorted(hits))
+        hits.update(float(k * ts) for k in range(1, n + 1)
+                    if k * ts <= t_end + _same_instant(t_end))
+    # Two rates meet where 0.2*3 and 0.3*2 differ in the last bit: one hit.
+    merged: list[float] = []
+    for hit in sorted(hits):
+        if not merged or hit - merged[-1] > _same_instant(hit):
+            merged.append(min(hit, float(t_end)))
+    return np.array(merged)
+
+
+def _same_instant(t: float) -> float:
+    """How far apart two times may be and still be one sample hit."""
+    return 1e-9 * max(1.0, abs(t))
 
 
 def _spans(hits: np.ndarray, t_end: float) -> list[tuple[float, float]]:
@@ -769,9 +844,19 @@ def _spans(hits: np.ndarray, t_end: float) -> list[tuple[float, float]]:
 
 def _output_grid(t_end: float, n_points: int, hits: np.ndarray) -> np.ndarray:
     grid = np.linspace(0.0, t_end, max(int(n_points), 2))
-    if len(hits):
-        grid = np.unique(np.concatenate([grid, hits]))
-    return grid
+    return _with_hits(grid, hits)
+
+
+def _with_hits(grid: np.ndarray, hits: np.ndarray) -> np.ndarray:
+    """The grid with every sample hit on it, a hit taking the place of a
+    grid point that is the same instant."""
+    if not len(hits):
+        return grid
+    at = np.clip(np.searchsorted(hits, grid), 1, max(len(hits) - 1, 1))
+    near = np.minimum(np.abs(grid - hits[at - 1]),
+                      np.abs(grid - hits[np.minimum(at, len(hits) - 1)]))
+    keep = near > 1e-9 * np.maximum(1.0, np.abs(grid))
+    return np.unique(np.concatenate([grid[keep], hits]))
 
 
 def _blocks_due(compiled: CompiledModel, t: float) -> set[str]:
@@ -781,7 +866,7 @@ def _blocks_due(compiled: CompiledModel, t: float) -> set[str]:
         if ts <= 0:
             continue
         k = round(t / ts)
-        if abs(t - k * ts) <= 1e-9 * max(1.0, t) and k >= 1:
+        if abs(t - k * ts) <= _same_instant(t) and k >= 1:
             due.add(bid)
     return due
 
@@ -799,8 +884,88 @@ _MIN_STEPS_PER_RUN = 50
 _TINY = 1e-300
 
 
+#: Evaluations in a row with an Inf or NaN derivative before the run stops.
+_NOT_FINITE_TRIES = 100
+
+
+def _not_finite(compiled: CompiledModel, dx: np.ndarray, t: float) -> None:
+    bad = [bid for bid, plan in compiled.plans.items()
+           if plan.block.n_states
+           and not np.isfinite(dx[plan.x_slice]).all()]
+    raise SimulationError(
+        f"the derivative of a state of {', '.join(bad)} is Inf or NaN at "
+        f"t = {t:.6g}. Look for a division by zero, or the log or square root "
+        f"of a negative number, ahead of it.")
+
+
+def _not_finite_warning(result: SimResult) -> str | None:
+    """Where an Inf or NaN first appears in the run's signals."""
+    first = None
+    for name, values in result.signals.items():
+        bad = np.nonzero(~np.isfinite(values).all(axis=1))[0]
+        if bad.size and (first is None or bad[0] < first[0]):
+            first = (bad[0], name)
+    if first is None:
+        return None
+    return (f"Inf or NaN in {result.label(first[1])} from "
+            f"t = {result.t[first[0]]:.6g}")
+
+
+def _check_widths(compiled: CompiledModel, logged: dict) -> None:
+    """
+    Refuse a block that gives more values than its port was sized for: the
+    rest of the model would see only the first ones.
+    """
+    for block_id, plan in compiled.plans.items():
+        for port, width in zip(plan.block.outputs, plan.output_widths,
+                               strict=True):
+            values = logged.get(PortRef(block_id, port))
+            if values and values[0].size > width:
+                raise SimulationError(
+                    f"{plan.block.type_name} {block_id!r} gives "
+                    f"{values[0].size} values where {width} "
+                    f"{'was' if width == 1 else 'were'} expected: it does not "
+                    f"take a vector here")
+
+
+def _delays(compiled: CompiledModel) -> list:
+    """The plans of every TransportDelay that holds a history."""
+    return [p for p in compiled.plans.values()
+            if p.block.type_name == "TransportDelay"
+            and p.block.params["delay"] > 0]
+
+
+def _see(delays, t: float) -> None:
+    """Tell each delay that its history up to ``t - delay`` is past."""
+    for plan in delays:
+        plan.block.horizon = t - plan.block.params["delay"]
+
+
+#: Points sampled of a delay's input inside each solver step.
+_PIECE = np.array([0.0, 0.25, 0.5, 0.75, 1.0])
+#: A run with delays is integrated in stretches no longer than the shortest
+#: delay. A run needing more stretches than this is refused.
+_MAX_STRETCHES = 200_000
+
+
+def _keep_history(ev, delays, dense, xd) -> None:
+    """Record each delay's input over every accepted step of ``dense``."""
+    for a, b in zip(dense.ts[:-1], dense.ts[1:], strict=True):
+        h = float(b - a)
+        if h <= 0:
+            continue
+        samples: list[list[np.ndarray]] = [[] for _ in delays]
+        for s in np.clip(_PIECE, 1e-9, 1 - 1e-9):
+            t = float(a + s * h)
+            values = ev.evaluate(t, dense(t), xd)
+            for plan, kept in zip(delays, samples, strict=True):
+                kept.append(np.atleast_1d(ev.inputs_for(plan, values)[0]).copy())
+        for plan, kept in zip(delays, samples, strict=True):
+            plan.block.record_piece(float(a), float(b), np.array(kept))
+
+
 def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
-               t_grid, record, stop_flag=(), pulse=None):
+               t_grid, record, stop_flag=(), pulse=None, delays=()):
     """
     Integrate one continuous span, recording on the output grid.
 
@@ -825,11 +990,25 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     # discrete block happens to be due there.
     log_end = t1 >= t_grid[-1] and not _blocks_due(compiled, t1)
 
+    bad = 0
+    last_bad: tuple | None = None
+
     def rhs(t, x_vec):
+        nonlocal bad, last_bad
         if pulse is not None:
             pulse(t)
         values = ev.evaluate(t, x_vec, xd)
-        return ev.derivatives(t, x_vec, xd, values)
+        dx = ev.derivatives(t, x_vec, xd, values)
+        # A trial stage may leave a block's domain, and the solver then takes
+        # a shorter step; a derivative that stays Inf or NaN would hang it.
+        if np.isfinite(dx).all():
+            bad = 0
+        else:
+            bad += 1
+            last_bad = (dx, t)
+            if bad > _NOT_FINITE_TRIES or solver in FIXED_STEP:
+                _not_finite(compiled, dx, t)
+        return dx
 
     if solver in FIXED_STEP:
         # A fixed-step solver cannot land on a crossing, so it does what
@@ -842,6 +1021,10 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
         def major_step(t, x_now):
             ev.update_modes(t, x_now, xd)
             ev.fire_events(t, x_now, xd)
+            if delays:
+                values = ev.evaluate(t, x_now, xd)
+                for plan in delays:
+                    plan.block.record(t, ev.inputs_for(plan, values)[0])
 
         x_end = _fixed_step(rhs, x, t0, t1, solver, max_step,
                             inner, record, xd, on_major_step=major_step,
@@ -854,7 +1037,14 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     use_grid = len(inner) > 0
 
     # A discrete update may just have pushed an input across a threshold.
+    _see(delays, t0)
+    at_jump = any(abs(p.block.next_break(t0 - 1e-6 * h_ref) - t0)
+                  <= 1e-9 * max(1.0, t0) for p in delays)
     ev.update_modes(t0, x, xd)
+    if at_jump:
+        record(t0, np.asarray(x, dtype=float), xd)
+    # Never longer than the delay: it would read history not yet recorded.
+    stretch = min((p.block.params["delay"] for p in delays), default=np.inf)
     layout = ev.zero_crossing_layout(t0, x, xd)
     owners = [bid for bid, n in layout for _ in range(n)]
     # Crossings are only looked for at step ends, and with the modes latched
@@ -872,26 +1062,51 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     nfev = 0
     recent: list[tuple[float, list[int]]] = []
     while True:
-        # t1 rides along in t_eval so the span ends with the state *at* t1,
-        # not at the last grid point before it.
-        t_eval = (np.append(inner[inner > t_s], t1) if use_grid else None)
+        # A delay reads only the history before this stretch, so the solver
+        # stops at its end, and on every jump of a delayed signal.
+        t_stop, jump = t1, False
+        if delays:
+            _see(delays, t_s)
+            upcoming = min(p.block.next_break(t_s) for p in delays)
+            end = min(t1, t_s + stretch, upcoming)
+            if t1 - end > 1e-9 * max(1.0, t1):
+                t_stop, jump = end, end == upcoming
+        # t_stop rides along in t_eval so the stretch ends with the state
+        # *at* it, not at the last grid point before it.
+        t_eval = (np.append(inner[(inner > t_s) & (inner < t_stop)], t_stop)
+                  if use_grid else None)
+        start = rhs(t_s, x_s)
+        if not np.isfinite(start).all():    # no solver can set off from here
+            _not_finite(compiled, start, t_s)
+        last_bad = None
         with _warnings.catch_warnings():
             _warnings.simplefilter("ignore")
-            sol = solve_ivp(rhs, (t_s, t1), x_s, method=solver,
-                            t_eval=t_eval,
-                            events=_build_events(ev, layout, xd, t_s, sides)
-                            or None,
-                            max_step=step_cap,
-                            rtol=rtol, atol=atol, dense_output=False)
+            try:
+                sol = solve_ivp(rhs, (t_s, t_stop), x_s, method=solver,
+                                t_eval=t_eval,
+                                events=_build_events(ev, layout, xd, t_s,
+                                                     sides) or None,
+                                max_step=step_cap,
+                                rtol=rtol, atol=atol,
+                                dense_output=bool(delays))
+            except ValueError:          # a stiff solver's matrix with NaN
+                if last_bad:
+                    _not_finite(compiled, *last_bad)
+                raise
+        # Some LSODA builds report success and hand back NaN states.
+        if last_bad and not (sol.success and np.isfinite(sol.y).all()):
+            _not_finite(compiled, *last_bad)
         nfev += int(sol.nfev)
         if not sol.success:
             raise SimulationError(
-                f"the solver failed between t = {t_s:.6g} and {t1:.6g}: "
+                f"the solver failed between t = {t_s:.6g} and {t_stop:.6g}: "
                 f"{sol.message}. Try a stiff method (Radau or BDF), or check "
                 f"for a block whose output grows without bound."
             )
 
         ts, ys = np.asarray(sol.t, dtype=float), np.asarray(sol.y)
+        if delays:
+            _keep_history(ev, delays, sol.sol, xd)
         for i in range(len(ts)):
             # The restart point was logged already, and t1 only when it ends
             # the run.
@@ -901,8 +1116,21 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
             if stop_flag:
                 return ys[:, i], nfev
 
-        if sol.status != 1:                     # reached t1
-            return (ys[:, -1] if len(ts) else x_s), nfev
+        if sol.status != 1:                     # reached t_stop
+            x_end = ys[:, -1] if len(ts) else x_s
+            if t_stop >= t1:
+                return x_end, nfev
+            t_s, x_s = t_stop, np.asarray(x_end, dtype=float)
+            if jump:
+                _see(delays, t_s)
+                ev.update_modes(t_s, x_s, xd)
+                ev.fire_events(t_s, x_s, xd)
+                sides = _sides(ev.zero_crossings(
+                    t_s, x_s, xd, ev.evaluate(t_s, x_s, xd), layout))
+                record(t_s, x_s, xd)            # the right limit
+                if stop_flag:
+                    return x_s, nfev
+            continue
 
         # ── a zero crossing ──
         t_e = min(float(te[-1]) for te in sol.t_events if len(te))

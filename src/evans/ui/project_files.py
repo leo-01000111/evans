@@ -50,6 +50,17 @@ def current() -> projects.Project | None:
     return _current
 
 
+def moved(path, old: Path, new: Path) -> Path | None:
+    """Where ``path`` went when ``old`` (a file or folder) became ``new``;
+    None if it was not ``old`` or inside it."""
+    if path is None:
+        return None
+    path, old = Path(path).resolve(), Path(old).resolve()
+    if not path.is_relative_to(old):
+        return None
+    return Path(new).resolve() / path.relative_to(old)
+
+
 def dialog_folder(kind: str, own: Path | str | None = None) -> str:
     """
     Where a file dialog for ``kind`` (``models``, ``scripts``, ``figures``,
@@ -96,6 +107,10 @@ class ProjectFilesPanel(QWidget):
     open_project_requested = Signal()
     #: A new, empty file the panel created (a script or a model) to open.
     created = Signal(Path)
+    #: A file or folder renamed here (old, new), or moved to the recycle bin:
+    #: the open documents follow.
+    renamed = Signal(Path, Path)
+    deleted = Signal(Path)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -268,6 +283,7 @@ class ProjectFilesPanel(QWidget):
         except OSError as exc:
             self._say("Rename", str(exc))
             return None
+        self.renamed.emit(path, target)
         return target
 
     def delete(self, path: Path) -> bool:
@@ -276,6 +292,7 @@ class ProjectFilesPanel(QWidget):
             return False
         from PySide6.QtCore import QFile
         if QFile.moveToTrash(str(path)):
+            self.deleted.emit(path)
             return True
         self._say("Delete", f"{path.name} could not be moved to the "
                   "recycle bin, so it was left where it is.")

@@ -49,7 +49,7 @@ class ModelScriptsDialog(QDialog):
         self._model_path = model.path
         self._search = search
         self._run_now = run_now
-        self._scripts = [ModelScript(s.path, s.on_open, s.before_run)
+        self._scripts = [ModelScript(s.path, s.on_open, s.before_run, s.extra)
                          for s in model.scripts]
 
         intro = QLabel(
@@ -114,7 +114,7 @@ class ModelScriptsDialog(QDialog):
 
     def scripts(self) -> list[ModelScript]:
         """The list as it stands, in order."""
-        return [ModelScript(s.path, s.on_open, s.before_run)
+        return [ModelScript(s.path, s.on_open, s.before_run, s.extra)
                 for s in self._scripts]
 
     def add_files(self, paths) -> None:
@@ -154,7 +154,7 @@ class ModelScriptsDialog(QDialog):
         rows = self._selected_rows()
         chosen = [self._scripts[r] for r in rows] if rows else self._scripts
         if chosen:
-            self._run_now([ModelScript(s.path, s.on_open, s.before_run)
+            self._run_now([ModelScript(s.path, s.on_open, s.before_run, s.extra)
                            for s in chosen])
             self._fill(select=rows)
 

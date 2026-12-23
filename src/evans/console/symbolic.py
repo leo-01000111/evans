@@ -244,7 +244,8 @@ def to_double(x):
 
     def number(e):
         value = complex(sp.N(e, 17))
-        return value.real if value.imag == 0 else value
+        noise = 1e-14 * abs(value.real) if e.has(sp.CRootOf) else 0
+        return value.real if abs(value.imag) <= noise else value
 
     if not x.is_matrix:
         out = number(x.expr)
@@ -298,6 +299,13 @@ class _MatlabPrinter(StrPrinter):
 
     def _print_NaN(self, expr):
         return "NaN"
+
+    def _print_ComplexRootOf(self, expr):
+        # MATLAB's root(p, z, k), with k counted from 1.
+        poly, index = expr.args
+        z = sp.Symbol("z")
+        return (f"root({self._print(poly.subs(expr.poly.gen, z))}, z, "
+                f"{int(index) + 1})")
 
     def _print_Heaviside(self, expr):
         return f"heaviside({self._print(expr.args[0])})"
@@ -690,9 +698,50 @@ def ilaplace(rt, F, *vars_):
              sp.Symbol("x" if str(var) == "t" else "t"))
     tp = sp.Dummy(str(trans), positive=True)
 
-    def one(e):
+    def proper(e):
         out = sp.inverse_laplace_transform(e, var, tp)
         return _tidy(out.subs(tp, trans))
+
+    def rational(e):
+        # The polynomial part is impulses at t = 0: 1 is dirac(t), s is
+        # dirac(1, t). SymPy loses them when told that t > 0.
+        num, den = sp.fraction(sp.cancel(sp.together(e)))
+        quotient, rest = sp.div(num, den, var)
+        if quotient == 0:
+            return residues(num, den) if rootless(den) else proper(e)
+        impulses = sum(
+            c * (sp.DiracDelta(trans, k) if k else sp.DiracDelta(trans))
+            for (k,), c in sp.Poly(quotient, var).terms())
+        return impulses + (proper(rest / den) if rest != 0 else 0)
+
+    def rootless(den):
+        # Simple roots with no tidy formula (a factor of degree three or
+        # more): SymPy's own inverse is pages of gamma functions.
+        if den.free_symbols - {var} or not den.is_polynomial(var):
+            return False
+        try:
+            poly = sp.Poly(den, var, domain="QQ")
+        except (sp.PolynomialError, sp.CoercionFailed):
+            return False
+        factors = poly.factor_list()[1]
+        return (all(k == 1 for _f, k in factors)
+                and any(f.degree() > 2 for f, _k in factors))
+
+    def residues(num, den):
+        slope = sp.diff(den, var)
+        return sp.Add(*[
+            num.subs(var, r) / slope.subs(var, r) * sp.exp(r * trans)
+            for r in sp.Poly(den, var).all_roots(radicals=False)])
+
+    def one(e):
+        if e.is_rational_function(var):
+            return rational(e)
+        terms = sp.Add.make_args(sp.expand(e))
+        plain = [a for a in terms if a.is_rational_function(var)]
+        if not plain:
+            return proper(e)
+        others = sp.Add(*[a for a in terms if a not in plain])
+        return rational(sp.Add(*plain)) + proper(others)
     return _map(F, one)
 
 
@@ -976,7 +1025,12 @@ def solve(rt, *args, nargout=1):
                        key=_sort_key)
     if not vars_:
         raise MatlabError("solve: the equation has no symbolic variable.")
-    found = sp.solve(eqs, vars_, dict=True)
+    try:
+        found = sp.solve(eqs, vars_, dict=True)
+    except NotImplementedError:
+        found = _solve_real(eqs, vars_)
+    if len(eqs) == 1 and len(vars_) == 1:
+        found = _every_root(eqs[0], vars_[0], found)
 
     def column(var):
         values = [d.get(var, var) for d in found]
@@ -989,6 +1043,57 @@ def solve(rt, *args, nargout=1):
     if nargout >= 2:
         return tuple(column(v) for v in vars_[:nargout])
     return Struct({str(v): column(v) for v in vars_})
+
+
+def _solve_real(eqs: list, vars_: list) -> list:
+    """
+    The real solutions of equations with ``abs``, which SymPy solves only for
+    a variable it knows to be real.
+    """
+    if any(e.has(sp.Abs, sp.sign) for e in eqs):
+        real = {v: sp.Dummy(v.name, real=True) for v in vars_}
+        try:
+            found = sp.solve([e.subs(real) for e in eqs],
+                             list(real.values()), dict=True)
+        except NotImplementedError:
+            pass
+        else:
+            back = {d: v for v, d in real.items()}
+            return [{back[d]: value.subs(back) for d, value in one.items()}
+                    for one in found]
+    raise MatlabError("solve: Evans cannot solve this equation "
+                      "symbolically; fzero or vpasolve find a numeric root.")
+
+
+def _every_root(eq, var, found: list) -> list:
+    """
+    ``found``, or every root of a polynomial SymPy's system solver gave up
+    on: past degree four they have no formula, and it answers with none of
+    them, or with the easy ones only.
+    """
+    if isinstance(eq, sp.Equality):
+        eq = eq.lhs - eq.rhs
+    if not isinstance(eq, sp.Expr):
+        return found
+    num = sp.fraction(sp.cancel(sp.together(eq)))[0]
+    if not num.is_polynomial(var) or sp.degree(num, var) < 1:
+        return found
+    if num.free_symbols - {var}:
+        if not found:
+            raise MatlabError(
+                "solve: Evans cannot solve this polynomial: it has no formula "
+                "for its roots. Put numbers in for the other symbols first.")
+        return found
+    try:
+        poly = sp.Poly(sp.nsimplify(num, rational=True), var, domain="QQ")
+    except sp.PolynomialError:
+        return found
+    except sp.CoercionFailed:
+        return found
+    distinct = poly.sqf_part()
+    if len(found) >= distinct.degree():
+        return found
+    return [{var: root} for root in distinct.all_roots()]
 
 
 def vpa(rt, x, digits=32):

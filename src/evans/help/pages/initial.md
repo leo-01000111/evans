@@ -9,8 +9,11 @@ Free response of a state-space model: how its output evolves from an initial sta
     initial(sys, x0, t)
     y = initial(sys, x0, ...)
     [y, t] = initial(sys, x0, ...)
+    [y, t, x] = initial(sys, x0, ...)
 
 ## Description
+
+The third output `x` is the state at each time, one column per state, for an `ss` model. `y` has one column per output.
 
 `initial(sys, x0)` plots the output of `sys` for `u = 0`, starting from the state `x0`, a vector with one entry per state. Give `sys` as an `ss` model, so that you know which state each entry of `x0` sets. A `tf` model is converted to a state-space realisation first, and its states are then those of that realisation.
 

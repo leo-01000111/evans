@@ -102,6 +102,24 @@ class LeadLagParams:
 #  Controller TF builders
 # ──────────────────────────────────────────────────────────────
 
+def discrete_pid_tf(params: PIDParams, Ts: float) -> ctl.TransferFunction:
+    """
+    The sampled PID as MATLAB's ``pid`` builds it, forward Euler for both
+    terms: ``Kp + Ki·Ts/(z−1) + Kd·(z−1)/(Tf·(z−1) + Ts)``.
+    """
+    num, den = np.array([float(params.Kp)]), np.array([1.0])
+    terms = []
+    if params.Ki:
+        terms.append(([params.Ki * Ts], [1.0, -1.0]))
+    if params.Kd:
+        filtered = [params.Tf, Ts - params.Tf] if params.Tf else [Ts]
+        terms.append(([params.Kd, -params.Kd], filtered))
+    for top, bottom in terms:
+        num = np.polyadd(np.polymul(num, bottom), np.polymul(top, den))
+        den = np.polymul(den, bottom)
+    return ctl.TransferFunction(num / den[0], den / den[0], Ts)
+
+
 def pid_tf(params: PIDParams) -> ctl.TransferFunction:
     """
     Build the PID transfer function.

@@ -46,6 +46,7 @@ from ...core.pidlimits import (
     tune_to_limits,
 )
 from ...core.pidtune import (
+    PANEL_KINDS,
     PIDKind,
     TuneResult,
     crossover_for,
@@ -160,7 +161,7 @@ class PIDTuner(QWidget, GuardedPanel):
         form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setContentsMargins(0, 0, 0, 0)
         self._kind_combo = QComboBox()
-        self._kind_combo.addItems([k.value for k in PIDKind])
+        self._kind_combo.addItems([k.value for k in PANEL_KINDS])
         self._kind_combo.setAccessibleName("Controller type")
         self._kind_combo.currentIndexChanged.connect(
             lambda _i: self._on_user_change(True))

@@ -355,6 +355,41 @@ def _g15(v) -> str:
     return f"{v:.15g}"
 
 
+_DATE_AND_TIME = re.compile(
+    r"(\d{4}-\d\d-\d\d|\d\d-[A-Za-z]{3}-\d{4}|\d\d/\d\d/\d{4}) \d\d:\d\d(:\d\d)?$")
+
+#: Date layouts ``readtable`` recognises, tried in order: one has to read
+#: every filled cell of the column.
+_DATE_LAYOUTS = tuple(
+    day + time
+    for day in ("yyyy-MM-dd", "dd-MMM-yyyy", "MM/dd/yyyy", "dd/MM/yyyy",
+                "yyyy/MM/dd")
+    for time in ("", " HH:mm", " HH:mm:ss", " HH:mm:ss.SSS"))
+
+
+def _date_column(fields: list):
+    """The column as a datetime, or None when it is not one of dates."""
+    from .lib_dates import Datetime, parse_one
+
+    texts = [f.strip() for f in fields]
+    # A four-digit year and two separators, so that codes such as 3-1 stay
+    # text.
+    shape = re.compile(r"(\d{4}[-/]\d\d?[-/]\d\d?|\d\d?[-/]\w+[-/]\d{4})"
+                       r"([ T]\d.*)?$")
+    filled = [t for t in texts if t and t.lower() != "nat"]
+    if not filled or not all(shape.match(t) for t in filled):
+        return None
+    for layout in _DATE_LAYOUTS:
+        values = [parse_one(t.replace("T", " "), layout) for t in filled]
+        if all(v is not None for v in values):
+            read = iter(values)
+            out = [next(read) if t and t.lower() != "nat"
+                   else np.datetime64("NaT") for t in texts]
+            return Datetime(np.array(out, dtype="datetime64[us]")
+                            .reshape(-1, 1), layout)
+    return None
+
+
 def _column_letters(s: str) -> int:
     n = 0
     for ch in s.upper():
@@ -1108,6 +1143,10 @@ class FileLibrary:
             lines = [ln for ln in lines[skip:] if ln.strip()]
             delim = (_delimiter(opts["Delimiter"], "readtable")
                      if "Delimiter" in opts else _detect(lines))
+            # One column of dates with times: its spaces separate nothing.
+            if delim is None and len(lines) > 1 and all(
+                    _DATE_AND_TIME.match(ln.strip()) for ln in lines[1:]):
+                delim = ","
             rows = [_split(ln, delim) for ln in lines]
         if "ReadVariableNames" in opts:
             header = _truth(opts["ReadVariableNames"])
@@ -1142,6 +1181,8 @@ class FileLibrary:
                 vals = [math.nan if v is None else v for v in nums]
                 cplx = any(isinstance(v, complex) for v in vals)
                 data.append(np.array(vals, dtype=complex if cplx else float))
+            elif (dates := _date_column(fields)) is not None:
+                data.append(dates)
             else:
                 data.append(list(fields))
         return ColumnTable(names, data, descriptions, height=len(rows))

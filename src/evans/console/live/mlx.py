@@ -41,6 +41,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
+from ...files import replacing
 from .document import Cell, CellKind, LiveDocument
 from .markup import Node, escape_markdown, parse_blocks, parse_inline
 
@@ -208,7 +209,8 @@ def write_mlx(document: LiveDocument, path: str | Path,
         "metadata/mwcorePropertiesReleaseInfo.xml":
             _RELEASE.format(release=release),
     }
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+    with replacing(path) as part, \
+            zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, text in parts.items():
             archive.writestr(name, text.encode("utf-8"))
     return path

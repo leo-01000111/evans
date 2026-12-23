@@ -82,7 +82,7 @@ def place(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     less sensitive to model error than Ackermann's formula.
     """
     A, B = _matrices(sys)
-    desired = np.atleast_1d(np.asarray(desired, dtype=complex))
+    desired = np.asarray(desired, dtype=complex).ravel()     # a column too
     _check_request(sys, desired)
 
     try:
@@ -112,7 +112,7 @@ def acker(sys: ctl.StateSpace, desired) -> FeedbackDesign:
         raise DesignError(
             f"Ackermann's formula is single-input only; this system has "
             f"{B.shape[1]} inputs. Use place() instead.")
-    desired = np.atleast_1d(np.asarray(desired, dtype=complex))
+    desired = np.asarray(desired, dtype=complex).ravel()
     _check_request(sys, desired)
 
     K = np.atleast_2d(np.asarray(ctl.acker(A, B, desired), dtype=float))
@@ -198,6 +198,18 @@ def lqr(sys: ctl.StateSpace, Q=None, R=None, N=None) -> FeedbackDesign:
         raise DesignError(f"the Riccati equation could not be solved: {exc}"
                           ) from exc
 
+    Ar, Qr = A, Q
+    if N is not None:                     # the cross term folded into A, Q
+        Ar = A - B @ np.linalg.solve(R, N.T)
+        Qr = Q - N @ np.linalg.solve(R, N.T)
+    hidden = unweighted_axis_modes(Ar, Qr, discrete)
+    if hidden:
+        raise DesignError(
+            f"there is no stabilising solution: Q puts no weight on the "
+            f"mode(s) at {', '.join(f'{p:.4g}' for p in hidden)}, on the "
+            f"stability boundary, so no finite cost moves them. Give Q some "
+            f"weight on those states.")
+
     cross = np.zeros((m, n)) if N is None else N.T
     K = (np.linalg.solve(R + B.T @ P @ B, B.T @ P @ A + cross) if discrete
          else np.linalg.solve(R, B.T @ P + cross))
@@ -232,6 +244,12 @@ def lqi(sys: ctl.StateSpace, Q=None, R=None) -> FeedbackDesign:
     Ca = np.hstack([C, np.zeros((p, p))])
 
     augmented = state_space(Aa, Ba, Ca)
+    if getattr(sys, "dt", 0) not in (0, None):
+        # MATLAB's discrete integrator: xi[k+1] = xi[k] + Ts*(r[k] - y[k]).
+        Ts = 1.0 if sys.dt is True else float(sys.dt)
+        augmented = ctl.ss(np.block([[A, np.zeros((n, p))],
+                                     [-Ts * C, np.eye(p)]]),
+                           Ba, Ca, 0, sys.dt)
     Q = np.eye(n + p) if Q is None else _as_square(Q, n + p, "Q")
     design = lqr(augmented, Q, R)
     design.method = "LQI (LQR with integral action)"
@@ -255,7 +273,7 @@ def closed_loop(sys: ctl.StateSpace, K: np.ndarray,
             f"K must have one column per state: {A.shape[0]} expected, "
             f"{K.shape[1]} given")
     D = np.atleast_2d(np.asarray(sys.D, dtype=float))
-    return ctl.ss(A - B @ K, B * Nbar, C - D @ K, D * Nbar)
+    return ctl.ss(A - B @ K, B * Nbar, C - D @ K, D * Nbar, sys.dt)
 
 
 def reference_scaling(sys: ctl.StateSpace, K: np.ndarray) -> float:
@@ -305,6 +323,32 @@ def control_effort(sys: ctl.StateSpace, K: np.ndarray, Nbar: float,
 # ──────────────────────────────────────────────────────────────
 #  Helpers
 # ──────────────────────────────────────────────────────────────
+
+def unweighted_axis_modes(A: np.ndarray, Q: np.ndarray,
+                          discrete: bool) -> list:
+    """
+    The eigenvalues of ``A`` on the jω-axis (the unit circle) whose modes
+    ``Q`` does not see: with one, the Riccati equation has no stabilising
+    solution. The filter problem asks the same of ``Aᵀ`` and its ``Q``.
+    """
+    n = A.shape[0]
+    # Each row of Q to unit length: what matters is which directions it sees,
+    # not how much weight they get.
+    size = np.linalg.norm(Q, axis=1)
+    rows = Q[size > 1e-14 * max(size.max(initial=0.0), 1e-300)]
+    rows = rows / np.linalg.norm(rows, axis=1)[:, None]
+    scale = max(1.0, float(np.linalg.norm(A, 2)))
+    found = []
+    for lam in np.linalg.eigvals(A):
+        off = abs(abs(lam) - 1) if discrete else abs(lam.real)
+        if off > 1e-6 * max(1.0, abs(lam)):
+            continue
+        M = np.vstack([(lam * np.eye(n) - A) / scale, rows])
+        if np.linalg.svd(M, compute_uv=False)[-1] <= 1e-9:
+            value = complex(lam)
+            found.append(value.real if abs(value.imag) < 1e-12 else value)
+    return found
+
 
 def _assemble(sys, K, method: str, requested=None) -> FeedbackDesign:
     Nbar = reference_scaling(sys, K)

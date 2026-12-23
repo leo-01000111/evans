@@ -100,7 +100,7 @@
             <tr><th scope="row">Disk space</th><td>About 300 MB</td><td>About 300 MB</td><td>About 1 GB with Python’s packages, most of it Qt</td></tr>
             <tr><th scope="row">Screen</th><td colspan="3">1280 × 720 or larger; comfortable at 1920 × 1080</td></tr>
             <tr><th scope="row">Python</th><td colspan="2">Not needed: the app brings its own</td><td>3.12 or newer</td></tr>
-            <tr><th scope="row">Internet</th><td colspan="3">Not needed to run. Evans only goes online to check for a newer release once a day, which you can turn off in Help</td></tr>
+            <tr><th scope="row">Internet</th><td colspan="3">Not needed to run. Evans goes online to check for a newer release once a day, which you can turn off in Preferences (Ctrl+, or ⌘, on a Mac). Cedric, once you set up a key, also goes online: each question sends the code, loop or model in view to OpenRouter</td></tr>
             <tr><th scope="row">Optional</th><td colspan="3">A TeX engine (MiKTeX, MacTeX, TeX Live or tectonic) to export live scripts as PDF; without one they export as HTML</td></tr>
           </tbody>
         </table></div>
@@ -145,7 +145,7 @@
 cd evans
 python -m venv .venv</code></pre>
         <p>Activate the environment (<code>.venv\Scripts\activate</code> on Windows, <code>source .venv/bin/activate</code> elsewhere), then:</p>
-<pre><code>pip install -e ".[dev]"
+<pre><code>pip install -e ".[dev]" -c constraints.txt
 python app.py</code></pre>
         <div class="table-wrap"><table>
           <thead><tr><th>To…</th><th>Run</th></tr></thead>

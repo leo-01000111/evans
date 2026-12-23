@@ -17,6 +17,33 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v0.38.3">
+      <div class="card prose notes">
+        <h2>0.38.3 &middot; 23 December 2026</h2>
+        <p>A security fix and a bug-fixing release: more than 140 wrong answers and raw errors fixed with a test each. Update before opening files you did not make.</p>
+        <h3>Security</h3>
+        <ul>
+          <li>Opening a model or a live script no longer runs code it contains. Evans asks before the first run of a model from someone else, and remembers the files you save or trust.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>Unsaved work: a second unsaved model survives a crash, Ctrl+S saves in a live script, a failed update no longer skips the unsaved-work question, and Save follows renamed files and asks before replacing one changed on disk.</li>
+          <li><code>save</code> and <code>load</code> keep whole numbers as doubles and the shape of cells.</li>
+          <li>The simulator: an Integrator after a Transport Delay (it stayed at zero), vector signals through blocks with state, and scripts that rebuild the open model.</li>
+          <li>Analysis: sharp resonances in <code>bode</code>, the Nyquist verdict with poles on the axis, step times of slow systems and repeated poles, and the sample time of discrete models.</li>
+          <li><code>kalman</code> noise inputs, <code>stepinfo</code> options, Dirac terms in <code>ilaplace</code>, and <code>linearize</code> with workspace variables.</li>
+          <li>Undo keeps model scripts and console edits, and dragging several blocks moves them all.</li>
+          <li>Damaged settings or recovery files no longer stop Evans from starting, and an unexpected error is written to <code>evans.log</code>.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><code>add_block</code> uses Simulink's default parameters. Saved models load as before; scripts that relied on the old defaults must set them.</li>
+          <li>Builds include the licences of the libraries they contain, linked from Help &gt; About.</li>
+          <li>Copies may be shared once Cedric is taken out.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v0.38.2">
       <div class="card prose notes">
         <h2>0.38.2 &middot; 21 December 2026</h2>

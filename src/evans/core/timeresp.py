@@ -8,7 +8,7 @@ Also supports parameter sweeps for multi-curve overlay plots.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 import control as ctl
@@ -98,6 +98,10 @@ def _auto_tspan(tf: ctl.TransferFunction, n_pts: int = 2000) -> np.ndarray:
     if len(poles) == 0:
         return np.linspace(0.0, 10.0, n_pts)
     t_end = _window_end(poles)
+    if t_end > 1000.0:
+        # A long window can hold much faster modes too: sample them.
+        fastest = float(np.max(np.abs(poles)))
+        n_pts = int(np.clip(2.0 * t_end * fastest, n_pts, 20000))
     return np.linspace(0.0, t_end, n_pts)
 
 
@@ -108,6 +112,22 @@ def _sample_time_of(tf) -> float:
     if dt is True:
         return 1.0
     return float(dt) if dt else 0.0
+
+
+def _multiplicity(pole, poles) -> int:
+    """
+    How many of ``poles`` are one repeated pole with ``pole``: the root finder
+    scatters an m-fold root by about eps^(1/m), some percent for m = 10.
+    """
+    group = [pole]
+    rest = list(poles)
+    rest.remove(pole)
+    for p in group:                              # grows as it is walked
+        near = [q for q in rest if abs(q - p) <= 0.1 * max(abs(p), abs(q))]
+        for q in near:
+            rest.remove(q)
+        group.extend(near)
+    return len(group)
 
 
 def _window_end(poles) -> float:
@@ -125,22 +145,28 @@ def _window_end(poles) -> float:
         growth = max(p.real for p in unstable)
         t_end = 7.0 / growth
     elif stable:
-        slowest = min(abs(p.real) for p in stable)
-        t_end = 5.5 / slowest                       # ≈ 1.4 × the ±2% settling time
-        # A lightly damped pair needs enough room for a few oscillations.
-        osc = [abs(p.imag) for p in stable if abs(p.imag) > 1e-9]
-        if osc:
-            # Enough room for a few cycles of the slowest oscillation, but not
-            # so many that the decaying envelope leaves a flat tail dominating
-            # the axis.
-            slowest_period = 2.0 * np.pi / max(min(osc), 1e-9)
-            t_end = max(t_end, 3.5 * slowest_period)
+        # e^{-5.5} is well inside the ±2% band (about 1.4× the settling
+        # time). An m-fold pole has t^(m-1) in front and needs about 2
+        # time constants more for each.
+        t_end = max((5.5 + 2 * (_multiplicity(p, stable) - 1)) / abs(p.real)
+                    for p in stable)
+        # An overshoot that can be seen (πσ/ω < 7, over 0.1 %) has its peak
+        # in the window. A smaller imaginary part says nothing: a repeated
+        # real pole comes out of the root finder with a tiny one.
+        for p in stable:
+            if abs(p.imag) * 7.0 > np.pi * abs(p.real):
+                t_end = max(t_end, 1.2 * np.pi / abs(p.imag))
     elif integrators:
         t_end = 20.0                                # pure integrator: ramp away
     else:
         t_end = 10.0
 
-    return float(np.clip(t_end, 1e-3, 1000.0))
+    # A slow model gets as long as it needs. Only a fast oscillation that
+    # hardly decays is cut off, where the samples could no longer follow it.
+    fastest_swing = max((abs(p.imag) for p in poles), default=0.0)
+    if fastest_swing:
+        t_end = min(t_end, max(1000.0, 4000.0 * np.pi / fastest_swing))
+    return float(np.clip(t_end, 1e-3, 1e12))
 
 
 def _final_time_grid(sys, t):
@@ -164,6 +190,7 @@ def step_response(
     recorded in ``metadata['y_inf_exact']`` so that
     :func:`compute_step_metrics` need not estimate it from the tail of the
     simulation — see that function for why the estimate biases every metric.
+    One that does not settle is marked ``metadata['no_final_value']``.
     """
     if t is None:
         t = _auto_tspan(tf)
@@ -171,10 +198,13 @@ def step_response(
     t_out, y_out = ctl.step_response(tf, T=t)
 
     meta: dict[str, Any] = {}
-    poles = np.atleast_1d(ctl.poles(tf))
+    poles = _response_poles(tf)
     discrete = ctl.isdtime(tf, strict=True)
-    if len(poles) and (all(abs(p) < 1 - 1e-12 for p in poles) if discrete
-                       else all(p.real < -1e-12 for p in poles)):
+    settles = (all(abs(p) < 1 - 1e-12 for p in poles) if discrete
+               else all(p.real < -1e-12 for p in poles))
+    if not settles:
+        meta["no_final_value"] = True
+    elif len(np.atleast_1d(ctl.poles(tf))):
         from .tf_utils import dc_gain
         # dc_gain reads coefficients, so a state-space model asks
         # python-control instead; a MIMO gain is a matrix, and has no one value.
@@ -191,6 +221,19 @@ def step_response(
         label=label or "step", input_type="step", amplitude=amplitude,
         metadata=meta,
     )
+
+
+def _response_poles(tf) -> np.ndarray:
+    """The poles that show in the response: a factor ``s`` that a transfer
+    function's numerator and denominator share is no integrator."""
+    if isinstance(tf, ctl.TransferFunction) and tf.ninputs == tf.noutputs == 1 \
+            and not ctl.isdtime(tf, strict=True):
+        num = np.atleast_1d(tf.num[0][0])
+        den = np.atleast_1d(tf.den[0][0])
+        while num.size > 1 and den.size > 1 and num[-1] == 0 and den[-1] == 0:
+            num, den = num[:-1], den[:-1]
+        return np.roots(den)
+    return np.atleast_1d(ctl.poles(tf))
 
 
 def impulse_response(
@@ -252,8 +295,13 @@ def _simulate(tf: ctl.TransferFunction,
 def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     """
     Extract ch.3 step-response metrics from a TimeResponse.
-    Works on both stable (converging) and marginally stable responses.
+
+    A system that does not settle (unstable, or on the stability boundary)
+    has none: every value is NaN, as in ``stepinfo``. Anything read off the
+    end of the window would only say where the simulation stopped.
     """
+    if resp.metadata.get("no_final_value"):
+        return StepMetrics(*[float("nan")] * len(fields(StepMetrics)))
     t = resp.t
     y = np.asarray(resp.y).ravel()
     amp = resp.amplitude
@@ -263,8 +311,8 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     # y∞ from the tail of a finite simulation biases every metric that depends
     # on it: for 1/(s+1) over a 5.5 s window the tail mean is ~0.9945, which
     # shifts the ±2% band down and reports ts = 3.68 s instead of 3.91 s. The
-    # tail mean is kept only for systems with no exact value — marginally
-    # stable ones, where it is the best available answer.
+    # tail mean is kept only for a response given as samples, where it is the
+    # best available answer.
     y_inf = resp.metadata.get("y_inf_exact")
     if y_inf is None:
         tail_start = int(0.90 * len(y))
@@ -273,20 +321,25 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     y_inf = float(y_inf)
     dc_gain = y_inf / amp if abs(amp) > 1e-12 else float('nan')
 
+    # A negative final value is measured on -y, the way the response goes:
+    # overshoot is past y∞ away from zero, undershoot is the far side of zero.
+    sign = -1.0 if y_inf < -1e-12 else 1.0
+    z, z_inf = sign * y, sign * y_inf
+
     # --- Overshoot ---
-    y_max = float(np.max(y))
+    peak_idx = int(np.argmax(z))
+    y_max = float(y[peak_idx])
     if abs(y_inf) > 1e-12:
-        Mp_pct = max(0.0, (y_max - y_inf) / abs(y_inf) * 100.0)
+        Mp_pct = max(0.0, (float(z[peak_idx]) - z_inf) / z_inf * 100.0)
     else:
         Mp_pct = float('nan')
 
     # --- Peak time ---
-    peak_idx = int(np.argmax(y))
     tp = float(t[peak_idx]) if Mp_pct > 0.1 else float('nan')
 
     # --- Undershoot ---
-    y_min = float(np.min(y))
-    Mu_abs = abs(y_min) if y_min < 0 else float('nan')
+    z_min = float(np.min(z))
+    Mu_abs = abs(z_min) if z_min < 0 else float('nan')
 
     # --- Rise time tr 0→100% (first crossing of y_inf) ---
     if abs(y_inf) > 1e-12 and not np.isnan(y_inf):
@@ -297,10 +350,8 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
 
     # --- Rise time tr 10→90% ---
     if abs(y_inf) > 1e-12:
-        y10 = 0.10 * y_inf
-        y90 = 0.90 * y_inf
-        idx10 = _first_crossing(y, y10)
-        idx90 = _first_crossing(y, y90)
+        idx10 = _first_crossing(z, 0.10 * z_inf)
+        idx90 = _first_crossing(z, 0.90 * z_inf)
         if idx10 is not None and idx90 is not None and idx90 > idx10:
             tr_1090 = float(t[idx90] - t[idx10])
         else:

@@ -336,10 +336,10 @@ def test_an_integer_array_saturates_and_keeps_its_class(it):
     assert val(it, "c") == "int8"
 
 
-def test_a_double_array_that_takes_an_integer_becomes_one(it):
+def test_a_double_array_that_takes_an_integer_stays_double(it):
     run(it, "a = zeros(1,3); a(1) = 1.7; a(2) = int8(5); c = class(a);")
-    assert val(it, "c") == "int8"
-    assert same(val(it, "a"), [2, 5, 0])
+    assert val(it, "c") == "double"
+    assert same(val(it, "a"), [1.7, 5, 0])
 
 
 def test_a_complex_value_makes_the_array_complex(it):
@@ -350,8 +350,8 @@ def test_a_complex_value_makes_the_array_complex(it):
 def test_logical_and_single_arrays(it):
     run(it, "a = logical([0 0 0]); a(1) = true; a(2) = 5; c = class(a); "
             "g = zeros(1,3,'single'); g(1) = 1; g(2) = 0.1; d = class(g);")
-    assert val(it, "c") == "double"
-    assert same(val(it, "a"), [1, 5, 0])
+    assert val(it, "c") == "logical"
+    assert same(val(it, "a"), [1, 1, 0])
     assert val(it, "d") == "single"
     assert val(it, "g")[1] == np.float32(0.1)
 
@@ -409,7 +409,7 @@ def test_scalar_writes_of_every_kind(it):
     assert same(v["n"][:, :, 1], [[0, 6], [0, 8]])
     assert v["n"][0, 0, 0] == 1
     assert same(v["w"], [1, 1, 4]) and v["wc"] == "double"
-    assert same(v["u"], [1, 7, 0]) and v["uc"] == "int16"
+    assert same(v["u"], [1, 7, 0]) and v["uc"] == "double"
 
 
 def test_out_of_range_and_bad_subscripts_still_fail_or_grow(it):
@@ -558,7 +558,7 @@ def test_a_function_that_captured_the_array_is_not_changed_by_growth(it):
     ("a = [1+2i];", "for k = 1:20, a(end+1) = k*1i; end",
      [1 + 2j, *[k * 1j for k in range(1, 21)]], "double"),
     ("a = zeros(1,2);", "a(1) = 1; for k = 1:20, a(end+1) = int8(k); end",
-     [1, 0, *range(1, 21)], "int8"),
+     [1, 0, *range(1, 21)], "double"),
 ])
 def test_growth_by_element(it, setup, grow, expected, cls):
     run(it, f"{setup} {grow}; c = class(a); n = numel(a);")

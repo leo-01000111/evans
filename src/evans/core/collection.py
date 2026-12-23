@@ -160,6 +160,9 @@ class Snapshot:
     label: str
     blocks: dict[str, tuple[tuple[float, ...], tuple[float, ...]]]
     note: str = ""
+    #: Keys of its saved form that a later version wrote, and by block.
+    extra: dict[str, Any] = field(default_factory=dict, compare=False)
+    block_extra: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def tf(self, block_id: str) -> ctl.TransferFunction:
         num, den = self.blocks[block_id]
@@ -179,9 +182,11 @@ class Snapshot:
 
     def as_dict(self) -> dict[str, Any]:
         return {
+            **self.extra,
             "label": self.label,
             "note": self.note,
-            "blocks": {bid: {"num": list(num), "den": list(den)}
+            "blocks": {bid: {**self.block_extra.get(bid, {}),
+                             "num": list(num), "den": list(den)}
                        for bid, (num, den) in self.blocks.items()},
         }
 
@@ -195,7 +200,13 @@ class Snapshot:
         if not blocks:
             raise ValueError("snapshot has no blocks")
         return cls(label=str(data.get("label", "snapshot")),
-                   blocks=blocks, note=str(data.get("note", "")))
+                   blocks=blocks, note=str(data.get("note", "")),
+                   extra={k: v for k, v in data.items()
+                          if k not in ("label", "note", "blocks")},
+                   block_extra={
+                       bid: {k: v for k, v in entry.items()
+                             if k not in ("num", "den")}
+                       for bid, entry in data["blocks"].items()})
 
     def __repr__(self) -> str:
         return f"<Snapshot {self.label!r}: {', '.join(self.blocks)}>"
@@ -288,7 +299,7 @@ class SnapshotStore:
         for snapshot in read:
             label = self._unique(snapshot.label)
             if label != snapshot.label:
-                snapshot = Snapshot(label, snapshot.blocks, snapshot.note)
+                snapshot = replace(snapshot, label=label)
             self._items.append(snapshot)
         del self._items[:-self.limit]
 

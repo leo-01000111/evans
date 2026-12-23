@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -168,8 +169,14 @@ _ASCII = str.maketrans({
 
 
 def _ascii(text: str) -> str:
-    text = text.translate(_ASCII)
-    return "".join(c if ord(c) < 128 or c in "\n\t" else "?" for c in text)
+    def plain(c: str) -> str:
+        if ord(c) < 128:
+            return c
+        # An accented letter keeps its letter: ``na?ve`` reads as a fault.
+        base = unicodedata.normalize("NFKD", c)[0]
+        return base if base.isascii() and base.isalpha() else "?"
+
+    return "".join(plain(c) for c in text.translate(_ASCII))
 
 
 def _verbatim(env: str, text: str, options: str = "") -> str:

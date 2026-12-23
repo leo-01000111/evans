@@ -34,6 +34,8 @@ import json
 import re
 from pathlib import Path
 
+from ...files import write_text
+from ..mfile import read_m
 from .document import Cell, CellKind, FigureMeta, LiveDocument
 from .template import ReportTemplate
 
@@ -65,7 +67,7 @@ def is_live_text(text: str) -> bool:
 
 def read_live_m(path: str | Path) -> LiveDocument:
     path = Path(path)
-    return parse_live_document(path.read_text(encoding="utf-8"), path)
+    return parse_live_document(read_m(path), path)
 
 
 def parse_live_document(text: str, path: str | Path | None = None
@@ -298,7 +300,7 @@ def escape_math(text: str) -> str:
 
 def write_live_m(document: LiveDocument, path: str | Path) -> Path:
     path = Path(path)
-    path.write_text(to_live_m(document), encoding="utf-8")
+    write_text(path, to_live_m(document))
     return path
 
 

@@ -1,6 +1,6 @@
 # balred
 
-Model reduction by balanced truncation: a state-space model of lower order that keeps the dominant dynamics.
+Model reduction by balanced truncation: a model of lower order that keeps the dominant dynamics.
 
 ## Syntax
 
@@ -12,7 +12,7 @@ Model reduction by balanced truncation: a state-space model of lower order that 
 
 Look at [hsvd](hsvd) first to choose `order`: a clear drop between two consecutive values is a good place to cut. The infinity-norm error of the reduced model is at most twice the sum of the singular values you discard.
 
-`order` must be between 1 and the number of states of `sys`. The model must be a stable state-space model (convert a transfer function with `ss(G)`) and a minimal realisation. If some state is uncontrollable or unobservable, balancing would divide by a zero singular value, so `balred` stops with an error; call [minreal](minreal) first.
+`order` must be between 1 and the number of states of `sys`. The model must be stable: a state-space model or a transfer function, which gives a transfer function back. States that are uncontrollable or unobservable are removed first, as [minreal](minreal) does, so asking for more states than remain returns that minimal model.
 
 Evans returns only the reduced model, with no second output. Balanced truncation does not keep the DC gain exactly, so compare `dcgain(sys)` with `dcgain(rsys)` before you rely on the reduced model at low frequency.
 

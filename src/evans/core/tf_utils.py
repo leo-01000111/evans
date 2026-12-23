@@ -6,6 +6,10 @@ All functions accept/return python-control TransferFunction objects.
 
 from __future__ import annotations
 
+import ast
+import cmath
+import math
+import re
 from dataclasses import dataclass
 
 import control as ctl
@@ -49,9 +53,193 @@ class SystemInfo:
 #  Parsing
 # ──────────────────────────────────────────────────────────────
 
+def ss_to_tf(sys) -> ctl.TransferFunction:
+    """
+    ``ctl.ss2tf``, without the round-off it leaves in the numerator.
+
+    Each numerator is ``poly(A - B*C) + (D - 1)*poly(A)``, so a coefficient
+    that should be zero comes out as the difference of two nearly equal ones.
+    Anything that small beside those two is that difference, not a value.
+    """
+    G = ctl.ss2tf(sys)
+    if not isinstance(sys, ctl.StateSpace) or not sys.nstates:
+        return G
+    D = np.asarray(sys.D, dtype=float)
+    num, den, changed = [], [], False
+    for i in range(G.noutputs):
+        num.append([])
+        den.append([])
+        for j in range(G.ninputs):
+            a = np.asarray(G.den[i][j], dtype=float)
+            b = np.asarray(G.num[i][j], dtype=float)
+            full = np.concatenate([np.zeros(max(a.size - b.size, 0)), b])
+            if full.size == a.size:
+                other = full + (1.0 - D[i, j]) * a
+                noise = np.abs(full) <= 1e-14 * (np.abs(a) + np.abs(other))
+                noise &= full != 0
+                if noise.any():
+                    full = np.where(noise, 0.0, full)
+                    b, changed = full, True
+            num[i].append(b)
+            den[i].append(a)
+    if not changed:
+        return G
+    if G.noutputs == G.ninputs == 1:
+        return ctl.tf(num[0][0], den[0][0], G.dt)
+    return ctl.tf(num, den, G.dt)
+
+
 def from_coefficients(num: list[float], den: list[float]) -> ctl.TransferFunction:
     """Build TF from polynomial coefficient lists (highest power first)."""
     return ctl.TransferFunction(num, den)
+
+
+# Typed text is read as arithmetic and nothing else: it is never handed to
+# eval or sympify, which would run any Python in it.
+_TOKEN = re.compile(r"""
+    (?P<space>\s+)
+  | (?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)
+  | (?P<name>[A-Za-z_]\w*)
+  | (?P<op>\.\*|\./|\.\^|\*\*|[-+*/^(),;\[\]])
+""", re.VERBOSE)
+_FUNCTIONS = ("sqrt", "exp")
+_MAX_POWER = 100
+
+
+def _tokens(text: str) -> list[tuple[str, str, bool]]:
+    """``(kind, text, space before it)`` for each token of ``text``."""
+    out, at, spaced = [], 0, False
+    text = text.replace("\u2212", "-")
+    while at < len(text):
+        found = _TOKEN.match(text, at)
+        if not found:
+            raise ValueError(f"unexpected character {text[at]!r}")
+        at = found.end()
+        kind = found.lastgroup
+        if kind == "space":
+            spaced = True
+            continue
+        value = found.group()
+        if kind == "op":
+            value = {".*": "*", "./": "/", ".^": "**", "^": "**"}.get(
+                value, value)
+        out.append((kind, value, spaced))
+        spaced = False
+    return out
+
+
+def _ends_value(token) -> bool:
+    return token[0] in ("num", "name") or token[1] == ")"
+
+
+def _evaluate(tokens: list, names: dict, number):
+    """The value of one expression; ``2s`` and ``2(s+1)`` multiply."""
+    parts = []
+    for i, (kind, value, _) in enumerate(tokens):
+        if i and _ends_value(tokens[i - 1]) \
+                and (kind in ("num", "name") or value == "(") \
+                and tokens[i - 1][1] not in _FUNCTIONS:
+            if kind == "num" and tokens[i - 1][0] == "num":
+                raise ValueError("an operator is missing between two numbers")
+            parts.append("*")
+        parts.append(f"_{len(parts)}" if kind == "num" else value)
+        if kind == "num":
+            names = {**names, parts[-1]: number(value)}
+    source = " ".join(parts)
+
+    def walk(node):
+        if isinstance(node, ast.Name) and node.id in names:
+            return names[node.id]
+        if isinstance(node, ast.UnaryOp):
+            if isinstance(node.op, ast.USub):
+                return -walk(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return walk(node.operand)
+        if isinstance(node, ast.BinOp):
+            a, b = walk(node.left), walk(node.right)
+            if isinstance(node.op, ast.Add):
+                return a + b
+            if isinstance(node.op, ast.Sub):
+                return a - b
+            if isinstance(node.op, ast.Mult):
+                return a * b
+            if isinstance(node.op, ast.Div):
+                if b == 0:
+                    raise ValueError("division by zero")
+                return a / b
+            if isinstance(node.op, ast.Pow):
+                power = complex(b)
+                if power.imag or abs(power.real) > _MAX_POWER:
+                    raise ValueError(f"a power must be a real number up to "
+                                     f"{_MAX_POWER}")
+                return a ** b
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                and node.func.id in _FUNCTIONS and len(node.args) == 1 \
+                and not node.keywords:
+            x = walk(node.args[0])
+            if number is complex_number:
+                return getattr(cmath, node.func.id)(x)
+            return getattr(sp, node.func.id)(x)
+        raise ValueError("only numbers, s and the operators + - * / ^ "
+                         "are allowed")
+
+    try:
+        return walk(ast.parse(source, mode="eval").body)
+    except (SyntaxError, RecursionError, OverflowError, ZeroDivisionError):
+        raise ValueError("not an arithmetic expression") from None
+
+
+def complex_number(text: str) -> complex:
+    return complex(float(text))
+
+
+def parse_values(text: str) -> list[complex]:
+    """
+    Numbers typed as MATLAB takes them: ``1 2``, ``[1, 2]``, ``-1+2i``,
+    ``-2 + 1j``, ``2*pi``. As in brackets there, ``1 -2`` is two numbers and
+    ``1 - 2`` is one.
+    """
+    text = str(text).strip()
+    if text.startswith("[") and text.endswith("]"):
+        text = text[1:-1]
+    tokens = _tokens(text)
+    items, current, depth = [], [], 0
+    for i, token in enumerate(tokens):
+        kind, value, spaced = token
+        if depth == 0 and value in (",", ";"):
+            items.append(current)
+            current = []
+            continue
+        if depth == 0 and spaced and current and _ends_value(current[-1]):
+            after = tokens[i + 1] if i + 1 < len(tokens) else None
+            signed = value in ("+", "-") and after is not None \
+                and not after[2]
+            if signed or kind in ("num", "name") or value == "(":
+                items.append(current)
+                current = []
+        depth += {"(": 1, ")": -1}.get(value, 0)
+        current.append(token)
+    items.append(current)
+    names = {"pi": complex(math.pi), "i": 1j, "j": 1j}
+    out = []
+    for item in items:
+        if not item:
+            continue
+        number = complex(_evaluate(item, names, complex_number))
+        if not cmath.isfinite(number):
+            raise ValueError("every value must be finite")
+        out.append(number)
+    return out
+
+
+def parse_coefficients(text: str) -> list[float]:
+    """:func:`parse_values` for polynomial coefficients, which are real."""
+    values = parse_values(text)
+    if not values:
+        raise ValueError("no coefficients were given")
+    if any(v.imag for v in values):
+        raise ValueError("coefficients must be real numbers")
+    return [v.real for v in values]
 
 
 def from_expression(expr: str) -> ctl.TransferFunction:
@@ -60,11 +248,13 @@ def from_expression(expr: str) -> ctl.TransferFunction:
     Uses sympy to expand, then extracts poly coefficients.
     Supports '^' as exponentiation.
     """
-    expr = expr.replace('^', '**')
     s = sp.Symbol('s')
     try:
-        sym_expr = sp.sympify(expr, locals={'s': s})
-    except Exception as exc:
+        sym_expr = _evaluate(
+            _tokens(expr), {"s": s, "pi": sp.pi},
+            lambda text: sp.Integer(int(text)) if text.isdigit()
+            else sp.Float(text))
+    except ValueError as exc:
         raise ValueError(f"Cannot parse expression '{expr}': {exc}") from exc
 
     # Bring to canonical N(s)/D(s)
@@ -72,6 +262,11 @@ def from_expression(expr: str) -> ctl.TransferFunction:
     n_sym, d_sym = sp.fraction(sym_expr)
     n_sym = sp.expand(n_sym)
     d_sym = sp.expand(d_sym)
+    if not (n_sym.is_polynomial(s) and d_sym.is_polynomial(s)):
+        raise ValueError(
+            f"Cannot use expression '{expr}': it has to be a ratio of "
+            f"polynomials in s, so no exp, sqrt or fractional power of s. "
+            f"For a delay exp(-T*s), use a Pade approximation.")
 
     num = _sympy_poly_to_coeffs(n_sym, s)
     den = _sympy_poly_to_coeffs(d_sym, s)
@@ -81,14 +276,19 @@ def from_expression(expr: str) -> ctl.TransferFunction:
 def from_zpk(zeros: list[complex], poles: list[complex],
              gain: float) -> ctl.TransferFunction:
     """Build TF from zero-pole-gain description."""
-    num = [gain] if not zeros else (gain * np.poly(zeros)).tolist()
-    den = np.poly(poles).tolist() if poles else [1.0]
-    # np.poly returns real array even for complex zeros/poles with conjugate pairs
-    num = [float(c.real) if abs(c.imag) < 1e-10 else c for c in
-           (np.array(num).flatten())]
-    den = [float(c.real) if abs(c.imag) < 1e-10 else c for c in
-           (np.array(den).flatten())]
-    return ctl.TransferFunction(num, den)
+    num = np.atleast_1d(gain if not zeros else gain * np.poly(zeros))
+    den = np.atleast_1d(np.poly(poles) if poles else [1.0])
+    if not (is_real(num) and is_real(den)):
+        raise ValueError("Complex poles and zeros must come in conjugate "
+                         "pairs: add the missing conjugate.")
+    return ctl.TransferFunction(np.real(num).astype(float).tolist(),
+                                np.real(den).astype(float).tolist())
+
+
+def is_real(coefficients) -> bool:
+    """Whether polynomial coefficients are real, round-off apart."""
+    c = np.atleast_1d(np.asarray(coefficients, dtype=complex))
+    return bool(np.all(np.abs(c.imag) <= 1e-8 * np.maximum(np.abs(c), 1.0)))
 
 
 def first_order(K: float = 1.0, tau: float = 1.0) -> ctl.TransferFunction:

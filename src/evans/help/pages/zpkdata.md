@@ -6,6 +6,7 @@ Zeros, poles and gain of a single-input, single-output model.
 
     [z, p, k] = zpkdata(sys)
     [z, p, k] = zpkdata(sys, 'v')
+    [z, p, k, Ts] = zpkdata(sys, ...)
     z = zpkdata(sys, ...)
 
 ## Description
@@ -16,7 +17,7 @@ Zeros, poles and gain of a single-input, single-output model.
 
 The gain is the ratio of the leading coefficients of numerator and denominator, so `sys` equals `k*(s - z1)(s - z2).../((s - p1)(s - p2)...)`. For `tf([2 6], [1 3 2])` that is `k = 2`, a zero at -3 and poles at -1 and -2. It is not the DC gain; use [dcgain](dcgain) for that.
 
-Zeros and poles are always returned as complex numbers, so a real pole displays as `-2 + 0i`. With one output, or no output, `zpkdata` gives the zeros only. Evans returns three outputs at most: MATLAB's fourth output, the sample time, is not supported, and neither are MIMO models.
+Zeros and poles are always returned as complex numbers, so a real pole displays as `-2 + 0i`. With one output, or no output, `zpkdata` gives the zeros only. A fourth output is the sample time, 0 for a continuous model. MIMO models are not supported.
 
 ## Example
 

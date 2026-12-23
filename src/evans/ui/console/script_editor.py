@@ -38,10 +38,13 @@ from PySide6.QtWidgets import (
 )
 
 from ...console.matlab import looks_like_matlab
+from ...console.mfile import read_m
 from ...console.tracer import file_key
+from ...files import write_text
 from .. import iconset, keys, persist
 from ..code import CodeEditor, section_source
-from ..unsaved import UNSAVED_MARK, ask_to_save
+from ..project_files import moved
+from ..unsaved import UNSAVED_MARK, ask_overwrite, ask_to_save, disk_bytes
 
 #: Where the open tabs are remembered between sessions.
 OPEN_KEY = "scripts/open"
@@ -69,7 +72,11 @@ class ScriptDocument:
         self.language = "auto"
         #: *Untitled N*: the N, kept so the name does not change on its own.
         self.number = number
+        #: What an unsaved tab is called instead, e.g. a recovered older copy.
+        self.label = ""
         self._completion_language: tuple[int, str] | None = None
+        #: The file's bytes as last read or written here (None: unknown).
+        self.on_disk: bytes | None = None
 
     @property
     def key(self) -> str:
@@ -78,7 +85,9 @@ class ScriptDocument:
 
     @property
     def name(self) -> str:
-        return self.path.name if self.path else f"Untitled {self.number}"
+        if self.path:
+            return self.path.name
+        return self.label or f"Untitled {self.number}"
 
     @property
     def modified(self) -> bool:
@@ -296,6 +305,7 @@ class ScriptEditor(QWidget):
         if not self._documents or self._tabs.count() == 0:
             return
         document = self.current_document()
+        self.reload_if_changed(document)
         self._language.blockSignals(True)
         self._language.setCurrentIndex(
             max(0, self._language.findData(document.language)))
@@ -377,13 +387,16 @@ class ScriptEditor(QWidget):
         """
         path = Path(path)
         document = self.document_for(path)
-        if document is None:
-            text = path.read_text(encoding="utf-8")
+        if document is not None:
+            self.reload_if_changed(document)
+        else:
+            text = read_m(path)     # UTF-8, else Windows cp1252
             current = self.current_document()
             document = current if current.blank else self.new_document()
             document.path = path.resolve()
             document.code.setPlainText(text)
             document.code.document().setModified(False)
+            document.on_disk = disk_bytes(document.path)
             document.code.set_breakpoints(())
             document.language = _SUFFIX_LANGUAGE.get(path.suffix.lower(),
                                                       "auto")
@@ -422,15 +435,42 @@ class ScriptEditor(QWidget):
             return False
         return self._write(document, Path(path))
 
+    def reload_if_changed(self, document: ScriptDocument) -> None:
+        """Read the file again when something else wrote it and the tab has
+        nothing of its own to lose."""
+        if document.path is None or document.modified:
+            return
+        now = disk_bytes(document.path)
+        if now is None or now == document.on_disk:
+            return
+        position = document.code.textCursor().position()
+        document.code.setPlainText(read_m(document.path))
+        document.code.document().setModified(False)
+        document.on_disk = now
+        cursor = document.code.textCursor()
+        cursor.setPosition(min(position, len(document.code.toPlainText())))
+        document.code.setTextCursor(cursor)
+        self.set_status(f"{document.name} changed on disk and was reloaded")
+
+    def _ask_overwrite(self, path: Path) -> str:
+        """'overwrite' or 'cancel'. A method so tests can answer it."""
+        return ask_overwrite(self, path)
+
     def _write(self, document: ScriptDocument, path: Path) -> bool:
+        if document.path == path.resolve() and document.on_disk is not None:
+            now = disk_bytes(path)
+            if now not in (None, document.on_disk) \
+                    and self._ask_overwrite(path) != "overwrite":
+                return False
         try:
-            path.write_text(document.text(), encoding="utf-8")
+            write_text(path, document.text())
         except OSError as exc:
             QMessageBox.critical(self, "Save error", str(exc))
             return False
         renamed = document.path != path.resolve()
         document.path = path.resolve()
         document.code.document().setModified(False)
+        document.on_disk = disk_bytes(document.path)
         self._retitle(document)
         if document is self.current_document():
             self._on_current_changed(self._tabs.currentIndex())
@@ -447,29 +487,61 @@ class ScriptEditor(QWidget):
                 if d is not exclude and d.path is not None and d.modified
                 and d.path.suffix.lower() == suffix]
 
+    # ── files renamed or deleted under an open tab ──────────────
+
+    def follow_rename(self, old: Path, new: Path) -> None:
+        for document in self._documents:
+            target = moved(document.path, old, new)
+            if target is not None:
+                document.path = target
+                self._retitle(document)
+                self.breakpoints_changed.emit()
+
+    def follow_delete(self, path: Path) -> None:
+        for document in self._documents:
+            if moved(document.path, path, path) is not None:
+                document.on_disk = None
+                document.code.document().setModified(True)
+                self._retitle(document)
+
     # ── crash recovery ──────────────────────────────────────────
 
     def recovery_items(self) -> list:
         """Every tab with unsaved changes, for :mod:`..recovery`."""
-        from ..recovery import SCRIPT, Item
+        from ..recovery import SCRIPT, Item, based_on
         return [Item(SCRIPT, f"script-{d.number}", d.name, d.text(),
                      str(d.path) if d.path else None,
-                     {"language": d.language})
+                     {"language": d.language, **based_on(d.on_disk),
+                      **({"label": d.label} if d.label and not d.path else {})})
                 for d in self.documents() if d.modified and not d.blank]
 
     def restore_text(self, text: str, path: str | None = None,
-                     language: str = "auto") -> ScriptDocument:
+                     language: str = "auto",
+                     label: str = "") -> ScriptDocument:
         """
         A recovered copy, in the tab of its file if that is open (else a new
-        tab), marked unsaved: nothing is written until the user saves.
+        tab), marked unsaved: nothing is written until the user saves. When
+        that tab already holds other unsaved text (an older crash's copy),
+        that text moves to a tab of its own.
         """
         document = self.document_for(path) if path else None
+        if document is not None and document.modified \
+                and document.text() != text:
+            older = self.new_document()
+            older.label = f"{document.name} (older copy)"
+            older.language = document.language
+            older.code.setPlainText(document.text())
+            older.code.document().setModified(True)
+            self._retitle(older)
         if document is None:
             current = self.current_document()
             document = current if current.blank else self.new_document()
             document.path = Path(path).resolve() if path else None
+            document.label = label
         document.code.setPlainText(text)
         document.code.document().setModified(True)
+        document.on_disk = (disk_bytes(document.path)
+                            if document.path else None)
         document.language = language if language in (
             "auto", "matlab", "python") else "auto"
         self._retitle(document)

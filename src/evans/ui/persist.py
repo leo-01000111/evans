@@ -445,6 +445,21 @@ def trust_model(path: str | Path) -> None:
     settings().setValue(TRUSTED_MODELS_KEY, [*items, key][-500:])
 
 
+def move_trust(old: str | Path, new: str | Path) -> None:
+    """
+    Trust follows a file (or folder) renamed from ``old`` to ``new``. What
+    was trusted under the new name before is forgotten: it is another file.
+    """
+    from ..sim.scripts import path_key
+    old, new = Path(path_key(old)), Path(path_key(new))
+    items = [Path(p) for p in trusted_models()]
+    kept = [str(p) for p in items
+            if not p.is_relative_to(old) and not p.is_relative_to(new)]
+    carried = [path_key(new / p.relative_to(old))
+               for p in items if p.is_relative_to(old)]
+    settings().setValue(TRUSTED_MODELS_KEY, [*kept, *carried][-500:])
+
+
 #: The command palette's recently used entries, newest first (their ids).
 SEARCH_RECENT_KEY = "search/recent"
 SEARCH_RECENT_LIMIT = 20

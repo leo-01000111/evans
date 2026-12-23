@@ -19,7 +19,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..block import Block, BlockError, ModeLatch, ParamSpec, register
+from ..block import (
+    Block,
+    BlockError,
+    ModeLatch,
+    ParamSpec,
+    PerChannel,
+    register,
+)
 
 _CAT = "Discontinuities"
 
@@ -29,13 +36,14 @@ class Saturation(ModeLatch, Block):
     type_name = "Saturation"
     category = _CAT
     description = "Clip between an upper and a lower limit — an actuator limit."
+    new_params = {"upper": 0.5, "lower": -0.5}
     params_spec = (
         ParamSpec("upper", "Upper limit", 1.0),
         ParamSpec("lower", "Lower limit", -1.0),
     )
 
     def configure(self) -> None:
-        if self.params["upper"] <= self.params["lower"]:
+        if np.any(np.less_equal(self.params["upper"], self.params["lower"])):
             raise BlockError(
                 f"Saturation {self.block_id!r}: upper limit "
                 f"({self.params['upper']}) must exceed the lower "
@@ -55,12 +63,13 @@ class Saturation(ModeLatch, Block):
                          np.where(mode < 0, self.params["lower"], v))]
 
     def zero_crossings(self, t, x, xd, u):
-        v = np.atleast_1d(u[0])
-        return np.concatenate([v - self.params["upper"],
-                               v - self.params["lower"]])
+        # A scalar input with vector limits has one crossing per limit.
+        v, a, b = np.broadcast_arrays(np.atleast_1d(u[0]),
+                                      self.params["upper"], self.params["lower"])
+        return np.concatenate([v - a, v - b])
 
     def n_zero_crossings(self, input_widths):
-        return 2 * input_widths[0]
+        return 2 * self.output_widths(input_widths)[0]
 
     def update_modes(self, t, x, xd, u):
         return self._latch(self._fresh_mode(np.atleast_1d(u[0])))
@@ -74,6 +83,7 @@ class DeadZone(ModeLatch, Block):
     type_name = "DeadZone"
     category = _CAT
     description = "Zero output inside a band — stiction, backlash, valve overlap."
+    new_params = {"start": -0.5, "end": 0.5}
     params_spec = (
         ParamSpec("start", "Dead zone start", -0.1),
         ParamSpec("end", "Dead zone end", 0.1),
@@ -92,12 +102,13 @@ class DeadZone(ModeLatch, Block):
         return [np.where(mode > 0, v - hi, np.where(mode < 0, v - lo, 0.0))]
 
     def zero_crossings(self, t, x, xd, u):
-        v = np.atleast_1d(u[0])
-        return np.concatenate([v - self.params["start"],
-                               v - self.params["end"]])
+        # A scalar input with vector limits has one crossing per limit.
+        v, a, b = np.broadcast_arrays(np.atleast_1d(u[0]),
+                                      self.params["start"], self.params["end"])
+        return np.concatenate([v - a, v - b])
 
     def n_zero_crossings(self, input_widths):
-        return 2 * input_widths[0]
+        return 2 * self.output_widths(input_widths)[0]
 
     def update_modes(self, t, x, xd, u):
         return self._latch(self._fresh_mode(np.atleast_1d(u[0])))
@@ -107,7 +118,7 @@ class DeadZone(ModeLatch, Block):
 
 
 @register
-class Relay(ModeLatch, Block):
+class Relay(PerChannel, ModeLatch, Block):
     type_name = "Relay"
     category = _CAT
     description = "On/off with hysteresis — the relay-feedback experiment."
@@ -118,8 +129,10 @@ class Relay(ModeLatch, Block):
         ParamSpec("off_value", "Output when off", -1.0),
     )
 
+    channel_params = ("on_point", "off_point", "on_value", "off_value")
+
     def configure(self) -> None:
-        if self.params["on_point"] < self.params["off_point"]:
+        if np.any(np.less(self.params["on_point"], self.params["off_point"])):
             raise BlockError(
                 f"Relay {self.block_id!r}: the switch-on point must not be "
                 f"below the switch-off point (that would invert the "
@@ -133,62 +146,61 @@ class Relay(ModeLatch, Block):
         # memory is the latched mode: nothing clocks a discrete update for a
         # block with sample time 0, so a memory kept here never moved, and
         # the relay switched off again at the switch-*on* point.
-        return 1
+        return self._width
 
     @property
     def sample_time(self) -> float:
         # Driven by zero crossings, not by a clock.
         return 0.0
 
-    def _switched(self, on: bool, u) -> bool:
+    def _switched(self, on, u):
         """The memory ``on`` after seeing input ``u``."""
-        z_on, z_off = self.zero_crossings(0.0, None, None, u)
-        if z_on >= 0:
-            return True
-        if z_off >= 0:
-            return False
-        return on
+        z = self.zero_crossings(0.0, None, None, u)
+        z_on, z_off = z[:self._width], z[self._width:]
+        return np.where(z_on >= 0, True, np.where(z_off >= 0, False, on))
 
-    def _memory(self, xd) -> bool:
+    def _memory(self, xd):
         if self._mode is not None:
-            return bool(self._mode[0] > 0.5)
-        return bool(xd is not None and len(xd) and xd[0] > 0.5)
+            return self._mode > 0.5
+        if xd is not None and len(xd):
+            return xd > 0.5
+        return np.zeros(self._width, dtype=bool)
 
     def output(self, t, x, xd, u):
         p = self.params
         on = self._memory(xd)
         if not self._latched:
             on = self._switched(on, u)
-        return [np.array([p["on_value"] if on else p["off_value"]])]
+        return [np.where(on, p["on_value"], p["off_value"]).astype(float)]
 
     def update(self, t, x, xd, u):
-        return np.array([1.0 if self._switched(self._memory(xd), u) else 0.0])
+        return np.where(self._switched(self._memory(xd), u), 1.0, 0.0)
 
     def zero_crossings(self, t, x, xd, u):
         # Both written so that ``>= 0`` means "switch": on at or above the
         # on-point, off at or below the off-point.
-        v = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        return np.array([v - self.params["on_point"],
-                         self.params["off_point"] - v])
+        v = self._signal(u)
+        return np.concatenate([v - self.params["on_point"],
+                               self.params["off_point"] - v])
 
     def n_zero_crossings(self, input_widths):
-        return 2
+        return 2 * self._width
 
     def init_modes(self, t, x, xd, u):
         self._mode = None
-        on = bool(len(xd) and xd[0] > 0.5)
-        self._latch([1.0 if self._switched(on, u) else 0.0])
+        on = self._memory(xd)
+        self._latch(np.where(self._switched(on, u), 1.0, 0.0))
 
     def update_modes(self, t, x, xd, u):
         return self._latch(
-            [1.0 if self._switched(self._memory(xd), u) else 0.0])
+            np.where(self._switched(self._memory(xd), u), 1.0, 0.0))
 
     def label(self):
         return "relay"
 
 
 @register
-class RateLimiter(Block):
+class RateLimiter(PerChannel, Block):
     type_name = "RateLimiter"
     category = _CAT
     description = "Limit how fast the output may change — a slew-rate limit."
@@ -196,10 +208,11 @@ class RateLimiter(Block):
         ParamSpec("rising", "Max rising slope", 1.0),
         ParamSpec("falling", "Max falling slope", -1.0),
     )
+    channel_params = ("rising", "falling")
 
     @property
     def n_states(self) -> int:
-        return 1
+        return self._width
 
     @property
     def direct_feedthrough(self) -> bool:
@@ -211,10 +224,9 @@ class RateLimiter(Block):
     def derivative(self, t, x, xd, u):
         # Implemented as a high-gain tracking integrator with a clamped rate:
         # the state chases the input as fast as the limits allow.
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        demand = (uu - x[0]) * 1e3
-        return np.array([np.clip(demand, self.params["falling"],
-                                 self.params["rising"])])
+        demand = (self._signal(u) - x) * 1e3
+        return np.minimum(np.maximum(demand, self.params["falling"]),
+                          self.params["rising"])
 
     def label(self):
         return "rate\nlimit"
@@ -228,6 +240,8 @@ class Quantizer(Block):
     params_spec = (ParamSpec("interval", "Quantisation interval", 0.1),)
 
     def configure(self) -> None:
+        if np.size(self.params["interval"]) != 1:
+            raise BlockError("Quantizer takes one interval for every channel")
         if self.params["interval"] <= 0:
             raise BlockError("Quantizer interval must be positive")
 
@@ -251,6 +265,10 @@ class Switch(ModeLatch, Block):
                   choices=(">=", ">", "~=0")),
     )
 
+    def configure(self) -> None:
+        if np.size(self.params["threshold"]) != 1:
+            raise BlockError("Switch takes one threshold for every channel")
+
     def _fresh_mode(self, u) -> np.ndarray:
         # 1 passes in1, 0 passes in3 — read off the zero-crossing values, so
         # the tie at the threshold falls the way the condition says.
@@ -266,7 +284,9 @@ class Switch(ModeLatch, Block):
 
     def output(self, t, x, xd, u):
         mode = self._mode_or(self._fresh_mode(u))
-        return [np.atleast_1d(u[0] if mode[0] > 0.5 else u[2])]
+        picked = np.atleast_1d(u[0] if mode[0] > 0.5 else u[2])
+        width = max(np.size(u[0]), np.size(u[2]))
+        return [np.full(width, picked[0]) if picked.size < width else picked]
 
     def output_widths(self, input_widths):
         return [max(input_widths[0], input_widths[2])] if len(input_widths) == 3 \
@@ -333,10 +353,16 @@ class CoulombFriction(ModeLatch, Block):
 class Lookup1D(Block):
     type_name = "Lookup1D"
     category = _CAT
-    description = "Piecewise-linear table, interpolated and clamped at the ends."
+    description = "Piecewise-linear table, clipped or extrapolated beyond its ends."
+    new_params = {"extrapolation": "Linear"}
+    later_params = {"extrapolation": "Clip"}
     params_spec = (
         ParamSpec("x_table", "Input breakpoints", "-1, 0, 1", kind="vector"),
         ParamSpec("y_table", "Output values", "-1, 0, 1", kind="vector"),
+        ParamSpec("extrapolation", "Beyond the table", "Clip", kind="choice",
+                  choices=("Clip", "Linear"),
+                  help="'Clip' holds the end value, 'Linear' carries on "
+                       "along the end interval, as Simulink does by default."),
     )
 
     def configure(self) -> None:
@@ -355,14 +381,21 @@ class Lookup1D(Block):
             )
 
     def output(self, t, x, xd, u):
-        return [np.interp(np.atleast_1d(u[0]), self._x, self._y)]
+        v = np.atleast_1d(u[0])
+        x, y = self._x, self._y
+        out = np.interp(v, x, y)
+        if self.params["extrapolation"] == "Linear" and len(x) > 1:
+            low = y[0] + (v - x[0]) * (y[1] - y[0]) / (x[1] - x[0])
+            high = y[-1] + (v - x[-1]) * (y[-1] - y[-2]) / (x[-1] - x[-2])
+            out = np.where(v < x[0], low, np.where(v > x[-1], high, out))
+        return [out]
 
     def label(self):
         return "lookup"
 
 
 @register
-class Backlash(ModeLatch, Block):
+class Backlash(PerChannel, ModeLatch, Block):
     type_name = "Backlash"
     category = _CAT
     description = "Mechanical play: the output only moves once the slack is taken up."
@@ -371,48 +404,48 @@ class Backlash(ModeLatch, Block):
         ParamSpec("x0", "Initial output", 0.0),
     )
 
+    channel_params = ("width", "x0")
+
     def configure(self) -> None:
-        if self.params["width"] < 0:
+        if np.any(np.less(self.params["width"], 0)):
             raise BlockError("Backlash width cannot be negative")
 
     @property
     def n_states(self) -> int:
-        return 1
+        return self._width
 
     @property
     def direct_feedthrough(self) -> bool:
         return False
 
     def initial_continuous_state(self):
-        return np.array([float(self.params["x0"])])
+        return self._value("x0").astype(float)
 
     def output(self, t, x, xd, u):
         return [x.copy()]
 
     def _fresh_mode(self, x, u):
         # +1 driven by the upper face, −1 by the lower, 0 free in the slack.
-        z_up, z_down = self.zero_crossings(0.0, x, None, u)
-        return np.array([1.0 if z_up >= 0 else -1.0 if z_down >= 0 else 0.0])
+        z = self.zero_crossings(0.0, x, None, u)
+        z_up, z_down = z[:self._width], z[self._width:]
+        return np.where(z_up >= 0, 1.0, np.where(z_down >= 0, -1.0, 0.0))
 
     def derivative(self, t, x, xd, u):
         # The output follows the input only while pressed against one side of
         # the slack; inside the band the gear is free and nothing moves.
-        half = self.params["width"] / 2.0
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        mode = self._mode_or(self._fresh_mode(x, u))[0]
-        if mode > 0:
-            return np.array([(uu - half - x[0]) * 1e3])
-        if mode < 0:
-            return np.array([(uu + half - x[0]) * 1e3])
-        return np.zeros(1)
+        half = np.asarray(self.params["width"]) / 2.0
+        uu = self._signal(u)
+        mode = self._mode_or(self._fresh_mode(x, u))
+        return np.where(mode > 0, (uu - half - x) * 1e3,
+                        np.where(mode < 0, (uu + half - x) * 1e3, 0.0))
 
     def zero_crossings(self, t, x, xd, u):
-        half = self.params["width"] / 2.0
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        return np.array([uu - x[0] - half, x[0] - uu - half])
+        half = np.asarray(self.params["width"]) / 2.0
+        uu = self._signal(u)
+        return np.concatenate([uu - x - half, x - uu - half])
 
     def n_zero_crossings(self, input_widths):
-        return 2
+        return 2 * self._width
 
     def update_modes(self, t, x, xd, u):
         return self._latch(self._fresh_mode(x, u))
@@ -432,20 +465,26 @@ def _breakpoints(value, who: str) -> np.ndarray:
 @register
 class Lookup2D(Block):
     """
-    A table of values over a grid, interpolated bilinearly and clamped at
-    the edges: the row breakpoints index ``u1``, the column ones ``u2``.
+    A table of values over a grid, interpolated bilinearly, clipped or
+    extrapolated beyond its edges: the row breakpoints index ``u1``, the column ones ``u2``.
     """
 
     type_name = "Lookup2D"
     category = "Lookup Tables"
     description = "Bilinear interpolation in a table over (u1, u2)."
     default_inputs = ("u1", "u2")
+    new_params = {"extrapolation": "Linear"}
+    later_params = {"extrapolation": "Clip"}
     params_spec = (
         ParamSpec("rows", "Row breakpoints (u1)", "0, 1", kind="vector"),
         ParamSpec("cols", "Column breakpoints (u2)", "0, 1", kind="vector"),
         ParamSpec("table", "Table", "0 1; 1 2", kind="matrix",
                   help="One row per row breakpoint, one column per column "
                        "breakpoint."),
+        ParamSpec("extrapolation", "Beyond the table", "Clip", kind="choice",
+                  choices=("Clip", "Linear"),
+                  help="'Clip' holds the end value, 'Linear' carries on "
+                       "along the end interval, as Simulink does by default."),
     )
 
     def configure(self) -> None:
@@ -460,11 +499,12 @@ class Lookup2D(Block):
                 f"but there are {len(self._r)} row and {len(self._c)} column "
                 f"breakpoints")
 
-    @staticmethod
-    def _locate(points: np.ndarray, v: float) -> tuple[int, float]:
+    def _locate(self, points: np.ndarray, v: float) -> tuple[int, float]:
         if len(points) == 1:
             return 0, 0.0
-        v = float(np.clip(v, points[0], points[-1]))
+        v = float(v)
+        if self.params["extrapolation"] == "Clip":
+            v = float(np.clip(v, points[0], points[-1]))
         k = int(np.clip(np.searchsorted(points, v, side="right") - 1,
                         0, len(points) - 2))
         return k, (v - points[k]) / (points[k + 1] - points[k])

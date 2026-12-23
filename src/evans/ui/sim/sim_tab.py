@@ -57,12 +57,18 @@ from ...sim.scripts import (
 )
 from ...sim.scripts import resolve as resolve_script
 from ...sim.solver import SimulationError, resolve_solver, simulate
-from ...sim.workspace import resolve_model
+from ...sim.workspace import (
+    WorkspaceError,
+    has_code,
+    is_plain,
+    resolve_model,
+    stop_time,
+)
 from .. import collector, iconset, keys, persist, theme
 from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
 from ..side_panel import SidePanel
-from ..unsaved import ask_to_save, marked
+from ..unsaved import ask_overwrite, ask_to_save, disk_bytes, marked
 from .arrange import (
     ArrangePanel,
     OverflowStyle,
@@ -120,6 +126,9 @@ class _Worker(QObject):
 
 
 _OverflowStyle = OverflowStyle
+
+#: Stands for the path of a recovered model, in the session's allowed set.
+RECOVERED = "<recovered>"
 
 
 #: Past the text in a narrowed Stop or Step box, for the field's margins
@@ -381,6 +390,11 @@ class SimTab(QWidget, GuardedPanel):
         self._script_search = list
         #: Untrusted models whose scripts the user let run this session.
         self._allowed_once: set[str] = set()
+        self._canvas.code_pasted.connect(self._forget_answer)
+        self._canvas.may_compile = (
+            lambda ask: self.code_allowed(ask=ask))
+        self._canvas.before_compile = lambda: self.run_model_scripts(
+            self._canvas.root_model(), BEFORE_RUN)
         #: Projects whose scripts the user refused this session.
         self._project_refused: set[str] = set()
         #: Projects the user was told this session about their refusal.
@@ -954,15 +968,40 @@ class SimTab(QWidget, GuardedPanel):
         """The tab as the console's Simulink commands see it."""
         return CanvasBridge(self, show)
 
+    def model_will_change(self, model: SimModel) -> None:
+        """The console is about to edit ``model``'s diagram."""
+        if model is self._canvas.top_model():
+            self._canvas.will_be_edited()
+
     def model_edited(self, model: SimModel) -> None:
-        """The console changed ``model``; redraw it if it is the one shown."""
-        if model is not self._canvas.root_model():
+        """The console changed ``model``; redraw it if it is the one shown.
+        A change of the diagram becomes an undo step."""
+        if model is not self._canvas.top_model():
             return
-        if self._canvas.inside_subsystem:
-            self._canvas.set_model(model)
-        else:
-            self._canvas.rebuild()
-            self._settings_from_model()
+        if not self._canvas.inside_subsystem:
+            self._canvas.adopt_edit()
+        self._settings_from_model()
+        self._show_unsaved()
+
+    def block_renamed(self, model: SimModel, old: str, new: str) -> None:
+        """An open Scope at or under block path ``old`` moves to ``new``."""
+        if model is not self._canvas.top_model():
+            return
+
+        def target(key: str) -> str | None:
+            if key == old or key.startswith(old + "/"):
+                return new + key[len(old):]
+            return None
+
+        for key in list(self._scope_docked):
+            if target(key) is not None:
+                self.undock_scope(key).close()
+                self.dock_scope(target(key))
+        for key, window in list(self._scope_windows.items()):
+            if target(key) is not None:
+                window.close()
+                self._scope_windows.pop(key, None)
+                self.open_scope_window(target(key))
 
     # ── run settings ────────────────────────────────────────────
     #
@@ -974,7 +1013,16 @@ class SimTab(QWidget, GuardedPanel):
         settings = self._canvas.root_model().settings
         self._syncing = True
         try:
-            self._t_end.setValue(float(settings.get("StopTime", 10.0)))
+            stop = settings.get("StopTime", 10.0)
+            # An expression is shown by its value when that runs nothing.
+            self._t_end.setToolTip(
+                f"Stop time: {stop}" if isinstance(stop, str)
+                else "Stop time (s)")
+            if not isinstance(stop, str) or is_plain(stop):
+                try:
+                    self._t_end.setValue(stop_time(stop))
+                except WorkspaceError:
+                    pass
             index = self._solver.findText(str(settings.get("Solver", "ode45")))
             if index >= 0:
                 self._solver.setCurrentIndex(index)
@@ -1048,6 +1096,8 @@ class SimTab(QWidget, GuardedPanel):
             return
         # Before anything reads the workspace: they define what it reads.
         self.run_model_scripts(self._canvas.root_model(), BEFORE_RUN)
+        # After them: a yes to a model's scripts covers its code as well.
+        self._require_trust("run")
         problem = self._canvas.validate()
         if problem and "Algebraic loop" not in problem:
             raise CompileError(problem)
@@ -1062,8 +1112,14 @@ class SimTab(QWidget, GuardedPanel):
                 f"constant.")
 
         settings = self._canvas.root_model().settings
+        t_end = self._t_end.value()
+        if isinstance(settings.get("StopTime"), str):
+            try:
+                t_end = stop_time(settings["StopTime"], self.evaluate)
+            except WorkspaceError as exc:
+                raise SimulationError(str(exc)) from None
         options = {
-            "t_end": self._t_end.value(),
+            "t_end": t_end,
             "solver": solver,
             "max_step": step if step > 0 else None,
             "rtol": float(settings.get("RelTol", 1e-6)),
@@ -1229,6 +1285,9 @@ class SimTab(QWidget, GuardedPanel):
         Input and output are taken from the selected blocks when two are
         selected, and guessed from the model otherwise.
         """
+        # As before a run: InitFcn defines what the blocks read.
+        self.run_model_scripts(self._canvas.root_model(), BEFORE_RUN)
+        self._require_trust("linearised")
         model = resolve_model(self._canvas.root_model(), self.evaluate)
         in_port, out_port = self._linearisation_ports(model)
         compiled = compile_model(model, self.evaluate)
@@ -1326,6 +1385,9 @@ class SimTab(QWidget, GuardedPanel):
         self._scope.clear()
         self._result = None
         self._status.setText(f"Loaded {path}")
+        if model.load_warnings:
+            self._status.setText(
+                f"Loaded {path}   ⚠ {model.load_warnings[0]}")
         if remember:
             # An example's file is inside Evans: Save asks where instead.
             self._path = Path(path)
@@ -1381,18 +1443,97 @@ class SimTab(QWidget, GuardedPanel):
         outside = [s for s in scripts if s not in inside]
         if inside and not self._project_allows():
             return False
-        if self._is_trusted(model.path) or not needs_trust(
-                outside, when, model.path, []):
+        vouched = (model is not self._canvas.root_model()
+                   or self._canvas.vouched)
+        if vouched and (self._is_trusted(model.path) or not needs_trust(
+                outside, when, model.path, [])):
             return True
-        key = path_key(model.path)
-        if key in self._allowed_once:
+        key = path_key(model.path) if model.path is not None else RECOVERED
+        if key in self._allowed_once or not outside:
             return True
         answer = self._ask_trust(model, when)
-        if answer == "trust":
+        if answer == "trust" and model.path is None:
+            self._allowed_once.add(key)
+        elif answer == "trust":
             persist.trust_model(model.path)
         elif answer == "run":
             self._allowed_once.add(key)
         return answer in ("trust", "run")
+
+    def code_allowed(self, model: SimModel | None = None,
+                     ask: bool = True) -> bool:
+        """
+        Whether the MATLAB code inside ``model`` (the one on the canvas by
+        default) may run: its expressions and code blocks, which compiling
+        evaluates. Yes for the user's own and trusted models, those of a
+        trusted project, and those with no code. Otherwise ``ask`` puts the
+        question; without it the answer is no.
+        """
+        shown = self._canvas.root_model()
+        model = shown if model is None else model
+        vouched = model is not shown or self._canvas.vouched
+        if vouched and self._is_trusted(model.path):
+            return True
+        key = path_key(model.path) if model.path is not None else RECOVERED
+        if key in self._allowed_once or not has_code(model):
+            return True
+        if model.path is not None and self._in_trusted_project(model.path):
+            return True
+        if not ask:
+            return False
+        answer = self._ask_code_trust(model)
+        if answer == "trust" and model.path is not None:
+            persist.trust_model(model.path)
+            if model is shown:
+                self._canvas.vouched = True
+        elif answer in ("trust", "run"):
+            self._allowed_once.add(key)
+        return answer in ("trust", "run")
+
+    def _forget_answer(self) -> None:
+        """Code was pasted in: an earlier yes did not cover it."""
+        path = self._canvas.root_model().path
+        self._allowed_once.discard(
+            path_key(path) if path is not None else RECOVERED)
+
+    def _require_trust(self, what: str) -> None:
+        """Ask if need be; a No stops what was about to happen."""
+        if not self.code_allowed():
+            raise SimulationError(
+                f"The model was not {what}: it contains MATLAB code and is "
+                "not trusted.")
+
+    @staticmethod
+    def _in_trusted_project(path) -> bool:
+        """A file of the open project, once its scripts are trusted."""
+        from ..project_files import current
+        project = current()
+        return (project is not None
+                and Path(path).resolve().is_relative_to(project.root.resolve())
+                and persist.project_scripts_trusted(project.root))
+
+    def _ask_code_trust(self, model: SimModel) -> str:
+        """``"run"`` (this session), ``"trust"`` (from now on) or ``"skip"``."""
+        name = Path(model.path).name if model.path is not None else model.name
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Run the model's code?")
+        box.setText(f"{name} contains MATLAB code: parameters written as "
+                    "expressions, or blocks of code.")
+        box.setInformativeText(
+            "That code can do anything your account can: read and write "
+            "files, run programs. Run it only if you trust where this model "
+            "came from.")
+        run = box.addButton("Run this time", QMessageBox.AcceptRole)
+        trust = box.addButton("Trust this model", QMessageBox.YesRole)
+        skip = box.addButton("Don't run", QMessageBox.RejectRole)
+        box.setDefaultButton(skip)
+        box.setEscapeButton(skip)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is run:
+            return "run"
+        return "trust" if clicked is trust else "skip"
 
     def _in_project(self, model: SimModel, script) -> bool:
         """Whether ``script`` is a file inside the open project's folder."""
@@ -1455,7 +1596,8 @@ class SimTab(QWidget, GuardedPanel):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Warning)
         box.setWindowTitle("Run the model's scripts?")
-        box.setText(f"{Path(model.path).name} runs MATLAB code "
+        name = Path(model.path).name if model.path is not None else model.name
+        box.setText(f"{name} runs MATLAB code "
                     f"{WHEN_TEXT[when]}: {names}.")
         box.setInformativeText(
             "A script can do anything your account can: read and write "
@@ -1597,6 +1739,35 @@ class SimTab(QWidget, GuardedPanel):
         self._format_asked = False
         self._show_unsaved()
 
+    def follow_rename(self, old: Path, new: Path) -> None:
+        """The model's file was renamed: it takes the new name, and Save
+        writes it."""
+        from ..project_files import moved
+        model = self._canvas.root_model()
+        here = moved(model.path, old, new)
+        if here is not None:
+            key = path_key(model.path)
+            model.path = here
+            if key in self._allowed_once:
+                self._allowed_once.add(path_key(here))
+        target = moved(self._path, old, new)
+        if target is None:
+            return
+        saved = not self.is_unsaved()
+        if model.name == self._path.stem and target.stem != model.name:
+            model.name = target.stem
+            if saved:
+                self.mark_saved()
+        self._path = target
+        self._show_unsaved()
+
+    def follow_delete(self, path: Path) -> None:
+        from ..project_files import moved
+        if moved(self._path, path, path) is not None:
+            self._saved_state = None
+            self._on_disk = None
+            self._show_unsaved()
+
     @guard("Save model")
     def save_model(self) -> None:
         """
@@ -1667,7 +1838,12 @@ class SimTab(QWidget, GuardedPanel):
         model = self._canvas.root_model()
         # The user's own model stays trusted under its new name; one opened
         # from someone else's file does not become trusted by a Save.
-        own = self._is_trusted(model.path)
+        own = self._canvas.vouched and self._is_trusted(model.path)
+        if self._path is not None and Path(path) == self._path \
+                and self._on_disk is not None \
+                and disk_bytes(path) not in (None, self._on_disk) \
+                and self._ask_overwrite(path) != "overwrite":
+            return
         # Written in full before the canvas takes the new file as its own.
         model.save(path)
         if own:
@@ -1676,6 +1852,47 @@ class SimTab(QWidget, GuardedPanel):
         self._status.setText(f"Saved {path}")
         self.mark_saved()
         self.file_used.emit(path)
+
+    def _ask_overwrite(self, path: Path) -> str:
+        """'overwrite' or 'cancel'. A method so tests can answer it."""
+        return ask_overwrite(self, path)
+
+    # ── a model from the console ────────────────────────────────
+
+    def show_model(self, model: SimModel) -> None:
+        """
+        ``open_system``: put ``model`` on the canvas, with the file it came
+        from as the one Save writes, unsaved if it differs from that file.
+        """
+        self._canvas.set_model(model)
+        self._canvas.fit_all()
+        path = model.path
+        if path is not None:
+            from ...examples import FOLDER
+            if Path(path).resolve().parent == FOLDER:
+                path = None              # inside Evans: Save asks where
+        self._forget_path()
+        saved = None
+        if path is not None:
+            try:
+                saved = SimModel.load(path)
+            except (OSError, ValueError, ModelError):
+                pass
+        self._path = Path(path) if path is not None else None
+        self.mark_saved()
+        if saved is None or saved.to_dict() != model.to_dict():
+            self._saved_state = None
+        self._show_unsaved()
+
+    def written(self, model: SimModel, target: str) -> None:
+        """``save_system`` wrote ``model``: if it is the one shown, ``target``
+        is its file from now on."""
+        if model is not self._canvas.root_model():
+            return
+        self._path = Path(target)
+        self._format_asked = self._path.suffix.lower() == LEGACY_SUFFIX
+        self.mark_saved()
+        self.file_used.emit(self._path)
 
     # ── crash recovery ──────────────────────────────────────────
 
@@ -1686,6 +1903,9 @@ class SimTab(QWidget, GuardedPanel):
     def mark_saved(self) -> None:
         """The diagram on screen is the one its file holds."""
         self._saved_state = self._model_text()
+        path = getattr(self, "_path", None)
+        #: The file's bytes as last read or written here (None: unknown).
+        self._on_disk = disk_bytes(path) if path is not None else None
         self._show_unsaved()
 
     # ── unsaved changes ─────────────────────────────────────────
@@ -1743,11 +1963,17 @@ class SimTab(QWidget, GuardedPanel):
         text = self._model_text()
         if text == self._saved_state:
             return []
-        return [Item(MODEL, "model", self._canvas.root_model().name, text)]
+        model = self._canvas.root_model()
+        own = self._canvas.vouched and self._is_trusted(model.path)
+        return [Item(MODEL, "model", model.name, text,
+                     extra={"trusted": own})]
 
-    def restore_model_text(self, text: str) -> None:
-        """A recovered diagram on the canvas, unsaved."""
-        self._canvas.set_model(SimModel.from_dict(json.loads(text)))
+    def restore_model_text(self, text: str, trusted: bool = True) -> None:
+        """A recovered diagram on the canvas, unsaved. ``trusted``: whether
+        it was the user's own, or trusted, when it was written."""
+        self._allowed_once.discard(RECOVERED)
+        self._canvas.set_model(SimModel.from_dict(json.loads(text)),
+                               vouched=trusted)
         self._canvas.fit_all()
         self._scope.clear()
         self._result = None
@@ -1759,10 +1985,12 @@ class SimTab(QWidget, GuardedPanel):
 
     def _on_path_changed(self, crumbs: list) -> None:
         inside = len(crumbs) > 1
+        self._inspector.clear()          # the same names mean other blocks
         self._up_action.setVisible(inside)
         self._crumb.setText(" ▸ ".join(crumbs) if inside else "")
 
     def _on_model_changed(self) -> None:
+        self._inspector.sync(self._canvas.model)
         self._show_unsaved()
         problem = self._canvas.validate()
         if problem:
@@ -1796,12 +2024,35 @@ class CanvasBridge:
     def show(self, model: SimModel) -> None:
         self._show(model)
 
+    def will_change(self, model: SimModel) -> None:
+        self._tab.model_will_change(model)
+
     def changed(self, model: SimModel) -> None:
         self._tab.model_edited(model)
+
+    def renamed(self, model: SimModel, old: str, new: str) -> None:
+        self._tab.block_renamed(model, old, new)
 
     def scripts_allowed(self, model: SimModel, when: str) -> bool:
         """The Model tab's trust check, so the console asks the same way."""
         return self._tab.scripts_allowed(model, when)
+
+    def code_allowed(self, model: SimModel) -> bool:
+        """The same for the code inside a model: ``sim``, ``linearize``."""
+        return self._tab.code_allowed(model)
+
+    def is_own(self, model: SimModel) -> bool:
+        """Whether ``save_system`` leaves ``model`` trusted: it was before."""
+        shown = model is self._tab._canvas.root_model()
+        return (self._tab._is_trusted(model.path)
+                and (not shown or self._tab._canvas.vouched))
+
+    def written(self, model: SimModel, target: str) -> None:
+        self._tab.written(model, target)
+
+    def saved(self, model: SimModel) -> None:
+        """``save_system`` wrote a model of the user's own."""
+        persist.trust_model(model.path)
 
 
 # ──────────────────────────────────────────────────────────────

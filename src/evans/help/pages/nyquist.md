@@ -14,7 +14,7 @@ Nyquist diagram of an open-loop transfer function, with the critical point -1 an
 
 `nyquist(sys)` plots `L(jω)` in the complex plane for a `tf`, `zpk` or `ss` model: the solid curve for positive frequencies, its mirror image for negative frequencies dashed. The point -1 is marked, and a dashed unit circle helps read gain crossover.
 
-The title states the Nyquist count for closing the loop with unity negative feedback: `N` clockwise encirclements of -1 by the full contour, `P` open-loop poles in the right half-plane, and `Z = N + P` closed-loop poles in the right half-plane, with the verdict on closed-loop stability. Pass the loop transfer function `L = C*G`, and the count describes closing that loop.
+The title states the Nyquist count for closing the loop with unity negative feedback: `N` clockwise encirclements of -1 by the full contour, `P` open-loop poles in the right half-plane, and `Z = N + P` closed-loop poles in the right half-plane, with the verdict on closed-loop stability. The contour passes to the right of open-loop poles on the imaginary axis (integrators), so those are not counted in `P`. The counts come from the poles and zeros themselves, not from the drawn curve, so they do not depend on the frequency range. Pass the loop transfer function `L = C*G`, and the count describes closing that loop.
 
 `nyquist(sys, w)` evaluates the response at the frequencies in `w` (rad/s), and `nyquist(sys, {wmin, wmax})` at 500 logarithmically spaced points between the limits. `nyquist(sys1, sys2, ...)` overlays several systems.
 
