@@ -15,6 +15,10 @@ def group_into_subsystem(model: SimModel, block_ids, name: str | None = None
     """
     Replace ``block_ids`` with one Subsystem holding them; return its id.
 
+    Inport and Outport blocks in the selection stay where they are, as in
+    Simulink: they are this level's own ports, and moving them in would take
+    the model's inputs and outputs with them.
+
     Wires inside the selection move in with the blocks. Each signal that
     enters the selection gets an Inport (one per source, however many blocks
     inside it feeds), and each that leaves gets an Outport (one per source
@@ -27,6 +31,11 @@ def group_into_subsystem(model: SimModel, block_ids, name: str | None = None
         raise ModelError("select the blocks to put in the subsystem")
     for bid in ids:
         model.block(bid)                    # raises for an unknown id
+    ids = [b for b in ids
+           if model.block(b).type_name not in ("Inport", "Outport")]
+    if not ids:
+        raise ModelError("select blocks other than Inport and Outport to "
+                         "put in the subsystem")
     chosen = set(ids)
 
     inner = SimModel(name or "Subsystem")
@@ -34,22 +43,28 @@ def group_into_subsystem(model: SimModel, block_ids, name: str | None = None
         block = model.block(bid)
         place = model.placement(bid)
         inner.add(block.type_name, bid, x=place.x, y=place.y,
-                  **block.raw_params())
+                  **block.raw_params()).file_extra.update(block.file_extra)
         inner.orient(bid, place.rotation, place.flip)
 
     entering: dict[PortRef, list[PortRef]] = {}     # outside source → inside
     leaving: dict[PortRef, list[PortRef]] = {}      # inside source → outside
+    #: A wire cut by the boundary keeps its file keys on the half that still
+    #: ends where it did.
+    wire_extra: dict[PortRef, dict] = {}
     for conn in model.connections:
         src_in, dst_in = conn.src.block in chosen, conn.dst.block in chosen
         if src_in and dst_in:
-            inner.connect(str(conn.src), str(conn.dst))
+            inner.connect(str(conn.src),
+                          str(conn.dst)).extra.update(conn.extra)
             bend = model.bends.get(str(conn))
             if bend is not None:
                 inner.bends[str(conn)] = bend
         elif dst_in:
             entering.setdefault(conn.src, []).append(conn.dst)
+            wire_extra[conn.dst] = conn.extra
         elif src_in:
             leaving.setdefault(conn.src, []).append(conn.dst)
+            wire_extra[conn.dst] = conn.extra
 
     for ref, label in model.signal_names.items():
         if ref.split(".")[0] in chosen:
@@ -71,7 +86,8 @@ def group_into_subsystem(model: SimModel, block_ids, name: str | None = None
         inner.add("Inport", port_id, x=left - 160, y=y,
                   port_name=f"in{n}", order=n)
         for target in targets:
-            inner.connect(port_id, str(target))
+            inner.connect(port_id, str(target)).extra.update(
+                wire_extra[target])
         inport_names[src] = f"in{n}"
 
     outport_names: dict[PortRef, str] = {}
@@ -96,7 +112,8 @@ def group_into_subsystem(model: SimModel, block_ids, name: str | None = None
         model.connect(str(src), f"{sub_id}.{port}")
     for src, port in outport_names.items():
         for target in leaving[src]:
-            model.connect(f"{sub_id}.{port}", str(target))
+            model.connect(f"{sub_id}.{port}", str(target)).extra.update(
+                wire_extra[target])
         label = model.signal_names.pop(str(src), None) \
             or inner.signal_names.get(str(src))
         if label:
@@ -159,6 +176,9 @@ def ungroup_subsystem(model: SimModel, sub_id: str) -> list[str]:
     else:
         cx, cy = here.x, here.y
 
+    # The wires into and out of the subsystem go with it; keep their file keys.
+    outer_extra = {c.dst: c.extra for c in model.connections}
+
     model.remove(sub_id)
     new_id: dict[str, str] = {}
     for bid in keep:
@@ -166,7 +186,8 @@ def ungroup_subsystem(model: SimModel, sub_id: str) -> list[str]:
         place = inner.placement(bid)
         new_id[bid] = _fresh(model, bid)
         model.add(block.type_name, new_id[bid], x=place.x - cx + here.x,
-                  y=place.y - cy + here.y, **block.raw_params())
+                  y=place.y - cy + here.y,
+                  **block.raw_params()).file_extra.update(block.file_extra)
         model.orient(new_id[bid], place.rotation, place.flip)
 
     def source(ref: PortRef) -> PortRef | None:
@@ -182,7 +203,14 @@ def ungroup_subsystem(model: SimModel, sub_id: str) -> list[str]:
         if src is None:
             continue                            # the Inport was unwired
         dst = f"{new_id[conn.dst.block]}.{conn.dst.port}"
-        model.connect(str(src), dst)
+        wire = model.connect(str(src), dst)
+        wire.extra.update(conn.extra)
+        if conn.src.block in in_ids:
+            # The outside half of this wire ended at the subsystem's port.
+            for name, bid in sub.inport_ids().items():
+                if bid == conn.src.block:
+                    wire.extra.update(
+                        outer_extra.get(PortRef(sub_id, name), {}))
         bend = inner.bends.get(str(conn))
         if bend is not None and conn.src.block not in in_ids:
             model.bends[f"{src} → {dst}"] = bend
@@ -194,7 +222,9 @@ def ungroup_subsystem(model: SimModel, sub_id: str) -> list[str]:
         if src is None:
             continue
         for target in outside_dst.get(conn.dst.block, []):
-            model.connect(str(src), str(target))
+            wire = model.connect(str(src), str(target))
+            wire.extra.update(conn.extra)
+            wire.extra.update(outer_extra.get(target, {}))
         label = out_label.get(conn.dst.block)
         if label:
             model.signal_names[str(src)] = label

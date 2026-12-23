@@ -35,6 +35,7 @@ class Sum(Block):
     type_name = "Sum"
     category = _MATH
     description = "Signed sum of its inputs; the signs string sets the ports."
+    new_params = {"signs": "++"}
     params_spec = (
         ParamSpec("signs", "Signs", "+-", kind="str",
                   help="One character per input, '+' or '-'. '+-' is the "
@@ -44,6 +45,8 @@ class Sum(Block):
     def configure(self) -> None:
         # Simulink's '|' is a spacer on the icon, not an input.
         signs = str(self.params["signs"]).replace("|", "").strip()
+        if signs.isdigit():                 # Simulink's number of inputs
+            signs = "+" * min(int(signs), 100)
         if not signs or any(c not in "+-" for c in signs):
             raise BlockError(
                 f"Sum signs must be a string of '+' and '-' "
@@ -67,25 +70,47 @@ class Sum(Block):
 class Product(Block):
     type_name = "Product"
     category = _MATH
-    description = "Elementwise product or quotient of two inputs."
+    description = "Elementwise product or quotient of its inputs."
     default_inputs = ("in1", "in2")
     params_spec = (
         ParamSpec("operation", "Operation", "*", kind="choice",
                   choices=("*", "/")),
+        ParamSpec("signs", "Inputs", "", kind="str",
+                  help="Empty for the two inputs above. Otherwise one '*' or "
+                       "'/' per input, such as '**/', or their number. With "
+                       "one input, the product of its elements ('/': one "
+                       "over it)."),
     )
+    later_params = {"signs": ""}
+
+    def configure(self) -> None:
+        signs = str(self.params["signs"]).replace("|", "").strip()
+        if signs.isdigit():
+            signs = "*" * min(int(signs), 100)
+        if str(self.params["signs"]).strip() and (
+                not signs or any(c not in "*/" for c in signs)):
+            raise BlockError(
+                f"Product inputs are a number from 1 or a string of '*' and "
+                f"'/' (got {self.params['signs']!r})")
+        self._signs = signs or "*" + str(self.params["operation"])
+        self.inputs = [f"in{i + 1}" for i in range(len(self._signs))]
 
     def output(self, t, x, xd, u):
-        a, b = np.atleast_1d(u[0]), np.atleast_1d(u[1])
-        if self.params["operation"] == "/":
-            # A hard zero would raise or produce inf and poison the solver;
-            # clamping the magnitude keeps the step finite so the run
-            # continues and the user can see where it went wrong.
-            safe = np.where(np.abs(b) < 1e-300, np.sign(b) * 1e-300 + 1e-300, b)
-            return [a / safe]
-        return [a * b]
+        out = np.ones(1)
+        # One input: its elements are multiplied together.
+        single = len(self._signs) == 1
+        # As in Simulink: x/0 is Inf and 0/0 NaN. The run says so.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for sign, value in zip(self._signs, u, strict=True):
+                v = np.atleast_1d(value)
+                if single:
+                    v = np.atleast_1d(np.prod(v))
+                out = out * v if sign == "*" else np.true_divide(out, v)
+        return [out]
 
     def label(self):
-        return "×" if self.params["operation"] == "*" else "÷"
+        return self._signs[1 if len(self._signs) == 2 else 0:].replace(
+            "*", "×").replace("/", "÷")
 
 
 @register
@@ -172,15 +197,17 @@ class MathFunction(Block):
     def output(self, t, x, xd, u):
         v = np.atleast_1d(u[0])
         fn = self.params["function"]
-        if fn == "square":
-            return [v ** 2]
-        if fn == "sqrt":
-            return [np.sqrt(np.maximum(v, 0.0))]
-        if fn == "exp":
-            return [np.exp(np.clip(v, -700, 700))]
-        if fn == "log":
-            return [np.log(np.maximum(v, 1e-300))]
-        return [1.0 / np.where(np.abs(v) < 1e-300, 1e-300, v)]
+        # As in Simulink, a value outside the domain is NaN or Inf.
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            if fn == "square":
+                return [v ** 2]
+            if fn == "exp":
+                return [np.exp(v)]
+            if fn == "reciprocal":
+                return [np.true_divide(1.0, v)]
+            # Round-off below zero is zero, not a value out of the domain.
+            v = np.where((v < 0) & (v > -1e-9), 0.0, v)
+            return [np.sqrt(v) if fn == "sqrt" else np.log(v)]
 
     def label(self):
         return self.params["function"]
@@ -190,33 +217,64 @@ class MathFunction(Block):
 class MinMax(ModeLatch, Block):
     type_name = "MinMax"
     category = _MATH
-    description = "Elementwise min or max of two inputs."
+    description = ("Elementwise min or max of the inputs; with one input, of "
+                   "its elements.")
     default_inputs = ("in1", "in2")
     params_spec = (
         ParamSpec("operation", "Operation", "max", kind="choice",
                   choices=("min", "max")),
+        ParamSpec("n_inputs", "Number of inputs", 2, kind="int"),
     )
+    new_params = {"operation": "min", "n_inputs": 1}
+    later_params = {"n_inputs": 2}
 
-    def _fresh_mode(self, a, b):
-        # 1 where in1 wins, 0 where in2 does.
-        a_ge_b = a - b >= 0
-        return np.where(a_ge_b if self.params["operation"] == "max"
-                        else ~a_ge_b, 1.0, 0.0)
+    def configure(self) -> None:
+        n = int(self.params["n_inputs"])
+        if n < 1:
+            raise BlockError("MinMax needs at least one input")
+        self.inputs = [f"in{i + 1}" for i in range(n)]
+
+    def output_widths(self, input_widths):
+        if len(input_widths) == 1:
+            return [1]
+        return super().output_widths(input_widths)
+
+    @staticmethod
+    def _values(u) -> np.ndarray:
+        """One row per candidate: an input, or an element of the only one."""
+        if len(u) == 1:
+            return np.atleast_1d(u[0]).reshape(-1, 1)
+        return np.array(np.broadcast_arrays(*[np.atleast_1d(v) for v in u]))
+
+    def _fresh_mode(self, v):
+        # Which row wins, the first of equals.
+        pick = np.argmax if self.params["operation"] == "max" else np.argmin
+        return pick(v, axis=0).astype(float)
 
     def output(self, t, x, xd, u):
-        a, b = np.atleast_1d(u[0]), np.atleast_1d(u[1])
-        mode = self._mode_or(self._fresh_mode(a, b))
-        return [np.where(mode > 0.5, a, b)]
+        v = self._values(u)
+        winner = self._mode_or(self._fresh_mode(v)).astype(int)
+        return [v[winner, np.arange(v.shape[1])]]
 
     def zero_crossings(self, t, x, xd, u):
-        return np.atleast_1d(u[0]) - np.atleast_1d(u[1])
+        if len(u) == 2:
+            return np.atleast_1d(u[0]) - np.atleast_1d(u[1])
+        v = self._values(u)
+        winner = self._mode_or(self._fresh_mode(v)).astype(int)
+        lead = v[winner, np.arange(v.shape[1])] - v
+        if self.params["operation"] == "min":
+            lead = -lead
+        return lead.ravel()
 
     def n_zero_crossings(self, input_widths):
-        return max(input_widths[:2])
+        if len(input_widths) == 2:
+            return max(input_widths)
+        if len(input_widths) == 1:
+            return input_widths[0]
+        return len(input_widths) * max(input_widths)
 
     def update_modes(self, t, x, xd, u):
-        return self._latch(self._fresh_mode(np.atleast_1d(u[0]),
-                                            np.atleast_1d(u[1])))
+        return self._latch(self._fresh_mode(self._values(u)))
 
     def label(self):
         return self.params["operation"]
@@ -255,33 +313,48 @@ class Demux(Block):
     type_name = "Demux"
     category = _ROUTE
     description = "Split a vector into scalar signals."
-    params_spec = (ParamSpec("n_outputs", "Number of outputs", 2, kind="int"),)
+    params_spec = (
+        ParamSpec("n_outputs", "Number of outputs", 2, kind="int"),
+        ParamSpec("widths", "Output widths", "", kind="str",
+                  help="Empty to split as evenly as possible, or one width "
+                       "per output, such as [2 1]."),
+    )
+    later_params = {"widths": ""}
 
     def configure(self) -> None:
         n = int(self.params["n_outputs"])
         if n < 1:
             raise BlockError("Demux needs at least one output")
+        parts = str(self.params["widths"]).strip().strip("[]") \
+            .replace(",", " ").split()
+        if parts and (len(parts) != n
+                      or not all(p.isdigit() and int(p) for p in parts)):
+            raise BlockError("Demux widths are one positive whole number for "
+                             "each output")
+        self._widths = [int(p) for p in parts]
         self.outputs = [f"out{i + 1}" for i in range(n)]
 
     def output_widths(self, input_widths):
         n = len(self.outputs)
-        width = input_widths[0] if input_widths else n
-        if width % n:
+        width = input_widths[0] if input_widths else \
+            sum(self._widths) or n
+        if self._widths:
+            if sum(self._widths) != width:
+                raise BlockError(
+                    f"Demux {self.block_id!r} has outputs of widths "
+                    f"{self._widths}, which do not add up to its input of "
+                    f"width {width}")
+            return list(self._widths)
+        if width < n:
             raise BlockError(
                 f"Demux {self.block_id!r} cannot split a width-{width} signal "
-                f"into {n} equal outputs"
-            )
-        return [width // n] * n
+                f"into {n} outputs")
+        return [width // n + (i < width % n) for i in range(n)]
 
     def output(self, t, x, xd, u):
         v = np.atleast_1d(u[0])
-        n = len(self.outputs)
-        if len(v) % n:
-            raise BlockError(
-                f"Demux {self.block_id!r} got width {len(v)}, not divisible "
-                f"by {n}"
-            )
-        return list(np.split(v, n))
+        widths = self.output_widths([len(v)])
+        return list(np.split(v, np.cumsum(widths)[:-1]))
 
     def label(self):
         return "Demux"

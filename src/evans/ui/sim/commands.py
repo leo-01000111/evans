@@ -14,7 +14,12 @@ from typing import Any
 
 from PySide6.QtGui import QUndoCommand
 
-from ...sim.model import Connection, ModelError
+from ...sim.model import (
+    Connection,
+    ModelError,
+    unknown_block_keys,
+    unknown_wire_keys,
+)
 
 
 class _ModelCommand(QUndoCommand):
@@ -44,6 +49,21 @@ class _ModelCommand(QUndoCommand):
             self.canvas.restore_model(self._before)
 
 
+class ConsoleEdit(_ModelCommand):
+    """An edit the console has already made, so it can be undone too."""
+
+    def __init__(self, canvas, before: dict, after: dict) -> None:
+        super().__init__(canvas, "console edit")
+        self._before, self._done = before, after
+
+    def redo(self) -> None:
+        if self._after is None:        # pushed: the model already has it
+            self._after = self._done
+            self.canvas.rebuild()
+        else:
+            self.canvas.restore_model(self._after)
+
+
 class AddBlock(_ModelCommand):
     def __init__(self, canvas, type_name: str, x: float, y: float) -> None:
         super().__init__(canvas, f"add {type_name}")
@@ -52,6 +72,7 @@ class AddBlock(_ModelCommand):
 
     def apply(self) -> None:
         block = self.canvas.model.add(self.type_name, x=self.x, y=self.y)
+        self.canvas.model.number_port(block.block_id)
         self.block_id = block.block_id
 
 
@@ -144,9 +165,12 @@ class SetParams(_ModelCommand):
         self.block_id, self.params = block_id, dict(params)
 
     def apply(self) -> None:
-        block = self.canvas.model.block(self.block_id)
-        for name, value in self.params.items():
-            block.set_param(name, value)
+        model = self.canvas.model
+        block = model.block(self.block_id)
+        values = dict(self.params)
+        if block.type_name == "Subsystem" and "model" in values:
+            model.set_contents(self.block_id, values.pop("model"))
+        model.set_params(self.block_id, values)
 
 
 class PasteBlocks(_ModelCommand):
@@ -165,6 +189,8 @@ class PasteBlocks(_ModelCommand):
                               x=entry.get("x", 0.0) + self.dx,
                               y=entry.get("y", 0.0) + self.dy,
                               **entry.get("params", {}))
+            block.file_extra.update(unknown_block_keys(entry))
+            model.number_port(block.block_id)
             self.new_ids[entry["id"]] = block.block_id
         # Only wires wholly inside the pasted selection are reproduced;
         # a wire to a block that was not copied has nothing to attach to.
@@ -173,7 +199,9 @@ class PasteBlocks(_ModelCommand):
             dst_block, _, dst_port = entry["dst"].partition(".")
             if src_block in self.new_ids and dst_block in self.new_ids:
                 try:
-                    model.connect(f"{self.new_ids[src_block]}.{src_port}",
-                                  f"{self.new_ids[dst_block]}.{dst_port}")
+                    wire = model.connect(
+                        f"{self.new_ids[src_block]}.{src_port}",
+                        f"{self.new_ids[dst_block]}.{dst_port}")
+                    wire.extra.update(unknown_wire_keys(entry))
                 except ModelError:
                     pass

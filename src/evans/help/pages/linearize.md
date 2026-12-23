@@ -12,12 +12,18 @@ Evans needs the two blocks: `linearize('model', 'model/In', 'model/Out')`. With 
 
 `T = linearize(model, input, output)` perturbs the signal arriving at `input`, measures how `output` and the model's states respond, and returns the linear model from one to the other as a transfer function. Ports are named `'block.port'`. The port may be left out when the block has only one of that kind, so `'G'` means the input of `G` when used as `input` and its output when used as `output`.
 
-The input is a block's *input* port. The wire that normally feeds it is cut for the linearisation and replaced by the perturbation, so the choice of port decides which loop you get. In a unity-feedback loop with a sum `e` feeding a plant `G`:
+As in MATLAB, a block's path may start with the model's name (`'model/G'`), a top-level `Inport` named as the input is the point its signal enters, and a top-level `Outport` named as the output is the signal it receives.
+
+A Subsystem's ports work too, as `'model/sub'` or `'model/sub.in2'`: its input when named as `input`, its output when named as `output`.
+
+Otherwise the input is a block's *input* port. The wire that normally feeds it is cut for the linearisation and replaced by the perturbation, so the choice of port decides which loop you get. In a unity-feedback loop with a sum `e` feeding a plant `G`:
 
 - `linearize(model, 'e.in1', 'G')` perturbs the reference input of the sum and gives the closed-loop transfer function.
 - `linearize(model, 'G', 'G')` cuts the wire into `G` and gives the plant alone, open loop.
 
-The derivatives are taken by central differences about the model's initial state. Nonlinear blocks are linearised at that point: a saturation inside its limits becomes a gain of 1, one sitting on a limit a gain of 0. Discrete blocks are held fixed, so the result describes the continuous part of the model only. A model with an algebraic loop is refused with an error naming the loop.
+A block set to a variable's name (a Gain of `K`) reads it from the workspace, and the model's InitFcn runs first, as before a `sim`.
+
+The derivatives are taken by central differences about the model's initial state. Nonlinear blocks are linearised at that point: a saturation inside its limits becomes a gain of 1, one sitting on a limit a gain of 0. As with Simulink's defaults, a Quantizer is a gain of 1 and so is a Transport Delay (the delay itself is not in the result, and Evans has no Padé order). The input and output are one signal each: a vector is refused, so pick an element with a Demux or Selector. Discrete blocks are held fixed, so the result describes the continuous part of the model only. A model with an algebraic loop is refused with an error naming the loop.
 
 The transfer function is the full state-space result converted with `ss2tf`, without cancellation. States that the chosen path does not see (a controller's integrator when you linearise the plant alone, for example) stay in as pole-zero pairs that cancel, and coefficients that should be zero can come out as round-off of order 1e-14. Pass the result through [minreal](minreal) to remove them.
 

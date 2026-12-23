@@ -121,8 +121,12 @@ def _matlab_value(v: np.ndarray):
 
 
 def _signal(value) -> np.ndarray:
+    if np.iscomplexobj(value) and np.any(np.imag(value)):
+        raise BlockError("the code returned a complex value, and signals "
+                         "are real")
     try:
-        return np.atleast_1d(np.asarray(value, dtype=float)).reshape(-1)
+        return np.atleast_1d(
+            np.asarray(np.real(value), dtype=float)).reshape(-1)
     except (TypeError, ValueError):
         raise BlockError(
             f"the code returned {type(value).__name__}, not a number") \

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.pidtune import (
+    PANEL_KINDS,
     PIDKind,
     TuneResult,
     crossover_for,
@@ -71,7 +72,7 @@ class PIDTuneDialog(QDialog):
 
         form = QFormLayout()
         self._kind = QComboBox()
-        self._kind.addItems([k.value for k in PIDKind])
+        self._kind.addItems([k.value for k in PANEL_KINDS])
         self._kind.setCurrentText(self._initial_kind())
         self._kind.currentIndexChanged.connect(self.retune)
         form.addRow("Controller:", self._kind)

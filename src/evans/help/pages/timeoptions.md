@@ -9,7 +9,9 @@ Create a set of plot options for [step](step) and [impulse](impulse): the title 
 
 ## Description
 
-`opts = timeoptions` returns an options object with MATLAB's property names and defaults. Change a property with dot assignment (`opts.XLim = [0 10]`) and pass the object to the plot, as in `step(G, opts)` or `impulse(G, 5, opts)`. Property names are case-insensitive. Any argument, such as `'cstprefs'`, is accepted and ignored: you always get the defaults. `stepDataOptions` returns the same object.
+`opts = timeoptions` returns an options object with MATLAB's property names and defaults. Change a property with dot assignment (`opts.XLim = [0 10]`) and pass the object to the plot, as in `step(G, opts)` or `impulse(G, 5, opts)`. Property names are case-insensitive. Any argument, such as `'cstprefs'`, is accepted and ignored: you always get the defaults.
+
+`stepDataOptions` is a different object, for the input of the step itself: `stepDataOptions('StepAmplitude', 2, 'InputOffset', -1)` or `o = stepDataOptions; o.StepAmplitude = 3`. `step(G, o)` then holds every input at `InputOffset` before t = 0, with the model at rest there, and steps one by `StepAmplitude`. An offset on a model with an integrator is an error, since it cannot be at rest. A misspelt property is an error. `impulse` ignores the object.
 
 Evans acts on these properties:
 

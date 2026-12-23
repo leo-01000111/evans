@@ -304,10 +304,9 @@ class Interpreter:
         lines = source.splitlines()
         results: list[Result] = []
         with self.tracer.active(self.namespace):
-            for node in tree.body:
-                end = getattr(node, "end_lineno", node.lineno)
-                chunk = "\n".join(lines[node.lineno - 1:end])
-                outcome = self.run(chunk, first_line=node.lineno,
+            for first, end in _statement_lines(tree):
+                chunk = "\n".join(lines[first - 1:end])
+                outcome = self.run(chunk, first_line=first,
                                    filename="<script>", debuggable=debuggable)
                 results.append(outcome)
                 if on_result is not None:
@@ -726,6 +725,23 @@ _SYNTAX_HINTS = (
     (re.compile(r"~="),
      "Python writes 'not equal' as !=."),
 )
+
+
+def _statement_lines(tree: ast.Module) -> list[tuple[int, int]]:
+    """
+    The lines of each top-level statement, decorators included. Statements
+    that share a line are one piece, so none of them runs twice.
+    """
+    pieces: list[tuple[int, int]] = []
+    for node in tree.body:
+        first = min([node.lineno, *(d.lineno for d in
+                     getattr(node, "decorator_list", ()))])
+        end = node.end_lineno or node.lineno
+        if pieces and first <= pieces[-1][1]:
+            pieces[-1] = (pieces[-1][0], max(end, pieces[-1][1]))
+        else:
+            pieces.append((first, end))
+    return pieces
 
 
 def _syntax_hint(source: str, exc: SyntaxError) -> str:

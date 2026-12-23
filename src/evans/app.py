@@ -121,8 +121,9 @@ def main() -> None:
     # Holding Point: bundled typefaces, the saved Day/Night choice, then the
     # palette and stylesheet. The app font is set in there too — no more
     # hard-coded "Segoe UI".
-    from evans.ui import theme, theme_qt
+    from evans.ui import crashlog, theme, theme_qt
 
+    crashlog.install()
     theme.load_fonts()
     theme.set_mode(theme.saved_mode(), persist=False)
     theme_qt.apply(app)

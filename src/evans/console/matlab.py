@@ -36,6 +36,7 @@ failing obscurely. (Symbolic *variables* are supported; see
 
 from __future__ import annotations
 
+import builtins
 import fnmatch
 import keyword
 import re
@@ -135,7 +136,9 @@ _MATLAB_MARKERS = (
 )
 
 _PYTHON_MARKERS = (
-    re.compile(r"^\s*(def|import|from|class|elif|with|lambda)\b", re.M),
+    # A name must follow: "class(x)", "lambda = 2" and "def = 3" are MATLAB.
+    re.compile(r"^\s*((def|import|from|class|elif|with)[ \t]+[A-Za-z_]"
+               r"|(elif|with)[ \t]*\()", re.M),
     re.compile(r"^\s*(if|for|while|else|try|except)\b.*:\s*(#.*)?$", re.M),
     re.compile(r"\*\*"),
     re.compile(r"^\s*#", re.M),
@@ -166,8 +169,8 @@ def looks_like_matlab(source: str) -> bool:
 
 #: Spellings MATLAB has no use for — a line with one is meant as Python.
 _PYTHON_ONLY = (
-    re.compile(r"^\s*(def|import|from|class|elif|with|lambda|async|await)\b",
-               re.M),
+    re.compile(r"^\s*((def|import|from|class|elif|with|lambda|async|await)"
+               r"[ \t]+[A-Za-z_*]|(elif|with)[ \t]*\()", re.M),
     re.compile(r"^\s*(if|for|while|else|try|except|finally)\b.*:\s*(#.*)?$",
                re.M),
     re.compile(r"\*\*"),
@@ -1459,6 +1462,12 @@ def _py_name(name: str) -> str:
     return f"{name}_" if name in _PY_RESERVED or name == _RT else name
 
 
+def _is_function_name(name: str) -> bool:
+    """Whether the library, or Python itself, has a function of this name."""
+    from .matlab_runtime import _Library
+    return hasattr(_Library, f"f_{name}") or hasattr(builtins, name)
+
+
 def _assigned_names(body: list[_Stmt], top: bool = False) -> set[str]:
     """Every name a block binds — those are variables, never commands."""
     names: set[str] = set()
@@ -2145,8 +2154,12 @@ class _Emitter:
             return self._linked_read(name)
         if name in self.captured:
             return f"{_RT}.bound({_py_name(name)}, {name!r})"
+        # ``rank = rank(A)``: a variable that shares a function's name is
+        # that function until it is assigned.
         if name in self.vars:
-            return _py_name(name)
+            if not _is_function_name(name):
+                return _py_name(name)
+            return f"{_RT}.own({name!r}, globals(), locals())"
         if name in ("nargin", "nargout"):
             return f"{_RT}.lookup({name!r}, globals(), locals(), call=True)"
         if self.cap:
@@ -2283,6 +2296,10 @@ class _Emitter:
                     f"{_RT}.capture_dyn(globals(), locals(), ({dynkeys}))), "
                     f"{text})")
         if isinstance(node, _Handle):
+            # ``@max`` is the function, whatever variable has its name.
+            if _is_function_name(node.name) and node.name not in self.linked:
+                return (f"{_RT}.function_handle({node.name!r}, globals(), "
+                        f"locals())")
             return self._callee(node.name)
         raise MatlabSyntaxError("unsupported expression", node.line)
 

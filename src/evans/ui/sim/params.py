@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...sim.block import Block, BlockError, create, is_expression
+from ...sim.block import Block, BlockError, create
 from .. import theme
 
 
@@ -147,8 +147,10 @@ class ParamForm(QWidget):
                 if not text.strip():
                     self._fail(f"{spec.label} is empty")
                     return None
-                if not is_expression("float", text):
+                try:
                     values[spec.name] = float(text)
+                except ValueError:
+                    pass                # an expression, or a list
         try:
             create(self.block.type_name, "__validate__", **values)
         except (BlockError, ValueError) as exc:
@@ -178,10 +180,18 @@ def _text(value) -> str:
     return str(value)
 
 
+def shown_params(block: Block) -> dict[str, str]:
+    """Each parameter as its editor would show it, to tell a change by."""
+    return {name: _text(value) for name, value in block.raw_params().items()}
+
+
 def _same(a, b) -> bool:
     """Whether an edited value is the one already there."""
-    if isinstance(a, str) or isinstance(b, str):
-        return a == b
+    if isinstance(a, str):
+        # The box left as it was shown, whatever kind holds the value.
+        return a == _text(b)
+    if isinstance(b, str):
+        return False
     try:
         return bool(np.array_equal(np.asarray(a), np.asarray(b)))
     except (TypeError, ValueError):

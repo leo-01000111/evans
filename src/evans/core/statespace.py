@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
-from .tf_utils import PoleInfo, pole_info
+from .tf_utils import PoleInfo, pole_info, ss_to_tf
 
 
 class StateSpaceError(ValueError):
@@ -35,6 +35,13 @@ class StateSpaceError(ValueError):
 
 def state_space(A, B, C, D=None) -> ctl.StateSpace:
     """Build a :class:`control.StateSpace`, checking the shapes agree."""
+    for name, matrix in zip("ABCD", (A, B, C, D), strict=True):
+        if matrix is not None and np.iscomplexobj(matrix) \
+                and np.any(np.imag(matrix)):
+            raise StateSpaceError(
+                f"{name} is complex, and Evans models are real.")
+    A, B, C, D = (M if M is None or not np.iscomplexobj(M) else np.real(M)
+                  for M in (A, B, C, D))
     A = np.atleast_2d(np.asarray(A, dtype=float))
     if A.shape[0] != A.shape[1]:
         raise StateSpaceError(
@@ -69,7 +76,7 @@ def from_tf(tf: ctl.TransferFunction) -> ctl.StateSpace:
 
 def to_tf(sys: ctl.StateSpace) -> ctl.TransferFunction:
     """State space → transfer function."""
-    return ctl.ss2tf(sys)
+    return ss_to_tf(sys)
 
 
 def similarity_transform(sys: ctl.StateSpace, T: np.ndarray) -> ctl.StateSpace:
@@ -88,7 +95,7 @@ def similarity_transform(sys: ctl.StateSpace, T: np.ndarray) -> ctl.StateSpace:
         raise StateSpaceError(
             "T is singular, so it is not a change of coordinates")
     Ti = np.linalg.inv(T)
-    return ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D)
+    return ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D, sys.dt)
 
 
 def controllable_form(sys: ctl.StateSpace) -> ctl.StateSpace:
@@ -194,7 +201,7 @@ def minimal(sys: ctl.StateSpace, tol: float = 1e-9) -> ctl.StateSpace:
     if A.size:
         At, Ct, Bt = _keep_controllable(A.T, C.T, B.T, tol)
         A, B, C = At.T, Bt.T, Ct.T
-    return ctl.ss(A, B, C, D)
+    return ctl.ss(A, B, C, D, sys.dt)
 
 
 def _keep_controllable(A, B, C, tol: float):

@@ -132,6 +132,12 @@ def _classify(v):
 
 def _equal(a, b, nan_equal: bool) -> bool:
     """MATLAB's isequal of two values."""
+    for x, y in ((a, b), (b, a)):
+        # A string and a char vector compare by their text.
+        if isinstance(x, _mr.Str) and type(y) is str:
+            return str(x) == y
+        if isinstance(x, _mr.StrArray) and len(x) == 1 and type(y) is str:
+            return str(x[0]) == y
     if isinstance(a, StructArray) and len(a) == 1:
         a = a[0]
     if isinstance(b, StructArray) and len(b) == 1:

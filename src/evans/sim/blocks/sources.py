@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..block import Block, BlockError, ParamSpec, register
+from ..block import Block, BlockError, ParamSpec, PerChannel, register
 
 _CAT = "Sources"
 
@@ -36,7 +36,7 @@ class Constant(Block):
 
 
 @register
-class Step(Block):
+class Step(PerChannel, Block):
     type_name = "Step"
     category = _CAT
     description = "Step from an initial to a final value at a given time."
@@ -51,26 +51,29 @@ class Step(Block):
     def direct_feedthrough(self) -> bool:
         return False
 
+    channel_params = ("step_time", "initial", "final")
+
     def output(self, t, x, xd, u):
         p = self.params
-        value = p["final"] if t >= p["step_time"] else p["initial"]
-        return [np.array([float(value)])]
+        value = np.where(np.greater_equal(t, p["step_time"]),
+                         p["final"], p["initial"])
+        return [self._spread(value)]
 
     def zero_crossings(self, t, x, xd, u):
         # Let the solver land exactly on the step instead of straddling it,
         # which would otherwise smear the discontinuity over one step and
         # make the response depend on the step size.
-        return np.array([t - self.params["step_time"]])
+        return self._spread(t - np.asarray(self.params["step_time"]))
 
     def n_zero_crossings(self, input_widths):
-        return 1
+        return self._width
 
     def label(self):
         return "Step"
 
 
 @register
-class Ramp(Block):
+class Ramp(PerChannel, Block):
     type_name = "Ramp"
     category = _CAT
     description = "Constant slope after a start time."
@@ -85,14 +88,16 @@ class Ramp(Block):
     def direct_feedthrough(self) -> bool:
         return False
 
+    channel_params = ("slope", "start_time", "initial")
+
     def output(self, t, x, xd, u):
         p = self.params
-        dt = max(t - p["start_time"], 0.0)
-        return [np.array([p["initial"] + p["slope"] * dt])]
+        dt = np.maximum(t - np.asarray(p["start_time"]), 0.0)
+        return [self._spread(p["initial"] + p["slope"] * dt)]
 
 
 @register
-class Sine(Block):
+class Sine(PerChannel, Block):
     type_name = "Sine"
     category = _CAT
     description = "A · sin(ω t + φ) + bias."
@@ -108,10 +113,12 @@ class Sine(Block):
     def direct_feedthrough(self) -> bool:
         return False
 
+    channel_params = ("amplitude", "frequency", "phase", "bias")
+
     def output(self, t, x, xd, u):
         p = self.params
-        return [np.array([p["bias"] + p["amplitude"] *
-                          np.sin(p["frequency"] * t + p["phase"])])]
+        wave = np.sin(np.asarray(p["frequency"]) * t + p["phase"])
+        return [self._spread(p["bias"] + p["amplitude"] * wave)]
 
 
 @register
@@ -140,7 +147,7 @@ class Chirp(Block):
 
 
 @register
-class Pulse(Block):
+class Pulse(PerChannel, Block):
     type_name = "Pulse"
     category = _CAT
     description = "Periodic rectangular pulse."
@@ -156,24 +163,25 @@ class Pulse(Block):
     def direct_feedthrough(self) -> bool:
         return False
 
-    def _phase(self, t: float) -> float:
+    channel_params = ("amplitude", "period", "duty", "delay")
+
+    def _phase(self, t: float):
         p = self.params
-        return (t - p["delay"]) % max(p["period"], 1e-12)
+        return (t - np.asarray(p["delay"])) % np.maximum(p["period"], 1e-12)
 
     def output(self, t, x, xd, u):
         p = self.params
-        if t < p["delay"]:
-            return [np.array([0.0])]
-        on = self._phase(t) < p["duty"] * p["period"]
-        return [np.array([p["amplitude"] if on else 0.0])]
+        on = (np.greater_equal(t, p["delay"])
+              & (self._phase(t) < np.multiply(p["duty"], p["period"])))
+        return [self._spread(np.where(on, p["amplitude"], 0.0))]
 
     def zero_crossings(self, t, x, xd, u):
         p = self.params
         phase = self._phase(t)
-        return np.array([phase - p["duty"] * p["period"]])
+        return self._spread(phase - np.multiply(p["duty"], p["period"]))
 
     def n_zero_crossings(self, input_widths):
-        return 1
+        return self._width
 
 
 @register
@@ -260,14 +268,14 @@ def _time_and_values(data) -> tuple[np.ndarray, np.ndarray]:
             raise BlockError(
                 "a struct needs fields time and signals.values (or Time and "
                 "Data, as a timeseries has)")
-        times = np.asarray(times, dtype=float).reshape(-1)
-        values = np.asarray(values, dtype=float)
+        times = _real(times).reshape(-1)
+        values = _real(values)
         if values.ndim == 1 or (values.ndim == 2 and values.shape[0] == 1
                                 and len(times) != 1):
             values = values.reshape(-1, 1)
     else:
         try:
-            matrix = np.atleast_2d(np.asarray(data, dtype=float))
+            matrix = np.atleast_2d(_real(data))
         except (TypeError, ValueError):
             raise BlockError(
                 "needs a matrix [t, u1, u2, …] or a struct with time and "
@@ -285,6 +293,14 @@ def _time_and_values(data) -> tuple[np.ndarray, np.ndarray]:
     if np.any(np.diff(times) < 0):
         raise BlockError("its times must not decrease")
     return times, values
+
+
+def _real(data) -> np.ndarray:
+    """``data`` as numbers, refusing an imaginary part rather than cutting it."""
+    array = np.asarray(data)
+    if array.dtype.kind == "c" and np.any(array.imag):
+        raise BlockError("is complex, and signals are real")
+    return np.asarray(array.real, dtype=float)
 
 
 @register
@@ -312,9 +328,17 @@ class BandLimitedNoise(Block):
         ParamSpec("power", "Noise power", 0.01),
         ParamSpec("sample_time", "Sample time (s)", 0.05),
         ParamSpec("seed", "Seed", 0, kind="int"),
+        ParamSpec("mean", "Mean", 0.0),
+        ParamSpec("variance", "Variance", -1.0,
+                  help="-1: the variance is Noise power / Sample time. "
+                       "add_block('Random Number', ...) sets it to 1."),
     )
+    later_params = {"mean": 0.0, "variance": -1.0}
 
     def configure(self) -> None:
+        variance = self.params["variance"]
+        if variance < 0 and variance != -1:
+            raise BlockError("Noise: the variance must not be negative")
         self.reset()
 
     def reset(self) -> None:
@@ -332,8 +356,11 @@ class BandLimitedNoise(Block):
         # make the "signal" depend on the solver's internal stages.
         k = int(np.floor(t / ts))
         if k not in self._cache:
-            sigma = np.sqrt(max(self.params["power"], 0.0) / ts)
-            self._cache[k] = float(self._rng.normal(0.0, sigma))
+            variance = self.params["variance"]
+            if variance == -1:
+                variance = max(self.params["power"], 0.0) / ts
+            self._cache[k] = float(self._rng.normal(self.params["mean"],
+                                                    np.sqrt(variance)))
         return [np.array([self._cache[k]])]
 
 

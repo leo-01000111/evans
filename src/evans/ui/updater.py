@@ -22,6 +22,7 @@ the menu says what went wrong.
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -110,8 +111,9 @@ class Updater(QObject):
 
     def offer(self, release: Release) -> None:
         if not update.can_install():
-            # From a checkout there is no installed copy to replace, and the
-            # Mac app cannot replace itself yet: both get the release page.
+            # A checkout and the portable zip have no installed copy to
+            # replace, and the Mac app cannot replace itself yet: all get the
+            # release page.
             if self._ask_open_page(release):
                 # The Mac app goes straight to the disk image.
                 dmg = release.asset_name.endswith(".dmg")
@@ -167,7 +169,10 @@ class Updater(QObject):
 
     def _ask_open_page(self, release: Release) -> bool:
         """True to open the release page. A method so tests can answer it."""
-        if update.is_packaged():
+        if update.is_packaged() and sys.platform != "darwin":
+            how = ("The portable copy cannot update itself: download the new "
+                   "zip and unzip it in place of this folder.")
+        elif update.is_packaged():
             # The Mac app: it cannot replace itself yet, but it is not a
             # checkout, so say what to do instead of blaming the source.
             how = ("The Mac app cannot update itself yet: download the new "
@@ -262,6 +267,9 @@ class Updater(QObject):
             return False
         if not self._launch(str(installer),
                             update.installer_arguments(relaunch=relaunch)):
+            cancelled = getattr(self._window, "quit_cancelled", None)
+            if cancelled is not None:
+                cancelled()
             self._tell("Update", "The installer could not be started. "
                        f"It is saved at {installer}.")
             return False

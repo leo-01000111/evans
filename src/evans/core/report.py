@@ -19,11 +19,19 @@ import numpy as np
 
 from .architecture import BLOCK_IDS, INPUT_SIGNALS, OUTPUT_SIGNALS, CourseArchitecture
 from .freqresp import bode, nyquist
-from .performance import analyse_performance, waterbed
+from .performance import analyse_performance, closed_loop_stable, waterbed
 from .tf_utils import analyse, factored_str
 from .timeresp import compute_step_metrics, step_response
 
 _WIDTH = 74
+
+
+def _nyquist_verdict(nd) -> str:
+    if nd.Z:
+        return f"{nd.Z} unstable CL pole(s)"
+    if nd.on_axis:
+        return f"marginal: {nd.on_axis} CL pole(s) on the stability boundary"
+    return "stable"
 
 
 def _rule(char: str = "─") -> str:
@@ -88,7 +96,7 @@ def text_report(arch: CourseArchitecture,
     info = analyse(ry)
     out.append(_head("CLOSED LOOP  r → y"))
     out.append(f"  order = {info.order}   type = {info.system_type}   "
-               f"DC gain = {_fmt(info.dc_gain)}")
+               f"DC gain = {_fmt(info.dc_gain if info.stable else np.nan)}")
     out.append(f"  minimum phase: {'yes' if info.minimum_phase else 'NO'}")
     out.append("")
     out.append(f"  {'pole':>22s} {'ωn':>10s} {'ζ':>9s} {'τ':>10s}  kind")
@@ -120,6 +128,8 @@ def text_report(arch: CourseArchitecture,
     bd = bode(L, closed_loop_tf=arch.compl_sensitivity(),
               sensitivity_tf=arch.sensitivity())
     nd = nyquist(L)
+    stable = closed_loop_stable(arch.compl_sensitivity())
+    bandwidth = bd.bw_3dB if stable else float("nan")
     rows = [
         ("Gain margin GM", _fmt(bd.gm_dB, " dB", ".3f")),
         ("Phase margin PM", _fmt(bd.pm_deg, "°", ".3f")),
@@ -127,7 +137,7 @@ def text_report(arch: CourseArchitecture,
         ("Phase crossover ω₁₈₀", _fmt(bd.w180, " rad/s")),
         ("Delay margin", _fmt(bd.dm_s, " s")),
         ("Modulus margin", _fmt(nd.modulus_margin)),
-        ("Bandwidth (−3 dB of T)", _fmt(bd.bw_3dB, " rad/s")),
+        ("Bandwidth (−3 dB of T)", _fmt(bandwidth, " rad/s")),
         ("Resonant peak Mr", _fmt(bd.Mr) if np.isfinite(bd.Mr) else "none (no resonance)"),
         ("Peak sensitivity Ms", _fmt(bd.Ms)),
     ]
@@ -136,12 +146,12 @@ def text_report(arch: CourseArchitecture,
     out.append("")
     out.append(f"  Nyquist: N = {nd.encirclements}, P = {nd.P}, "
                f"Z = N + P = {nd.Z}  "
-               f"→ {'stable' if nd.Z == 0 else f'{nd.Z} unstable CL pole(s)'}")
+               f"→ {_nyquist_verdict(nd)}")
 
     # ── Performance ──
     out.append(_head("STEADY-STATE PERFORMANCE  (ch.7)"))
     rpt = analyse_performance(L, closed_loop_tf=arch.compl_sensitivity(),
-                              bw_3dB=bd.bw_3dB)
+                              bw_3dB=bd.bw_3dB, stable=stable)
     for line in rpt.summary.splitlines():
         out.append(f"  {line}")
 

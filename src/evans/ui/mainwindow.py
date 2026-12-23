@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 import control as ctl
-from PySide6.QtCore import QProcess, QSettings, Qt, QTimer
+from PySide6.QtCore import QByteArray, QProcess, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QUndoGroup, QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
@@ -64,7 +64,7 @@ from PySide6.QtWidgets import (
 
 from .. import project as projects
 from ..console.apps import AppRequest, release_app_sink, set_app_sink
-from ..core.architecture import CourseArchitecture
+from ..core.architecture import CourseArchitecture, check_continuous
 from ..core.collection import SnapshotStore, SystemCollection
 from ..core.report import text_report
 from ..core.session import (
@@ -75,8 +75,10 @@ from ..core.session import (
 from ..core.tf_utils import (
     first_order,
     second_order,
+    ss_to_tf,
     unity,
 )
+from ..files import write_text
 from ..sim.model import is_model_file, preferred_file
 from . import (
     help,
@@ -106,6 +108,7 @@ from .sim.sim_tab import SimTab
 from .start_page import StartPage
 from .tabs.modern import ModernTab
 from .titlebar import TitleBar
+from .unsaved import ask_overwrite, disk_bytes
 from .updater import Updater
 from .workspace import Workspace, WorkspaceStack
 
@@ -148,6 +151,8 @@ class MainWindow(QMainWindow):
         #: differs. Without a project the loop is scratch, as it always was.
         self._project: projects.Project | None = None
         self._loop_saved: dict | None = None
+        #: loop.json's bytes as last read or written here (None: unknown).
+        self._loop_on_disk: bytes | None = None
         #: Autosave for crash recovery; Preferences changes it (`set_autosave`).
         self._autosave_enabled = recovery.saved_enabled()
         self._autosave_interval = recovery.saved_interval()
@@ -350,6 +355,9 @@ class MainWindow(QMainWindow):
         self._grid = PaneGrid(self._arch, tab_factory=self._make_tab)
         # Every plot pane's Compare menu lists the snapshots.
         self._grid.snapshots = self.snapshots
+        # A deleted snapshot's curve leaves with it, before a new one can
+        # take its name.
+        self._snapshot_bar.changed.connect(self._refresh_compared)
         main_lay.addWidget(self._wrap_grid(), stretch=1)
         self._sync_layout_buttons()
 
@@ -521,10 +529,33 @@ class MainWindow(QMainWindow):
         panel = ProjectFilesPanel()
         panel.open_requested.connect(lambda p: self.open_recent(p))
         panel.created.connect(lambda p: self.open_recent(p))
+        panel.renamed.connect(self._follow_rename)
+        panel.deleted.connect(self._follow_delete)
         panel.new_project_requested.connect(lambda: self.new_project())
         panel.open_project_requested.connect(
             lambda: self.open_project_dialog())
         return panel
+
+    def _follow_rename(self, old: Path, new: Path) -> None:
+        """A file or folder renamed: what is open saves to the new name."""
+        persist.move_trust(old, new)
+        self._console.editor.follow_rename(old, new)
+        self._console.live.follow_rename(old, new)
+        self._sim_tab.follow_rename(old, new)
+        for name, model in list(self._console.interpreter.runtime.models.items()):
+            target = project_files.moved(model.path, old, new)
+            if target is None:
+                continue
+            if model is not self._sim_tab._canvas.root_model():
+                model.path, model.name = target, target.stem
+            del self._console.interpreter.runtime.models[name]
+            self._console.interpreter.runtime.models[model.name] = model
+
+    def _follow_delete(self, path: Path) -> None:
+        """A file or folder deleted: what is open is no longer on disk."""
+        self._console.editor.follow_delete(path)
+        self._console.live.follow_delete(path)
+        self._sim_tab.follow_delete(path)
 
     def _show_console_side(self, key: str) -> None:
         self._console_side.set_current(key)
@@ -718,9 +749,20 @@ class MainWindow(QMainWindow):
             "model": self._sim_tab._canvas.model,
         }
 
+    def _loop_takes(self, system) -> bool:
+        """Say why the loop cannot take ``system``, if it cannot."""
+        try:
+            check_continuous(system)
+        except ValueError as exc:
+            self._inform_project("Analyse cannot take this model", str(exc))
+            return False
+        return True
+
     def _on_console_system(self, name: str, system) -> None:
         """A system was double-clicked in the workspace: analyse it as G(s)."""
-        tf = ctl.ss2tf(system) if hasattr(system, "A") else system
+        if not self._loop_takes(system):
+            return
+        tf = ss_to_tf(system) if hasattr(system, "A") else system
         self.change_loop(f"Load {name} as G",
                          lambda: self._arch.set_block("G", tf))
         self._stack.set_current(Workspace.ANALYSE)
@@ -738,8 +780,10 @@ class MainWindow(QMainWindow):
         replacing = model is not self._sim_tab._canvas.root_model()
         if replacing and not self._settle_model():
             return
-        self._sim_tab._canvas.set_model(model)
-        self._sim_tab._canvas.fit_all()
+        if replacing:
+            self._sim_tab.show_model(model)
+        else:
+            self._sim_tab._canvas.fit_all()
         self._stack.set_current(Workspace.MODEL)
         self._status.showMessage(f"{name} opened on the canvas", 6000)
 
@@ -778,8 +822,11 @@ class MainWindow(QMainWindow):
     def restore_layout(self) -> bool:
         """Put it back. Returns whether anything was restored."""
         settings = self._settings()
-        geometry = settings.value("geometry")
-        state = settings.value("windowState")
+        # Anything but the bytes Qt wrote is a damaged setting: ignored.
+        geometry, state = (
+            v if isinstance(v, QByteArray) else None
+            for v in (settings.value("geometry"),
+                      settings.value("windowState")))
         if geometry is None and state is None:
             return False
         if geometry is not None:
@@ -861,8 +908,10 @@ class MainWindow(QMainWindow):
             keys = [keys]
         if isinstance(sources, str):
             sources = [sources]
-        if not keys or len(keys) not in LAYOUTS:
+        if not isinstance(keys, (list, tuple)) or len(keys) not in LAYOUTS:
             return
+        if not isinstance(sources, (list, tuple)):
+            sources = []
         known = {k.key for k in PANE_KINDS}
         if any(key not in known for key in keys):
             return
@@ -908,6 +957,11 @@ class MainWindow(QMainWindow):
         if not self._quit_confirmed:
             self._quit_confirmed = self._settle_all()
         return self._quit_confirmed
+
+    def quit_cancelled(self) -> None:
+        """A restart or update that asked first did not happen: work done
+        from now on is asked about again."""
+        self._quit_confirmed = False
 
     def _settle_all(self) -> bool:
         """Every unsaved document, then the project's loop: saved,
@@ -973,7 +1027,8 @@ class MainWindow(QMainWindow):
             recovery.LOOP, "loop", f"{self._project.name} loop",
             json.dumps(self._loop_data(), indent=2),
             str(self._project.loop_path),
-            {"project": str(self._project.file)})]
+            {"project": str(self._project.file),
+             **recovery.based_on(self._loop_on_disk)})]
 
     def start_recovery(self, root=None) -> None:
         """
@@ -1011,29 +1066,60 @@ class MainWindow(QMainWindow):
         if choice == "restore":
             # A project's loop first: restoring it opens its project, which
             # replaces the open documents, so the others come back after.
-            for item in sorted(items, key=lambda i: i.kind != recovery.LOOP):
+            now, later = recovery.split_restorable(left)
+            for item in sorted(now, key=lambda i: i.kind != recovery.LOOP):
                 self._restore_item(item)
-            for orphan in left:
-                recovery.discard(orphan)
+            # The restored work gets its own copy before the old ones go.
+            safe = self._copy_restored()
+            waiting = 0
+            for orphan, kept in later:
+                waiting += len(kept)
+                if not safe:
+                    continue
+                if kept:
+                    recovery.keep_only(orphan, kept)
+                else:
+                    recovery.discard(orphan)
+            more = (f". {waiting} more kept: Evans opens one model and one "
+                    "live script at a time, and offers the rest at the next "
+                    "start" if waiting else "")
             self._status.showMessage(
-                f"Restored {len(items)} document"
-                f"{'s' if len(items) != 1 else ''}; save them to keep them",
-                8000)
+                f"Restored {len(now)} document"
+                f"{'s' if len(now) != 1 else ''}; save them to keep them"
+                f"{more}", 8000 if not waiting else 20000)
         elif choice == "discard":
             for orphan in left:
                 recovery.discard(orphan)
         # "later": the folders stay, and are offered again at the next start.
         return choice
 
+    def _copy_restored(self) -> bool:
+        """
+        Write this session's recovery copy now, autosave on or off. False
+        when it cannot be written, so the old folders must stay.
+        """
+        controller = getattr(self, "_recovery", None)
+        if controller is None:
+            return True
+        try:
+            controller.store.write(self.recovery_items())
+        except OSError:
+            return False
+        return True
+
     def _restore_item(self, item) -> None:
         if item.kind == recovery.SCRIPT:
-            self._console.editor.restore_text(
-                item.text, item.path, item.extra.get("language", "auto"))
+            document = self._console.editor.restore_text(
+                item.text, item.path, item.extra.get("language", "auto"),
+                str(item.extra.get("label", "")))
+            document.on_disk = recovery.restored_disk(item)
             self._stack.set_current(Workspace.CONSOLE)
         elif item.kind == recovery.LIVE:
-            self._console.live.restore_text(item.text, item.path)
+            self._console.live.restore_text(
+                item.text, item.path, recovery.restored_disk(item))
         elif item.kind == recovery.MODEL:
-            self._sim_tab.restore_model_text(item.text)
+            self._sim_tab.restore_model_text(
+                item.text, trusted=item.extra.get("trusted", False) is True)
         elif item.kind == recovery.LOOP:
             self._restore_loop(item)
 
@@ -1184,6 +1270,12 @@ class MainWindow(QMainWindow):
             f"Comparing {len(keys)} snapshots in {len(panes)} "
             f"pane{'s' if len(panes) > 1 else ''}", 6000)
 
+    def _refresh_compared(self) -> None:
+        """Redraw the panes that have something ticked to compare."""
+        for pane in self._grid.plot_panes():
+            if pane.compare_keys:
+                pane.refresh(self._arch)
+
     def restore_snapshot(self) -> None:
         """Restore the snapshot selected in the snapshot bar (the latest one
         taken unless another was picked), as the bar's Restore does."""
@@ -1260,6 +1352,7 @@ class MainWindow(QMainWindow):
             program = sys.executable
             args = [os.path.abspath(sys.argv[0]), *sys.argv[1:]]
         if not self._start_detached(program, args):
+            self.quit_cancelled()
             QMessageBox.warning(
                 self, "Change theme",
                 "Evans could not start a new window. The theme is saved and "
@@ -1644,7 +1737,7 @@ class MainWindow(QMainWindow):
         ("2nd order overdamped", "_preset_so_over"),
         ("Double integrator 1/s²", "_preset_double_int"),
         ("Unstable plant 1/(s-1)", "_preset_unstable"),
-        ("Non-minimum phase (−s+1)/(s+1)", "_preset_nmp"),
+        ("Non-minimum phase (−s+1)/(s+1)²", "_preset_nmp"),
     )
 
     def _build_plant_menu(self) -> QMenu:
@@ -1766,6 +1859,9 @@ class MainWindow(QMainWindow):
         to unity — the loop is already baked into the linearisation, so
         leaving K₂ in place would apply it twice.
         """
+        if not self._loop_takes(tf):
+            return
+
         def mutate() -> None:
             self._arch.set_block("G", tf)
             self._arch.set_block("K2", unity())
@@ -1956,9 +2052,20 @@ class MainWindow(QMainWindow):
             self, "Save loop", start, "Loop files (*.json)")
         if not path:
             return
-        Path(path).write_text(
-            json.dumps(session_dict(self._arch), indent=2), encoding="utf-8")
+        if not self._write_file("Save loop", path, json.dumps(
+                session_dict(self._arch), indent=2)):
+            return
         self._status.showMessage(f"Saved to {path}", 4000)
+
+    def _write_file(self, title: str, path, text: str) -> bool:
+        """Write a file the user asked for; a failure is said, not raised."""
+        try:
+            write_text(path, text)
+        except OSError as exc:
+            QMessageBox.critical(self, title,
+                                 f"{path} could not be written.\n\n{exc}")
+            return False
+        return True
 
     def _open_session(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -2005,6 +2112,8 @@ class MainWindow(QMainWindow):
         workspace = self._stack.current
         if workspace is Workspace.MODEL:
             self._sim_tab.open_model()
+        elif workspace is Workspace.CONSOLE and self._console.live_active:
+            self._console.live.open()
         elif workspace is Workspace.CONSOLE:
             self._console.editor.open_dialog()
         else:
@@ -2015,6 +2124,8 @@ class MainWindow(QMainWindow):
         workspace = self._stack.current
         if workspace is Workspace.MODEL:
             self._sim_tab.save_model()
+        elif workspace is Workspace.CONSOLE and self._console.live_active:
+            self._console.live.save()
         elif workspace is Workspace.CONSOLE:
             self._console.editor.save()
         else:
@@ -2025,6 +2136,8 @@ class MainWindow(QMainWindow):
         workspace = self._stack.current
         if workspace is Workspace.MODEL:
             self._sim_tab.save_model_as()
+        elif workspace is Workspace.CONSOLE and self._console.live_active:
+            self._console.live.save_as()
         elif workspace is Workspace.CONSOLE:
             self._console.editor.save_as()
         else:
@@ -2292,8 +2405,14 @@ class MainWindow(QMainWindow):
             opened = projects.load(path)
             loop = projects.load_loop(opened)
             architecture_from_session(loop)     # refuse a broken loop first
-        except (projects.ProjectError, ValueError, KeyError) as exc:
+        except projects.ProjectError as exc:
             self._inform_project("Open project", str(exc))
+            return False
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            # A loop.json edited by hand or damaged: any shape is possible.
+            self._inform_project(
+                "Open project", f"The project's loop file cannot be read: "
+                f"{exc}")
             return False
         if (self._project is not None
                 and persist._key(self._project.root.resolve())
@@ -2319,6 +2438,7 @@ class MainWindow(QMainWindow):
         self._loop_undo.clear()
         self._load_snapshots(loop)
         self._loop_saved = self._loop_data()
+        self._loop_on_disk = disk_bytes(opened.loop_path)
         scripts = opened.root / "scripts"
         self._console.interpreter.set_project(
             str(opened.root), [str(scripts)] if scripts.is_dir() else [])
@@ -2340,6 +2460,7 @@ class MainWindow(QMainWindow):
         name = self._project.name
         self._project = None
         self._loop_saved = None
+        self._loop_on_disk = None
         # The project's snapshots are in its loop.json; they leave with it.
         self._load_snapshots({})
         project_files.set_project(None)
@@ -2371,16 +2492,26 @@ class MainWindow(QMainWindow):
         if self._project is None:
             return False
         data = self._loop_data()
+        path = self._project.loop_path
+        if self._loop_on_disk is not None \
+                and disk_bytes(path) not in (None, self._loop_on_disk) \
+                and self._ask_overwrite_loop(path) != "overwrite":
+            return False
         try:
             projects.save_loop(self._project, data)
         except OSError as exc:
             self._inform_project("Save loop", str(exc))
             return False
         self._loop_saved = data
+        self._loop_on_disk = disk_bytes(path)
         self._sync_title()
         self._status.showMessage(
             f"Saved the loop to {self._project.loop_path}", 4000)
         return True
+
+    def _ask_overwrite_loop(self, path: Path) -> str:
+        """'overwrite' or 'cancel'. A method so tests can answer it."""
+        return ask_overwrite(self, path)
 
     def _save_project_state(self) -> None:
         """What the project has open, for when it is opened again."""
@@ -2431,6 +2562,9 @@ class MainWindow(QMainWindow):
                          lambda: load_session_dict(self._arch, data))
         if "snapshots" in data:
             self._load_snapshots(data)
+        if (self._project is not None
+                and str(self._project.loop_path) == item.path):
+            self._loop_on_disk = recovery.restored_disk(item)
         self._stack.set_current(Workspace.ANALYSE)
 
     # ── Export ────────────────────────────────────────────────
@@ -2448,7 +2582,9 @@ class MainWindow(QMainWindow):
             "Text files (*.txt)")
         if not path:
             return
-        Path(path).write_text(text_report(self._arch), encoding="utf-8")
+        if not self._write_file("Save analysis report", path,
+                                text_report(self._arch)):
+            return
         self._status.showMessage(f"Report written to {path}", 4000)
 
     def export_shown(self) -> None:
@@ -2546,7 +2682,7 @@ class MainWindow(QMainWindow):
     def _preset_so_over(self):      self._load_preset_G(second_order(1.0, 2.0, 1.0))
     def _preset_double_int(self):   self._load_preset_G(ctl.TransferFunction([1],[1,0,0]))
     def _preset_unstable(self):     self._load_preset_G(ctl.TransferFunction([1],[1,-1]))
-    def _preset_nmp(self):          self._load_preset_G(ctl.TransferFunction([-1,1],[1,1]))
+    def _preset_nmp(self):          self._load_preset_G(ctl.TransferFunction([-1,1],[1,2,1]))
 
     # ── About ────────────────────────────────────────────────
 
@@ -2584,7 +2720,17 @@ def about_html() -> str:
         f'<a href="{KOFI}">Buy me a coffee</a> (Ko-fi)</p>'
         "<p><small>MATLAB and Simulink are registered trademarks of The "
         "MathWorks, Inc. Evans is an independent project, not affiliated "
-        "with or endorsed by MathWorks.</small></p>")
+        f"with or endorsed by MathWorks.{_notices_link()}</small></p>")
+
+
+def _notices_link() -> str:
+    """The licences of the libraries in a packaged build, which holds them."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    path = Path(bundle) / "THIRD-PARTY-NOTICES.txt" if bundle else None
+    if path is None or not path.is_file():
+        return ""
+    return f' <a href="{path.as_uri()}">Third-party licences</a>'
+
 
 def _truthy(value) -> bool:
     """A saved bool: QSettings hands it back as "true" on some backends."""
@@ -2607,5 +2753,5 @@ def _as_tf(system) -> ctl.TransferFunction:
     if isinstance(system, ctl.TransferFunction):
         return system
     if hasattr(system, "A"):
-        return ctl.ss2tf(system)
+        return ss_to_tf(system)
     return ctl.tf(float(system), 1)

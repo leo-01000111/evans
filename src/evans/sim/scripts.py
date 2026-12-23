@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +45,9 @@ class ModelScript:
     path: str
     on_open: bool = False
     before_run: bool = False
+    #: Keys of its file entry that a later version wrote.
+    extra: dict[str, Any] = field(default_factory=dict, compare=False,
+                                  repr=False)
 
     @property
     def name(self) -> str:
@@ -55,7 +58,7 @@ class ModelScript:
         return bool(getattr(self, when))
 
     def to_entry(self) -> dict[str, Any]:
-        return {"path": self.path, "on_open": self.on_open,
+        return {**self.extra, "path": self.path, "on_open": self.on_open,
                 "before_run": self.before_run}
 
     @classmethod
@@ -67,7 +70,9 @@ class ModelScript:
         if not path:
             return None
         return cls(path, bool(entry.get("on_open", False)),
-                   bool(entry.get("before_run", False)))
+                   bool(entry.get("before_run", False)),
+                   {k: v for k, v in entry.items()
+                    if k not in ("path", "on_open", "before_run")})
 
 
 class ScriptError(Exception):

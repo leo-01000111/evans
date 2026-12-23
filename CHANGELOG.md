@@ -7,6 +7,62 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.3 - 2026-12-23
+
+A security fix and a bug-fixing release: more than 140 wrong answers and raw
+errors fixed, each with a test. Update before opening files you did not make.
+
+### Security
+
+- Opening a model or a live script no longer runs code it contains. Evans asks
+  before the first run of a model from someone else, and remembers the files
+  you save or trust.
+
+### Fixed
+
+- After a crash, a second unsaved model or live script is kept and offered at
+  the next start. It was deleted.
+- Ctrl+S saves in a live script, and File > Save acts on the tab in front.
+- A failed update no longer lets the window close without asking about unsaved
+  work.
+- Save follows a file renamed in the Files tab and a model saved with
+  `save_system`, and asks before replacing a file changed on disk.
+- `save` and `load` keep whole numbers as doubles and the shape of cells.
+- Undo keeps model scripts and console edits, and dragging several blocks moves
+  them all.
+- An Integrator after a Transport Delay gives the right answer with
+  variable-step solvers. It stayed at zero.
+- Vector signals keep every channel through blocks with state.
+- `bode` finds sharp resonances and notches, the Nyquist verdict counts poles on
+  the axis, and step times are right for slow systems and repeated poles.
+- Discrete models keep their sample time through `minreal`, `canon` and
+  `balred`, and Analyse refuses them instead of showing them as continuous.
+- `kalman` takes the last inputs as noise, `stepinfo` honours its options and
+  `ilaplace` keeps Dirac terms.
+- A script that closes and rebuilds the open model starts from an empty one. It
+  edited the old diagram.
+- `linearize` reads workspace variables and runs InitFcn, as `sim` does.
+- `set_param` with `Name` renames a block and keeps its wires.
+- Damaged window settings or a damaged recovery file no longer stop Evans from
+  starting, and a damaged `loop.json` is refused with a message.
+- A save that fails part way leaves the old script or live script as it was,
+  and a loop or report that cannot be written says so.
+- An unexpected error is shown and written to `evans.log`.
+- Fields added to model and loop files by a later 1.x are kept when saving.
+- `.m` files in the old Windows encoding, or with a byte order mark, open, run
+  and save with their accents.
+
+### Changed
+
+- `add_block` uses Simulink's default parameters: `Sum` adds both inputs, and
+  Saturation, Dead Zone and others start with Simulink's values. Saved models
+  load as before; scripts that relied on the old defaults must set them.
+- The portable copy opens the release page for an update. It used to run the
+  installer, which made a second copy.
+- Builds include the licences of the libraries they contain, linked from
+  Help > About, and use pinned library versions (`constraints.txt`).
+- The README and site say that copies may be shared once Cedric is taken out.
+
 ## 0.38.2 - 2026-12-21
 
 The first published release since 0.37.0: 0.38.0 and 0.38.1 failed CI and were

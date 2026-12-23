@@ -206,15 +206,6 @@ def test_all_presets_render(app, window):
         for key in HOSTED:
             _pane(window, key)
             _settle(app, 15)
-            if preset == window._preset_nmp and key == "time":
-                # G = (1-s)/(1+s) has direct feedthrough, so the unity-
-                # feedback r->y loop is (1-s)/2: genuinely non-proper, and
-                # the Time pane reports that in its banner rather than
-                # plotting it. The shared Tabs instance used to sit on some
-                # other signal pair here by accident, which hid it.
-                shown = [b for b in _banners(window) if b.has_error]
-                assert all("non-proper" in b.message for b in shown)
-                continue
             _assert_no_errors(
                 window, f"preset {preset.__name__} on pane {key}")
 

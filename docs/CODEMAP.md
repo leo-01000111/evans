@@ -35,6 +35,7 @@ them (grep, go-to-definition), don't read them whole.**
 
 | Script | What it does |
 |---|---|
+| `build_notices.py` | writes the third-party licence notices `packaging/evans.spec` puts in every build (texts the wheels lack are in `packaging/licences/`) |
 | `build_examples.py` | rebuilds the `.evx` examples under File > Examples |
 | `probe_edges.py` | calls every console function with awkward inputs (see below) |
 | `capture_screenshots.py` | regenerates the screenshots from real windows, Day and Night, on throwaway INI settings (the user's settings stay as they are): `docs/theme-day.png` and `docs/theme-night.png` (README and the site) plus Start, Model and Console under `docs/screenshots/`. `python tools/capture_screenshots.py [--out DIR] [--only NAME ...]`; run it at every release; tested by `tests/test_capture_tool.py` |
@@ -71,6 +72,11 @@ them (grep, go-to-definition), don't read them whole.**
   lamp and margins in `LoopStatus`, `ui/context_bar.py`, shown in the status bar).
 - **Something saved between sessions**: `ui/persist.py` (QSettings keys); window layout,
   side panels included (`side/<workspace>/open|tab|width`), in `MainWindow.save_layout`.
+- **Files from someone else**: opening one runs nothing in it. `sim/workspace.py`
+  `has_code` / `is_plain`, the question in `SimTab.code_allowed`, the canvas's
+  `may_compile`, the live editor's `_own`; tests `tests/golden/test_untrusted_files.py`.
+- **Writing a user's file**: `evans/files.py` (whole or not at all). Errors nothing caught
+  are shown and logged by `ui/crashlog.py`; tests `tests/golden/test_safe_start_and_save.py`.
 - **Projects** (a folder with one `<name>.evproj` and ordinary files): the Qt-free core is
   `evans/project.py` (`create`, `load`, `save`, `find`, `files`, the loop's `loop.json`);
   tests `tests/test_project.py`, the frozen fixture `tests/fixtures/projects/v1/`. The

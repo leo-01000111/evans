@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from ...console.interpreter import Interpreter, Result
 from ...console.matlab import incomplete
+from ...console.mfile import read_m
 from .. import keys, theme
 from ..code.completion import code_request, completion_candidates
 from ..code.popup import CompletionController
@@ -392,9 +393,9 @@ class ConsoleWidget(QWidget):
             self._busy_note()
             return "the console is busy running something else", None
         try:
-            source = path.read_text(encoding="utf-8")
+            source = read_m(path)
         except UnicodeDecodeError:
-            source = path.read_text(encoding="cp1252", errors="replace")
+            return "it is not a text file", None
         except OSError as exc:
             return f"cannot read it: {exc}", None
         self.note(f"Model script {path.name} ({label})")

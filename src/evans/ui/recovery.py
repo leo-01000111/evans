@@ -23,7 +23,9 @@ some values cannot be written), and the command history, which
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -49,6 +51,12 @@ LOCK = "lock.json"
 MANIFEST = "manifest.json"
 PREFIX = "session-"
 
+#: ``Item.extra`` key: the fingerprint of the file the copy was based on.
+BASE = "base"
+#: Stands for a file's contents when it has changed since the copy was made:
+#: no file holds this, so Save asks before writing over it.
+CHANGED = b"\0evans: changed since the recovery copy"
+
 
 @dataclass
 class Item:
@@ -64,6 +72,36 @@ class Item:
     path: str | None = None
     #: Anything else the kind needs back (a script's language).
     extra: dict = field(default_factory=dict)
+    #: When the copy read back was written (0: not read from a folder).
+    written: float = 0.0
+
+
+def fingerprint(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def based_on(disk: bytes | None) -> dict:
+    """What an item's ``extra`` records of the file as last read or saved."""
+    return {} if disk is None else {BASE: fingerprint(disk)}
+
+
+def restored_disk(item: Item) -> bytes | None:
+    """
+    What a restored document takes as its file's contents: those there now,
+    or :data:`CHANGED` when they are not what the copy was based on. A copy
+    with no record of that (an older Evans) goes by the files' times.
+    """
+    if not item.path:
+        return None
+    try:
+        path = Path(item.path)
+        now = path.read_bytes()
+        newer = path.stat().st_mtime > item.written
+    except OSError:
+        return None
+    base = item.extra.get(BASE)
+    changed = fingerprint(now) != base if base else newer
+    return CHANGED if changed else now
 
 
 @dataclass
@@ -160,9 +198,9 @@ def orphans(root: str | Path, own: Path | None = None,
             continue
         lock = _read_json(folder / LOCK)
         if isinstance(lock, dict):
-            pid = int(lock.get("pid", 0) or 0)
-            beat = float(lock.get("heartbeat", 0) or 0)
-            started = float(lock.get("started", 0) or 0)
+            pid = int(_number(lock.get("pid")))
+            beat = _number(lock.get("heartbeat"))
+            started = _number(lock.get("started"))
         else:                       # killed before its first heartbeat
             pid, started = 0, folder.stat().st_mtime
             beat = started
@@ -182,6 +220,44 @@ def orphans(root: str | Path, own: Path | None = None,
 
 def discard(orphan: Orphan) -> None:
     shutil.rmtree(orphan.folder, ignore_errors=True)
+
+
+def keep_only(orphan: Orphan, items: list[Item]) -> None:
+    """Leave just ``items`` in the folder, to be offered at the next start."""
+    _atomic_write(orphan.folder / MANIFEST, json.dumps([
+        {"kind": i.kind, "key": i.key, "title": i.title, "path": i.path,
+         "extra": i.extra, "file": _file_name(i)} for i in items], indent=1))
+
+
+#: Kinds Evans has room for one of: restoring a second replaces the first.
+SINGLE_KINDS = (LOOP, MODEL, LIVE)
+
+
+def split_restorable(left: list[Orphan]) -> tuple[list[Item],
+                                                  list[tuple[Orphan, list[Item]]]]:
+    """
+    What to restore now, and what each folder must keep for next time.
+
+    Every script comes back in a tab of its own. Of a model, a live script
+    and a loop there is one at a time, so the newest is restored and any
+    other one stays in its folder, unless it is the same text.
+    """
+    chosen: dict[str, Item] = {}
+    for orphan in left:                                   # oldest first
+        for item in orphan.items:
+            if item.kind in SINGLE_KINDS:
+                chosen[item.kind] = item
+    now, later = [], []
+    for orphan in left:
+        kept = []
+        for item in orphan.items:
+            pick = chosen.get(item.kind)
+            if pick is None or pick is item:
+                now.append(item)
+            elif (item.text, item.path) != (pick.text, pick.path):
+                kept.append(item)
+        later.append((orphan, kept))
+    return now, later
 
 
 def default_root() -> Path:
@@ -268,6 +344,15 @@ def _unlink(path: Path) -> None:
         pass
 
 
+def _number(value) -> float:
+    """A number read from a file, 0 for anything that is not one."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
 def _read_json(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -284,13 +369,15 @@ def _read_items(folder: Path) -> list[Item]:
         if not isinstance(entry, dict):
             continue
         try:
-            text = (folder / str(entry["file"])).read_text(encoding="utf-8")
+            copy = folder / str(entry["file"])
+            text = copy.read_text(encoding="utf-8")
+            written = copy.stat().st_mtime
         except (KeyError, OSError):
             continue
         items.append(Item(
             kind=str(entry.get("kind", SCRIPT)), key=str(entry.get("key", "")),
             title=str(entry.get("title", "")), text=text,
-            path=entry.get("path") or None,
+            path=entry.get("path") or None, written=written,
             extra=entry.get("extra") if isinstance(entry.get("extra"), dict)
             else {}))
     return items

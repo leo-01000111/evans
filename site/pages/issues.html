@@ -39,8 +39,11 @@
     <section class="proj-section" id="limitations">
       <div class="card prose notes">
         <h2>Known limitations</h2>
-        <p>Known and written down for 1.0. None gives a silent wrong answer: a missing feature stops with an error that names it. They are fixed in 1.x releases.</p>
+        <p>Known and written down for 1.0. A missing feature stops with an error. <code>randi</code> and <code>lsim</code>, listed first, can differ from MATLAB without one. They are fixed in 1.x releases.</p>
         <ul>
+          <li><code>randi</code> after <code>rng(0)</code> does not draw MATLAB's numbers. <code>rand</code> does.</li>
+          <li><code>lsim</code> without a method always uses a first-order hold. MATLAB picks a zero-order hold for an input that jumps. Pass <code>'zoh'</code> for such an input.</li>
+          <li>MIMO transfer functions have no <code>step</code>, <code>impulse</code>, <code>feedback</code>, <code>zero</code> or conversion to <code>ss</code>, among others. <code>margin</code> works on no MIMO model. Each stops with an error.</li>
           <li><code>categorical</code> arrays are not supported.</li>
           <li>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays of a model are not supported.</li>
           <li>Three answers differ from MATLAB within a tolerance, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off). The test against MATLAB's recorded answers allows 2 % on exactly these.</li>

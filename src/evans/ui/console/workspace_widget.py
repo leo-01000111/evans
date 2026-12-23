@@ -125,7 +125,26 @@ class WorkspaceWidget(QWidget):
 #  Rendering values
 # ──────────────────────────────────────────────────────────────
 
+def _number(v) -> str:
+    """One element the way MATLAB writes it."""
+    v = np.asarray(v).item()
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, complex):
+        sign = "-" if v.imag < 0 else "+"
+        return f"{v.real:.5g} {sign} {abs(v.imag):.5g}i"
+    return str(v) if isinstance(v, int) else f"{v:.6g}"
+
+
 def _type_name(value: Any) -> str:
+    if getattr(value, "_ml_text", None):
+        return "function_handle"
+    if isinstance(value, (bool, np.bool_)):
+        return "logical"
+    if isinstance(value, (complex, np.complexfloating)):
+        return "complex double"
+    if isinstance(value, np.integer):
+        return type(value).__name__
     if isinstance(value, ctl.TransferFunction):
         return "tf (discrete)" if getattr(value, "dt", 0) else "tf"
     if isinstance(value, ctl.StateSpace):
@@ -156,10 +175,16 @@ def _summary(value: Any) -> str:
                     f"{np.array2string(poles, precision=3, max_line_width=90)}")
         except Exception:                                  # noqa: BLE001
             return type(value).__name__
+    if getattr(value, "_ml_text", None):
+        return value._ml_text
+    if isinstance(value, (bool, complex, np.bool_, np.number)) \
+            and not isinstance(value, float):
+        return _number(value)
     if isinstance(value, np.ndarray):
         if value.size <= 12:
+            formatter = {"all": _number} if value.dtype.kind in "bc" else None
             return np.array2string(value, precision=4, suppress_small=True,
-                                   max_line_width=120)
+                                   max_line_width=120, formatter=formatter)
         return f"{value.size} elements, {value.dtype}"
     if isinstance(value, float):
         return f"{value:.6g}"
@@ -175,9 +200,8 @@ def _summary(value: Any) -> str:
 
 def _decay(sys, poles) -> np.ndarray:
     """Stability test in the right plane for the system's timebase."""
-    if getattr(sys, "dt", 0):
-        return np.abs(poles) < 1.0
-    return np.real(poles) < 0.0
+    from ...core.stability import inside_stable_region
+    return inside_stable_region(sys, poles)
 
 
 def _item(text: str) -> QTableWidgetItem:

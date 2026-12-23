@@ -211,6 +211,11 @@ def _rgb(hex_colour: str) -> tuple[float, float, float]:
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
+def _finite(limits) -> list:
+    """An infinite limit is automatic: None leaves the data's."""
+    return [float(v) if np.isfinite(v) else None for v in limits]
+
+
 class _Painter:
     """Draws one axes' traces, then its labels, limits and extras."""
 
@@ -579,7 +584,7 @@ class _Painter:
             if self.right is not None:
                 self.right.set_ylabel(right.get("ylabel", ""), color=look.ink)
                 if right.get("ylim") is not None:
-                    self.right.set_ylim(*map(float, right["ylim"]))
+                    self.right.set_ylim(*_finite(right["ylim"]))
                 if not any(t.props.get("color") for t in spec.traces):
                     ax.tick_params(axis="y", colors=self.cycle[0])
                     self.right.tick_params(axis="y",
@@ -594,7 +599,7 @@ class _Painter:
         for axis in ("x", "y") + (("z",) if self.three else ()):
             lims = extra.get(axis + "lim")
             if lims is not None:
-                getattr(ax, f"set_{axis}lim")(*map(float, lims))
+                getattr(ax, f"set_{axis}lim")(*_finite(lims))
         if extra.get("aspect") == "equal":
             ax.set_aspect("equal", adjustable="box" if self.three
                           else "datalim")

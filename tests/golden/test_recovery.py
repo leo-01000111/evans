@@ -187,8 +187,8 @@ def test_window_collects_and_restores_each_kind(win, tmp_path, monkeypatch):
         assert "K = 3;" in restored[SCRIPT]
         assert "z = 7" in restored[LIVE]
         assert json.loads(restored[MODEL])["settings"]["StopTime"] == 42.0
-        # Its own folder is running and writes them on a tick.
-        assert win._recovery.snapshot() == 3
+        # Its own folder has copies already, so a tick rewrites nothing.
+        assert win._recovery.snapshot() == 0
         assert (win._recovery.store.folder / recovery.MANIFEST).exists()
     finally:
         win._recovery.stop()

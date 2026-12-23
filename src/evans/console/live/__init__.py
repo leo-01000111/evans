@@ -26,6 +26,7 @@ from .livem import (
     is_live_text,
     parse_live_document,
     parse_live_m,
+    read_live_m,
     to_live_m,
     write_live_m,
 )
@@ -42,8 +43,7 @@ def load(path: str | Path) -> LiveDocument:
     path = Path(path).resolve()
     if path.suffix.lower() == ".mlx":
         return read_mlx(path)
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return parse_live_document(text, path)
+    return read_live_m(path)
 
 
 def save(document: LiveDocument, path: str | Path) -> Path:

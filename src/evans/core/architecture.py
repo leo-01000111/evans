@@ -72,6 +72,28 @@ class BlockDef:
 #  Model construction
 # ──────────────────────────────────────────────────────────────
 
+def check_continuous(tf) -> None:
+    """
+    The loop's algebra is continuous only: a discrete block would be read as
+    a function of s and show the wrong stability. Its blocks have one input
+    and one output, so a MIMO model is refused too.
+    """
+    if isinstance(tf, ctl.LTI) and (tf.ninputs, tf.noutputs) != (1, 1):
+        def count(n: int, what: str) -> str:
+            return f"{n} {what}{'' if n == 1 else 's'}"
+        raise ValueError(
+            f"Analyse works with single-input, single-output models only, and "
+            f"this one has {count(tf.ninputs, 'input')} and "
+            f"{count(tf.noutputs, 'output')}. Pick one channel, such as "
+            f"G(1,1).")
+    if isinstance(tf, ctl.LTI) and ctl.isdtime(tf, strict=True):
+        ts = "unspecified" if tf.dt is True else f"{tf.dt:g} s"
+        raise ValueError(
+            f"Analyse works with continuous-time models only, and this one is "
+            f"discrete (sample time {ts}). Convert it with d2c, or study it at "
+            f"the console (step, pole, bode, feedback).")
+
+
 def build_course_model(
     G:  ctl.TransferFunction | None = None,
     K2: ctl.TransferFunction | None = None,
@@ -85,6 +107,8 @@ def build_course_model(
     the feedback path into ``sum_e`` carries ``gain=-1``; noise is *added*
     into the measurement, as slide 17/24 draws it.
     """
+    for tf in (G, K2, K1, H):
+        check_continuous(tf)
     m = Model("course 2-DOF (ch.5 slide 16/24)")
 
     for sig in INPUT_SIGNALS:
@@ -144,6 +168,9 @@ class CourseArchitecture:
         H:  ctl.TransferFunction | None = None,
     ) -> None:
         self._model = build_course_model(G=G, K2=K2, K1=K1, H=H)
+        #: Keys of a loop file that a later version wrote: the top level's,
+        #: and by block (:mod:`.session`).
+        self.session_extra: tuple[dict, dict] = ({}, {})
 
     # ── the underlying model ────────────────────────────────────
 
@@ -157,6 +184,7 @@ class CourseArchitecture:
     def set_block(self, block_id: str, tf: ctl.TransferFunction) -> None:
         if block_id not in BLOCK_IDS:
             raise KeyError(f"Unknown block {block_id!r}. Valid: {list(BLOCK_IDS)}")
+        check_continuous(tf)
         self._model.set_tf(block_id, tf)
 
     def get_block(self, block_id: str) -> BlockDef:

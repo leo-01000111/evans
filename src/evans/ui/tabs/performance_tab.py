@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from ...core.architecture import CourseArchitecture
 from ...core.freqresp import bode
-from ...core.performance import analyse_performance, waterbed
+from ...core.performance import analyse_performance, closed_loop_stable, waterbed
 from ..design import card_with, fit_name_column
 from ..guard import GuardedPanel, guard
 from ..plots import (
@@ -104,7 +104,10 @@ class PerformanceTab(QWidget, GuardedPanel):
         T  = self._arch.compl_sensitivity()
 
         bd_L = bode(L, closed_loop_tf=T, sensitivity_tf=S)
-        rpt = analyse_performance(L, closed_loop_tf=T, bw_3dB=bd_L.bw_3dB)
+        rpt = analyse_performance(L, closed_loop_tf=T, bw_3dB=bd_L.bw_3dB,
+                                  stable=closed_loop_stable(T))
+        if not closed_loop_stable(T):
+            bd_L.bw_3dB = float("nan")          # no line on the plot
 
         # Table
         rows = [
@@ -148,8 +151,8 @@ class PerformanceTab(QWidget, GuardedPanel):
         bd_S = bode(S, omega=omega)
         bd_T = bode(T, omega=omega)
 
-        plot_freq(pi, omega, bd_S.mag_dB, pen=curve_pen(0, 2.0), name="|S|")
-        plot_freq(pi, omega, bd_T.mag_dB, pen=curve_pen(1, 2.0), name="|T|")
+        plot_freq(pi, omega, bd_S.plot_dB, pen=curve_pen(0, 2.0), name="|S|")
+        plot_freq(pi, omega, bd_T.plot_dB, pen=curve_pen(1, 2.0), name="|T|")
         add_hline(pi, 0.0, role_colour("muted"), width=0.8)
         add_hline(pi, -3.0, role_colour("highlight"), label="−3 dB", width=0.8)
 

@@ -394,7 +394,7 @@ class DesignTab(QWidget, GuardedPanel):
 
         for i, (name, arch) in enumerate(curves):
             bd = _bode(arch.loop_tf())
-            plot_freq(pi, bd.omega, bd.mag_dB,
+            plot_freq(pi, bd.omega, bd.plot_dB,
                       pen=curve_pen(i, 2.0),
                       name=f"{name}  (PM {bd.pm_deg:.0f}°)"
                            if np.isfinite(bd.pm_deg) else name)

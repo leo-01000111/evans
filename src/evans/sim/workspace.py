@@ -19,6 +19,7 @@ solver thread only ever sees the resolved copy.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -28,6 +29,33 @@ from .block import BlockError, ParamSpec
 
 #: Evaluates one MATLAB expression; raises on an error.
 Evaluator = Callable[[str], Any]
+
+
+#: Constants and functions of numbers an expression may use and still be
+#: plain arithmetic: none of them can reach a file, a program or a variable.
+_PLAIN_NAMES = frozenset({
+    "pi", "e", "E", "inf", "Inf", "nan", "NaN", "eps", "true", "false",
+    "eye", "zeros", "ones", "diag", "linspace", "logspace", "sqrt", "exp",
+    "log", "log10", "log2", "abs", "sign", "sin", "cos", "tan", "asin",
+    "acos", "atan", "atan2", "sinh", "cosh", "tanh", "deg2rad", "rad2deg",
+    "round", "floor", "ceil", "fix", "mod", "rem", "min", "max", "sum",
+    "prod"})
+_NAME = re.compile(r"[A-Za-z_]\w*")
+_PLAIN_TEXT = re.compile(r"^[\w\s+\-*/\\^.,;:()\[\]]*$")
+
+
+def is_plain(text) -> bool:
+    """
+    Whether an expression is arithmetic on numbers and nothing else, so that
+    evaluating it cannot run anyone's code. No quotes, handles or commands,
+    and every name is on the short list above.
+    """
+    text = str(text)
+    if not _PLAIN_TEXT.match(text) or re.search(r"\.\s*[A-Za-z_]", text):
+        return False
+    # An exponent's e belongs to its number.
+    bare = re.sub(r"(?<!\w)(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?", " ", text)
+    return all(name in _PLAIN_NAMES for name in _NAME.findall(bare))
 
 
 class WorkspaceError(Exception):
@@ -54,6 +82,27 @@ def constant_value(text: str) -> Any:
         raise WorkspaceError(str(exc)) from exc
 
 
+def stop_time(value, evaluate: Evaluator | None = None) -> float:
+    """A model's StopTime, a number or an expression, as seconds."""
+    if isinstance(value, str):
+        try:
+            value = (evaluate or default_evaluator())(value)
+        except Exception as exc:                           # noqa: BLE001
+            raise WorkspaceError(
+                f"cannot evaluate StopTime = {value}: {_message(exc)}"
+            ) from exc
+    try:
+        arr = np.asarray(value)
+        if np.iscomplexobj(arr) and np.any(arr.imag):
+            raise ValueError
+        arr = np.asarray(arr.real, dtype=float).reshape(-1)
+    except (TypeError, ValueError):
+        raise WorkspaceError("StopTime must be a number") from None
+    if arr.size != 1:                  # the solver checks its sign
+        raise WorkspaceError("StopTime must be one number")
+    return float(arr[0])
+
+
 def coerce(spec: ParamSpec, value: Any) -> Any:
     """
     An evaluated value in the form the block expects for this kind.
@@ -65,7 +114,15 @@ def coerce(spec: ParamSpec, value: Any) -> Any:
     if spec.kind == "data":
         return value
     try:
-        arr = np.asarray(value, dtype=float)
+        arr = np.asarray(value)
+        if arr.dtype.kind == "c":
+            if np.any(arr.imag):
+                if not spec.complex:
+                    raise BlockError(
+                        "is complex, and the block takes real values")
+                return arr.reshape(-1)
+            arr = arr.real
+        arr = np.asarray(arr, dtype=float)
     except (TypeError, ValueError):
         raise BlockError(
             f"must be numeric, and it evaluated to "
@@ -114,6 +171,31 @@ def bind_code(flat_model, evaluate: Evaluator | None = None) -> None:
         except (BlockError, ValueError, TypeError) as exc:
             raise CompileError(
                 f"{block.type_name} {block.block_id!r}: {exc}") from exc
+
+
+def has_code(model) -> bool:
+    """
+    Whether compiling ``model`` would run text it carries: a parameter that
+    is more than arithmetic on numbers, or a block of MATLAB code, at any
+    depth. Such a model from someone else is code from someone else, so the
+    app asks before it compiles one. Anything unreadable counts as code.
+    """
+    stop = getattr(model, "settings", {}).get("StopTime")
+    if isinstance(stop, str) and not is_plain(stop):
+        return True
+    for block in model:
+        if any(not is_plain(text) for text in block.expressions.values()):
+            return True
+        if block.binds_workspace or any(
+                spec.kind == "code" for spec in block.params_spec):
+            return True
+        if block.type_name == "Subsystem":
+            try:
+                if has_code(block.inner_model()):
+                    return True
+            except Exception:                              # noqa: BLE001
+                return True
+    return False
 
 
 def has_expressions(model) -> bool:

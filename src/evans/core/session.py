@@ -22,19 +22,29 @@ SESSION_VERSION = 2
 #: old program's tag; the loader does not check it, so they still load.
 SESSION_FORMAT = "evans-session"
 
+#: Top-level keys this version writes or reads ("snapshots" is the window's).
+#: Any other key is a later version's: kept on the architecture and written
+#: back, as are unknown keys and blocks under "blocks".
+_KNOWN_KEYS = frozenset({"format", "version", "architecture", "blocks",
+                         "snapshots"})
+
 
 def session_dict(arch: CourseArchitecture) -> dict[str, Any]:
     """Serialise an architecture to a plain JSON-safe dict."""
+    top, blocks = getattr(arch, "session_extra", ({}, {}))
     return {
+        **top,
         "format": SESSION_FORMAT,
         "version": SESSION_VERSION,
         "architecture": "course-2dof",
         "blocks": {
-            bid: {
+            **{k: v for k, v in blocks.items() if k not in BLOCK_IDS},
+            **{bid: {
+                **blocks.get(bid, {}),
                 "num": [float(c) for c in np.atleast_1d(arch.block_tf(bid).num[0][0])],
                 "den": [float(c) for c in np.atleast_1d(arch.block_tf(bid).den[0][0])],
             }
-            for bid in BLOCK_IDS
+            for bid in BLOCK_IDS},
         },
     }
 
@@ -85,6 +95,19 @@ def load_session_dict(arch: CourseArchitecture, data: dict[str, Any]) -> None:
 
     for bid, tf in parsed.items():
         arch.set_block(bid, tf)
+
+    # v1 files had the blocks at the top level, and no other keys.
+    top = {k: v for k, v in data.items() if k not in _KNOWN_KEYS} \
+        if "blocks" in data else {}
+    kept: dict[str, Any] = {}
+    for bid, entry in blocks.items():
+        if bid not in BLOCK_IDS:
+            if "blocks" in data:
+                kept[bid] = entry
+        elif isinstance(entry, dict):
+            kept[bid] = {k: v for k, v in entry.items()
+                         if k not in ("num", "den")}
+    arch.session_extra = (top, kept)
 
 
 def architecture_from_session(data: dict[str, Any]) -> CourseArchitecture:

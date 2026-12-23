@@ -25,6 +25,7 @@ classes) cannot be read; ``load`` skips those variables and says so.
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any
 
@@ -32,11 +33,13 @@ import numpy as np
 
 from .matlab_runtime import (
     Cell,
+    CharMatrix,
     MatlabError,
     Struct,
     StructArray,
     _normalise,
 )
+from .numtypes import INTS
 
 #: What every version 7.3 file begins with.
 SIGNATURE = b"MATLAB 7.3 MAT-file"
@@ -118,7 +121,14 @@ def _read(f, obj):
         dims = tuple(int(d) for d in obj[()].reshape(-1))
         if cls == "char":
             return ""
-        return np.zeros(dims if len(dims) == 2 else (0, 0))
+        if cls in ("cell", "struct"):
+            out = Cell() if cls == "cell" else StructArray()
+            if dims != (0, 0):
+                out.empty_dims = (dims[0], math.prod(dims[1:]))
+            return out
+        dtype = {"logical": bool, "single": np.float32, "double": float}.get(
+            cls, cls or float)
+        return _normalise(np.zeros(dims, dtype))
     if cls == "cell":
         return _read_cell(f, obj)
     if cls == "char":
@@ -138,7 +148,7 @@ def _read_numeric(ds, cls):
     arr = np.asarray(raw).T if raw.ndim else np.asarray(raw)
     if cls == "logical":
         return _normalise(arr.astype(bool))
-    if arr.dtype.kind in "iu":
+    if arr.dtype.kind in "iu" and cls not in INTS:
         arr = arr.astype(float)
     return _normalise(np.ascontiguousarray(arr))
 
@@ -148,7 +158,7 @@ def _read_char(ds):
     if codes.ndim == 1:
         codes = codes.reshape(1, -1)
     rows = ["".join(chr(int(c)) for c in row) for row in codes]
-    return rows[0] if len(rows) == 1 else (Cell(rows, rows=len(rows))
+    return rows[0] if len(rows) == 1 else (CharMatrix(rows)
                                            if rows else "")
 
 
@@ -158,7 +168,12 @@ def _read_cell(f, ds):
         refs = refs.reshape(1, -1)
     rows = refs.shape[0]
     items = [_read(f, f[ref]) for ref in refs.reshape(-1, order="F")]
-    return Cell(items, rows=rows) if items else Cell()
+    if not items:
+        return Cell()
+    out = Cell(items, rows=rows)
+    if refs.ndim > 2:
+        out.nd = refs.shape
+    return out
 
 
 def _read_struct(f, group):
@@ -263,12 +278,14 @@ class _Writer:
             return self._struct_array(parent, name, value)
         if isinstance(value, Cell):
             return self._cell(parent, name, value)
-        if isinstance(value, str):
+        if isinstance(value, (str, CharMatrix)):
             return self._char(parent, name, value)
         if value is None:
             return self._empty(parent, name, (0, 0), "double")
         if isinstance(value, (bool, int, float, complex, np.generic,
                               np.ndarray)):
+            if isinstance(value, int) and not isinstance(value, bool):
+                value = float(value)            # a MATLAB double
             return self._numeric(parent, name, np.asarray(value))
         raise MatlabError(f"Cannot save '{name}': a "
                           f"{type(value).__name__} has no MAT-file form.")
@@ -285,17 +302,18 @@ class _Writer:
             a = a.reshape(1, -1)
         cls = {"b": "logical", "f": "double", "c": "double", "i": "int64",
                "u": "uint64"}[a.dtype.kind]
-        if a.dtype.kind in "fiu":
-            cls = {np.dtype("float32"): "single"}.get(a.dtype, cls)
-            if a.dtype.kind in "iu":
-                cls = str(a.dtype)
+        if a.dtype.kind in "iu":
+            cls = str(a.dtype)
+        elif a.dtype in (np.float32, np.complex64):
+            cls = "single"
         if a.size == 0:
             return self._empty(parent, name, a.shape, cls)
         stored = np.ascontiguousarray(a.T)
         if a.dtype.kind == "b":
             stored = stored.astype("u1")
         elif a.dtype.kind == "c":
-            compound = np.dtype([("real", "<f8"), ("imag", "<f8")])
+            part = "<f4" if cls == "single" else "<f8"
+            compound = np.dtype([("real", part), ("imag", part)])
             packed = np.empty(stored.shape, compound)
             packed["real"], packed["imag"] = stored.real, stored.imag
             stored = packed
@@ -303,10 +321,12 @@ class _Writer:
         self._tag(ds, cls)
         return ds
 
-    def _char(self, parent, name, text: str):
-        if not text:
+    def _char(self, parent, name, text):
+        rows = text.rows if isinstance(text, CharMatrix) else [text]
+        if not rows or not rows[0]:
             return self._empty(parent, name, (0, 0), "char")
-        codes = np.array([ord(c) for c in text], dtype="<u2").reshape(-1, 1)
+        codes = np.array([[ord(c) for c in row] for row in rows],
+                         dtype="<u2").T
         ds = parent.create_dataset(name, data=codes)
         self._tag(ds, "char", MATLAB_int_decode=np.int32(2))
         return ds
@@ -331,16 +351,19 @@ class _Writer:
     def _ref_array(self, items, rows, cols):
         """An HDF5 reference array for column-major ``items``."""
         h5py = _h5py()
-        refs = np.empty((cols, rows), dtype=object)
+        refs = np.empty(len(items), dtype=object)
         for k, item in enumerate(items):
-            target = self.put(self.refs, self._name(), item)
-            refs[k // rows, k % rows] = target.ref
-        return refs, h5py.ref_dtype
+            refs[k] = self.put(self.refs, self._name(), item).ref
+        shape = cols if isinstance(cols, tuple) else (cols,)
+        # HDF5 holds the dimensions reversed, so column-major is row-major.
+        return refs.reshape((*shape[::-1], rows)), h5py.ref_dtype
 
     def _cell(self, parent, name, cell: Cell):
         if not len(cell):
-            return self._empty(parent, name, (0, 0), "cell")
+            return self._empty(parent, name, cell.dims, "cell")
         rows, cols = cell.dims
+        if cell.nd is not None and math.prod(cell.nd) == len(cell):
+            rows, cols = cell.nd[0], tuple(cell.nd[1:])
         refs, dt = self._ref_array(cell, rows, cols)
         ds = parent.create_dataset(name, data=refs, dtype=dt)
         self._tag(ds, "cell")
@@ -364,7 +387,7 @@ class _Writer:
 
     def _struct_array(self, parent, name, arr: StructArray):
         if not len(arr):
-            return self._empty(parent, name, (0, 0), "struct")
+            return self._empty(parent, name, arr.dims, "struct")
         rows, cols = arr.dims
         names = list(arr[0])
         g = parent.create_group(name)

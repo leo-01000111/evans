@@ -28,7 +28,12 @@ from dataclasses import dataclass, field
 
 import control as ctl
 import numpy as np
-from scipy.linalg import solve_continuous_lyapunov, solve_discrete_lyapunov
+from scipy.linalg import (
+    schur,
+    solve_continuous_lyapunov,
+    solve_discrete_lyapunov,
+    solve_sylvester,
+)
 
 from .statespace import StateSpaceError
 
@@ -247,6 +252,43 @@ def hankel_singular_values(sys: ctl.StateSpace) -> np.ndarray:
     return np.sqrt(np.abs(np.sort_complex(eigenvalues)[::-1].real))
 
 
+def _stable_part(sys: ctl.StateSpace) -> ctl.StateSpace:
+    """``sys`` without its unstable modes: the stable term of
+    ``G = G_stable + G_unstable``."""
+    A = np.atleast_2d(np.asarray(sys.A, dtype=float))
+    discrete = bool(getattr(sys, "dt", 0))
+
+    def settles(re, im=0.0):
+        lam = complex(re, im)
+        return (abs(lam) < 1 - 1e-9 if discrete
+                else lam.real < -1e-9 * max(1.0, abs(lam)))
+
+    if all(settles(p.real, p.imag) for p in np.linalg.eigvals(A)):
+        return sys
+    T, Q, k = schur(A, output="real", sort=settles)
+    B, C = Q.T @ np.asarray(sys.B), np.asarray(sys.C) @ Q
+    if not k:
+        return ctl.ss(np.zeros((0, 0)), np.zeros((0, B.shape[1])),
+                      np.zeros((C.shape[0], 0)), sys.D, sys.dt)
+    # Uncouple the two blocks: A11·X − X·A22 = −A12.
+    X = solve_sylvester(T[:k, :k], -T[k:, k:], -T[:k, k:])
+    return ctl.ss(T[:k, :k], B[:k] - X @ B[k:], C[:, :k], sys.D, sys.dt)
+
+
+def hankel_values_any(sys: ctl.StateSpace) -> np.ndarray:
+    """
+    :func:`hankel_singular_values` of any model: an unstable mode (or one on
+    the boundary) has no finite value, so as in MATLAB it is ``Inf``, and the
+    others are those of the stable part.
+    """
+    stable = _stable_part(sys)
+    if stable.nstates == sys.nstates:
+        return hankel_singular_values(sys)
+    rest = hankel_singular_values(stable) if stable.nstates else []
+    return np.concatenate(
+        [np.full(sys.nstates - stable.nstates, np.inf), rest])
+
+
 def balanced_realization(sys: ctl.StateSpace) -> tuple[ctl.StateSpace, np.ndarray]:
     """
     Balance the system so ``Wc = Wo = diag(σ)``, returning ``(sys, σ)``.
@@ -289,7 +331,7 @@ def balanced_realization(sys: ctl.StateSpace) -> tuple[ctl.StateSpace, np.ndarra
     s_sqrt = np.diag(1.0 / np.sqrt(sigma))
     T = Lc @ Vt.T @ s_sqrt
     Ti = s_sqrt @ U.T @ Lo.T
-    balanced = ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D)
+    balanced = ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D, sys.dt)
     return balanced, sigma
 
 
@@ -323,7 +365,7 @@ def balanced_reduction(sys: ctl.StateSpace,
     A = np.asarray(balanced.A)[:k, :k]
     B = np.asarray(balanced.B)[:k, :]
     C = np.asarray(balanced.C)[:, :k]
-    return ctl.ss(A, B, C, balanced.D), sigma
+    return ctl.ss(A, B, C, balanced.D, sys.dt), sigma
 
 
 def reduction_error_bound(sigma: np.ndarray, order: int) -> float:

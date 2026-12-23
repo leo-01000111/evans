@@ -34,6 +34,7 @@ from ..core import structural as _struct
 from ..core import tf_utils as _tfu
 from ..core import timeresp as _time
 from .figures import FigureSpec, emit
+from .mfile import read_m
 
 # ──────────────────────────────────────────────────────────────
 #  Construction
@@ -52,7 +53,7 @@ def tf(num, den=None, dt=None):
         if num.strip() == "s":
             return ctl.tf([1, 0], [1])
         if num.strip() == "z":
-            return ctl.tf([1, 0], [1], den if den else 1.0)
+            return ctl.tf([1, 0], [1], _sample_time(den) if den else True)
         raise ValueError(
             f"tf({num!r}) is not understood; use tf('s'), tf('z', Ts), or "
             f"tf(num, den) with coefficient lists")
@@ -88,10 +89,15 @@ def zpk(zeros, poles, gain, dt=None):
     """Zero-pole-gain model."""
     if dt is not None:
         _sample_time(dt)
-    num = np.real(gain * np.poly(zeros)) if len(np.atleast_1d(zeros)) \
-        else np.array([float(gain)])
-    den = np.real(np.poly(poles)) if len(np.atleast_1d(poles)) \
+    num = gain * np.atleast_1d(np.poly(zeros)) if len(np.atleast_1d(zeros)) \
+        else np.atleast_1d(gain)
+    den = np.atleast_1d(np.poly(poles)) if len(np.atleast_1d(poles)) \
         else np.array([1.0])
+    if not (_tfu.is_real(num) and _tfu.is_real(den)):
+        raise _matlab_error(
+            "zpk: Evans models have real coefficients; give each complex pole "
+            "or zero with its conjugate.")
+    num, den = np.real(num).astype(float), np.real(den)
     return ctl.tf(num, den, _sample_time(dt)) if dt else ctl.tf(num, den)
 
 
@@ -129,7 +135,7 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
     input ``iu``, one row of ``num`` per output.
     """
     if B is None:
-        return ctl.ss2tf(sys)
+        return _tfu.ss_to_tf(sys)
     A = np.atleast_2d(np.asarray(sys, dtype=float))
     B, C, D = (np.atleast_2d(np.asarray(v, dtype=float)) for v in (B, C, D))
     if A.size == 0:
@@ -157,8 +163,25 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
 #  Interconnection
 # ──────────────────────────────────────────────────────────────
 
+def _improper(sys) -> bool:
+    """A transfer function with more zeros than poles: it has no states."""
+    return isinstance(sys, ctl.TransferFunction) and any(
+        np.trim_zeros(np.asarray(sys.num[i][j]), "f").size
+        > np.trim_zeros(np.asarray(sys.den[i][j]), "f").size
+        for i in range(sys.noutputs) for j in range(sys.ninputs))
+
+
 def _rank_up(a, b):
-    """Models of different kinds combine as the higher one: ss over tf."""
+    """
+    Models of different kinds combine as the higher one: ss over tf. An
+    ideal PD or PID has no state-space form, so with one the other side is
+    taken as a transfer function instead.
+    """
+    for x, y in ((a, b), (b, a)):
+        if _improper(x) and isinstance(y, ctl.StateSpace) \
+                and y.ninputs == 1 and y.noutputs == 1:
+            y = ctl.tf(y)
+            return (x, y) if x is a else (y, x)
     if isinstance(a, ctl.StateSpace) and isinstance(b, ctl.TransferFunction):
         b = ctl.ss(b)
     elif isinstance(b, ctl.StateSpace) and isinstance(
@@ -169,6 +192,7 @@ def _rank_up(a, b):
 
 def series(*systems):
     """Cascade. ``series(G, H)`` is ``H·G`` — MATLAB's order, not the product's."""
+    systems = tuple(_real_gain(s, "series") for s in systems)
     result = systems[0]
     for nxt in systems[1:]:
         result = nxt * result
@@ -177,6 +201,7 @@ def series(*systems):
 
 def parallel(*systems):
     """Sum of systems."""
+    systems = tuple(_real_gain(s, "parallel") for s in systems)
     result = systems[0]
     for nxt in systems[1:]:
         result, nxt = _rank_up(result, nxt)
@@ -194,6 +219,8 @@ def feedback(forward, back=1, sign=-1):
         from .matlab_runtime import MatlabError
         raise MatlabError("feedback: the sign must be +1 (positive "
                           "feedback) or -1 (negative feedback).")
+    forward = _real_gain(forward, "feedback")
+    back = _real_gain(back, "feedback")
     forward, back = _rank_up(forward, back)
     return ctl.feedback(forward, back, sign=int(np.real(sign)))
 
@@ -206,7 +233,7 @@ def minreal(sys, tol=1e-9):
     ``control.minreal``, which needs slycot.
     """
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.ss2tf(_ss.minimal(ctl.tf2ss(sys), tol))
+        return _tfu.ss_to_tf(_ss.minimal(ctl.tf2ss(sys), tol))
     return _ss.minimal(sys, tol)
 
 
@@ -428,9 +455,8 @@ def allmargin(sys) -> dict[str, float]:
     _need_siso(sys)
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
     delay = _freq.delay_margin(pm, wc) / _samples(sys)
-    closed = ctl.feedback(sys, 1).poles()
-    stable = bool(np.all(np.abs(closed) < 1) if ctl.isdtime(sys, strict=True)
-                  else np.all(np.real(closed) < 0))
+    closed = ctl.feedback(sys, 1)
+    stable = bool(np.all(_stab.inside_stable_region(closed, closed.poles())))
     return {
         # MATLAB's fields (one value each, the smallest margin) ...
         "GainMargin": 10 ** (gm_dB / 20) if np.isfinite(gm_dB) else gm_dB,
@@ -506,6 +532,14 @@ def bandwidth(sys, dbdrop: float = -3.0) -> float:
 
 def routh(sys_or_coeffs, K=None):
     """Routh table. Pass a symbol for ``K`` to keep it free."""
+    K = getattr(K, "expr", K)                  # a console symbol
+    if getattr(sys_or_coeffs, "_ml_sym", False):
+        sys_or_coeffs = list(sys_or_coeffs.matrix())
+        free = set().union(*(c.free_symbols for c in sys_or_coeffs))
+        if len(free) > 1:
+            raise _matlab_error("routh: the coefficients may hold one free "
+                                "symbol, such as K.")
+        K = free.pop() if free else None
     if hasattr(sys_or_coeffs, "den"):
         return _stab.routh_from_closed_loop(sys_or_coeffs, K_sym=K)
     return _stab.routh_table(sys_or_coeffs, symbol=K)
@@ -617,14 +651,45 @@ def _split_trailing(systems, given, keyword: str):
     return systems, given
 
 
-def step(*systems, t=None, plot: bool = True):
+def offset_response(sys, offset: float):
+    """
+    ``(y, x)`` of a model at rest with every input held at ``offset``: the
+    level a step response with an InputOffset starts from. ``x`` is None for a
+    transfer function.
+    """
+    u = np.full(sys.ninputs, float(offset))
+    x = None
+    if isinstance(sys, ctl.StateSpace):
+        A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
+                      for M in (sys.A, sys.B, sys.C, sys.D))
+        E = np.eye(len(A)) - A if ctl.isdtime(sys, strict=True) else -A
+        x = np.zeros(0)
+        if A.size:
+            try:
+                x = np.linalg.solve(E, B @ u)
+            except np.linalg.LinAlgError:
+                x = None
+        y = C @ x + D @ u if x is not None else None
+    else:
+        y = np.real(np.atleast_2d(ctl.dcgain(sys))) @ u
+    if y is None or not np.all(np.isfinite(y)):
+        raise _matlab_error(
+            "step: the model has a pole at the origin (an integrator), so it "
+            "cannot be at rest with a nonzero InputOffset.")
+    return y, x
+
+
+def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
+         offset: float = 0.0):
     """Step response: ``step(G)``, ``step(G, t)`` or ``step(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
     spec = FigureSpec("time", "Step Response", "Time (s)", "Amplitude")
     out = []
     for i, sys in enumerate(systems):
         response = _time.step_response(sys, t=t)
-        y = np.asarray(response.y).ravel()
+        y = np.asarray(response.y).ravel() * amplitude
+        if offset:
+            y = y + offset_response(sys, offset)[0][0]
         spec.add(response.t, y, _name(sys, i))
         out.append((response.t, y))
     if plot:
@@ -655,6 +720,7 @@ def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "foh"):
     taken between samples: ``'zoh'`` holds it, ``'foh'`` joins the samples
     with straight lines. Returns ``(t, y)``, ``y`` with one column per output.
     """
+    t, u, x0 = (_real(v, "lsim") for v in (t, u, x0))
     t = np.asarray(t, dtype=float).reshape(-1)
     u = np.asarray(u, dtype=float)
     n = t.size
@@ -714,6 +780,7 @@ def _lsim_zoh(sys, t, u, x0):
 
 def initial(sys, x0, t=None, plot: bool = True):
     """Free response from an initial state."""
+    x0 = _real(x0, "initial")
     if t is None:
         t = np.linspace(0, 10, 500)
     t_out, y = ctl.initial_response(sys, T=t, X0=x0)[:2]
@@ -750,7 +817,7 @@ def bode(*systems, w=None, plot: bool = True):
     out = []
     for i, sys in enumerate(systems):
         data = _freq.bode(sys, omega=w)
-        spec.add(data.omega, data.mag_dB, _name(sys, i))
+        spec.add(data.omega, data.plot_dB, _name(sys, i))
         spec.extra.setdefault("phase", []).append(
             (data.omega, data.phase_deg, _name(sys, i)))
         spec.extra.setdefault("margins", []).append(
@@ -776,7 +843,8 @@ def nyquist(*systems, w=None, plot: bool = True):
         spec.add(data.H_pos.real, data.H_pos.imag, _name(sys, i))
         spec.add(data.H_neg.real, data.H_neg.imag, "", style="dashed")
         spec.extra.setdefault("counts", []).append(
-            {"N": data.encirclements, "P": data.P, "Z": data.Z})
+            {"N": data.encirclements, "P": data.P, "Z": data.Z,
+             "on_axis": data.on_axis})
         out.append(data)
     if plot:
         emit(spec)
@@ -792,7 +860,8 @@ def nichols(*systems, w=None, plot: bool = True):
     out = []
     for i, sys in enumerate(systems):
         data = _freq.nichols(sys, omega=w)
-        spec.add(data.phase_deg, data.mag_dB, _name(sys, i))
+        spec.add(data.phase_deg, _freq.plottable_dB(data.mag_dB),
+                 _name(sys, i))
         out.append(data)
     if plot:
         emit(spec)
@@ -860,12 +929,24 @@ def gram(sys, which: str = "c"):
 
 
 def hsvd(sys):
-    """Hankel singular values."""
-    return _struct.hankel_singular_values(sys)
+    """Hankel singular values; ``Inf`` for each unstable mode."""
+    if isinstance(sys, ctl.TransferFunction):
+        sys = _ss.minimal(ctl.ss(sys))
+    return _struct.hankel_values_any(sys)
 
 
 def balred(sys, order: int):
-    """Balanced truncation to ``order`` states."""
+    """Balanced truncation to ``order`` states. A transfer function gives a
+    transfer function; states that do not show in the response go first."""
+    if isinstance(sys, ctl.TransferFunction):
+        return ctl.tf(balred(ctl.ss(sys), order))
+    if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
+            and 1 <= order <= sys.nstates:
+        smallest = _ss.minimal(sys)
+        if smallest.nstates < sys.nstates:
+            if order >= smallest.nstates:
+                return smallest
+            sys = smallest
     return _struct.balanced_reduction(sys, order)[0]
 
 
@@ -916,10 +997,51 @@ def lqi(sys, Q=None, R=None):
     return design.K, design.riccati, design.eigenvalues
 
 
-def lqe(sys, W=None, V=None):
-    """Kalman filter gain: ``(L, P, eigenvalues)``."""
+def lqe(sys, W=None, V=None, *more):
+    """
+    Kalman filter gain: ``(L, P, eigenvalues)``. ``lqe(sys, W, V)``, or
+    MATLAB's ``lqe(A, G, C, Q, R)`` for ``x' = Ax + Gw``, ``y = Cx + v``.
+    """
+    if not isinstance(sys, ctl.LTI):
+        if len(more) != 2:
+            raise _matlab_error(
+                "lqe takes a model, lqe(sys, W, V), or matrices, "
+                "lqe(A, G, C, Q, R); the cross-covariance N is not "
+                "supported.")
+        A = np.atleast_2d(np.asarray(sys, dtype=float))
+        G = np.atleast_2d(np.asarray(W, dtype=float))
+        C = np.atleast_2d(np.asarray(V, dtype=float))
+        Q, R = (np.atleast_2d(np.asarray(M, dtype=float)) for M in more)
+        n = A.shape[0]
+        if G.shape[0] != n or C.shape[1] != n \
+                or Q.shape != (G.shape[1], G.shape[1]):
+            raise _matlab_error(
+                "lqe: G must have one row for each state, Q one row and "
+                "column for each column of G, and C one column for each "
+                "state.")
+        sys = ctl.ss(A, np.zeros((n, 1)), C, np.zeros((C.shape[0], 1)))
+        W, V = G @ Q @ G.T, R
+    elif more:
+        raise _matlab_error("lqe takes a model, lqe(sys, W, V), or matrices, "
+                            "lqe(A, G, C, Q, R).")
     design = _obs.kalman(sys, W, V)
     return design.L, design.riccati, design.eigenvalues
+
+
+def _real(value, what: str):
+    """``value`` without a zero imaginary part; a real one is refused, not
+    cut off: Evans models and signals are real."""
+    if value is None or isinstance(value, str) or not np.iscomplexobj(value):
+        return value
+    if np.any(np.imag(value)):
+        raise _matlab_error(f"{what}: a complex value is not supported; "
+                            f"Evans models and signals are real.")
+    return np.real(value)
+
+
+def _real_gain(sys, what: str):
+    """An operand of an interconnection: a model, or a real gain."""
+    return sys if isinstance(sys, ctl.LTI) else _real(sys, what)
 
 
 def _matlab_error(message: str):
@@ -928,35 +1050,74 @@ def _matlab_error(message: str):
     return MatlabError(message)
 
 
-def kalman(sys, Qn=None, Rn=None):
+def kalman(sys, Qn=None, Rn=None, Nn=None, *more):
     """
     MATLAB's ``[kest, L, P] = kalman(sys, Qn, Rn)``: the steady-state Kalman
     estimator as a state-space model, its gain ``L`` and the error covariance
-    ``P``. ``Qn`` (inputs by inputs) is the covariance of the noise entering
-    through ``B``; ``Rn`` (outputs by outputs) that of the measurement noise.
-    ``kest`` takes the measurement ``y`` and returns ``[yhat; xhat]``.
+    ``P``. The last ``size(Qn, 1)`` inputs of ``sys`` are the process noise
+    ``w``, with covariance ``Qn``; those before them are the known inputs
+    ``u``. ``Rn`` (outputs by outputs) is the covariance of the measurement
+    noise. ``kest`` takes ``[u; y]`` and returns ``[yhat; xhat]``.
     """
+    if more:
+        raise _matlab_error("kalman(sys, Qn, Rn, Nn) is as far as Evans "
+                            "goes: choosing sensors and known inputs by "
+                            "index is not supported.")
     if not isinstance(sys, ctl.StateSpace):
         raise _matlab_error("kalman: the first argument must be a state-space "
                          "model, ss(A,B,C,D).")
     if ctl.isdtime(sys, strict=True):
         raise _matlab_error("kalman: discrete-time models are not supported "
                          "yet; use lqe.")
-    B = np.atleast_2d(np.asarray(sys.B, dtype=float))
-    m = B.shape[1]
-    q = np.eye(m) if Qn is None else np.asarray(Qn, dtype=float)
-    q = np.eye(m) * float(q) if q.size == 1 else q.reshape(m, m)
-    design = _obs.kalman(sys, B @ q @ B.T, Rn)
+    A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
+                  for M in (sys.A, sys.B, sys.C, sys.D))
+    n, m, p = A.shape[0], B.shape[1], C.shape[0]
+    q = np.eye(m) if Qn is None else np.atleast_2d(np.asarray(Qn, dtype=float))
+    nw = q.shape[0]
+    if q.shape[1] != nw or nw > m:
+        raise _matlab_error(
+            "kalman: Qn must be square, with one row for each noise input of "
+            "sys (the last inputs); sys has "
+            f"{m} input{'s' if m != 1 else ''}.")
+    nu = m - nw
+    Bu, G = B[:, :nu], B[:, nu:]
+    Du, H = D[:, :nu], D[:, nu:]
+    r = np.eye(p) if Rn is None else np.asarray(Rn, dtype=float)
+    if r.size == 1:
+        r = np.eye(p) * float(r.reshape(-1)[0])
+    elif r.shape != (p, p):
+        raise _matlab_error(
+            f"kalman: Rn must be {p}-by-{p}, one row for each output.")
+    # Nn = E{wv'}: one row for each noise input, one column for each output.
+    cross = np.zeros((nw, p))
+    if Nn is not None and np.size(Nn):
+        given = np.asarray(Nn, dtype=float)
+        if given.size == 1 and not given.reshape(-1)[0]:
+            pass
+        elif given.size == nw * p:
+            cross = given.reshape(nw, p)
+        else:
+            raise _matlab_error(f"kalman: Nn must be {nw}-by-{p}, noise "
+                                f"inputs by outputs.")
+    Hn = H @ cross
+    design = _obs.kalman(sys, G @ q @ G.T, r + Hn + Hn.T + H @ q @ H.T,
+                         G @ (q @ H.T + cross))
     L, P = design.L, design.riccati
-    A, C = np.asarray(sys.A, float), np.asarray(sys.C, float)
-    n = A.shape[0]
-    kest = ctl.StateSpace(A - L @ C, L, np.vstack([C, np.eye(n)]),
-                          np.zeros((C.shape[0] + n, C.shape[0])))
+    kest = ctl.StateSpace(
+        A - L @ C, np.hstack([Bu - L @ Du, L]),
+        np.vstack([C, np.eye(n)]),
+        np.block([[Du, np.zeros((p, p))],
+                  [np.zeros((n, nu)), np.zeros((n, p))]]))
     return kest, L, P
 
 
-def estim(sys, poles):
+def estim(sys, poles, *more):
     """Luenberger observer gain ``L``."""
+    if more:
+        raise _matlab_error(
+            "estim(sys, L, sensors, known), which builds the estimator from "
+            "a gain, is not supported: Evans's estim(sys, p) designs the gain "
+            "from the pole locations p. See help estim.")
     return _obs.observer(sys, poles).L
 
 
@@ -990,7 +1151,7 @@ def canon(sys, form: str = "modal"):
 #  Discrete time
 # ──────────────────────────────────────────────────────────────
 
-def c2d(sys, dt: float, method: str = "zoh", prewarp=None):
+def c2d(sys, dt: float, method: str = "zoh", prewarp=None, *more):
     """
     Discretise a continuous model with sample time ``dt``.
 
@@ -1003,6 +1164,18 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None):
         from .matlab_runtime import MatlabError
         raise MatlabError("c2d: the sample time must be a positive "
                           "number.")
+    if isinstance(prewarp, str):     # c2d(G, Ts, 'tustin', 'PrewarpFrequency', w)
+        if prewarp.lower() != "prewarpfrequency" or len(more) != 1 \
+                or str(method).lower() not in ("tustin", "bilinear"):
+            raise _matlab_error("c2d: the option after the method is "
+                                "'PrewarpFrequency', w, with 'tustin'.")
+        prewarp = _frequency(more[0])
+    elif more:
+        raise _matlab_error("c2d: too many input arguments.")
+    elif str(method).lower() == "prewarp":     # c2d(G, Ts, 'prewarp', w)
+        if prewarp is None:
+            raise _matlab_error("c2d: 'prewarp' needs the frequency after it.")
+        method, prewarp = "tustin", _frequency(prewarp)
     if isinstance(prewarp, dict):              # c2d(G, Ts, 'tustin', opts)
         method = {**prewarp, "Method": (prewarp.get("Method")
                   if str(prewarp.get("Method", "zoh")).lower() != "zoh"
@@ -1016,7 +1189,39 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None):
             from .matlab_runtime import MatlabError
             raise MatlabError("c2d: PrewarpFrequency needs the 'tustin' "
                               "method.")
-    return _discrete.c2d(sys, dt, method, prewarp)
+    out = _discrete.c2d(sys, dt, method, prewarp)
+    if hasattr(sys, "Kp") and prewarp is None:
+        _discretised_gains(out, sys, float(dt), str(method).lower())
+    return out
+
+
+def _discretised_gains(out, C, Ts: float, method: str) -> None:
+    """
+    ``c2d`` of a PID is a PID, as in MATLAB: ``'zoh'`` gives the forward
+    Euler form with new filter gains, ``'tustin'`` the trapezoidal form
+    with the same ones. Other methods give a plain model.
+    """
+    Kp, Ki, Kd, Tf = C.Kp, C.Ki, C.Kd, C.Tf
+    if method == "zoh":
+        if Tf:
+            sampled = Ts / -math.expm1(-Ts / Tf)
+            Kd, Tf = Kd * sampled / Tf, sampled
+    elif method not in ("tustin", "bilinear"):
+        return
+    else:
+        out._evans_pid_method = "tustin"
+    for name, value in zip(("Kp", "Ki", "Kd", "Tf"), (Kp, Ki, Kd, Tf),
+                           strict=True):
+        setattr(out, name, float(value))
+
+
+def _frequency(value) -> float:
+    """A prewarp frequency: one positive number."""
+    w = np.asarray(value, dtype=float).reshape(-1)
+    if w.size != 1 or not (np.isfinite(w[0]) and w[0] > 0):
+        raise _matlab_error("c2d: the prewarp frequency must be one positive "
+                            "number.")
+    return float(w[0])
 
 
 def d2c(sys, method: str = "zoh"):
@@ -1045,10 +1250,44 @@ def deadbeat(sys):
 #  Controller design
 # ──────────────────────────────────────────────────────────────
 
-def pid(Kp=1.0, Ki=0.0, Kd=0.0, Tf=0.0):
-    """PID transfer function."""
-    from ..core.tuning import PIDParams, pid_tf
-    return pid_tf(PIDParams(Kp=Kp, Ki=Ki, Kd=Kd, Tf=Tf))
+def pid(*args):
+    """
+    ``pid(Kp, Ki, Kd, Tf)``, or sampled with ``pid(Kp, Ki, Kd, Tf, Ts)``
+    and ``pid(..., 'Ts', Ts)``.
+    """
+    from ..core.tuning import PIDParams, discrete_pid_tf, pid_tf
+    values, Ts = list(args), 0.0
+    for i, a in enumerate(values):
+        if isinstance(a, str):
+            rest = values[i:]
+            if len(rest) != 2 or str(a).lower() != "ts":
+                raise _matlab_error(
+                    f"pid: the only option is 'Ts', the sample time; "
+                    f"'{a}' is not supported.")
+            values, Ts = values[:i], rest[1]
+            break
+    else:
+        if len(values) == 5:
+            Ts = values.pop()
+    if len(values) > 4:
+        raise _matlab_error("pid: too many input arguments.")
+    Kp, Ki, Kd, Tf = (_real(v, "pid") for v in
+                      values + [1.0, 0.0, 0.0, 0.0][len(values):])
+    Ts = np.asarray(Ts, dtype=float).reshape(-1)
+    if Ts.size != 1 or not np.isfinite(Ts[0]) or Ts[0] < 0:
+        raise _matlab_error("pid: the sample time must be a positive number, "
+                            "or 0 for continuous time.")
+    params = PIDParams(Kp=Kp, Ki=Ki, Kd=Kd, Tf=Tf)
+    C = discrete_pid_tf(params, float(Ts[0])) if Ts[0] else pid_tf(params)
+    return _with_gains(C, params)
+
+
+def _with_gains(C, params):
+    """``C.Kp`` and the other gains, as MATLAB's ``pid`` objects have them.
+    Arithmetic gives a plain model again, as it does there."""
+    for name in ("Kp", "Ki", "Kd", "Tf"):
+        setattr(C, name, float(np.asarray(getattr(params, name)).reshape(-1)[0]))
+    return C
 
 
 def lead(K=1.0, alpha=0.1, tau=1.0):
@@ -1148,13 +1387,57 @@ def pidtune(sys, kind: str = "PI", wc: float | None = None,
     crossover, margin, overshoot, and *why* if the target was impossible) is
     attached as ``C.tuning``; print it with ``C.tuning.describe()``.
     """
-    from ..core.pidtune import tune
-    result = tune(sys, kind.upper(), wc=wc, pm_deg=pm, Tf=Tf)
+    from ..core.pidtune import PIDKind, tune
+    if isinstance(kind, ctl.LTI):              # a controller names the type
+        kind, Tf = _controller_type(kind, Tf)
+    names = [k.value for k in PIDKind]
+    kind = str(kind).upper()
+    filtered = kind in ("PIDF", "PDF")     # the filter is chosen here too
+    if filtered:
+        kind = kind[:-1]
+    if kind not in names:
+        raise _matlab_error(
+            f"pidtune: '{kind}' is not a controller type Evans tunes. Use one "
+            f"of {', '.join(repr(n) for n in names)}, with Tf for a filtered "
+            f"derivative.")
+    result = tune(sys, kind, wc=wc, pm_deg=pm, Tf=Tf)
+    if filtered and not Tf and result.feasible and result.target_wc:
+        # A pole 50 times beyond the crossover: about 1° of margin.
+        result = tune(sys, kind, wc=wc, pm_deg=pm, Tf=0.02 / result.target_wc)
     if not result.feasible:
-        raise ValueError(result.note)
-    controller = result.C
+        raise _matlab_error(f"pidtune: {result.note}")
+    if not result.stable:
+        print(f"Warning: pidtune: the closed loop with this {result.kind.value}"
+              f" controller is not stable. Try another type or crossover.")
+    controller = _with_gains(result.C, result.params)
     controller.tuning = result
     return controller
+
+
+def _controller_type(C, Tf: float):
+    """``pidtune(G, pid(1, 1))``: the type, and filter, ``C`` has."""
+    tf = ctl.tf(C)
+    num = np.trim_zeros(np.asarray(tf.num[0][0], dtype=float), "f")
+    den = np.trim_zeros(np.asarray(tf.den[0][0], dtype=float), "f")
+    sampled = ctl.isdtime(C, strict=True)
+    origin = 1.0 if sampled else 0.0
+    integrator = bool(den.size > 1 and abs(np.polyval(den, origin))
+                      < 1e-9 * np.abs(den).max())
+    filtered = den.size - 1 - integrator
+    order = max(num.size - 1, 0)
+    if filtered > 1 or order > integrator + 1:
+        raise _matlab_error("pidtune: the second argument must be a type "
+                            "such as 'PI', or a PID controller.")
+    derivative = order - integrator == 1 or filtered == 1
+    if integrator:
+        kind = "PID" if derivative else ("PI" if order else "I")
+    else:
+        kind = "PD" if derivative else "P"
+    if filtered == 1 and not Tf:
+        pole = np.roots(np.polydiv(den, [1.0, -origin])[0]
+                        if integrator else den)[0].real
+        Tf = (-1.0 / pole) if not sampled else float(tf.dt) / (1.0 - pole)
+    return kind, float(Tf)
 
 
 def mtune(sys, M: float, unit: str = "dB"):
@@ -1197,6 +1480,7 @@ def sisotool(plant=None, compensator=None):
     from ..core.designer import Compensator
     from .apps import AppRequest
     from .apps import emit as _emit
+    _continuous_design("sisotool", plant, compensator)
     systems = {}
     if plant is not None:
         systems["plant"] = plant
@@ -1211,6 +1495,16 @@ def sisotool(plant=None, compensator=None):
     return _emit(AppRequest("sisotool", systems))
 
 
+def _continuous_design(name: str, *systems) -> None:
+    """The Design tab writes into the loop, which is continuous only."""
+    from ..core.architecture import check_continuous
+    for system in systems:
+        try:
+            check_continuous(system)
+        except ValueError as exc:
+            raise _matlab_error(f"{name}: {exc}") from None
+
+
 def pidtuner(plant=None, kind: str | None = None):
     """
     Tune a PID in the Design tab: ``pidtuner(G, 'pid')``. Without a type
@@ -1218,6 +1512,7 @@ def pidtuner(plant=None, kind: str | None = None):
     """
     from .apps import AppRequest
     from .apps import emit as _emit
+    _continuous_design("pidtuner", plant)
     systems = {"plant": plant} if plant is not None else {}
     options = {"kind": kind.upper()} if kind else {}
     return _emit(AppRequest("pidtuner", systems, options))
@@ -1295,9 +1590,8 @@ def _file_help(name: str) -> str | None:
     if path is None:
         return None
     try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            lines = handle.read().splitlines()
-    except OSError:
+        lines = read_m(path).splitlines()
+    except (OSError, UnicodeDecodeError):
         return None
     block: list[str] = []
     for line in lines:

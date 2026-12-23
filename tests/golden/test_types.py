@@ -266,10 +266,10 @@ def test_growing_an_integer_array_keeps_its_class(it):
     assert value(it, "x").tolist() == [0, 0, 9]
 
 
-def test_assigning_an_integer_into_a_double_array_converts_it(it):
+def test_assigning_an_integer_into_a_double_array_keeps_it_double(it):
     run(it, "y = [1.5 2.5 3.5]; y(2) = int8(7);")
-    assert cls(it, "y") == "int8"
-    assert value(it, "y").tolist() == [2, 7, 4]
+    assert cls(it, "y") == "double"
+    assert value(it, "y").tolist() == [1.5, 7, 3.5]
 
 
 def test_concatenation_takes_the_first_integer_class(it):

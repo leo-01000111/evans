@@ -83,9 +83,16 @@ def is_expression(kind: str, value) -> bool:
         try:
             float(text)
         except ValueError:
-            return True
+            # A list typed out, "1, 2" or "1 2", is a vector of numbers.
+            return not (_NUMBERS.match(text) and re.search(r"\d", text))
         return False
     return not _NUMBERS.match(text)
+
+
+def _numbers(text: str):
+    """A ``float`` parameter's text: one number, or a list of them."""
+    parts = [float(p) for p in re.split(r"[\s,;]+", text.strip()) if p]
+    return parts[0] if len(parts) == 1 else np.array(parts)
 
 
 @dataclass
@@ -97,6 +104,8 @@ class ParamSpec:
     kind:    str = "float"      # float | int | bool | str | vector | choice
     choices: tuple = ()
     help:    str = ""
+    #: Whether the value may be complex (the zeros and poles of Zero-Pole).
+    complex: bool = False
 
 
 # ──────────────────────────────────────────────────────────────
@@ -114,6 +123,13 @@ class Block(ABC):
     description: ClassVar[str] = ""
     #: Editable parameters.
     params_spec: ClassVar[tuple[ParamSpec, ...]] = ()
+    #: Parameters a block added by ``add_block`` starts with where Simulink's
+    #: default differs from the one above. A model file that leaves one out
+    #: still gets the one above, as it always has.
+    new_params: ClassVar[dict[str, Any]] = {}
+    #: Parameters added after model files existed, with the value that means
+    #: what files without them meant: saving leaves them out at that value.
+    later_params: ClassVar[dict[str, Any]] = {}
     #: Default port names.
     default_inputs:  ClassVar[tuple[str, ...]] = ("in",)
     default_outputs: ClassVar[tuple[str, ...]] = ("out",)
@@ -135,6 +151,9 @@ class Block(ABC):
         }
         #: Parameters written as workspace expressions: name → the text.
         self.expressions: dict[str, str] = {}
+        #: Keys of its model-file entry that a later version wrote, kept so
+        #: that saving writes them back.
+        self.file_extra: dict[str, Any] = {}
         unknown = set(params) - set(self.params)
         if unknown:
             raise BlockError(
@@ -160,10 +179,28 @@ class Block(ABC):
         """
 
     def set_param(self, name: str, value: Any) -> None:
-        if name not in self.params:
-            raise BlockError(f"{self.type_name} has no parameter {name!r}")
-        self._store(name, value)
-        self._configure()
+        self.set_params({name: value})
+
+    def set_params(self, values: dict[str, Any]) -> None:
+        """
+        Set several parameters, checked together once, as Simulink does.
+        When they are refused the block stays as it was.
+        """
+        for name in values:
+            if name not in self.params:
+                raise BlockError(
+                    f"{self.type_name} has no parameter {name!r}")
+        before = (dict(self.params), dict(self.expressions),
+                  list(self.inputs), list(self.outputs))
+        try:
+            for name, value in values.items():
+                self._store(name, value)
+            self._configure()
+        except Exception:
+            self.params, self.expressions = before[0], before[1]
+            self.inputs, self.outputs = before[2], before[3]
+            self._configure()
+            raise
 
     # ── workspace expressions ───────────────────────────────────
 
@@ -181,7 +218,7 @@ class Block(ABC):
             return
         self.expressions.pop(name, None)
         if spec.kind == "float" and isinstance(value, str):
-            value = float(value)
+            value = _numbers(value)
         self.params[name] = value
 
     def _configure(self) -> None:
@@ -273,9 +310,11 @@ class Block(ABC):
         Width of each output port given the input widths.
 
         The default is elementwise: one output, as wide as the widest input
-        (or 1 with no inputs).
+        or vector parameter (1 with neither).
         """
-        width = max(input_widths) if input_widths else 1
+        sizes = [np.size(self.params[s.name]) for s in self.params_spec
+                 if s.kind == "float"]
+        width = max([1, *input_widths, *sizes])
         return [width] * len(self.outputs)
 
     def validate_widths(self, input_widths: list[int]) -> None:
@@ -465,6 +504,54 @@ def by_category() -> dict[str, list[type[Block]]]:
 #  Helpers for block authors
 # ──────────────────────────────────────────────────────────────
 
+class PerChannel:
+    """
+    Mixin for a block with state: one state per channel of a vector signal,
+    and scalar parameters and inputs expanding to the block's width, as in
+    Simulink. Put it *before* :class:`Block` in the bases.
+    """
+
+    #: Parameters that may hold one value per channel.
+    channel_params: tuple[str, ...] = ()
+    #: Set by :meth:`validate_widths`, before the states are laid out.
+    _width: int = 1
+
+    def _channels(self, input_widths) -> int:
+        sizes = [np.size(self.params[n]) for n in self.channel_params]
+        return max([1, *sizes, *input_widths])
+
+    def output_widths(self, input_widths):
+        return [self._channels(input_widths)] * len(self.outputs)
+
+    def validate_widths(self, input_widths):
+        width = self._channels(input_widths)
+        sizes = [(n, np.size(self.params[n])) for n in self.channel_params]
+        sizes += [("input", w) for w in input_widths]
+        for name, size in sizes:
+            if size not in (1, width):
+                raise BlockError(
+                    f"{self.type_name} {self.block_id!r}: {name} has {size} "
+                    f"values where the block's signals have {width}")
+        self._width = width
+
+    def _spread(self, value) -> np.ndarray:
+        """A scalar or per-channel result as the block's signal."""
+        return as_array(value, self._width).astype(float)
+
+    def _value(self, name: str) -> np.ndarray:
+        """A parameter, one value per channel."""
+        return as_array(self.params[name], self._width)
+
+    def _signal(self, u, port: int = 0) -> np.ndarray:
+        """An input, one value per channel; zero when unconnected."""
+        if not u or port >= len(u):
+            return np.zeros(self._width)
+        value = np.atleast_1d(u[port])
+        if value.size == self._width:
+            return value
+        return np.full(self._width, float(value[0]))
+
+
 class ModeLatch:
     """
     Mixin holding a block's latched mode array.
@@ -511,9 +598,13 @@ def _stand_in(spec: ParamSpec, text: str):
 
     A constant expression (``2*pi``, ``[1 2 3]``) is worth evaluating now,
     so the canvas sizes ports and draws labels from the real value; one
-    that names a variable falls back to the parameter's default.
+    that names a variable falls back to the parameter's default. So does
+    anything past plain arithmetic: blocks are made while a file is read,
+    and reading a file must not run what is in it.
     """
-    from .workspace import WorkspaceError, coerce, constant_value
+    from .workspace import WorkspaceError, coerce, constant_value, is_plain
+    if not is_plain(text):
+        return spec.default
     try:
         return coerce(spec, constant_value(text))
     except (WorkspaceError, BlockError):

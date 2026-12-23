@@ -225,6 +225,11 @@ def gain_for_damping(L: ctl.TransferFunction, zeta: float,
                    and (previous_z - zeta) * (z - zeta) <= 0)
         if crosses:
             K_exact = _bisect_damping(L, zeta, previous_K, K)
+            # Where the dominant mode passes from a real pole to the pair ζ
+            # jumps: that brackets no gain with the damping asked for.
+            if not abs(_dominant_damping(L, K_exact) - zeta) <= 1e-3:
+                previous_K, previous_z = K, z
+                continue
             poles = closed_loop_poles(L, K_exact)
             pole = _dominant_pole(poles)
             z_exact, wn = damping_of(pole)

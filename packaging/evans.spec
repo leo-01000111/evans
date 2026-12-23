@@ -16,6 +16,7 @@
 # On macOS the same folder is then wrapped in Evans.app; see the end.
 
 import re
+import runpy
 import sys
 from pathlib import Path
 
@@ -96,6 +97,11 @@ EXCLUDES = [
     "jupyter", "jupyter_client", "jupyter_core", "zmq", "tornado",
 ]
 
+# The third-party licence notices, written fresh from what is installed. It
+# stops the build if a main library's licence text is missing.
+NOTICES = runpy.run_path(str(ROOT / "tools" / "build_notices.py"))["write"](
+    Path(workpath) / "THIRD-PARTY-NOTICES.txt")
+
 a = Analysis(
     [str(ROOT / "app.py")],
     pathex=[str(ROOT), str(ROOT / "src")],
@@ -118,7 +124,9 @@ a = Analysis(
            # The licences travel with the build: GPL v3 for the code, and
            # Cedric's all-rights-reserved notice for the character it shows.
            (str(ROOT / "LICENSE"), "."),
-           (str(ROOT / "LICENSE-CEDRIC"), ".")],
+           (str(ROOT / "LICENSE-CEDRIC"), "."),
+           # And the notices of everything else in the bundle.
+           (str(NOTICES), ".")],
     hiddenimports=HIDDEN,
     hookspath=[],
     # Runs before any package is imported. A windowed build has no standard

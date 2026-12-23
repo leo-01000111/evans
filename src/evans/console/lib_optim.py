@@ -630,6 +630,7 @@ class OptimLibrary:
         """``[x, resnorm, residual, exitflag, output] = lsqcurvefit(...)``."""
         self._op_refuse_problem(fun, "lsqcurvefit")
         self._op_need_function(fun, "lsqcurvefit")
+        fun = _mr._function_arg(self.rt, fun)
         if rest:
             raise MatlabError("Evans's lsqcurvefit takes lb and ub as its "
                               "only constraints (no A, b, Aeq, beq, nonlcon).")
@@ -671,6 +672,7 @@ class OptimLibrary:
         """``[x, resnorm, residual, exitflag, output] = lsqnonlin(...)``."""
         self._op_refuse_problem(fun, "lsqnonlin")
         self._op_need_function(fun, "lsqnonlin")
+        fun = _mr._function_arg(self.rt, fun)
         if rest:
             raise MatlabError("Evans's lsqnonlin takes lb and ub as its only "
                               "constraints (no A, b, Aeq, beq, nonlcon).")
@@ -722,6 +724,7 @@ class OptimLibrary:
         from scipy.optimize import least_squares, root
         self._op_refuse_problem(fun, "fsolve")
         self._op_need_function(fun, "fsolve")
+        fun = _mr._function_arg(self.rt, fun)
         o = self._op_opts(options, "fsolve")
         shape = np.shape(np.asarray(x0, float))
         call = self._op_fn(fun, shape, "fsolve")
@@ -809,6 +812,7 @@ class OptimLibrary:
         from scipy.optimize import minimize
         self._op_refuse_problem(fun, "fminunc")
         self._op_need_function(fun, "fminunc")
+        fun = _mr._function_arg(self.rt, fun)
         o = self._op_opts(options, "fminunc")
         shape = np.shape(np.asarray(x0, float))
         start = np.asarray(x0, float).reshape(-1)
@@ -866,6 +870,7 @@ class OptimLibrary:
         from scipy.optimize import minimize
         self._op_refuse_problem(fun, "fmincon")
         self._op_need_function(fun, "fmincon")
+        fun = _mr._function_arg(self.rt, fun)
         if not (nonlcon is None or _is_function(nonlcon)
                 or isinstance(nonlcon, str) or _numel(nonlcon) == 0):
             raise MatlabError("fmincon: NONLCON must be a function handle "

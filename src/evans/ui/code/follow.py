@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QToolTip,
 )
 
+from ...console.mfile import read_m
 from .. import theme
 from .signatures import SIGNATURES
 
@@ -163,9 +164,8 @@ def _local_function(name: str, text: str) -> Target | None:
 def _file_function(name: str, path: Path) -> Target:
     """A function file: its first ``function`` line, else a script."""
     try:
-        lines = path.read_text(encoding="utf-8",
-                               errors="replace").splitlines()
-    except OSError:
+        lines = read_m(path).splitlines()
+    except (OSError, UnicodeDecodeError):
         lines = []
     for number, line in enumerate(lines, 1):
         if _FUNCTION.match(line):

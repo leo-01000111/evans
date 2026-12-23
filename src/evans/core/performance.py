@@ -42,10 +42,14 @@ def analyse_performance(
     loop_tf: ctl.TransferFunction,
     closed_loop_tf: ctl.TransferFunction | None = None,
     bw_3dB: float | None = None,
+    stable: bool = True,
 ) -> PerformanceReport:
     """
     Compute performance metrics for a closed-loop system with loop TF L(s).
     closed_loop_tf is T(s) = L/(1+L); if None, derived internally.
+    ``stable=False`` (the closed loop is not): the error constants are still
+    the loop's, but there is no steady state, so the errors, |S(0)|, |T(0)|
+    and the bandwidth are NaN.
     """
     # System type = number of poles at s=0 in L
     sys_type = _system_type(loop_tf)
@@ -68,6 +72,9 @@ def analyse_performance(
             closed_loop_tf = None
 
     S_dc, T_dc = _dc_sensitivity(loop_tf, closed_loop_tf)
+    if not stable:
+        ess_step = ess_ramp = ess_parabola = S_dc = T_dc = float('nan')
+        bw_3dB = None
 
     # Summary string
     summary_lines = [
@@ -78,6 +85,9 @@ def analyse_performance(
         f"e_ss (parabola)  = {_fmt(ess_parabola)}",
         f"|S(0)| = {_fmt(S_dc)},  |T(0)| = {_fmt(T_dc)}",
     ]
+    if not stable:
+        summary_lines.append("The closed loop is not stable: it has no "
+                             "steady state.")
     if bw_3dB is not None:
         summary_lines.append(f"Bandwidth (−3 dB) = {bw_3dB:.3g} rad/s")
 
@@ -94,6 +104,13 @@ def analyse_performance(
 # ──────────────────────────────────────────────────────────────
 #  Internal helpers
 # ──────────────────────────────────────────────────────────────
+
+def closed_loop_stable(T: ctl.TransferFunction) -> bool:
+    """Whether every pole that shows in ``T``'s response is in the open
+    left half-plane."""
+    from .timeresp import _response_poles
+    return bool(all(p.real < -1e-12 for p in _response_poles(T)))
+
 
 def _system_type(L: ctl.TransferFunction) -> int:
     """Number of poles of L at s=0."""

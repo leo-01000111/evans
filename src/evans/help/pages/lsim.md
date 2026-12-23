@@ -8,10 +8,13 @@ Response of a dynamic system to an arbitrary input signal u(t), sampled on a tim
     lsim(sys, u, t, x0)
     y = lsim(sys, u, t, ...)
     [y, t] = lsim(sys, u, t, ...)
+    [y, t, x] = lsim(sys, u, t, ...)
 
 ## Description
 
 `lsim(sys, u, t)` simulates `sys` driven by the input samples `u` at the times `t` and plots the output together with the input (dashed). `sys` can be a `tf`, `zpk` or `ss` model. `t` must be evenly spaced and increasing, as a row or a column; `u` has one row per sample and one column per input, so for a single input it can be a row or a column of the same length as `t`. A model with two inputs takes an `N`-by-2 `u`. An uneven `t` or a `u` of the wrong size stops with a message that starts with `lsim:`.
+
+With an `ss` model a third output `x` is the state at each time, one column per state.
 
 `lsim(sys, u, t, x0)` starts from the initial state `x0` instead of from rest. The state is the one of a state-space model, so give `x0` with an `ss` model, one entry per state. A scalar `0` or `[]` is accepted as zero initial state.
 

@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from ...core.architecture import CourseArchitecture
 from ...core.asymptotes import bode_asymptotes
-from ...core.freqresp import bode, nichols, nyquist, response
+from ...core.freqresp import bode, nichols, nyquist, plottable_dB, response
 from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
@@ -242,15 +242,15 @@ class FrequencyTab(QWidget, GuardedPanel):
         pi_mag.addLegend(offset=(-10, 10))
         hov_mag = install_hover_readout(pi_mag, log_x=True)
         sig_name = self._sig_combo.currentText()
-        plot_freq(pi_mag, bd.omega, bd.mag_dB, pen=curve_pen(0, 2.2),
+        plot_freq(pi_mag, bd.omega, bd.plot_dB, pen=curve_pen(0, 2.2),
                   name=sig_name)
-        hov_mag.model.add_curve(bd.omega, bd.mag_dB, quantity="bode_mag",
+        hov_mag.model.add_curve(bd.omega, bd.plot_dB, quantity="bode_mag",
                                 name=sig_name, colour=COLORS[0])
         for i, (name, otf) in enumerate(overlays):
             obd = bode(otf)
-            plot_freq(pi_mag, obd.omega, obd.mag_dB,
+            plot_freq(pi_mag, obd.omega, obd.plot_dB,
                       pen=curve_pen(i + 1, 1.6), name=name)
-            hov_mag.model.add_curve(obd.omega, obd.mag_dB,
+            hov_mag.model.add_curve(obd.omega, obd.plot_dB,
                                     quantity="bode_mag", name=name,
                                     colour=COLORS[(i + 1) % len(COLORS)])
 
@@ -278,7 +278,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         if np.isfinite(bd.w180) and np.isfinite(bd.gm_dB):
             freq_vline(pi_mag, bd.w180, color=role_colour("danger"),
                        label=f"ω₁₈₀={bd.w180:.3g}")
-            freq_text(pi_mag, bd.w180, float(np.min(bd.mag_dB)) + 5,
+            freq_text(pi_mag, bd.w180, float(np.min(bd.plot_dB)) + 5,
                       f"GM={bd.gm_dB:.2f} dB", role_colour("danger"))
             hov_mag.model.add_mark(
                 bd.w180, -bd.gm_dB,
@@ -358,8 +358,8 @@ class FrequencyTab(QWidget, GuardedPanel):
         lo_dB = 20 * np.log10(max(1.0 / s_d - 1.0, 1e-12))
         hi_dB = 20 * np.log10(max(t_n / max(1.0 - t_n, 1e-12), 1e-12))
 
-        y_lo = float(np.min(bd.mag_dB)) - 20.0
-        y_hi = float(np.max(bd.mag_dB)) + 20.0
+        y_lo = float(np.min(bd.plot_dB)) - 20.0
+        y_hi = float(np.max(bd.plot_dB)) + 20.0
         x_lo = float(to_freq_coord(bd.omega.min()))
         x_hi = float(to_freq_coord(bd.omega.max()))
 
@@ -481,8 +481,10 @@ class FrequencyTab(QWidget, GuardedPanel):
         add_vline(pi, 0.0, role_colour("muted"), width=0.6)
         add_hline(pi, 0.0, role_colour("muted"), width=0.6)
 
-        verdict = ("closed loop STABLE" if nd.Z == 0
-                   else f"closed loop UNSTABLE — {nd.Z} RHP pole(s)")
+        verdict = (f"closed loop UNSTABLE — {nd.Z} RHP pole(s)" if nd.Z
+                   else f"closed loop MARGINAL — {nd.on_axis} pole(s) on "
+                        "the axis" if nd.on_axis
+                   else "closed loop STABLE")
         self._margins_label.setText(
             f"Nyquist criterion (ch.6, 10/26)\n"
             f"  N (CW encirclements of −1) = {nd.encirclements}\n"
@@ -517,9 +519,9 @@ class FrequencyTab(QWidget, GuardedPanel):
                         name=f"|T|={M:g}")
 
         hover = install_hover_readout(pi)
-        pi.plot(nc.phase_deg, nc.mag_dB, pen=curve_pen(0, 2.2),
+        pi.plot(nc.phase_deg, plottable_dB(nc.mag_dB), pen=curve_pen(0, 2.2),
                 name=self._sig_combo.currentText())
-        hover.model.add_curve(nc.phase_deg, nc.mag_dB, quantity="nichols",
+        hover.model.add_curve(nc.phase_deg, plottable_dB(nc.mag_dB), quantity="nichols",
                               param=nc.omega, colour=COLORS[0])
 
         add_vline(pi, -180.0, role_colour("danger"), width=0.8)

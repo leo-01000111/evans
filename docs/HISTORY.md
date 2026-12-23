@@ -3801,6 +3801,121 @@ What is missing is what ties it together:
     is the transfer-function variable again after `clear s`, so it uses `q`.
   - *Open:* ROADMAPv2 1.14.
 
+- **Bug loop round 12: tickets 1201 to 1203** (2026-12-23), the short last hunt.
+  Tests in `tests/golden/test_bug_loop_12.py`.
+  - *Raw errors:* `linearize` of a model whose blocks name workspace variables
+    reads them, after InitFcn (1201); the Model tab's Linearise and a PID's
+    Tune run InitFcn first too (1203).
+  - *Stale plot:* deleting a snapshot takes its compared curve off the panes,
+    so a new snapshot of the same name no longer shows the old design (1202).
+
+- **Bug loop round 11: tickets 1001 to 1006, 1101 to 1104** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_11.py`.
+  - *Lost or wrongly saved work fixed:* a script, live script or project loop
+    restored after a crash asks before saving over a file that changed since
+    (1006); Save on Analyse also asks when `loop.json` changed on disk.
+  - *Raw errors and gaps:* a file that cannot be opened is said in words (1002);
+    a discrete transfer function or filter takes the sample time -1 (1001);
+    `add_line` takes `Ifaction` (1005); `set_param(block,'Name',...)` renames the
+    block (1003).
+  - *Wrong model edited:* a script that closes and builds again the model on
+    screen starts from the new empty one, not the old diagram (1104).
+  - *Report PDF:* a lone `$` in a text cell no longer fails the build (1101);
+    accented letters in code and output keep their letter instead of `?` (1102).
+  - *After round 10:* a scalar into a Saturation or Dead Zone with vector limits
+    runs again; the PID limit search confirms its best gains on the full grid.
+  - *Off:* 1004, fast relay switching is slow (ROADMAPv2 1.16); 1103, building a
+    large model from the console while it is on the canvas is slow (1.17).
+
+- **Bug loop round 10: tickets 901 to 916** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_10.py`.
+  - *Lost or wrongly saved work fixed:* `save`/`load` keeps doubles, classes, cell
+    and struct-array shapes and empties, in both formats (914-916); recovery keeps
+    both crashed versions of a file and writes its own copy before deleting the old
+    one (901, 902); open documents follow a rename or delete in the Files tab (903);
+    `save_system` and `open_system` set the file Save writes (912, 913); Save asks
+    before replacing a model changed on disk (911).
+  - *Wrong answers fixed:* repeated poles no longer stretch the step window (910);
+    step metrics with a negative final value (907); an unstable loop has no
+    steady-state figures (908); "gain for damping" no longer returns a jump (909);
+    models with no continuous states act at zero crossings (906).
+  - *Raw errors:* `add_line` takes `Enable` and `Trigger` (904).
+  - *Off:* 905, a Subsystem from `add_block` stays empty (noted in its help page).
+  - *Changed test:* `test_recovery.py` expects no rewrite on the first tick after a
+    restore, the copies being on disk already.
+
+- **Bug loop round 9: tickets 800 to 826** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_9.py`.
+  - *Lost or wrongly saved work fixed:* File ▸ Open and Save act on the live
+    script when it is in front; Ctrl+S is no longer ambiguous there; a script
+    changed on disk is reloaded or asked about before being overwritten; undo
+    keeps settings, scripts and the path, and console edits of the shown model
+    are undoable steps; editing inside a subsystem no longer overwrites them;
+    a failed update no longer leaves the window closable without asking.
+  - *Wrong answers fixed:* the Nyquist count comes from the closed-loop roots,
+    with marginal verdicts; frequency grids reach the closed loop and sharp
+    resonances and notches; long step responses are not cut at 1000 s, and a
+    loop that never settles has no step metrics; `lqr`/`lqe` refuse an
+    unweighted mode on the axis; a multi-block drag is one move.
+  - *Raw errors and gaps:* `linearize` on a subsystem's ports, `db`, a column
+    of poles, `hsvd` of unstable and transfer-function models, `balred` of
+    non-minimal ones, a one-input Product, a char assigned into `[]`.
+- **Bug loop round 8: tickets 701-734 from the round-7 hunt, and 735** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_8.py`.
+  - *Wrong answers and lost data fixed:* wires stay on port numbers through renames, and a
+    model saved with dangling wires opens with a warning (715); `set_param` and `add_block`
+    apply their pairs together or not at all (719, 720); complex Zero-Pole (728) and no
+    silent loss of imaginary parts (730); `tf('z')` has an unspecified sample time (711,
+    712); round-off in `isstable` and `tf(ss)` (724, 725); `ode` default `MaxStep` (716);
+    indexed assignment keeps the class of the array, so tests that expected the integer's
+    class were changed to what MathWorks documents (733); NaN and Inf instead of clamped
+    values, with a warning (726); `linearize` of delays and vector paths (705, 706);
+    `sim` time vectors (708); `routh` repeated poles (709); discrete `lqe` poles (735);
+    Random Number defaults (703); sections after local functions (731); and 710, 713,
+    714, 717, 718.
+  - *Raw errors and gaps:* Simulink's parameter names (701, 702); Demux and Mux widths,
+    Sum and Product with more inputs (704, 727); vector sample times refused plainly
+    (729); `from_expression` with `exp` or `sqrt` (707); infinite axis limits (721);
+    MATLAB forms in the Workspace panel (722); cp1252 scripts open (723); Analyse refuses
+    MIMO (732); `c2d` of a PID stays a PID (734).
+
+- **Bug loop round 7: tickets 601-631 from the round-6 hunt, and 632** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_7.py`.
+  - *Wrong answers fixed:* rebuilt models keep their sample time, and `lqi` of a discrete
+    model uses MathWorks' integrator (607, 609); Analyse refuses discrete models (613); a
+    Transport Delay is never stepped over (601); outer wires follow renumbered ports and
+    Create Subsystem leaves root ports outside (604, 614); blocks with state and the
+    sources keep every channel of a vector (620, 621); `pidtune` finds the stabilising
+    sign (629); unpaired complex poles are refused (611); `isequal` of char and string
+    (610); `stepDataOptions` is applied (626); `out` has one row per time (632).
+  - *Raw errors and gaps:* `PIDF`/`PDF` (602); copying a block, `MakeNameUnique` (603,
+    624); Simulink's names (605, 619); `solve` with `abs` (606); `c2d` prewarp forms
+    (608); the loop editor reads MATLAB numbers without evaluating code (612); inherited
+    sample time (615); `'auto'` settings and `StopTime` expressions (616, 617);
+    `SimulationOutput` methods and `[t,x,y]=sim` (618, 625); local functions in live
+    scripts (622); `@name` of a shadowed function (623); `C.Kp = ...` (627); `routh`
+    with a leading zero (628); ideal PID with `ss` (630); `kalman` with `Nn` (631).
+
+- **Bug loop round 6: tickets 501-522 from the round-5 hunt, and 651-655** (2026-12-23).
+  Tests in `tests/golden/test_bug_loop_6.py`.
+  - *Wrong answers fixed:* the variable-step solvers integrate a Transport Delay's signal
+    correctly (511); sample hits of different rates that fall on one instant are one (512);
+    a subsystem In wired to its Out passes the signal (517); `ilaplace` keeps the impulse
+    terms and no longer writes `gamma()` for roots of a cubic, `solve` finds every root of a
+    quintic (516, 508); `kalman` takes the last `size(Qn,1)` inputs as noise and `[u;y]` as
+    inputs (504); blocks added by `add_block` start with Simulink's defaults, saved models
+    and the canvas palette keep the old ones (514, 515); an unknown block choice is an error
+    (513); lookup tables extrapolate linearly for new blocks (518); port numbers of new
+    Inport and Outport blocks are unique (509); `readtable` reads date columns (522);
+    `stepinfo` takes its options and final value (502); matched `c2d` with an integrator
+    (505); `pid` with a sample time (507).
+  - *Raw errors and gaps:* a variable named after a function (501); `lqe` with matrices,
+    `estim`'s refusal (503); `datetime` and `duration` ranges (510); solvers given a
+    function's name (519); `pidtune` on a discrete or negative-gain plant, type `I`, a
+    controller as the type (521, 506, 520); `linearize('m','m/In','m/Out')` (651); the
+    states from `initial` and `lsim` (652); the sample time from `tfdata` (653); `C.Kp` of
+    a `pid` (654); `sys(i,j)` (655).
+
 - **ROADMAP.md tidied (2026-12-23):** the finished items below left it. What is still open
   there is R9's release and the 1.0 tag.
 - **`docs/ROADMAPv2.md`, written from scratch** (asked by Leon 2026-11-29, drafted the same

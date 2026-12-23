@@ -21,6 +21,8 @@ State-space model from the matrices A, B, C and D, or a state-space realisation 
 
 The matrices are shown when the model is displayed. To get them back as variables, use [ssdata](ssdata).
 
+`sys(i, j)` is the model from inputs `j` to outputs `i` of a model with several of them; `sys(1, :)` keeps every input.
+
 ## Example
 
 ```matlab

@@ -218,10 +218,21 @@ class _Problem:
                          Tf=self.Tf if free[2] else 0.0)
 
     def cost_of(self, params: PIDParams) -> float:
+        cost = self._cost_at(params, SEARCH_POINTS)
+        if self.best is None or cost < self.best[0]:
+            # The coarse grid can miss a peak just outside the settling band:
+            # a new best counts only as it is reported, on the full grid.
+            cost = self._cost_at(params)
+            if self.best is None or cost < self.best[0]:
+                self.best = (cost, params)
+        return cost
+
+    def _cost_at(self, params: PIDParams, *points: int) -> float:
         self.evals += 1
+        grid = {"points": points[0]} if points else {}
         try:
             values = measure(pid_tf(params), self.G, self.H, self.K1,
-                             SEARCH_POINTS, self.band)
+                             band=self.band, **grid)
         except Exception:                                   # noqa: BLE001
             return UNSTABLE_COST * 10.0
         if "unstable" in values:
@@ -232,8 +243,6 @@ class _Problem:
             ts = values["settling"]
             cost += SPEED_WEIGHT * (math.log1p(ts) if math.isfinite(ts)
                                     else 10.0)
-        if self.best is None or cost < self.best[0]:
-            self.best = (cost, params)
         return cost
 
 

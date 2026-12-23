@@ -386,8 +386,9 @@ class FigureView(QWidget):
         add_vline(plot, 0.0, role_colour("muted"), width=0.6)
 
         for counts in self.spec.extra.get("counts", []):
-            verdict = ("closed loop stable" if counts["Z"] == 0
-                       else f"{counts['Z']} unstable CL pole(s)")
+            verdict = (f"{counts['Z']} unstable CL pole(s)" if counts["Z"]
+                       else "closed loop marginally stable"
+                       if counts.get("on_axis") else "closed loop stable")
             plot.setTitle(
                 f"{self.spec.title} — N={counts['N']}, P={counts['P']}, "
                 f"Z={counts['Z']} → {verdict}")
@@ -675,7 +676,8 @@ class _Axes2D:
                 plot.setLabel("right", right["ylabel"])
             plot.getAxis("right").enableAutoSIPrefix(False)
             if right.get("ylim") is not None:
-                self.right.setYRange(*map(float, right["ylim"]), padding=0)
+                self.right.setYRange(
+                    *_resolved(self.right, 1, right["ylim"]), padding=0)
             else:
                 self.right.enableAutoRange(axis=pg.ViewBox.YAxis)
             if not any(t.props.get("color") for t in spec.traces):
@@ -1272,9 +1274,20 @@ def _limits(plot, spec: FigureSpec) -> None:
     xlim = spec.extra.get("xlim")
     ylim = spec.extra.get("ylim")
     if xlim is not None:
-        plot.setXRange(float(xlim[0]), float(xlim[1]), padding=0)
+        plot.setXRange(*_resolved(plot.getViewBox(), 0, xlim), padding=0)
     if ylim is not None:
-        plot.setYRange(float(ylim[0]), float(ylim[1]), padding=0)
+        plot.setYRange(*_resolved(plot.getViewBox(), 1, ylim), padding=0)
+
+
+def _resolved(box, axis: int, limits) -> list[float]:
+    """The limits, an infinite one replaced by what the data needs."""
+    values = [float(v) for v in limits]
+    if not all(np.isfinite(values)):
+        box.updateAutoRange()
+        auto = box.viewRange()[axis]
+        values = [v if np.isfinite(v) else float(a)
+                  for v, a in zip(values, auto, strict=True)]
+    return values
 
 
 def _frame(plot, spec: FigureSpec) -> None:

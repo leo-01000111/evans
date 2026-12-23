@@ -9,7 +9,7 @@ Routh-Hurwitz table of a polynomial, which tells how many of its roots lie in th
 
 ## Description
 
-`r = routh(den)` builds the Routh array of the characteristic polynomial whose coefficients are in the vector `den`, highest power first. The first two rows hold the coefficients of alternate powers, and each further row is computed from the two above it. The number of sign changes down the first column is the number of roots with a positive real part.
+`r = routh(den)` builds the Routh array of the characteristic polynomial whose coefficients are in the vector `den`, highest power first; one of them may be symbolic (`syms K; routh([1 3 2 K])` gives the range of `K`). The first two rows hold the coefficients of alternate powers, and each further row is computed from the two above it. The number of sign changes down the first column is the number of roots with a positive real part.
 
 `r = routh(L)` takes an open loop `L` (a `tf` or `zpk` model) and analyses the closed loop with unity negative feedback: the polynomial is the denominator plus the numerator of `L`, that is the numerator of `1 + L`. To test the poles of `L` itself, pass its denominator. A state-space model is not accepted.
 
@@ -22,11 +22,11 @@ The result is a record with these fields, which you read with a dot:
 - `n_jw_poles`: the number of roots on the imaginary axis (the origin included), found from a row of zeros.
 - `poly_coeffs`: the polynomial that was analysed.
 
-At the prompt the whole record prints on one line. `routh` is not a MATLAB function.
+At the prompt the whole record prints on one line. Repeated poles on the imaginary axis are reported as unstable. `routh` is not a MATLAB function.
 
 A whole row of zeros means the polynomial has roots placed symmetrically about the origin, such as `s^3 + s^2 + s + 1 = (s + 1)(s^2 + 1)`, with roots at `±j`. The row above is then an auxiliary polynomial that divides the characteristic one; Evans replaces the zero row with its derivative, as the textbook method does, and continues. The roots of the auxiliary polynomial that lie on the imaginary axis are counted in `n_jw_poles`, and `stable` is false (0): such a loop is only marginally stable and oscillates.
 
-A zero in the first column with the rest of its row non-zero is not handled yet and ends in an error. Check that case with [roots](roots) or [pole](pole).
+A zero in the first column with the rest of its row non-zero is replaced by `ε`, a small positive number, and the signs are read as `ε` goes to 0. The table then shows `ε` in its entries.
 
 ## Example
 

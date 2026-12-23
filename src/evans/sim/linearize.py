@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
+from ..core.tf_utils import ss_to_tf
 from .compile import CompiledModel, compile_model
 from .model import ModelError, PortRef, SimModel
 from .solver import _Evaluator
@@ -64,7 +65,7 @@ class LinearModel:
 
     def transfer_function(self) -> ctl.TransferFunction:
         """The same model as a transfer function, for the classical tabs."""
-        return ctl.ss2tf(self.ss)
+        return ss_to_tf(self.ss)
 
     def summary(self) -> str:
         poles = np.atleast_1d(ctl.poles(self.ss))
@@ -125,7 +126,7 @@ def linearize(model: SimModel | CompiledModel,
               input_port: str,
               output_port: str,
               operating_point: OperatingPoint | None = None,
-              step: float = 1e-6) -> LinearModel:
+              step: float = 1e-6, evaluate=None) -> LinearModel:
     """
     Linearise ``input_port → output_port`` about an operating point.
 
@@ -133,7 +134,15 @@ def linearize(model: SimModel | CompiledModel,
     block whose incoming wire is replaced by the perturbation; the output port
     is any block output.
     """
-    compiled = model if isinstance(model, CompiledModel) else compile_model(model)
+    delayed: list[str] = []
+    named: dict[str, str] = {}
+    if isinstance(model, CompiledModel):
+        compiled = model
+    else:
+        model, delayed = _as_unit_gains(model)
+        model, input_port, output_port, named = _probe_subsystems(
+            model, input_port, output_port)
+        compiled = compile_model(model, evaluate)
     if compiled.has_algebraic_loop:
         paths = "; ".join(" → ".join(c) for c in compiled.algebraic_loops)
         raise LinearizationError(
@@ -143,6 +152,13 @@ def linearize(model: SimModel | CompiledModel,
 
     in_ref = _resolve_input(compiled, input_port)
     out_ref = _resolve_output(compiled, output_port)
+    try:
+        _need_one_signal(compiled, in_ref, out_ref)
+    except LinearizationError as exc:
+        message = str(exc)
+        for probe, port in named.items():
+            message = message.replace(probe, port)
+        raise LinearizationError(message) from None
 
     if operating_point is None:
         x0, xd0 = compiled.initial_state()
@@ -161,10 +177,105 @@ def linearize(model: SimModel | CompiledModel,
     # wherever that run ended, not this point.
     ev.init_modes(t0, x0, xd0)
     try:
-        return _linearize_latched(compiled, ev, in_ref, out_ref,
-                                  operating_point, t0, x0, xd0, step)
+        result = _linearize_latched(compiled, ev, in_ref, out_ref,
+                                    operating_point, t0, x0, xd0, step)
+        result.input_port = named.get(result.input_port, result.input_port)
+        result.output_port = named.get(result.output_port, result.output_port)
+        if delayed:
+            result.notes.append(
+                f"{', '.join(delayed)}: a Transport Delay is linearised as "
+                f"a gain of 1, so its delay is not in the result")
+        return result
     finally:
         ev.release_modes()
+
+
+#: Blocks Simulink linearises as a gain of 1 by default: a Transport Delay
+#: (Padé order 0) and a Quantizer ("treat as gain when linearizing"). Their
+#: difference quotient would be 0.
+_UNIT_GAIN = ("TransportDelay", "Quantizer")
+
+
+def _as_unit_gains(model: SimModel) -> tuple[SimModel, list[str]]:
+    """``model``, or a copy with the :data:`_UNIT_GAIN` blocks replaced,
+    at any depth; and the Transport Delays among them."""
+    delayed: list[str] = []
+    changed = False
+    copy = model.copy()
+    for block in list(copy):
+        name = block.block_id
+        if block.type_name in _UNIT_GAIN:
+            changed = True
+            if block.type_name == "TransportDelay":
+                delayed.append(name)
+            copy.replace_block(name, "Gain")
+        elif block.type_name == "Subsystem":
+            inner = block.inner_model()
+            gains, found = _as_unit_gains(inner)
+            if gains is not inner:
+                changed = True
+                delayed += [f"{name}/{n}" for n in found]
+                block.set_param("model", gains.to_dict())
+    return (copy, delayed) if changed else (model, [])
+
+
+def _probe_subsystems(model: SimModel, input_port: str, output_port: str
+                      ) -> tuple[SimModel, str, str, dict[str, str]]:
+    """
+    A subsystem's port as a place to perturb or to read: flattening removes
+    the subsystem, so a gain of 1 just outside the port stands for it.
+    Returns the model, the two ports, and the names the gains stand for.
+    """
+    specs, named = [input_port, output_port], {}
+    copy = model
+    for i, kind in enumerate(("inputs", "outputs")):
+        block_id, _, port = specs[i].partition(".")
+        if block_id not in copy.blocks \
+                or copy.block(block_id).type_name != "Subsystem":
+            continue
+        ports = getattr(copy.block(block_id), kind)
+        if not port and len(ports) == 1:
+            port = ports[0]
+        if port not in ports:
+            raise LinearizationError(
+                f"{block_id} has no {kind[:-1]} port "
+                f"{port!r}; name one of: {', '.join(ports) or '(none)'}")
+        if copy is model:
+            copy = model.copy()
+        probe = f"__probe_{kind}"
+        copy.add("Gain", probe, gain=1.0)
+        if kind == "inputs":
+            wire = copy.connection_into(PortRef(block_id, port))
+            if wire is None:
+                copy.add("Constant", f"{probe}_zero", value=0.0)
+                copy.connect(f"{probe}_zero", probe)
+            else:
+                copy.disconnect(wire)
+                copy.connect(str(wire.src), probe)
+            copy.connect(f"{probe}.out", f"{block_id}.{port}")
+            specs[i] = f"{probe}.in"
+        else:
+            copy.connect(f"{block_id}.{port}", probe)
+            specs[i] = f"{probe}.out"
+        named[specs[i]] = f"{block_id}.{port}"
+    return copy, specs[0], specs[1], named
+
+
+def _need_one_signal(compiled, in_ref: PortRef, out_ref: PortRef) -> None:
+    """One signal to one signal: a vector would lose all but one element."""
+    plan = compiled.plans[in_ref.block]
+    widths = [(plan.input_widths[plan.block.inputs.index(in_ref.port)],
+               "input", in_ref)]
+    plan = compiled.plans[out_ref.block]
+    widths.append(
+        (plan.output_widths[plan.block.outputs.index(out_ref.port)],
+         "output", out_ref))
+    for width, what, ref in widths:
+        if width > 1:
+            raise LinearizationError(
+                f"linearize: the {what} {ref} is a vector of {width} "
+                f"signals, and Evans linearises one signal to one signal. "
+                f"Pick one element with a Demux or Selector block.")
 
 
 def _linearize_latched(compiled, ev, in_ref, out_ref, operating_point,
@@ -209,6 +320,11 @@ def _linearize_latched(compiled, ev, in_ref, out_ref, operating_point,
     B = ((dxp - dxm) / (2 * h)).reshape(n, 1)
     D = np.array([[(yp - ym) / (2 * h)]])
 
+    if not all(np.isfinite(m).all() for m in (A, B, C, D)):
+        raise LinearizationError(
+            "the model has no finite slope at this operating point: a block "
+            "divides by zero, or takes the log or square root of a value "
+            "that is not positive, here")
     notes = _notes(compiled, A, B, C, D)
     names = _state_names(compiled)
     return LinearModel(ss=ctl.ss(A, B, C, D),

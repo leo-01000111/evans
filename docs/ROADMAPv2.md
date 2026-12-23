@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 11 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -106,7 +106,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **11 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **14 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
@@ -237,6 +237,21 @@ help page or is on the shrinking allowed list.
       `get(G)`), `format long` and the `damp` `Inf` were fixed on 2026-12-12.
       - `c2d(G, Ts, 'impulse')` is not supported; MATLAB's convention for the first
         sample (`g(0)`, is it halved?) is unverified, so none was guessed.
+- [ ] **1.15 Discrete loops in Analyse (bug loop round 7, ticket 613).** **L**
+      The Analyse loop (architecture, plots, metrics, design tools, presets) is continuous.
+      A discrete model sent there is now refused with a message; before, it was shown with
+      continuous stability and wrong plots. Full support needs z-plane stability, margins,
+      root locus and time responses in every pane.
+
+- [ ] **1.16 Fast relay switching runs slowly (bug loop round 10, ticket 1004).** **M**
+      A relay with a small hysteresis round an integrator (band 3e-4, 10 s) takes about
+      70 s; the result is right. Every switching restarts `solve_ivp`, about 4 to 8 ms of
+      start-up and per-block Python overhead, and about 16000 switchings stay under the
+      chattering limit. It needs a stepper that carries on across events (or a much
+      cheaper model evaluation), checked against the results of today; goes with 4.1.
+- [ ] **1.17 Building a large open model from the console is slow (ticket 1103).** **S**
+      200 `add_block`/`add_line` pairs take about 36 s while the model is on the canvas:
+      each command redraws and checks the whole diagram. Redraw once per event loop turn.
 
 ## Phase 2 — Teaching and the analysis workflow **18 open**
 

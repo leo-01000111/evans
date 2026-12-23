@@ -888,6 +888,73 @@ class CalDuration:
         return parts[0] if n == 1 else "   ".join(parts)
 
 
+def time_colon(start, step, stop):
+    """``t1:step:t2`` for datetimes and durations, a row."""
+    ends = (start, stop)
+    if all(isinstance(v, Datetime) for v in ends):
+        kind = Datetime
+    else:
+        kind = Duration
+
+        def span(v):
+            return v if isinstance(v, Duration) else \
+                Duration(_numbers(v, "colon") * 86400.0)
+
+        start, stop = span(start), span(stop)
+    if not all(isinstance(v, kind) and v.a.size == 1 for v in (start, stop)):
+        raise MatlabError("The ends of a colon range of times must be two "
+                          "datetimes or two durations, one each.")
+    first, last = start.a.reshape(1, 1), stop.a.reshape(1, 1)
+    if kind is Datetime and isinstance(step, CalDuration):
+        # Each element is counted from the start, so that month steps from
+        # the 31st come back to the 31st.
+        nat = np.isnat(first).any() or np.isnat(last).any()
+        one = step.apply(start, 1).a.reshape(1, 1)
+        ahead = one > first
+        if nat or step.apply(start, 1).a.size != 1 or one == first:
+            values = []
+        else:
+            values, k = [], 0
+            while True:
+                at = (step * k).apply(start, 1).a.reshape(-1)[0]
+                if (at > last[0, 0]) if ahead else (at < last[0, 0]):
+                    break
+                values.append(at)
+                k += 1
+                if k > 1_000_000:
+                    raise MatlabError("The colon range has too many "
+                                      "elements.")
+        out = np.array(values, dtype="datetime64[us]").reshape(1, -1)
+        return Datetime(out, start.fmt)
+    if isinstance(step, CalDuration):
+        raise MatlabError("A calendar duration steps only between datetimes.")
+    step_s = step.a if isinstance(step, Duration) else \
+        _numbers(step, "colon") * 86400.0
+    if step_s.size != 1:
+        raise MatlabError("The step of a colon range must be one value.")
+    step_s = float(step_s.reshape(-1)[0])
+    if kind is Datetime:
+        width = float((last - first).astype("timedelta64[us]")
+                      .astype(float)[0, 0]) / 1e6
+        if np.isnat(first).any() or np.isnat(last).any():
+            width = np.nan
+    else:
+        width = float(last[0, 0] - first[0, 0])
+    if not np.isfinite(width) or not np.isfinite(step_s) or step_s == 0 \
+            or width / step_s < -1e-10:
+        count = 0
+    else:
+        count = int(np.floor(width / step_s + 1e-10)) + 1
+    if count > 1_000_000:
+        raise MatlabError("The colon range has too many elements.")
+    offsets = step_s * np.arange(count, dtype=float)
+    if kind is Datetime:
+        out = first[0, 0] + np.round(offsets * 1e6).astype(
+            np.int64).astype("timedelta64[us]")
+        return Datetime(out.reshape(1, -1), start.fmt)
+    return Duration((first[0, 0] + offsets).reshape(1, -1), start.fmt)
+
+
 # ──────────────────────────────────────────────────────────────
 #  The functions
 # ──────────────────────────────────────────────────────────────

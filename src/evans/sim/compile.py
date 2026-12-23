@@ -128,6 +128,7 @@ def compile_model(model: SimModel, evaluate=None) -> CompiledModel:
     if len(model) == 0:
         raise CompileError("the model is empty — add some blocks first")
 
+    given = model
     from .blocks.routing import resolve_links
     from .workspace import bind_code, has_expressions, resolve_model
     if has_expressions(model):
@@ -141,6 +142,7 @@ def compile_model(model: SimModel, evaluate=None) -> CompiledModel:
         model.signal_names = {ref: label
                               for ref, label in flat.signal_names.items()
                               if ref.rsplit(".", 1)[0] in ids}
+    model = _inherit_sample_times(model, given)
     link_gates(model)
     bind_code(model, evaluate)
     widths = _propagate_widths(model, warnings)
@@ -213,6 +215,9 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
     inward: dict[PortRef, list[PortRef]] = {}   # input  → inner consumers
     outward: dict[PortRef, PortRef] = {}        # output → inner producer
     sub_ids = {s.block_id for s in subsystems}
+    #: A subsystem output wired straight to an input: output → that input.
+    through: dict[PortRef, PortRef] = {}
+    holds: list[tuple[str, PortRef]] = []       # hold block, what feeds it
 
     for sub in subsystems:
         inner = flatten(sub.inner_model(), _depth + 1)
@@ -263,6 +268,7 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
                 PortRef(prefix + c.dst.block, c.dst.port)
                 for c in inner.connections_from(
                     PortRef(inner_id, inner.block(inner_id).outputs[0]))
+                if inner.block(c.dst.block).type_name != "Outport"
             ]
             inward[outer] = targets
 
@@ -276,8 +282,13 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
             if feeding is None:
                 continue
             producer = PortRef(prefix + feeding.src.block, feeding.src.port)
+            passed = next((n for n, bid in inports.items()
+                           if bid == feeding.src.block), None)
             if gate_id is None:
-                outward[outer] = producer
+                if passed is None:
+                    outward[outer] = producer
+                else:
+                    through[outer] = PortRef(sub.block_id, passed)
                 continue
             hold_id = f"{prefix}__hold_{inner_id}"
             hold = create("_Hold", hold_id,
@@ -287,16 +298,45 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
             hold._hold_gate = gate_id
             place = model.placement(sub.block_id)
             flat.add_block(hold, place.x, place.y)
-            flat.connect(f"{producer.block}.{producer.port}", f"{hold_id}.in")
+            holds.append((hold_id, producer if passed is None
+                          else PortRef(sub.block_id, passed)))
             outward[outer] = PortRef(hold_id, "out")
+
+    def source_of(ref: PortRef) -> PortRef | None:
+        """What really produces ``ref``, or None for a signal nothing drives."""
+        seen: set[PortRef] = set()
+        while True:
+            if ref in seen:
+                raise CompileError(
+                    f"algebraic loop: {ref} is wired to itself through "
+                    f"subsystems with nothing between")
+            seen.add(ref)
+            if ref in through:                  # out of the input it passes
+                ref = through[ref]
+            elif ref.block in sub_ids and ref in outward:
+                ref = outward[ref]
+            elif ref.block in sub_ids:
+                feeding = model.connection_into(ref)
+                if feeding is None:
+                    return None
+                ref = feeding.src
+            else:
+                return ref
+
+    for hold_id, fed_by in holds:
+        src = source_of(fed_by)
+        if src is not None:
+            flat.connect(f"{src.block}.{src.port}", f"{hold_id}.in")
 
     # Re-route the wires that crossed a subsystem boundary.
     for conn in model.connections:
         # A wire *out of* a subsystem starts at whatever fed its Outport.
         if conn.src.block in sub_ids:
-            if conn.src not in outward:
+            if conn.src not in outward and conn.src not in through:
                 continue                    # that Outport is not driven
-            src = outward[conn.src]
+            src = source_of(conn.src)
+            if src is None:
+                continue
         else:
             src = conn.src
 
@@ -324,8 +364,10 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
     for ref, label in model.signal_names.items():
         block, _, port = ref.rpartition(".")
         if block in sub_ids:
-            if PortRef(block, port) in outward:
-                src = outward[PortRef(block, port)]
+            ref_out = PortRef(block, port)
+            src = source_of(ref_out) \
+                if ref_out in outward or ref_out in through else None
+            if src is not None:
                 flat.signal_names[f"{src.block}.{src.port}"] = label
         else:
             flat.signal_names[ref] = label
@@ -419,6 +461,47 @@ def _propagate_widths(model: SimModel,
         except BlockError as exc:
             raise CompileError(str(exc)) from exc
     return widths
+
+
+def _inherit_sample_times(model: SimModel, given: SimModel) -> SimModel:
+    """
+    Give each block with a sample time of -1 the one of the discrete blocks
+    that drive it, the fastest if they differ.
+    """
+    waiting = [b.block_id for b in model if b.sample_time == -1]
+    if not waiting:
+        return model
+
+    def driving(block_id: str) -> set[float]:
+        found, seen, todo = set(), set(), [block_id]
+        while todo:
+            at = todo.pop()
+            for port in model.block(at).inputs:
+                conn = model.connection_into(PortRef(at, port))
+                if conn is None or conn.src.block in seen:
+                    continue
+                seen.add(conn.src.block)
+                source = model.block(conn.src.block)
+                if source.sample_time > 0:
+                    found.add(source.sample_time)
+                elif not source.n_states:      # a continuous state ends it
+                    todo.append(conn.src.block)
+        return found
+
+    rates = {}
+    for block_id in waiting:
+        found = driving(block_id)
+        if not found:
+            raise CompileError(
+                f"{model.block(block_id).type_name} {block_id!r}: the sample "
+                f"time -1 (inherited) needs a discrete block driving it, and "
+                f"there is none; set a positive sample time")
+        rates[block_id] = min(found)
+    if model is given:          # never write into the caller's model; one
+        model = model.copy()    # that flattening built keeps its gate tags
+    for block_id, rate in rates.items():
+        model.block(block_id).set_param("sample_time", rate)
+    return model
 
 
 # ── 2. state layout ────────────────────────────────────────────

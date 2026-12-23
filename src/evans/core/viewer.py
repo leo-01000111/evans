@@ -26,7 +26,7 @@ import numpy as np
 
 from .asymptotes import BodeAsymptotes, bode_asymptotes
 from .collection import Entry, SystemCollection
-from .freqresp import bode, nichols, nyquist
+from .freqresp import bode, nichols, nyquist, plottable_dB
 from .timeresp import (
     _auto_tspan,
     compute_step_metrics,
@@ -342,7 +342,7 @@ def _bode(collection: SystemCollection, kind: ResponseKind,
     )
     for entry in collection.visible:
         bd = bode(entry.tf)
-        data.curves.append(Curve(entry.name, bd.omega, bd.mag_dB,
+        data.curves.append(Curve(entry.name, bd.omega, bd.plot_dB,
                                  entry.colour, quantity="bode_mag"))
         data.curves.append(Curve(entry.name, bd.omega, bd.phase_deg,
                                  entry.colour, panel="phase",
@@ -466,7 +466,7 @@ def _nichols(collection: SystemCollection, kind: ResponseKind,
     data = ViewerData(kind=kind, xlabel="Phase (°)", ylabel="|L| (dB)")
     for entry in collection.visible:
         nd = nichols(entry.tf)
-        data.curves.append(Curve(entry.name, nd.phase_deg, nd.mag_dB,
+        data.curves.append(Curve(entry.name, nd.phase_deg, plottable_dB(nd.mag_dB),
                                  entry.colour, param=nd.omega,
                                  quantity="nichols"))
         if Characteristic.MARGINS in wanted:

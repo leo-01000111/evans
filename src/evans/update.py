@@ -183,8 +183,13 @@ def download(release: Release, dest: Path | None = None, *,
 
 
 def can_install() -> bool:
-    """Only an installed Evans.exe on Windows replaces itself."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+    """
+    Only an installed Evans.exe on Windows replaces itself. The installer
+    leaves its uninstaller beside it; the portable zip has none, and running
+    the installer from it would install a second copy.
+    """
+    return sys.platform == "win32" and bool(getattr(sys, "frozen", False)) \
+        and (Path(sys.executable).parent / "unins000.exe").is_file()
 
 
 def is_packaged() -> bool:

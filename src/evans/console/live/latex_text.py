@@ -9,7 +9,8 @@ them and older scripts use them — ``**bold**``, ``*italic*``, `` `code` ``,
 ``{{expr}}`` placeholders, filled from the workspace.
 
 Prose is forgiven the characters that are always an error in LaTeX text: a
-bare ``_``, ``#``, ``^`` or ``&`` (outside an environment) is escaped, and so
+bare ``_``, ``#``, ``^`` or ``&`` (outside an environment) is escaped, as is a
+``$`` with no closing one, and so
 is a ``%`` written straight after a word or number ("50%"); a ``%`` after a
 space or at the start of a line is a LaTeX comment, to the end of its line.
 The arguments of a command (``\\includegraphics[width=…]{my_plot.png}``) are
@@ -90,6 +91,9 @@ def inline_latex_text(s: str, *, evaluate: Evaluator | None = None,
                 out.append(f"${_fill(s[i + 1:end], evaluate)}$")
                 i = end + 1
                 continue
+            out.append(r"\$")              # no partner: a dollar sign
+            i += 1
+            continue
         if c == "`":
             end = s.find("`", i + 1)
             if end > 0:

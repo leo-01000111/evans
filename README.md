@@ -18,15 +18,16 @@ for your account only, into `%LOCALAPPDATA%\Programs\Evans`, so it doesn't need
 administrator rights. You get a Start-menu entry (a desktop shortcut if you tick the box),
 `.evx` models (and older `.fmdl` ones) open in Evans when you double-click them, and Evans shows up in
 *Apps & features* so you can uninstall it there. Evans checks GitHub for a newer release
-once a day and offers to update, either right away or when you close it; *Help ▸ Check for
-updates* asks on demand, and the same menu turns the daily check off. Running a newer
+once a day and offers to update, either right away or when you close it. *Help ▸ Check for
+updates* asks on demand. You can turn the daily check off in *Edit ▸ Preferences* (`Ctrl+,`). Running a newer
 installer over the old one upgrades it too. Uninstalling leaves your settings (theme, layout, recent files) in place.
 
 The installer isn't code-signed yet, so Windows SmartScreen will say "Windows protected
 your PC" the first time you run it. Click **More info**, then **Run anyway**.
 
 **Portable zip.** Download `Evans-windows.zip`, unzip it anywhere (a USB stick works) and
-run `Evans.exe`. Nothing gets installed and nothing is registered with Windows. To remove
+run `Evans.exe`. Nothing gets installed and nothing is registered with Windows. It does not
+update itself: it tells you about a newer release and opens the release page. To remove
 it, delete the folder.
 
 On a Mac with Apple Silicon (M1 or later) and macOS 13 or newer, download
@@ -56,9 +57,11 @@ Activate the environment (`.venv\Scripts\activate` on Windows,
 `source .venv/bin/activate` elsewhere), then:
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev]" -c constraints.txt
 python app.py
 ```
+
+`constraints.txt` holds the exact versions that CI and the releases use.
 
 | To… | Run |
 | --- | --- |
@@ -318,7 +321,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-7334 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+7935 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -400,8 +403,9 @@ ink ([contact sheet](docs/icons-sheet.png)). Then came the roadmap's phases and 
 interface rework that blocks 1.0.
 
 The history also records what was deliberately left out, and why. For example, there is no
-Python Function block, because a block that runs arbitrary text from a shared model file
-would let anyone who sends you a model run code on your machine.
+Python Function block. Models can still carry MATLAB code, in expressions, code blocks and
+scripts, so a model or live script from someone else opens without running any of it: Evans
+asks before the first run, and remembers the files you trust.
 
 ### Building a standalone copy
 
@@ -417,9 +421,15 @@ there would set an exit code and print nothing.
 
 ## Known limitations
 
-These are known and written down, not hidden. None of them gives a silent wrong
-answer: a missing feature stops with an error that names it. They are fixed in
+These are known and written down. A missing feature stops with an error. `randi` and
+`lsim`, listed first, can differ from MATLAB without one. They are fixed in
 1.x releases, not before 1.0. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
+
+- **`randi` after `rng(0)`** does not draw MATLAB's numbers. `rand` does.
+- **`lsim` without a method** always uses a first-order hold. MATLAB picks a zero-order
+  hold for an input that jumps. Pass `'zoh'` for such an input.
+- **MIMO transfer functions** have no `step`, `impulse`, `feedback`, `zero` or
+  conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
 - **`categorical` arrays** are not supported (MATLAB answers, Evans stops with an
   error).
@@ -459,8 +469,8 @@ clean `pip install` is all it takes.
 
 ## License
 
-Copyright © 2026 Leon Górecki. Evans is free software under the [GNU General Public License, version 3 or later](LICENSE)
-(GPL-3.0-or-later): you may use, study, share and change it, and sell copies too, but
+Copyright © 2026 Leon Górecki. Evans' code is free software under the [GNU General Public License, version 3 or later](LICENSE)
+(GPL-3.0-or-later): you may use, study, share and change the code, and sell copies too, but
 anything you distribute that is built on Evans must stay open under the same licence, with
 its source. Versions up to 0.20.0 were released under the MIT licence and stay so. The
 bundled typefaces (Archivo, Martian Mono) keep their own SIL Open Font License, shipped
@@ -469,6 +479,10 @@ beside them in `src/evans/ui/fonts/`.
 Cedric, the shrimp on the splash and at the foot of the rail, is not under the GPL: his name,
 drawing and design data (`src/evans/ui/cedric.py`) are all rights reserved, see
 [LICENSE-CEDRIC](LICENSE-CEDRIC). A fork that ships needs its own character.
+
+Every official build shows Cedric, so you may not pass one on. Point people to the
+[official download](https://github.com/leo-01000111/evans/releases/latest) instead. To share
+a copy of your own, take Cedric out first: his name, drawing and palette.
 
 MATLAB and Simulink are registered trademarks of The MathWorks, Inc. Evans is an independent project, not affiliated with or endorsed by MathWorks. The project was called FauxMatlab before version 0.9; models and settings saved
 under that name still open.

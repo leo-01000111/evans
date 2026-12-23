@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..design import NORMAL, TIGHT, EmptyState, PanelHeader
-from .params import ParamForm
+from .params import ParamForm, shown_params
 
 
 class BlockInspector(QWidget):
@@ -45,6 +45,10 @@ class BlockInspector(QWidget):
         self._form: ParamForm | None = None
         #: True while a run locks the model: the form can be read, not used.
         self._read_only = False
+        #: The parameters the form was filled from, and whether it is the
+        #: one applying them.
+        self._shown: dict = {}
+        self._applying = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(NORMAL, NORMAL, NORMAL, NORMAL)
@@ -99,6 +103,7 @@ class BlockInspector(QWidget):
         self.block_id = block.block_id
         self.header.set_subtitle(f"{block.type_name} · {block.block_id}")
         self._form = ParamForm(block)
+        self._shown = shown_params(block)
         self._tune.setVisible(block.type_name == "PID")
         if not block.params_spec:
             self._scroll.setWidget(EmptyState(
@@ -110,6 +115,26 @@ class BlockInspector(QWidget):
         self._apply.setEnabled(not self._read_only)
         self._form.setEnabled(not self._read_only)
         self._status.clear()
+
+    def sync(self, model) -> None:
+        """
+        Follow the model after it changed: undo, redo and console edits
+        replace the block or its values. What is typed but not applied is
+        kept while the block's own parameters stay the same.
+        """
+        if self.block_id is None or self._form is None:
+            return
+        if self.block_id not in model.blocks:
+            self.clear()
+            return
+        block = model.block(self.block_id)
+        same_type = block.type_name == self._form.block.type_name
+        if self._applying or (same_type
+                              and shown_params(block) == self._shown):
+            self._form.block = block
+            self._shown = shown_params(block)
+        else:
+            self.show_block(block)
 
     def set_read_only(self, read_only: bool) -> None:
         """Lock the form and its buttons (a simulation is running)."""
@@ -136,7 +161,11 @@ class BlockInspector(QWidget):
         if not changes:
             self._status.setText("No changes.")
             return False
-        self.apply_requested.emit(self.block_id, changes)
+        self._applying = True
+        try:
+            self.apply_requested.emit(self.block_id, changes)
+        finally:
+            self._applying = False
         self._status.setText(
             f"Applied {', '.join(sorted(changes))}.")
         return True

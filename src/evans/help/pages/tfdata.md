@@ -6,6 +6,7 @@ Numerator and denominator coefficients of a single-input, single-output model, i
 
     [num, den] = tfdata(sys)
     [num, den] = tfdata(sys, 'v')
+    [num, den, Ts] = tfdata(sys, ...)
     num = tfdata(sys, ...)
 
 ## Description
@@ -16,7 +17,7 @@ Numerator and denominator coefficients of a single-input, single-output model, i
 
 The numerator is padded with leading zeros to the length of the denominator, so `num(k)` and `den(k)` multiply the same power of s. For `tf([1 3], [1 2 5])` the numerator comes back as `[0 1 3]`.
 
-With one output, or with no output, `tfdata` gives the numerator only. A model converted from state space can carry round-off such as `8.9e-16` where a coefficient should be zero. Evans returns two outputs at most: MATLAB's third output, the sample time, is not supported.
+With one output, or with no output, `tfdata` gives the numerator only. A model converted from state space can carry round-off such as `8.9e-16` where a coefficient should be zero. `[num, den, Ts] = tfdata(sys)` also gives the sample time: 0 for a continuous model.
 
 ## Example
 

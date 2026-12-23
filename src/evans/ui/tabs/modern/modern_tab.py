@@ -4,7 +4,6 @@ The Modern tab: five state-space views over one shared model.
 
 from __future__ import annotations
 
-import control as ctl
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ....core.architecture import CourseArchitecture
+from ....core.tf_utils import ss_to_tf
 from ...guard import GuardedPanel, guard
 from .context import ModernContext
 from .discrete_view import DiscreteView
@@ -125,7 +125,7 @@ class ModernTab(QWidget, GuardedPanel):
     def send_to_analysis(self) -> None:
         if self._arch is None:
             return
-        self._arch.set_block("G", ctl.ss2tf(self.ctx.sys))
+        self._arch.set_block("G", ss_to_tf(self.ctx.sys))
         self.ctx.status.emit(
             "sent to the classical tabs as G(s) — switch to System to see it")
         self.model_sent_to_analysis.emit()

@@ -17,7 +17,7 @@ from __future__ import annotations
 import control as ctl
 import numpy as np
 
-from ..block import Block, BlockError, ParamSpec, as_array, register
+from ..block import Block, BlockError, ParamSpec, PerChannel, as_array, register
 from .continuous import _parse_vector
 
 _CAT = "Discrete"
@@ -45,7 +45,12 @@ class _DiscreteBase(Block):
     """
 
     def _check_sample_time(self) -> None:
-        if self.params.get("sample_time", 0.0) <= 0:
+        ts = self.params.get("sample_time", 0.0)
+        if np.size(ts) != 1:
+            raise BlockError(
+                f"{self.type_name} {self.block_id!r} takes one sample time: "
+                f"offsets ([Ts offset]) are not supported")
+        if ts <= 0 and ts != -1:           # -1 is inherited, at compile time
             raise BlockError(
                 f"{self.type_name} {self.block_id!r} needs a positive sample "
                 f"time; use the continuous equivalent for sample_time = 0"
@@ -61,7 +66,7 @@ class _DiscreteBase(Block):
 
 
 @register
-class UnitDelay(_DiscreteBase):
+class UnitDelay(PerChannel, _DiscreteBase):
     type_name = "UnitDelay"
     category = _CAT
     description = "z⁻¹ — one sample of delay. The standard way to break an algebraic loop."
@@ -69,13 +74,14 @@ class UnitDelay(_DiscreteBase):
         ParamSpec("sample_time", "Sample time (s)", 0.1),
         ParamSpec("x0", "Initial output", 0.0),
     )
+    channel_params = ("x0",)
 
     def configure(self) -> None:
         self._check_sample_time()
 
     @property
     def n_dstates(self) -> int:
-        return 2                            # [last input, held output]
+        return 2 * self._width              # [last input, held output]
 
     @property
     def direct_feedthrough(self) -> bool:
@@ -88,25 +94,25 @@ class UnitDelay(_DiscreteBase):
         return False
 
     def initial_discrete_state(self):
-        x0 = float(self.params["x0"])
-        return np.array([x0, x0])
+        return np.tile(self._value("x0"), 2)
 
     def output(self, t, x, xd, u):
-        return [xd[1:2].copy()]
+        return [xd[self._width:].copy()]
 
     def update(self, t, x, xd, u):
         # Over [k, k+1) the output is u(k−1), sampled at the hit before: the
         # held value is the input kept last time, not the one read now. A
         # single slot holding u(k) would make this a zero-order hold.
-        uu = float(np.atleast_1d(u[0])[0]) if u else xd[0]
-        return np.array([uu, xd[0]])
+        kept = xd[:self._width]
+        uu = self._signal(u) if u else kept
+        return np.concatenate([uu, kept])
 
     def label(self):
         return "1/z"
 
 
 @register
-class ZeroOrderHold(_DiscreteBase):
+class ZeroOrderHold(PerChannel, _DiscreteBase):
     type_name = "ZeroOrderHold"
     category = _CAT
     description = "Sample and hold — the D/A converter at a controller's output."
@@ -117,7 +123,7 @@ class ZeroOrderHold(_DiscreteBase):
 
     @property
     def n_dstates(self) -> int:
-        return 1
+        return self._width
 
     @property
     def direct_feedthrough(self) -> bool:
@@ -127,14 +133,14 @@ class ZeroOrderHold(_DiscreteBase):
         return [xd.copy()]
 
     def update(self, t, x, xd, u):
-        return np.atleast_1d(u[0])[:1].astype(float) if u else xd
+        return self._signal(u).astype(float) if u else xd
 
     def label(self):
         return "ZOH"
 
 
 @register
-class DiscreteTransferFcn(_DiscreteBase):
+class DiscreteTransferFcn(PerChannel, _DiscreteBase):
     type_name = "DiscreteTF"
     category = _CAT
     description = "num(z)/den(z), updated at each sample."
@@ -153,7 +159,9 @@ class DiscreteTransferFcn(_DiscreteBase):
                 f"DiscreteTF {self.block_id!r} is non-causal "
                 f"(numerator order exceeds denominator order)"
             )
-        self.tf = ctl.TransferFunction(num, den, float(self.params["sample_time"]))
+        ts = float(self.params["sample_time"])
+        # -1 is filled in at compile time; the realisation does not use it.
+        self.tf = ctl.TransferFunction(num, den, ts if ts > 0 else True)
         ss = ctl.tf2ss(self.tf)
         self._A = np.atleast_2d(np.asarray(ss.A, dtype=float))
         self._B = np.atleast_2d(np.asarray(ss.B, dtype=float)).reshape(-1, 1)
@@ -168,35 +176,33 @@ class DiscreteTransferFcn(_DiscreteBase):
     def n_dstates(self) -> int:
         # The realisation's own states, plus one slot holding the output
         # between sample hits.
-        return int(self._A.shape[0]) + 1
-
-    def output_widths(self, input_widths):
-        return [1]
+        return (int(self._A.shape[0]) + 1) * self._width
 
     @property
     def held_reads_input(self) -> bool:
         return bool(np.any(self._D))
 
     def output(self, t, x, xd, u):
-        return [xd[-1:].copy()]
+        return [xd[-self._width:].copy()]
 
     def update(self, t, x, xd, u):
-        uu = np.atleast_1d(u[0])[:1] if u else np.zeros(1)
+        uu = self._signal(u).reshape(1, -1)
         n = int(self._A.shape[0])
-        state = xd[:n]
+        state = xd[:n * self._width].reshape(n, self._width)
         y = self._C @ state + self._D @ uu
-        return np.concatenate([self._A @ state + self._B @ uu,
-                               np.atleast_1d(y)])
+        return np.concatenate([(self._A @ state + self._B @ uu).ravel(),
+                               y.ravel()])
 
     def label(self):
         return f"H(z)\nTs={self.params['sample_time']:g}"
 
 
 @register
-class DiscretePID(_DiscreteBase):
+class DiscretePID(PerChannel, _DiscreteBase):
     type_name = "DiscretePID"
     category = _CAT
     description = "PID in a sampled loop, with backward-Euler integration."
+    new_params = {"Ki": 1.0, "upper": float("inf"), "lower": float("-inf")}
     params_spec = (
         ParamSpec("Kp", "Kp", 1.0),
         ParamSpec("Ki", "Ki", 0.0),
@@ -206,6 +212,7 @@ class DiscretePID(_DiscreteBase):
         ParamSpec("upper", "Upper limit", 1.0),
         ParamSpec("lower", "Lower limit", -1.0),
     )
+    channel_params = ("Kp", "Ki", "Kd", "upper", "lower")
 
     def configure(self) -> None:
         self._check_sample_time()
@@ -213,38 +220,36 @@ class DiscretePID(_DiscreteBase):
     @property
     def n_dstates(self) -> int:
         # [integral accumulator, previous error, held output]
-        return 3
+        return 3 * self._width
 
     @property
     def held_reads_input(self) -> bool:
-        return bool(self.params["Kp"] or self.params["Kd"])
-
-    def _raw(self, xd, e):
-        p = self.params
-        derivative = (e - xd[1]) / self.sample_time
-        return p["Kp"] * e + p["Ki"] * xd[0] + p["Kd"] * derivative
+        return bool(np.any(self.params["Kp"]) or np.any(self.params["Kd"]))
 
     def output(self, t, x, xd, u):
-        return [xd[2:3].copy()]
+        return [xd[2 * self._width:].copy()]
 
     def update(self, t, x, xd, u):
         p = self.params
         ts = self.sample_time
-        e = float(np.atleast_1d(u[0])[0]) if u else 0.0
+        e = self._signal(u)
+        summed, last = xd[:self._width], xd[self._width:2 * self._width]
 
-        v = self._raw(xd, e)
-        saturated = p["limit"] and not (p["lower"] <= v <= p["upper"])
+        v = (self._value("Kp") * e + self._value("Ki") * summed
+             + self._value("Kd") * (e - last) / ts)
+        high = low = False
         if p["limit"]:
-            v = float(np.clip(v, p["lower"], p["upper"]))
+            upper, lower = self._value("upper"), self._value("lower")
+            saturated = ~((lower <= v) & (v <= upper))
+            v = np.minimum(np.maximum(v, lower), upper)
+            high = saturated & (v >= upper) & (e > 0)
+            low = saturated & (v <= lower) & (e < 0)
 
         # Conditional integration: stop accumulating while the output is held
         # at a limit and the error would push it further out, so the
         # integrator has no charge to unwind when the error reverses.
-        integral = xd[0]
-        if not (saturated and ((v >= p["upper"] and e > 0) or
-                               (v <= p["lower"] and e < 0))):
-            integral = xd[0] + e * ts
-        return np.array([integral, e, v])
+        integral = np.where(high | low, summed, summed + e * ts)
+        return np.concatenate([integral, e, v])
 
     def label(self):
         return f"PID(z)\nTs={self.params['sample_time']:g}"
@@ -286,6 +291,12 @@ class DiscreteStateSpace(_DiscreteBase):
     def output_widths(self, input_widths):
         return [int(self._C.shape[0])]
 
+    def validate_widths(self, input_widths):
+        if input_widths and input_widths[0] != self._B.shape[1]:
+            raise BlockError(
+                f"DiscreteSS {self.block_id!r} takes a width-"
+                f"{self._B.shape[1]} input, got {input_widths[0]}")
+
     @property
     def held_reads_input(self) -> bool:
         return bool(np.any(self._D))
@@ -304,7 +315,7 @@ class DiscreteStateSpace(_DiscreteBase):
 
 
 @register
-class RateTransition(_DiscreteBase):
+class RateTransition(PerChannel, _DiscreteBase):
     type_name = "RateTransition"
     category = _CAT
     description = "Resample between two rates without an algebraic loop."
@@ -312,33 +323,34 @@ class RateTransition(_DiscreteBase):
         ParamSpec("sample_time", "Output sample time (s)", 0.1),
         ParamSpec("x0", "Initial output", 0.0),
     )
+    channel_params = ("x0",)
 
     def configure(self) -> None:
         self._check_sample_time()
 
     @property
     def n_dstates(self) -> int:
-        return 1
+        return self._width
 
     @property
     def direct_feedthrough(self) -> bool:
         return False
 
     def initial_discrete_state(self):
-        return np.array([float(self.params["x0"])])
+        return self._value("x0").astype(float)
 
     def output(self, t, x, xd, u):
         return [xd.copy()]
 
     def update(self, t, x, xd, u):
-        return np.atleast_1d(u[0])[:1].astype(float) if u else xd
+        return self._signal(u).astype(float) if u else xd
 
     def label(self):
         return f"rate\n{self.params['sample_time']:g}s"
 
 
 @register
-class Memory(_DiscreteBase):
+class Memory(PerChannel, _DiscreteBase):
     """
     The input one sample ago.
 
@@ -353,35 +365,34 @@ class Memory(_DiscreteBase):
         ParamSpec("sample_time", "Sample time (s)", 0.1),
         ParamSpec("x0", "Initial output", 0.0),
     )
+    channel_params = ("x0",)
 
     def configure(self) -> None:
         self._check_sample_time()
 
     @property
     def n_dstates(self) -> int:
-        return 2                            # [previous input, held output]
+        return 2 * self._width              # [previous input, held output]
 
     @property
     def held_reads_input(self) -> bool:
         return False
 
     def initial_discrete_state(self):
-        x0 = float(self.params["x0"])
-        return np.array([x0, x0])
+        return np.tile(self._value("x0"), 2)
 
     def output(self, t, x, xd, u):
-        return [xd[1:2].copy()]
+        return [xd[self._width:].copy()]
 
     def update(self, t, x, xd, u):
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        return np.array([uu, xd[0]])
+        return np.concatenate([self._signal(u), xd[:self._width]])
 
     def label(self):
         return "Memory"
 
 
 @register
-class DiscreteIntegrator(_DiscreteBase):
+class DiscreteIntegrator(PerChannel, _DiscreteBase):
     """
     K·T·Σu, by Simulink's three methods, with ``x(0)`` the initial condition:
 
@@ -396,6 +407,7 @@ class DiscreteIntegrator(_DiscreteBase):
     type_name = "DiscreteIntegrator"
     category = _CAT
     description = "K·T/(z−1) and its kin: forward, backward or trapezoidal."
+    new_params = {"upper": float("inf"), "lower": float("-inf")}
     params_spec = (
         ParamSpec("gain", "Gain K", 1.0),
         ParamSpec("method", "Method", "Forward Euler", kind="choice",
@@ -407,47 +419,50 @@ class DiscreteIntegrator(_DiscreteBase):
         ParamSpec("lower", "Lower limit", -1.0),
     )
 
+    channel_params = ("gain", "x0", "upper", "lower")
+
     def configure(self) -> None:
         self._check_sample_time()
-        if self.params["limit"] and self.params["upper"] <= self.params["lower"]:
+        if self.params["limit"] and np.any(np.less_equal(self.params["upper"],
+                                                         self.params["lower"])):
             raise BlockError(
                 f"DiscreteIntegrator {self.block_id!r}: the upper limit must "
                 f"exceed the lower")
 
     @property
     def n_dstates(self) -> int:
-        return 2                            # [x, held output]
+        return 2 * self._width              # [x, held output]
 
     @property
     def held_reads_input(self) -> bool:
         return self.params["method"] != "Forward Euler"
 
     def initial_discrete_state(self):
-        x0 = float(self.params["x0"])
-        return np.array([x0, x0])
+        return np.tile(self._value("x0"), 2)
 
-    def _clamp(self, v: float) -> float:
+    def _clamp(self, v):
         if not self.params["limit"]:
             return v
-        return float(np.clip(v, self.params["lower"], self.params["upper"]))
+        return np.minimum(np.maximum(v, self._value("lower")),
+                          self._value("upper"))
 
     def output(self, t, x, xd, u):
-        return [xd[1:2].copy()]
+        return [xd[self._width:].copy()]
 
     def update(self, t, x, xd, u):
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        kt = float(self.params["gain"]) * self.sample_time
-        a, b = {"Forward Euler": (0.0, kt), "Backward Euler": (kt, 0.0),
-                "Trapezoidal": (kt / 2, kt / 2)}[self.params["method"]]
-        y = self._clamp(xd[0] + a * uu)
-        return np.array([self._clamp(y + b * uu), y])
+        uu = self._signal(u)
+        kt = self._value("gain") * self.sample_time
+        a, b = {"Forward Euler": (0.0, 1.0), "Backward Euler": (1.0, 0.0),
+                "Trapezoidal": (0.5, 0.5)}[self.params["method"]]
+        y = self._clamp(xd[:self._width] + a * kt * uu)
+        return np.concatenate([self._clamp(y + b * kt * uu), y])
 
     def label(self):
         return f"KTs/(z−1)\nTs={self.params['sample_time']:g}"
 
 
 @register
-class DiscreteFIR(_DiscreteBase):
+class DiscreteFIR(PerChannel, _DiscreteBase):
     type_name = "DiscreteFIR"
     category = _CAT
     description = "y(k) = Σ b_i·u(k−i): a finite impulse response filter."
@@ -464,23 +479,21 @@ class DiscreteFIR(_DiscreteBase):
     @property
     def n_dstates(self) -> int:
         # The last len(b) − 1 inputs, newest first, then the held output.
-        return len(self._b)
-
-    def output_widths(self, input_widths):
-        return [1]
+        return len(self._b) * self._width
 
     @property
     def held_reads_input(self) -> bool:
         return bool(self._b[0])
 
     def output(self, t, x, xd, u):
-        return [xd[-1:].copy()]
+        return [xd[-self._width:].copy()]
 
     def update(self, t, x, xd, u):
-        uu = float(np.atleast_1d(u[0])[0]) if u else 0.0
-        history = np.concatenate([[uu], xd[:-1]])
-        y = float(self._b @ history)
-        return np.concatenate([history[:-1], [y]])
+        # Newest first, one row per sample and one column per channel.
+        history = np.concatenate(
+            [self._signal(u), xd[:-self._width]]).reshape(-1, self._width)
+        y = self._b @ history
+        return np.concatenate([history[:-1].ravel(), y])
 
     def label(self):
         return f"FIR\n{len(self._b)} taps"

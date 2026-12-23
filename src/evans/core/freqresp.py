@@ -17,6 +17,8 @@ from dataclasses import dataclass
 import control as ctl
 import numpy as np
 
+from .tf_utils import ss_to_tf
+
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
 # ──────────────────────────────────────────────────────────────
@@ -45,6 +47,11 @@ class BodeData:
     stability_known: bool = True
     note:    str = ""
 
+    @property
+    def plot_dB(self) -> np.ndarray:
+        """``mag_dB`` as a plot can show it, see :func:`plottable_dB`."""
+        return plottable_dB(self.mag_dB)
+
 
 @dataclass
 class NyquistData:
@@ -53,7 +60,8 @@ class NyquistData:
     H_pos:       np.ndarray   # L(jω)   complex
     H_neg:       np.ndarray   # L(−jω)  complex  (conjugate of H_pos)
     encirclements: int        # N = number of CW encirclements of −1
-    P:           int          # open-loop RHP poles
+    P:           int          # open-loop unstable poles (those on the axis
+    #                           are passed on their right, so not counted)
     Z:           int          # closed-loop RHP poles  Z = N + P
     modulus_margin: float     # shortest distance |L(jω) − (−1)|
     w_modulus:   float        # frequency where that shortest distance occurs
@@ -63,6 +71,7 @@ class NyquistData:
     w180:        float
     # M-circle contours (iso-|T| loci) in the L-plane
     m_circles: list[tuple[float, np.ndarray]]  # list of (M_value, complex_path)
+    on_axis:     int = 0      # closed-loop poles on the stability boundary
 
 
 @dataclass
@@ -112,19 +121,19 @@ def bode(
     given, which is only right for unity feedback — so callers that have the
     exact ones (the architecture does) should pass them.
     """
+    given = closed_loop_tf
+    if closed_loop_tf is None:
+        closed_loop_tf = _safe_unity_feedback(tf)
     if omega is None:
-        omega = _auto_omega(tf)
+        omega = _auto_omega(tf, closed=given)
 
     mag, phase = response(tf, omega)
     mag_dB = 20.0 * np.log10(np.maximum(mag, 1e-300))
-    phase_deg = np.degrees(np.unwrap(phase))
+    phase_deg = _unwrapped_degrees(mag, phase)
 
     pm_deg, gm_dB, wpc, wgc = _margins(tf, mag, phase_deg, omega)
 
     dm_s = delay_margin(pm_deg, wgc)
-
-    if closed_loop_tf is None:
-        closed_loop_tf = _safe_unity_feedback(tf)
 
     bw_3dB, Mr, wr = _closed_loop_shape(closed_loop_tf, omega)
 
@@ -143,6 +152,31 @@ def bode(
         Mr=Mr, wr=wr, Ms=Ms, ws=ws,
         stable=stable, stability_known=known, note=note,
     )
+
+
+#: Below this a sample is a zero on the axis itself, not a small response.
+_ZERO_GAIN = 1e-12
+
+
+def _unwrapped_degrees(mag: np.ndarray, phase: np.ndarray) -> np.ndarray:
+    """The phase in degrees, unwrapped. Where the response is exactly zero it
+    has no phase (rounding noise would add a turn), so the last one holds."""
+    phase = np.array(phase, dtype=float)
+    known = np.flatnonzero(mag > _ZERO_GAIN)
+    if known.size and known.size < phase.size:
+        last = np.searchsorted(known, np.arange(phase.size), side="right") - 1
+        phase = phase[known[np.maximum(last, 0)]]
+    return np.degrees(np.unwrap(phase))
+
+
+def plottable_dB(mag_dB: np.ndarray) -> np.ndarray:
+    """``mag_dB`` with the bottomless dip of a zero on the axis cut off a
+    little below the rest of the curve, so it does not set the y-range."""
+    mag_dB = np.array(mag_dB, dtype=float)
+    deep = mag_dB <= 20.0 * np.log10(_ZERO_GAIN)
+    if deep.any() and not deep.all():
+        mag_dB[deep] = mag_dB[~deep].min() - 20.0
+    return mag_dB
 
 
 def delay_margin(pm_deg: float, wc: float) -> float:
@@ -341,7 +375,7 @@ def nyquist(
         m_circle_values = [0.5, 0.707, 1.0, 1.3, 2.0, 3.0, 5.0]
 
     mag, phase = response(tf, omega)
-    phase_deg = np.degrees(np.unwrap(phase))
+    phase_deg = _unwrapped_degrees(mag, phase)
     H_pos = mag * np.exp(1j * phase)
     H_neg = np.conj(H_pos)                 # L(−jω) = conj L(jω) for real coefficients
 
@@ -361,8 +395,7 @@ def nyquist(
     except Exception:
         pass
 
-    N = _winding_number(H_pos, H_neg, centre=complex(-1, 0))
-    P = int(sum(1 for p in np.atleast_1d(ctl.poles(tf)) if p.real > 0))
+    N, P, on_axis = _encirclements(tf)
 
     circles = [(m, m_circle(m)) for m in m_circle_values]
 
@@ -371,20 +404,54 @@ def nyquist(
         encirclements=N, P=P, Z=N + P,
         modulus_margin=modulus_margin, w_modulus=w_modulus,
         gm_dB=gm_dB, pm_deg=pm_deg, wc=float(wgc), w180=float(wpc),
-        m_circles=circles,
+        m_circles=circles, on_axis=on_axis,
     )
 
 
-def _winding_number(H_pos: np.ndarray, H_neg: np.ndarray,
-                    centre: complex) -> int:
-    """CW encirclements of ``centre`` by the full Nyquist contour."""
-    path = np.concatenate([H_neg[::-1], H_pos])
-    shifted = path - centre
-    finite = shifted[np.isfinite(shifted)]
-    if len(finite) < 2:
-        return 0
-    total = float(np.unwrap(np.angle(finite))[-1] - np.unwrap(np.angle(finite))[0])
-    return -int(np.round(total / (2 * np.pi)))     # CCW positive → return CW
+def _encirclements(tf) -> tuple[int, int, int]:
+    """
+    ``(N, P, on_axis)``: the clockwise encirclements of −1 by the whole
+    contour, the open-loop unstable poles it encloses, and the closed-loop
+    poles on the stability boundary.
+
+    The contour passes to the right of poles on the axis, so those are not
+    enclosed. Counting the turns of the sampled curve cannot see the arcs
+    this makes at infinity, nor what lies beyond the grid; the argument
+    principle gives the same count exactly: ``N = Z − P``, with ``Z`` the
+    unstable zeros of ``1 + L``.
+    """
+    discrete = bool(ctl.isdtime(tf, strict=True))
+    if isinstance(tf, ctl.StateSpace):
+        tf = ss_to_tf(tf)
+    num = np.atleast_1d(np.asarray(tf.num[0][0], dtype=float))
+    den = np.atleast_1d(np.asarray(tf.den[0][0], dtype=float))
+    P, _ = _count_roots(den, discrete)
+    Z, on_axis = _count_roots(np.polyadd(num, den), discrete)
+    return Z - P, P, on_axis
+
+
+def _count_roots(poly: np.ndarray, discrete: bool) -> tuple[int, int]:
+    """How many roots are unstable, and how many are on the boundary but for
+    round-off (a repeated root there is found only to about ``eps**(1/n)``)."""
+    poly = np.trim_zeros(np.asarray(poly, dtype=float), "f")
+    if poly.size < 2:
+        return 0, 0
+    unstable = boundary = 0
+    tiny = 64 * np.finfo(float).eps
+    for r in np.roots(poly):
+        if discrete:
+            at = r / abs(r) if r else 0.0
+            outside = abs(r) > 1
+        else:
+            at = 1j * r.imag
+            outside = r.real > 0
+        near = (not discrete or r) and abs(r - at) <= 1e-4 * max(1.0, abs(r))
+        if near and abs(np.polyval(poly, at)) \
+                <= tiny * np.polyval(np.abs(poly), abs(at)):
+            boundary += 1
+        elif outside:
+            unstable += 1
+    return unstable, boundary
 
 
 def m_circle(M: float, n: int = 400) -> np.ndarray:
@@ -419,7 +486,7 @@ def nichols(
 
     mag, phase = response(tf, omega)
     mag_dB = 20.0 * np.log10(np.maximum(mag, 1e-300))
-    phase_deg = np.degrees(np.unwrap(phase))
+    phase_deg = _unwrapped_degrees(mag, phase)
 
     circles = [(M, nichols_m_contour(M)) for M in m_circle_values]
     return NicholsData(omega=omega, mag_dB=mag_dB, phase_deg=phase_deg,
@@ -528,9 +595,15 @@ def nichols_n_contour(phi_deg: float, n: int = 721) -> np.ndarray:
 def _auto_omega(tf: ctl.TransferFunction,
                 min_pts: int = 500,
                 decades_before: float = 2.0,
-                decades_after:  float = 2.0) -> np.ndarray:
+                decades_after:  float = 2.0,
+                closed=None) -> np.ndarray:
     """
     Frequency grid spanning the system's features with margin either side.
+
+    The features are the poles and zeros, and the poles of the closed loop
+    (unity feedback, and ``closed`` when given): at high gain the crossover
+    lies far above them. A lightly damped one gets points of its own, since
+    an even grid steps over a sharp resonance or notch.
 
     A discrete model's poles and zeros are mapped to the s-plane first
     (``ln(z)/Ts``) for their frequencies, and the grid stops at the Nyquist
@@ -538,6 +611,7 @@ def _auto_omega(tf: ctl.TransferFunction,
     """
     poles = np.atleast_1d(ctl.poles(tf)).astype(complex)
     zeros = np.atleast_1d(ctl.zeros(tf)).astype(complex)
+    loop = _closed_loop_poles(tf, closed)
     w_nyquist = None
     if ctl.isdtime(tf, strict=True):
         ts = 1.0 if tf.dt is True else float(tf.dt)
@@ -545,6 +619,7 @@ def _auto_omega(tf: ctl.TransferFunction,
         with np.errstate(divide="ignore", invalid="ignore"):
             poles = np.log(poles[np.abs(poles) > 1e-12]) / ts
             zeros = np.log(zeros[np.abs(zeros) > 1e-12]) / ts
+            loop = np.log(loop[np.abs(loop) > 1e-12]) / ts
     freqs = [abs(p) for p in poles if abs(p) > 1e-6] + \
             [abs(z) for z in zeros if abs(z) > 1e-6]
     if freqs:
@@ -554,10 +629,48 @@ def _auto_omega(tf: ctl.TransferFunction,
         w_lo, w_hi = 1e-2, 1e3
     w_lo = max(w_lo, 1e-4)
     w_hi = min(max(w_hi, w_lo * 10), 1e6)
+    reach = [abs(p) for p in loop if 1e-6 < abs(p) < 1e8]
+    if reach and min(reach) < 3 * w_lo:
+        w_lo = max(min(reach) / 10, 1e-6)
+    if reach and max(reach) > w_hi / 3:
+        w_hi = max(w_hi, max(reach) * 10)
     if w_nyquist is not None:
         w_hi = w_nyquist
         w_lo = min(w_lo, w_hi / 1e3)
-        # logspace's last point can round a hair above π/Ts.
-        return np.minimum(np.logspace(np.log10(w_lo), np.log10(w_hi),
-                                      min_pts), w_nyquist)
-    return np.logspace(np.log10(w_lo), np.log10(w_hi), min_pts)
+    grid = np.logspace(np.log10(w_lo), np.log10(w_hi), min_pts)
+    extra = np.array(
+        [w for r in zeros for w in _sharp_points(r, zero=True)]
+        + [w for r in (*poles, *loop) for w in _sharp_points(r, zero=False)])
+    if extra.size:
+        extra = extra[(extra >= w_lo) & (extra <= w_hi)]
+        # Never on a pole of the plant's: the response is infinite there.
+        for p in poles:
+            if abs(p.real) <= 1e-9 * abs(p):
+                extra = extra[np.abs(extra - abs(p.imag)) > 1e-6 * abs(p)]
+        grid = np.unique(np.concatenate([grid, extra]))
+    # logspace's last point can round a hair above π/Ts.
+    return grid if w_nyquist is None else np.minimum(grid, w_nyquist)
+
+
+def _closed_loop_poles(tf, closed) -> np.ndarray:
+    """The poles of the unity loop round ``tf`` and of ``closed``."""
+    poles = []
+    if getattr(tf, "ninputs", 1) == 1 and getattr(tf, "noutputs", 1) == 1 \
+            and isinstance(tf, ctl.TransferFunction):
+        poles.extend(np.roots(np.polyadd(tf.num[0][0], tf.den[0][0])))
+    if closed is not None:
+        poles.extend(np.atleast_1d(ctl.poles(closed)))
+    return np.asarray(poles, dtype=complex)
+
+
+def _sharp_points(root: complex, zero: bool) -> list[float]:
+    """Where to sample round a lightly damped pole or zero; none for a well
+    damped one, which the even grid follows."""
+    size, damping, w = abs(root), abs(root.real), abs(root.imag)
+    if not 1e-6 < size < 1e8 or damping >= 0.5 * size:
+        return []
+    near = [w * (1 + k) for k in (-1e-2, -1e-4, 1e-4, 1e-2)]
+    if damping <= 1e-9 * size:                 # on the axis itself
+        return [w, *near] if zero else []
+    return [w + k * damping for k in (-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4)] + [
+        size, float(np.sqrt(w * w - damping * damping))]

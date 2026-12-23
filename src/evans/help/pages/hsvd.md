@@ -1,6 +1,6 @@
 # hsvd
 
-Hankel singular values of a stable state-space model, largest first.
+Hankel singular values of a model, largest first.
 
 ## Syntax
 
@@ -12,7 +12,7 @@ Hankel singular values of a stable state-space model, largest first.
 
 Each value measures how much one state of the balanced realisation contributes to the input/output behaviour. A value much smaller than the others marks a state that [balred](balred) can delete at little cost: the infinity-norm error of the truncation is at most twice the sum of the discarded values.
 
-`sys` must be a stable state-space model; convert a transfer function with `ss(G)`. MATLAB returns a column vector and plots the values when called without outputs; Evans returns a row vector and draws nothing.
+`sys` is a state-space model or a transfer function. Each unstable pole (or one on the stability boundary) gives `Inf`, and the other values are those of the stable part. MATLAB returns a column vector and plots the values when called without outputs; Evans returns a row vector and draws nothing.
 
 ## Example
 
