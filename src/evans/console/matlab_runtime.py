@@ -10994,7 +10994,10 @@ def _opaque_class(value) -> str | None:
         return "function_handle"
     if not isinstance(value, MatlabOpaque):
         return None
-    name = value.reshape(-1)[0]["s2"] if value.size else b""
+    # scipy 1.18 calls the fields _TypeSystem and _Class; 1.14 called them s0 to
+    # s2, and lost the variable's name (see _opaque_variables).
+    field = "_Class" if "_Class" in (value.dtype.names or ()) else "s2"
+    name = value.reshape(-1)[0][field] if value.size else b""
     return (name.decode("ascii", "replace") if isinstance(name, bytes)
             else str(name)) or "object"
 
