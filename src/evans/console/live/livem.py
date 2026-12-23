@@ -36,7 +36,7 @@ from pathlib import Path
 
 from ...files import write_text
 from ..mfile import read_m
-from .document import Cell, CellKind, FigureMeta, LiveDocument
+from .document import Cell, CellKind, FigureMeta, LiveDocument, join_open_blocks
 from .template import ReportTemplate
 
 _TEXT = re.compile(r"^%\[text(?::([\w:-]+))?\]\s?(\{[^}]*\})?\s?(.*)$")
@@ -172,6 +172,9 @@ def parse_live_m(text: str) -> list[Cell]:
         previous = cells[-1] if cells else None
         if (kind is CellKind.TEXT and previous is not None
                 and previous.kind is CellKind.TEXT and not pending_break):
+            if not body or not previous.source:
+                previous.source = previous.source or body
+                return
             last = previous.source.splitlines()[-1]
             joint = "\n" if _LIST.match(last) and _LIST.match(body) \
                 else "\n\n"
@@ -218,7 +221,7 @@ def parse_live_m(text: str) -> list[Cell]:
             continue
         code.append(_TRAILING.sub("", line))
     flush_code()
-    return cells
+    return join_open_blocks(cells)
 
 
 def _attributes(attrs: str | None) -> dict:

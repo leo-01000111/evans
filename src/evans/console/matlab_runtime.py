@@ -99,6 +99,14 @@ def friendly(exc: BaseException) -> tuple[str, str]:
     """
     if isinstance(exc, MatlabError):
         return str(exc), exc.identifier or _builtin_identifier(str(exc))
+    if isinstance(exc, NameError) and _matlab_frame(exc):
+        # ``x = x + 1`` with no ``x`` yet: a variable of the translated
+        # code, read before anything gave it a value.
+        missing = re.search(r"variable '([^']+)'|name '([^']+)'", str(exc))
+        if missing:
+            name = user_name(missing.group(1) or missing.group(2))
+            return (f"Unrecognized function or variable '{name}'.",
+                    "MATLAB:UndefinedFunction")
     if isinstance(exc, RecursionError):
         return RECURSION_MESSAGE, "MATLAB:recursion:MaxRecursionLimit"
     capability = _capability_error(exc)
@@ -159,6 +167,14 @@ MIMO_MESSAGE = ("This operation is not supported for MIMO models in Evans "
                 "yet (it needs python-control's Slycot).")
 _MODEL_ATTRIBUTES = ("zeros", "poles", "A", "B", "C", "D", "num", "den",
                      "dt", "ninputs", "noutputs", "nstates", "pole", "zero")
+
+
+def _matlab_frame(exc: BaseException) -> bool:
+    """Whether it was raised by translated MATLAB itself."""
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    return tb is not None and "__ml__" in tb.tb_frame.f_globals
 
 
 def _top_level_only(exc: BaseException) -> bool:
@@ -1958,10 +1974,13 @@ def _brief(v) -> str:
 
 def display(value) -> str:
     """How MATLAB shows a value after ``name =``."""
+    if hasattr(value, "ml_class") and callable(value) \
+            and type(value).__name__ == "Interpolant":
+        return repr(value)
     if _is_function(value):
         return _handle_text(value)
     if isinstance(value, Str):
-        return f'"{value}"'
+        return "<missing>" if isinstance(value, Missing) else f'"{value}"'
     if isinstance(value, (StrArray, CharMatrix)):
         return repr(value)
     if isinstance(value, str):
@@ -2319,6 +2338,11 @@ class Figures:
         #: each new axes in it until ``figure`` starts another.
         self.colororder: list[str] | None = None
         self.colormap: np.ndarray | None = None
+        #: What the last plot call added: traces, and (key, entry) pairs
+        #: for texts and reference lines. Handles are made from it.
+        self.drawn: list = []
+        #: Figure properties a script set that draw nothing, by number.
+        self.properties: dict[int, dict] = {}
         #: Figures already handed to the sink, and those touched since.
         self._shown: set[int] = set()
         self._touched: set[int] = set()
@@ -2347,6 +2371,7 @@ class Figures:
         the other primitives always are.
         """
         cur = self._current
+        self.drawn += spec.traces
         if self.colororder and "colororder" not in spec.extra:
             spec.extra["colororder"] = list(self.colororder)
         if self.colormap is not None and "colormap" not in spec.extra:
@@ -2500,6 +2525,29 @@ class Figures:
             self.grid.extra["panes"].append(pane)
         self._select(pane)
 
+    def place(self, pane: dict) -> None:
+        """
+        Add a free-standing axes (``axes('Position', …)``) to the current
+        figure and select it. A figure of one axes becomes a grid that
+        holds it.
+        """
+        spec = self._current
+        if self.grid is None and spec is not None and self.has(spec):
+            inner = FigureSpec(spec.kind, spec.title, spec.xlabel,
+                               spec.ylabel, spec.traces, spec.extra)
+            hold = self.hold
+            spec.kind, spec.title, spec.xlabel, spec.ylabel = \
+                "subplot", "", "", ""
+            spec.traces, spec.extra = [], {"panes": [
+                {"rows": 1, "cols": 1, "cells": (1,), "spec": inner,
+                 "hold": hold}]}
+            self.grid, self.pane, self._reuse = spec, None, None
+            self.touch(spec)
+        self._ensure_grid()
+        pane = {**pane, "spec": None, "hold": False}
+        self.grid.extra["panes"].append(pane)
+        self._select(pane)
+
     def _ensure_grid(self) -> None:
         if self.pane is not None:
             self.pane["hold"] = self.hold
@@ -2605,6 +2653,9 @@ class Figures:
         if handle.pane is not None:
             self.grid = handle.figure
             self._select(handle.pane)
+        elif handle.kind == "axes" and handle.figure.kind == "subplot":
+            self.grid = handle.figure            # it was alone when made
+            self._select(handle.figure.extra["panes"][0])
         elif handle.kind == "axes":
             if self.pane is not None:
                 self.pane["hold"] = self.hold
@@ -2671,7 +2722,35 @@ class Graphic:
         """The axes' own figure spec (None for an axes not yet drawn in)."""
         if self.kind == "layout":
             return self.figure
+        if self.pane is None and self.figure.kind == "subplot":
+            panes = self.figure.extra["panes"]
+            return panes[0]["spec"] if panes else None
         return self.pane["spec"] if self.pane is not None else self.figure
+
+    _ml_graphic = True
+    ml_vec = True                          # joins with other handles
+
+    @property
+    def ml_class(self) -> str:
+        return "matlab.graphics.layout.TiledChartLayout" \
+            if self.kind == "layout" else "matlab.graphics.axis.Axes"
+
+    def ml_shape(self) -> tuple[int, int]:
+        return (1, 1)
+
+    def __call__(self, *args, **_):
+        """``ax(1)``: the axes itself."""
+        found = lib_handles.Handles.of([self])(*args)
+        return found
+
+    def _ml_field(self, rt, name: str):
+        return lib_handles.axes_get(rt, self, name)
+
+    def _ml_assign(self, rt, kind, key, rest, value, owned=False):
+        return lib_handles.graphic_assign(self, rt, kind, key, rest, value)
+
+    def ml_isequal(self, lib, *others) -> bool:
+        return lib_handles.Handles.of([self]).ml_isequal(lib, *others)
 
     def __repr__(self) -> str:
         return "  TiledChartLayout" if self.kind == "layout" else "  Axes"
@@ -2743,7 +2822,8 @@ def _exact_int64(name: str, a, b, cls: str):
 _NARROWS_COMPLEX = frozenset(("sum", "prod", "cumsum", "cumprod", "mean",
                               "dot", "trace", "det", "conv", "polyval",
                               "max", "min", "median", "cummax", "cummin",
-                              "fft", "sort", "cumtrapz", "trapz"))
+                              "fft", "fft2", "fftn", "sort", "cumtrapz",
+                              "trapz"))
 
 
 def _real_if_zero_imag(x):
@@ -2843,6 +2923,16 @@ def _typed_binary(method):
         a, b = _promote_models(a, b)
         return _real_if_zero_imag(_nt.plain(method(self, a, b)))
     return operator
+
+
+def _read_mlx_code(path: str) -> str:
+    """The code of a live script or live function, as one ``.m`` text."""
+    from .live.mlx import MlxError, read_mlx
+    try:
+        document = read_mlx(path)
+    except (MlxError, OSError) as exc:
+        raise MatlabError(f"{os.path.basename(path)}: {exc}") from None
+    return "\n".join(c.source for c in document.code_cells()) + "\n"
 
 
 class Runtime:
@@ -2958,6 +3048,8 @@ class Runtime:
             # (inside a function ``nargin`` is the call's count, but
             # ``nargin('f')`` still asks about a function)
             return loc[key]
+        if loc is not glob and name in loc.get("_loaded", ()):
+            return loc["_loaded"][name]         # ``load`` in this function
         if dispatch and name in self.method_index:
             held = glob.get(key, glob)
             if held is glob or held is self.base.get(key, object()):
@@ -2978,6 +3070,10 @@ class Runtime:
             return self._file_function(name, path)
         from .matlab_names import missing_message
         raise MatlabError(missing_message(name))
+
+    def load_values(self, args: tuple) -> dict:
+        """What ``load`` in a function reads, by variable name."""
+        return dict(self.call(self.lib.f_load, args, nargout=-1))
 
     def evaluate(self, text: str):
         """
@@ -3072,6 +3168,23 @@ class Runtime:
         return os.path.normpath(name if os.path.isabs(name)
                                 else os.path.join(self.folder, name))
 
+    def locate(self, name, ending: str = "") -> str:
+        """
+        A file to read, made absolute: from the current folder, else from the
+        folders on the path, ``Data/x.mat`` within one of them included. With
+        ``ending`` the name may leave it out.
+        """
+        full = self.resolve(name)
+        text = _as_text(name)
+        if os.sep == "/":
+            text = text.replace("\\", "/")
+        for folder in [self.folder, *self.path]:
+            for tail in ("", ending) if ending else ("",):
+                found = os.path.normpath(os.path.join(folder, text + tail))
+                if os.path.isfile(found):
+                    return found
+        return full
+
     def cd(self, folder) -> None:
         target = self.resolve(folder)
         if not os.path.isdir(target):
@@ -3081,7 +3194,8 @@ class Runtime:
 
     def find_file(self, name: str, refresh: bool = False) -> str | None:
         """
-        ``name.m`` in the current folder, then on the path.
+        ``name.m`` (or the live ``name.mlx``) in the current folder, then
+        on the path.
 
         Folders are listed once per run (and again on a miss), so a loop
         calling ``zeros`` does not touch the disk every time round.
@@ -3090,13 +3204,15 @@ class Runtime:
             names = None if refresh else self._listing.get(folder)
             if names is None:
                 try:
-                    names = {e.name[:-2] for e in os.scandir(folder)
-                             if e.name.endswith(".m") and e.is_file()}
+                    names = {e.name for e in os.scandir(folder)
+                             if e.name.endswith((".m", ".mlx"))
+                             and e.is_file()}
                 except OSError:
                     names = set()
                 self._listing[folder] = names
-            if name in names:
-                return os.path.join(folder, name + ".m")
+            for ending in (".m", ".mlx"):
+                if name + ending in names:
+                    return os.path.join(folder, name + ending)
         return None
 
     def _file_function(self, name: str, path: str):
@@ -3118,14 +3234,15 @@ class Runtime:
             self._watch_file(cached[2], path)
             return cached[1]
         from .matlab import MatlabSyntaxError, translate
+        live = path.endswith(".mlx")
         try:
-            source = read_m(path)
+            source = _read_mlx_code(path) if live else read_m(path)
         except UnicodeDecodeError:
             raise MatlabError(f"{name}.m is not a text file.") from None
         try:
             chunks = translate(source, allow_classdef=True)
         except MatlabSyntaxError as exc:
-            raise MatlabError(f"{name}.m, line {exc.line}: "
+            raise MatlabError(f"{os.path.basename(path)}, line {exc.line}: "
                               f"{exc.message}") from None
         functions = [c for c in chunks if c.function]
         watched = []
@@ -3204,7 +3321,9 @@ class Runtime:
             key = _ns_key(name)
             held = loc[key] if loc is not glob and key in loc \
                 else glob.get(key)
-            if held is value and value is not self.base.get(key, object()):
+            if held is value and value is not self.base.get(key, object()) \
+                    and not (name in self.script_functions
+                             and getattr(value, "__name__", "") == key):
                 return value
         return self.value(value)
 
@@ -3257,11 +3376,14 @@ class Runtime:
         self.script_functions.add(fn.__name__)
         return fn
 
-    def function_with(self, outputs: tuple):
+    def function_with(self, outputs: tuple, inputs: int | None = None):
         """The decorator for a translated function that remembers its
-        declared outputs (``nargout('f')`` reads them)."""
+        declared outputs (``nargout('f')`` reads them), and its inputs'
+        count where the Python signature does not say it."""
         def decorate(fn):
             fn._ml_outputs = tuple(outputs)
+            if inputs is not None:
+                fn._ml_inputs = inputs
             return self.function(fn)
         return decorate
 
@@ -3307,6 +3429,158 @@ class Runtime:
         if nargout <= 1:
             return values[0] if values else None
         return values[:nargout]
+
+    # ── arguments blocks ────────────────────────────────────────
+
+    @staticmethod
+    def new_symbol(name: str, dims, flags):
+        """The symbol (or matrix of them) that ``syms name`` makes."""
+        return _symbolic.new_symbol(name, dims, flags)
+
+    @staticmethod
+    def bind_arguments(given: tuple, plain: int, needed: int, rest: list,
+                       named: dict) -> tuple:
+        """
+        A call's inputs, shared out the way an ``arguments`` block says:
+        ``plain`` positional ones (the first ``needed`` required), then the
+        repeating ones, then ``Name, value`` pairs. The last item returned
+        is ``nargin``, which counts the positional ones only.
+        """
+        known = {k.lower(): (owner, k) for owner, keys in named.items()
+                 for k in keys if k != "?"}
+        open_ended = next((o for o, keys in named.items() if "?" in keys),
+                          None)
+
+        def is_name(v) -> bool:
+            return isinstance(v, str) and (v.lower() in known or (
+                open_ended is not None and v.isidentifier()))
+
+        n = 0
+        while n < len(given) and (n < plain or rest):
+            if n >= needed and named and is_name(given[n]) \
+                    and (len(given) - n) % 2 == 0:
+                break
+            n += 1
+        head, pairs = list(given[:n]), given[n:]
+        if n < needed:
+            raise MatlabError("Invalid argument list. Function requires "
+                              f"{needed - n} more input(s).",
+                              "MATLAB:minrhs")
+        if pairs and not named:
+            raise too_many_inputs()
+        if pairs and not is_name(pairs[0]) and not isinstance(pairs[0], str):
+            raise too_many_inputs()
+        if len(pairs) % 2:
+            raise MatlabError("Name-value arguments must come in pairs.")
+        groups = {owner: Struct() for owner in named}
+        found: dict = {}
+        for name, value in zip(pairs[::2], pairs[1::2], strict=True):
+            if not isinstance(name, str):
+                raise MatlabError("Name-value arguments must come in pairs.")
+            hit = known.get(name.lower())
+            if hit is None and open_ended is not None:
+                hit = (open_ended, str(name))
+            if hit is None:
+                raise MatlabError(f"'{name}' is not a recognized name of a "
+                                  f"name-value argument.")
+            found[hit] = share(value)
+        for owner, keys in named.items():       # in the order declared
+            for key in keys:
+                if (owner, key) in found:
+                    groups[owner][key] = found.pop((owner, key))
+        for (owner, key), value in found.items():
+            groups[owner][key] = value
+        out = head[:plain] + [None] * (plain - len(head))
+        if rest:
+            extra = head[plain:]
+            if len(extra) % len(rest):
+                raise MatlabError("Repeating arguments must come in groups "
+                                  f"of {len(rest)}.")
+            out += [Runtime.varargs(tuple(extra[k::len(rest)]))
+                    for k in range(len(rest))]
+        return (*out, *groups.values(), n)
+
+    @staticmethod
+    def _invalid(where: str, text: str) -> MatlabError:
+        return MatlabError(f"Invalid {where}. {text}",
+                           "MATLAB:validation:UnableToConvert")
+
+    def convert_argument(self, value, dims, cls: str, where: str):
+        """An input made the class and the size its declaration gives."""
+        if cls:
+            try:
+                value = self._to_class(value, cls)
+            except MatlabError as exc:
+                raise self._invalid(where, str(exc)) from None
+            if value is _MISSING:
+                raise self._invalid(where, f"Value must be of type {cls} or "
+                                    "be convertible to it.")
+        if dims is None:
+            return value
+        have = _dims_of(value) if not isinstance(value, str) or isinstance(
+            value, Str) else (1, len(value)) if value else (0, 0)
+        if isinstance(value, Str):
+            have = (1, 1)
+
+        def fits(size) -> bool:
+            size = tuple(size) + (1,) * (len(dims) - len(size))
+            return len(size) == len(dims) and all(
+                d is None or d == n for d, n in zip(dims, size, strict=True))
+
+        if fits(have):
+            return value
+        if len(have) == 2 and len(dims) == 2 and 1 in dims \
+                and 1 in have and fits(have[::-1]):
+            return self.transpose(value)      # a column given for a row
+        if have == (1, 1) and isinstance(value, (int, float, complex,
+                                                 np.generic)):
+            shape = tuple(1 if d is None else d for d in dims)
+            return self.lib.f_repmat(value, *shape)
+        if dims == [1, 1] or tuple(dims) == (1, 1):
+            raise self._invalid(where, "Value must be a scalar.")
+        if len(dims) == 2 and 1 in dims and None in dims:
+            raise self._invalid(where, "Value must be a vector.")
+        text = "-by-".join(":" if d is None else str(d) for d in dims)
+        raise self._invalid(where, f"Value must be of size {text}.")
+
+    def _to_class(self, value, cls: str):
+        """``value`` as class ``cls``; _MISSING when it cannot be."""
+        lib = self.lib
+        if lib.f_isa(value, cls):
+            return value
+        if cls in ("double", "single", "logical", "string", *_nt.INT_NAMES):
+            if isinstance(value, (Mapping, StructArray)) or _is_function(
+                    value) or (isinstance(value, Cell) and cls != "string"
+                               and not isinstance(value, StrArray)):
+                return _MISSING
+            if cls != "string" and isinstance(value, str):
+                if isinstance(value, Str):
+                    return lib.f_str2double(str(value)) \
+                        if cls == "double" else _MISSING
+                value = _as_array([float(ord(c)) for c in value])
+            return self.call(getattr(lib, f"f_{cls}"), (value,))
+        if cls == "char":
+            return str(value) if isinstance(value, str) else _MISSING
+        if cls == "function_handle":
+            return value if callable(value) and _is_function(value) \
+                else _MISSING
+        if cls in ("cell", "struct", "numeric", "table", "sym", "tf", "ss",
+                   "zpk"):
+            if cls == "sym" and _is_number(value):
+                return _symbolic.to_sym(value)
+            if cls == "zpk" and _is_lti(value):
+                return value
+            return _MISSING
+        if isinstance(value, _cls.ClassObject):
+            return _MISSING
+        return value                # a class Evans does not have
+
+    def validate_argument(self, check: Callable, where: str) -> None:
+        """Run one validator, naming the argument when it objects."""
+        try:
+            check()
+        except MatlabError as exc:
+            raise self._invalid(where, str(exc)) from None
 
     # ── calls and indexing ──────────────────────────────────────
 
@@ -3756,6 +4030,8 @@ class Runtime:
                 obj = obj[0]
             else:
                 return tuple(o.get(name) for o in obj)
+        if hasattr(obj, "_ml_field"):
+            return obj._ml_field(self, name)
         if isinstance(obj, Mapping):
             if name in obj:
                 return obj[name]
@@ -3769,6 +4045,8 @@ class Runtime:
             return getattr(obj, name)
         if _is_lti(obj):
             found = _lti_property(obj, name)
+            if found is _MISSING and not hasattr(obj, name):
+                found = _lti_property(obj, _lti_canonical(name))
             if found is not _MISSING:
                 return found
         if call and isinstance(obj, MapObject) and name in (
@@ -3826,8 +4104,18 @@ class Runtime:
         """
         if not path:
             return value
+        if (obj is None or _is_sym(obj)) and path[0][0] == "()" and any(
+                _is_sym(k) and k.free() for k in path[0][1]):
+            raise MatlabError(
+                "Symbolic functions such as f(x) = x^2 are not in Evans. "
+                "Write f = x^2, and subs(f, x, 3) for its value at 3.")
         if owned:
             share(value)                    # it now lives inside obj too
+        if hasattr(value, "_ml_graphic") and not hasattr(obj, "_ml_graphic") \
+                and len(path) == 1 and path[0][0] == "()" and (
+                    obj is None or _is_number(obj)
+                    or isinstance(obj, np.ndarray)):
+            return lib_handles.assign_into(obj, path[0][1], value, self)
         if hasattr(obj, "_ml_assign"):
             return obj._ml_assign(self, path[0][0], path[0][1], path[1:],
                                   value)
@@ -3982,6 +4270,8 @@ class Runtime:
                 raise MatlabError("Invalid character code in an assignment "
                                   "into a char array.")
             return "".join(chr(int(v)) for v in out.reshape(-1))
+        if _is_sym(obj) or _is_sym(value):
+            return self._assign_symbolic(obj, key, value)
         if isinstance(value, str) and not isinstance(value, Str) and (
                 isinstance(obj, np.ndarray) and obj.dtype.kind in "biuf"
                 or _is_number(obj) and not isinstance(obj, str)):
@@ -4015,6 +4305,32 @@ class Runtime:
                                  and np.may_share_memory(result, obj))):
             _take(result)
         return result
+
+    def _assign_symbolic(self, obj, key: tuple, value):
+        """
+        ``M(1, 2) = a^2``: the numbers' own assignment, done on the places
+        of the elements, so growing, ``end`` and deleting all follow it.
+        """
+        empty = np.zeros((0, 0))
+        items: list = [0]                   # place 0: what growing pads with
+
+        def places(x):
+            if x is None or np.ndim(x) and np.size(x) == 0:
+                return empty
+            expr = _symbolic.to_sym(x)
+            if not expr.is_matrix:
+                items.append(expr.expr)
+                return float(len(items) - 1)
+            rows, cols = expr.expr.shape
+            first = len(items)
+            items.extend(expr.expr)         # row by row
+            return np.arange(first, first + rows * cols,
+                             dtype=float).reshape(rows, cols)
+        base, given = places(obj), places(value)
+        out = np.asarray(self._assign_array(base, key, given))
+        if out.size == 0:
+            return out
+        return _symbolic.from_items(out, items)
 
     def _assign_strings(self, obj, key: tuple, value):
         """``s(k) = "text"`` on a string scalar or array: it grows, padded
@@ -4666,6 +4982,9 @@ class Runtime:
             # 0×3 is not []: MATLAB gives the size and class.
             print(f"{name} =\n\n  {_empty_text(value)}\n")
             return
+        if hasattr(value, "_ml_graphic") and not isinstance(value, int):
+            print(f"{name} =\n\n{lib_handles.shown(self, value)}\n")
+            return
         text = display(value)
         if isinstance(value, (StrArray, CharMatrix)):
             print(f"{name} =\n\n{text}\n")
@@ -4809,6 +5128,8 @@ class Runtime:
             if x.shape[0] == 1:
                 return [_scalar(v) for v in x[0]]
             return [x[:, k:k + 1] for k in range(x.shape[1])]
+        if hasattr(x, "ml_vec") and hasattr(x, "a"):
+            return [x._new(x.a[:, k:k + 1]) for k in range(x.a.shape[1])]
         if isinstance(x, StrArray):
             r = x.dims[0]
             return [_strarray(x[k:k + r], r) for k in range(0, len(x), r)] \
@@ -4854,6 +5175,8 @@ class Runtime:
             key = _ns_key(n)
             if loc is not glob and key in loc:
                 out[n] = share(loc[key])
+            elif loc is not glob and n in loc.get("_loaded", ()):
+                out[n] = share(loc["_loaded"][n])
             elif key in glob:
                 value = glob[key]
                 if value is not self.base.get(key, object()) \
@@ -5088,19 +5411,18 @@ class Runtime:
                    "mrdivide": "/", "mldivide": "\\", "mpower": "^"}[name]
             raise MatlabError(f"Operator '{sym}' is not supported for "
                               f"operands of type 'string'.")
-        left, right = _string_items(a), _string_items(b)
-        if len(left) == 1 and len(right) != 1:
-            left = left * len(right)
-        elif len(right) == 1 and len(left) != 1:
-            right = right * len(left)
-        elif len(left) != len(right):
-            raise MatlabError("Arrays have incompatible sizes for this "
-                              "operation.")
-        rows = a.rows if isinstance(a, StrArray) else (
-            b.rows if isinstance(b, StrArray) else 1)
-        return _strarray([x + y for x, y in zip(left, right, strict=False)], rows)
+        left, right = _string_pair(a, b)
+        grid = [[x + y for x, y in zip(p, q, strict=True)]
+                for p, q in zip(left, right, strict=True)]
+        if not grid or not grid[0]:
+            return StrArray([], rows=len(grid))
+        out = StrArray.from_grid(grid)
+        return _strarray(out, out.rows)
 
     def _compare(self, a, b, op, sym="=="):
+        if "categorical" in (getattr(a, "ml_class", ""),
+                             getattr(b, "ml_class", "")):
+            return op(a, b)
         a, b = _one_operand(a), _one_operand(b)
         if isinstance(a, CharMatrix) or isinstance(b, CharMatrix):
             # A char matrix compares element by element, on its codes.
@@ -5114,6 +5436,17 @@ class Runtime:
                     f"Operator '{sym}' is not supported for operands of "
                     f"type '{self.lib.f_class(x)}'.")
         if isinstance(a, (Str, StrArray)) or isinstance(b, (Str, StrArray)):
+            if getattr(a, "nd", None) is None \
+                    and getattr(b, "nd", None) is None \
+                    and not (type(a) is Cell or type(b) is Cell):
+                left, right = _string_pair(a, b)
+                out = np.array([[bool(op(x, y))
+                                 for x, y in zip(p, q, strict=True)]
+                                for p, q in zip(left, right, strict=True)],
+                               dtype=bool)
+                return bool(out[0, 0]) if out.size == 1 else (
+                    _normalise(out) if out.ndim == 2 else
+                    np.zeros((len(left), 0), bool))
             left, right = _string_items(a), _string_items(b)
             if len(left) == 1 and len(right) != 1:
                 left = left * len(right)
@@ -5175,12 +5508,16 @@ class Runtime:
     def eq(self, a, b):
         if _is_lti(a) and _is_lti(b):
             return lti_equal(a, b)
+        if hasattr(a, "_ml_graphic") or hasattr(b, "_ml_graphic"):
+            return lib_handles.equal(a, b)
         return self._compare(a, b, lambda x, y: x == y, '==')
 
     @_symbolic_aware("ne")
     def ne(self, a, b):
         if _is_lti(a) and _is_lti(b):
             return not lti_equal(a, b)
+        if hasattr(a, "_ml_graphic") or hasattr(b, "_ml_graphic"):
+            return self.logical_not(lib_handles.equal(a, b))
         return self._compare(a, b, lambda x, y: x != y, '~=')
 
     @_symbolic_aware("lt")
@@ -5201,18 +5538,24 @@ class Runtime:
 
     @staticmethod
     def logical_and(a, b):
+        if _is_sym(a) or _is_sym(b):
+            return _symbolic.binary("and", a, b)
         _no_nan(a), _no_nan(b)
         out = np.logical_and(a, b)
         return bool(out) if np.ndim(out) == 0 else out
 
     @staticmethod
     def logical_or(a, b):
+        if _is_sym(a) or _is_sym(b):
+            return _symbolic.binary("or", a, b)
         _no_nan(a), _no_nan(b)
         out = np.logical_or(a, b)
         return bool(out) if np.ndim(out) == 0 else out
 
     @staticmethod
     def logical_not(a):
+        if _is_sym(a):
+            return _symbolic.negate(a)
         if isinstance(a, (Cell, Struct, StructArray)):
             kind = "struct" if not isinstance(a, Cell) else (
                 "string" if isinstance(a, StrArray) else "cell")
@@ -5269,6 +5612,8 @@ class Runtime:
             return out
         if _is_lti(a):
             return _lti_transpose(a, conjugate=False)
+        if hasattr(a, "ml_vec") and hasattr(a, "a"):
+            return a._new(a.a.T)               # datetimes, handles
         return a
 
     def ctranspose(self, a):
@@ -5326,7 +5671,7 @@ class Runtime:
             self._workspace_globals.clear()
         if word == "functions" or self._clear is None:
             return
-        if names and word not in ("all", "variables", "v"):
+        if names and word not in ("all", "variables"):
             named = self._clear_targets(names)
             self._forget_named_functions(
                 [n for n in named if _ns_key(n) not in self.ns])
@@ -5363,7 +5708,7 @@ class Runtime:
                 self.global_vars.pop(name, None)
         if word == "functions":
             return lambda name: False
-        if not names or word in ("all", "variables", "v") or (
+        if not names or word in ("all", "variables") or (
                 word == "global" and not names[1:]):
             return lambda name: True
         if word == "global":
@@ -5424,13 +5769,21 @@ class Runtime:
                 if not n.startswith("_")
                 and not isinstance(v, types.ModuleType)
                 and v is not self.base.get(n, object())]
+        lowered = [n.lower() for n in names]
+        if "-except" in lowered:
+            # ``clear -except a b*``: everything (or what is named before
+            # it) but these.
+            at = lowered.index("-except")
+            kept = set(self._clear_targets(tuple(names[at + 1:])))
+            gone = self._clear_targets(tuple(names[:at])) if at else user
+            return [n for n in gone if n not in kept]
         targets, regexp = [], False
         for name in names:
             if name.lower() == "-regexp":
                 regexp = True
             elif regexp:
                 targets += [u for u in user if re.search(name, u)]
-            elif "*" in name:
+            elif any(c in name for c in "*?["):
                 targets += [u for u in user if fnmatch.fnmatchcase(u, name)]
             else:
                 targets.append(name)
@@ -5882,7 +6235,7 @@ _KEEPS_NOTHING = frozenset("""
 _STRING_KEEP = frozenset("""
 upper lower strtrim strrep strcat regexprep replace pad deblank erase
 extractBefore extractAfter strip insert join split strsplit fliplr flipud
-reverse
+reverse extractBetween replaceBetween eraseBetween insertAfter insertBefore
 """.split())
 
 
@@ -5949,17 +6302,58 @@ def _string_items(x) -> list[str]:
     if isinstance(x, StrArray):
         return list(x)
     if isinstance(x, str):
-        return [str(x)]
+        return [x if isinstance(x, Missing) else str(x)]
     if _is_number(x) or isinstance(x, np.ndarray):
-        return [_number(v) for v in np.asarray(x).reshape(-1)]
+        # Five significant digits, as ``string`` and ``num2str`` write a
+        # number, whatever ``format`` is set: "f = " + 0.1 is "f = 0.1".
+        return [_string_number(v) for v in np.asarray(x).reshape(-1)]
     raise MatlabError(f"Operator is not supported for operands of type "
                       f"'{type(x).__name__}' and 'string'.")
+
+
+def _string_table(x) -> list[list[str]]:
+    """The text of each element of a string operand, row by row."""
+    if isinstance(x, StrArray):
+        return x.grid()
+    if isinstance(x, CharMatrix):
+        return [[row] for row in x.rows]
+    if isinstance(x, np.ndarray) and x.ndim == 2:
+        return [[_string_number(v) for v in row] for row in x]
+    return [_string_items(x)]
+
+
+def _string_pair(a, b) -> tuple[list[list[str]], list[list[str]]]:
+    """Both operands of ``+`` on strings, a single row or column repeated to
+    the other's size."""
+    p, q = _string_table(a), _string_table(b)
+    sizes = [(len(g), len(g[0]) if g else 0) for g in (p, q)]
+    for (m, n), (k, w) in (sizes, sizes[::-1]):
+        if (m != k and 1 not in (m, k)) or (n != w and 1 not in (n, w)):
+            raise MatlabError("Arrays have incompatible sizes for this "
+                              "operation.")
+    rows = sizes[1][0] if sizes[0][0] == 1 else sizes[0][0]
+    cols = sizes[1][1] if sizes[0][1] == 1 else sizes[0][1]
+
+    def spread(g):
+        g = [r * cols if len(r) == 1 else r for r in g]
+        return g * rows if len(g) == 1 else g
+    return spread(p), spread(q)
+
+
+def _string_number(v) -> str:
+    """One number as text joined to a string."""
+    if isinstance(v, (bool, np.bool_)):
+        return "true" if v else "false"
+    if isinstance(v, np.integer):
+        return str(int(v))
+    return _num2str(v, None)
 
 
 def _string_grid(x) -> list[list]:
     if isinstance(x, StrArray):
         return x.grid()
-    return [[Str(t) for t in _string_items(x)]]
+    return [[t if isinstance(t, Missing) else Str(t)
+             for t in _string_items(x)]]
 
 
 def _as_text(x) -> str:
@@ -6037,8 +6431,12 @@ def _is_linespec(x) -> bool:
 # The everyday-data functions live in modules of their own, one mixin each;
 # a method defined here wins over a mixin's of the same name.
 from . import classes as _cls  # noqa: E402
+from . import lib_handles  # noqa: E402
+from .lib_args import ArgumentLibrary  # noqa: E402
+from .lib_categorical import CategoricalLibrary  # noqa: E402
 from .lib_cells import CellLibrary  # noqa: E402
 from .lib_classes import ClassLibrary  # noqa: E402
+from .lib_common import CommonLibrary  # noqa: E402
 from .lib_dates import (  # noqa: E402
     CalDuration,
     DateLibrary,
@@ -6047,12 +6445,16 @@ from .lib_dates import (  # noqa: E402
     time_colon,
 )
 from .lib_files import FileLibrary  # noqa: E402
+from .lib_handles import HandleLibrary  # noqa: E402
 from .lib_lang import LanguageLibrary  # noqa: E402
+from .lib_maths import MathLibrary, add_distributions  # noqa: E402
 from .lib_optim import OptimLibrary  # noqa: E402
 from .lib_plot import PlotLibrary  # noqa: E402
+from .lib_plot_more import MorePlotLibrary  # noqa: E402
 from .lib_signal import SignalLibrary  # noqa: E402
 from .lib_sim import SimulinkLibrary  # noqa: E402
 from .lib_stats import StatsLibrary  # noqa: E402
+from .lib_strings import StringLibrary  # noqa: E402
 from .lib_system import SystemLibrary  # noqa: E402
 from .lib_tables import (  # noqa: E402,E501
     TableLibrary,
@@ -6301,7 +6703,9 @@ def _elementwise_arg(lib, name: str, a, text: bool):
 class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                StatsLibrary, TextLibrary, CellLibrary,
                SignalLibrary, OptimLibrary, SystemLibrary, SimulinkLibrary,
-               PlotLibrary, LanguageLibrary, TypesLibrary):
+               PlotLibrary, LanguageLibrary, TypesLibrary,
+               ArgumentLibrary, HandleLibrary, MathLibrary, StringLibrary,
+               CategoricalLibrary, MorePlotLibrary, CommonLibrary):
     """MATLAB's own functions, with MATLAB's shapes and argument rules."""
 
     def __init__(self, rt: Runtime) -> None:
@@ -7020,7 +7424,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return ""
         rows: list[str] = []
         for a in args:
-            if isinstance(a, Cell):
+            if _is_function(a):
+                rows.append(self.f_func2str(a))
+            elif isinstance(a, Cell):
                 for v in a:
                     if isinstance(v, Cell):
                         raise MatlabError("Cell elements must be character "
@@ -7150,6 +7556,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("Field names must be character vectors or "
                               "string scalars.",
                               "MATLAB:struct:InvalidFieldName")
+        # A string array is one value, not a cell to spread.
+        values = tuple(Cell([v]) if isinstance(v, StrArray) else v
+                       for v in values)
         shapes = {tuple(v.nd) if v.nd is not None else v.dims
                   for v in values if isinstance(v, Cell) and len(v) != 1}
         if len(shapes) > 1:
@@ -7183,8 +7592,23 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             out.empty_dims = (r, c)
         return out
 
-    def f_num2cell(self, x):
+    def f_num2cell(self, x, dim=None):
+        """``num2cell(A)``: a cell per element; ``num2cell(A, 2)``: one per
+        row."""
         a = _as_array(x)
+        if dim is not None:
+            a = _as2d(a)
+            dims = {int(d) for d in np.asarray(dim, float).reshape(-1)}
+            if a.ndim > 2 or not dims <= {1, 2}:
+                raise MatlabError("num2cell: the dimension must be 1 or 2, "
+                                  "of a matrix.")
+            if dims == {1}:
+                return Cell((_scalar(a[:, [j]]) for j in range(a.shape[1])),
+                            rows=1)
+            if dims == {2}:
+                return Cell((_scalar(a[[i], :]) for i in range(a.shape[0])),
+                            rows=a.shape[0])
+            return Cell([a], rows=1)
         if a.ndim > 2:                      # an N-D array stays N-D
             out = Cell((_scalar(v) for v in a.reshape(-1, order="F")),
                        rows=a.shape[0])
@@ -8404,7 +8828,28 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             r = r.reshape(-1)
         return np.real_if_close(np.poly(r))
 
-    def f_polyval(self, p, x):
+    @_nargout
+    def f_polyval(self, p, x, S=None, mu=None, nargout=1):
+        """``[y, delta] = polyval(p, x, S, mu)``: ``delta`` is the standard
+        error of a new observation at ``x``."""
+        if mu is not None:
+            centre, spread = np.asarray(mu, float).reshape(-1)
+            x = (np.asarray(x) - centre) / spread
+        y = self._polyval(p, x)
+        if nargout < 2:
+            return y
+        if not isinstance(S, Mapping):
+            raise MatlabError("S is required to compute error estimates.")
+        n = _numel(p)
+        rows = np.vander(np.asarray(x, float).reshape(-1), n)
+        E = np.linalg.solve(np.atleast_2d(S["R"]).T, rows.T)
+        delta = np.sqrt(1 + np.sum(E ** 2, axis=0)) * float(S["normr"]) \
+            / math.sqrt(float(S["df"])) if float(S["df"]) else \
+            np.full(len(rows), np.inf)
+        return y, _scalar(delta.reshape(np.shape(y)))
+
+    @staticmethod
+    def _polyval(p, x):
         pa = np.asarray(p)
         if pa.ndim > 1 and 1 not in pa.shape and pa.size:
             raise MatlabError("The first input, p, must be a vector.",
@@ -8412,15 +8857,32 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         out = np.polyval(np.asarray(p).reshape(-1), x)
         return _scalar(out) if np.ndim(out) == 0 else out
 
-    def f_polyfit(self, x, y, n):
+    @_nargout
+    def f_polyfit(self, x, y, n, nargout=1):
+        """``[p, S, mu] = polyfit(x, y, n)``: ``S`` is for ``polyval``'s
+        error estimate; with ``mu``, ``p`` is in ``(x - mu(1))/mu(2)``."""
         if _numel(x) != _numel(y):
             raise MatlabError("X and Y vectors must be the same size.",
                               "MATLAB:polyfit:XYSizeMismatch")
         if _numel(x) == 0:
             raise MatlabError("polyfit: X and Y must not be empty.",
                               "MATLAB:polyfit:XYEmpty")
-        return np.polyfit(np.asarray(x).reshape(-1),
-                          np.asarray(y).reshape(-1), int(n))
+        u, v = np.asarray(x).reshape(-1), np.asarray(y).reshape(-1)
+        if nargout < 2:
+            return np.polyfit(u, v, int(n))
+        mu = None
+        if nargout > 2:
+            mu = np.array([[np.mean(u)], [np.std(u, ddof=1)]])
+            u = (u - mu[0, 0]) / mu[1, 0]
+        p = np.polyfit(u, v, int(n))
+        V = np.vander(u.astype(float), int(n) + 1)
+        residual = v - V @ p
+        total = float(np.sum((v - np.mean(v)) ** 2))
+        normr = float(np.linalg.norm(residual))
+        S = Struct(R=np.linalg.qr(V, mode="r"),
+                   df=float(max(0, u.size - int(n) - 1)), normr=normr,
+                   rsquared=1 - normr ** 2 / total if total else np.nan)
+        return (p, S, mu)[:nargout]
 
     def f_conv(self, a, b, shape="full"):
         for v in (a, b):
@@ -9232,7 +9694,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     # ── audio ───────────────────────────────────────────────────
 
     def _audio_path(self, filename) -> str:
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         if not os.path.isfile(path):
             raise MatlabError(f"The filename specified was not found in the "
                               f"MATLAB path: {_as_text(filename)}")
@@ -9385,9 +9847,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @_nargout
     def f_load(self, filename="matlab.mat", *names, nargout=0):
 
-        path = self.rt.resolve(filename)
-        if not os.path.isfile(path) and os.path.isfile(path + ".mat"):
-            path += ".mat"
+        path = self.rt.locate(filename, ".mat")
         if not os.path.isfile(path):
             raise MatlabError(f"Unable to find file or directory "
                               f"'{_as_text(filename)}'.")
@@ -9409,7 +9869,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     f"be a MAT-file or an ASCII file containing numeric data "
                     f"with same number of columns in each row.",
                     "MATLAB:load:unableToReadAsciiFile") from None
-            if nargout:
+            if nargout > 0:
                 return matrix
             stem = re.sub(r"\W", "_", os.path.splitext(
                 os.path.basename(path))[0])
@@ -9418,7 +9878,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if patterns:
             values = {k: v for k, v in values.items()
                       if any(fnmatch.fnmatchcase(k, p) for p in patterns)}
-        if nargout:
+        if nargout:                 # -1: from inside a function
             return Struct(values)
         self.rt.ns.update({_ns_key(k): v for k, v in values.items()})
         return None
@@ -9566,8 +10026,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(sys, SimulationOutput):
             return sys if name is None else sys.get(name)
         if not _is_lti(sys):
+            if lib_handles.is_graphics(sys) or isinstance(sys, Cell) \
+                    or _is_number(sys) or isinstance(sys, np.ndarray):
+                return lib_handles.get_property(self.rt, sys, name)
             raise MatlabError("get: Evans reads the properties of models "
-                              "only (tf, zpk, ss); use the dot, G.Ts.")
+                              "(tf, zpk, ss) and of graphics handles.")
         if name is None:
             fields = Struct()
             for key in _lti_property_names(sys):
@@ -9584,8 +10047,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_set(self, sys, *pairs, nargout=0):
         """``H = set(G, 'Ts', 0.1)``: a model with properties changed."""
         if not _is_lti(sys):
+            if lib_handles.is_graphics(sys) or isinstance(sys, Cell) \
+                    or _is_number(sys) or isinstance(sys, np.ndarray):
+                return lib_handles.set_properties(self.rt, sys, pairs)
             raise MatlabError("set: Evans sets the properties of models "
-                              "only (tf, zpk, ss).")
+                              "(tf, zpk, ss) and of graphics handles.")
         if not pairs or len(pairs) % 2:
             raise MatlabError("set: properties come in name-value pairs.")
         for name, value in zip(pairs[::2], pairs[1::2], strict=False):
@@ -10140,33 +10606,57 @@ def _pause_for(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def _bin_edges(data: np.ndarray, bins) -> np.ndarray:
+lib_handles.wrap_plots(_Library)
+add_distributions(_Library)
+
+
+def _bin_edges(data: np.ndarray, bins=None) -> np.ndarray:
     """
-    ``histogram``'s bin edges: the edges given; ``n`` equal bins over the
-    data; or, by default, Scott's rule rounded to a 1-2-3-5 width with
-    edges on multiples of it — MATLAB's ``binpicker``.
+    ``histcounts``' bin edges: the edges given; ``n`` bins of a round width;
+    or, by default, one bin per whole number for whole numbers no more than
+    50 apart, and Scott's rule rounded to a 1-2-3-5 width for the rest. The
+    edges lie on multiples of the width, as MATLAB's do.
     """
     if bins is not None and _numel(bins) > 1:
         return np.asarray(bins, float).reshape(-1)
     lo, hi = (float(np.min(data)), float(np.max(data))) if data.size \
-        else (0.0, 1.0)
-    if bins is not None:
-        if lo == hi:
-            lo, hi = lo - 0.5, hi + 0.5
-        return np.linspace(lo, hi, int(_scalar_of(bins)) + 1)
-    spread = float(np.std(data)) if data.size > 1 else 0.0
-    raw = 3.5 * spread / max(data.size, 1) ** (1 / 3) if spread else 1.0
-    if hi > lo:
-        raw = max(raw, (hi - lo) / 1e6)
-    power = 10.0 ** math.floor(math.log10(raw))
-    rel = raw / power
-    width = power * (1 if rel < 1.5 else 2 if rel < 2.5 else 3 if rel < 4
-                     else 5 if rel < 7.5 else 10)
+        else (0.0, 0.0)
+    n = None if bins is None else int(_scalar_of(bins))
+    if n is None and data.size and hi - lo <= 50 \
+            and np.array_equal(np.round(data), data):
+        return np.arange(lo - 0.5, hi + 1.0)
+    scale = max(abs(lo), abs(hi))
+    if hi - lo <= max(math.sqrt(math.ulp(scale)), 2.3e-308):    # one value
+        n = n or 1
+        room = max(1, math.ceil(n * math.ulp(scale)))
+        left = math.floor(2 * (lo - room / 4)) / 2
+        right = math.ceil(2 * (hi + room / 4)) / 2
+        return np.linspace(left, right, n + 1)
+    raw = (hi - lo) / n if n else \
+        3.5 * float(np.std(data, ddof=1)) / data.size ** (1 / 3)
+    raw = max(raw, math.ulp(scale))
+    width = _round_width(raw, bool(n))
     left = min(width * math.floor(lo / width), lo)
-    count = max(1, math.ceil((hi - left) / width))
-    edges = left + width * np.arange(count + 1)
+    if n is None:
+        n = max(1, math.ceil((hi - left) / width))
+    elif n > 1:
+        least, most = (hi - left) / n, (hi - left) / (n - 1)
+        step = 10.0 ** math.floor(math.log10(most - least))
+        width = step * math.ceil(least / step)
+    edges = left + width * np.arange(n + 1.0)
     edges[-1] = max(edges[-1], hi)
     return edges
+
+
+def _round_width(raw: float, down: bool = False) -> float:
+    """1, 2, 3, 5 or 10 times a power of ten near ``raw``; its first digit
+    alone with ``down``."""
+    power = 10.0 ** math.floor(math.log10(raw))
+    rel = raw / power
+    if down:
+        return power * math.floor(rel)
+    return power * (1 if rel < 1.5 else 2 if rel < 2.5 else 3 if rel < 4
+                    else 5 if rel < 7.5 else 10)
 
 
 # ── audio files ──────────────────────────────────────────────────
@@ -10944,7 +11434,10 @@ def _lti_canonical(name: str) -> str:
              "InputName", "OutputName", "StateName", "Name", "Notes",
              "UserData")
     low = name.lower()
-    return next((k for k in known if k.lower() == low), name)
+    exact = next((k for k in known if k.lower() == low), None)
+    starts = [k for k in known if k.lower().startswith(low)]
+    return exact or (starts[0] if len(starts) == 1 and len(low) > 1
+                     else name)
 
 
 def _lti_set(sys, name: str, value):
@@ -11324,8 +11817,9 @@ def _match_phase(sys, omega, degrees, options: PlotOptions) -> np.ndarray:
     return degrees + 360.0 * turns
 
 
+#: (``%.d``, a point with no digits, is a precision of 0.)
 _SPEC = re.compile(r"%(?P<flags>[-+ 0#]*)(?P<width>\d+|\*)?"
-                   r"(?:\.(?P<prec>\d+|\*))?(?:hh|h|ll|l)?"
+                   r"(?:\.(?P<prec>\d+|\*|))?(?:hh|h|ll|l)?"
                    r"(?P<conv>[diouxXfeEgGcs%])")
 _ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", "r": "\r", "a": "\a",
             "b": "\b", "f": "\f", "v": "\v", "'": "'", '"': '"'}
@@ -11471,6 +11965,8 @@ def _convert(m: re.Match, value, width=None, prec=None,
         width = ""
     if prec == "*":
         prec = None
+    if prec == "":
+        prec = "0"
     conv = m.group("conv")
     head = "%" + flags + width
     if conv == "s":
@@ -11578,13 +12074,16 @@ def _num2str(v, spec) -> str:
 # Imported last because :mod:`.symbolic` builds on this module's types.
 
 from . import symbolic as _symbolic  # noqa: E402
+from . import symbolic_calculus as _calculus  # noqa: E402
 
 
-def _either(numeric, impl):
+def _either(numeric, impl, counts_outputs: bool = False):
     """The numeric function, unless an argument is symbolic."""
     @functools.wraps(numeric)
     def method(self, *args, **kwargs):
         if any(_is_sym(a) for a in args):
+            if not counts_outputs:
+                kwargs.pop("nargout", None)
             return impl(self.rt, *args, **kwargs)
         return numeric(self, *args, **kwargs)
     return method
@@ -11600,17 +12099,21 @@ def _only(impl, counts_outputs: bool):
     return method
 
 
-for _name, _impl in _symbolic.OVERLOADS.items():
-    setattr(_Library, _lib_attr(_name),
-            _either(getattr(_Library, _lib_attr(_name)), _impl))
-for _name, _impl in _symbolic.NEW.items():
+for _name, _impl in {**_symbolic.OVERLOADS, **_calculus.OVERLOADS}.items():
+    _numeric = getattr(_Library, _lib_attr(_name))
+    _made = _either(_numeric, _impl, _name in _calculus.COUNTS_OUTPUTS)
+    setattr(_Library, _lib_attr(_name), _made)
+for _name, _impl in {**_symbolic.NEW, **_calculus.NEW}.items():
+    if _name in _calculus.ASSUMING:
+        _impl = _calculus.assuming(_name, _impl)
     if _name == "double":                  # numbers are TypesLibrary's
         setattr(_Library, _lib_attr(_name),
                 _either(getattr(_Library, _lib_attr(_name)), _impl))
         continue
     setattr(_Library, _lib_attr(_name),
-            _only(_impl, _name in _symbolic.COUNTS_OUTPUTS))
-del _name, _impl
+            _only(_impl, _name in _symbolic.COUNTS_OUTPUTS
+                  | _calculus.COUNTS_OUTPUTS))
+del _name, _impl, _numeric, _made
 
 
 from . import lib_sparse as _lib_sparse  # noqa: E402

@@ -90,8 +90,11 @@ def translate(source: str, allow_classdef: bool = False) -> list[Chunk]:
     chunks: list[Chunk] = []
     variables = _assigned_names(program, top=True)
     cleared = frozenset(_cleared_names(program))
+    local = frozenset(s.name for s in program if isinstance(s, _Function)
+                      ) - _assigned_names(program)
     for group in _group(program):
         emitter = _Emitter(variables, cleared)
+        emitter.functions = local
         for stmt in group:
             emitter.statement(stmt, 0)
         first = group[0].line
@@ -204,6 +207,15 @@ def incomplete(source: str) -> bool:
     return False
 
 
+def translates(source: str) -> bool:
+    """Whether ``source`` is MATLAB code that can be read as it stands."""
+    try:
+        translate(source)
+    except MatlabSyntaxError:
+        return False
+    return True
+
+
 def _parses_as_python(source: str) -> bool:
     import ast
     try:
@@ -244,6 +256,29 @@ _PATH_COMMAND = re.compile(
 
 _DECLARATION_BLOCK = re.compile(r"^\s*(properties|events|enumeration)\b")
 
+#: The line that opens a function's ``arguments`` block.
+_ARGUMENTS_BLOCK = re.compile(
+    r"^\s*arguments\s*(\(\s*\w+(\s*,\s*\w+)*\s*\)\s*)?([%#].*)?$")
+
+#: ``syms x(t) u(x, t)``: the commas are inside a function's brackets.
+_SYMS = re.compile(r"^(?P<indent>\s*)syms[ \t]+(?P<args>[A-Za-z][^;%]*?)"
+                   r"\s*(?P<end>;?)\s*(?P<comment>%.*)?$")
+#: ``syms a b ...`` and the lines it goes on over.
+_SYMS_CONTINUED = re.compile(
+    r"^[ \t]*syms[ \t][^\n%;']*?\.\.\.[^\n]*\n"
+    r"(?:[^\n%;']*?\.\.\.[^\n]*\n)*[^\n]*", re.M)
+
+
+def _join_syms(m: re.Match) -> str:
+    """The statement on one line, with blank ones to keep the numbering."""
+    lines = m.group().split("\n")
+    joined = " ".join(re.sub(r"\.\.\..*", "", x).rstrip() if k < len(lines) - 1
+                      else x.strip() for k, x in enumerate(lines))
+    return joined + "\n" * (len(lines) - 1)
+
+
+_SYMS_WORD = re.compile(r"\[[^\]]*\]|\w+\s*\([^)]*\)|[^\s,]+")
+
 
 def _command_syntax(source: str, class_file: bool = False) -> str:
     """
@@ -253,10 +288,18 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
     lexical, the way MATLAB's own is: a name, whitespace, then something that
     neither assigns nor starts a binary operator followed by a space.
     """
+    source = _SYMS_CONTINUED.sub(_join_syms, source)
     out = []
     assigned: set[str] = set()
     in_block_comment = False
     declaring = False
+    #: Brackets open where the line starts, and whether it continues the
+    #: line before: neither is the start of a statement, so ``c d`` there is
+    #: two elements of a matrix and not the command ``c('d')``.
+    depth, continued = 0, False
+    #: Whether an ``arguments`` block may open here (only comments since the
+    #: function's own line, or since another such block).
+    heading = False
     for line in source.splitlines():
         stripped = line.strip()
         if stripped in ("%{", "#{"):
@@ -277,9 +320,40 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
                 declaring = True
                 out.append(line)
                 continue
-        assigned.update(_ASSIGNED.findall(line))
-        out.append("".join(_command_form(seg, assigned)
-                           for seg in _segments(line)))
+        if heading == "block":           # ``x double = 3`` declares x
+            if re.match(r"^\s*end\b", line):
+                heading = True
+            out.append(line)
+            continue
+        if stripped and stripped[0] not in "%#" and not depth \
+                and not continued:
+            if heading and _ARGUMENTS_BLOCK.match(line):
+                heading = "block"
+                out.append(line)
+                continue
+            heading = bool(re.match(r"function\b", stripped))
+        syms = None if depth or continued else _SYMS.match(line)
+        if syms and "=" not in syms.group("args"):
+            words = [re.sub(r"\s+", " ", w) for w in _SYMS_WORD.findall(
+                syms.group("args").replace("'", ""))]
+            comment = syms.group("comment")
+            out.append(f"{syms.group('indent')}syms("
+                       f"{', '.join(map(repr, words))}){syms.group('end')}"
+                       + (f" {comment}" if comment else ""))
+            continue
+        segments, left, more = _segments(line, depth)
+        if not depth and not continued:
+            assigned.update(_ASSIGNED.findall(line))
+        parts = []
+        for k, seg in enumerate(segments):
+            if k == 0 and (depth or continued):
+                parts.append(seg)
+                continue
+            parts.append(_command_form(seg, assigned))
+            if k == len(segments) - 1 and parts[-1] != seg:
+                left, more = 0, False     # its brackets were a command's text
+        depth, continued = left, more
+        out.append("".join(parts))
     return "\n".join(out)
 
 
@@ -310,17 +384,25 @@ def _command_form(segment: str, assigned: set[str] = frozenset()) -> str:
             f"{m.group('end')}{comment}")
 
 
-def _segments(line: str) -> list[str]:
+def _segments(line: str, depth: int = 0) -> tuple[list[str], int, bool]:
     """
     Split a line at its top-level ``;`` and ``,`` (each kept with its
     statement), stopping at a comment — so ``clc; close all`` is two
-    statements, each of which may be in command form.
+    statements, each of which may be in command form. ``depth`` is how many
+    brackets are open where the line starts; also returned are how many are
+    open where it ends, and whether it ends in ``...``.
     """
-    segments, start, depth, quote = [], 0, 0, None
+    segments, start, quote, continued = [], 0, None, False
+    doubled = False
     for k, ch in enumerate(line):
         if quote:
-            if ch == quote:
-                quote = None
+            if doubled:                      # the second of ``''``
+                doubled = False
+            elif ch == quote:
+                if line.startswith(quote, k + 1):
+                    doubled = True
+                else:
+                    quote = None
             continue
         if ch == '"' or (ch == "'" and not (k and (line[k - 1].isalnum()
                                                    or line[k - 1] in ")]}_.'"))):
@@ -328,14 +410,17 @@ def _segments(line: str) -> list[str]:
         elif ch in "([{":
             depth += 1
         elif ch in ")]}":
-            depth -= 1
+            depth = max(depth - 1, 0)
         elif ch in "%#":
+            break
+        elif line.startswith("...", k):
+            continued = True
             break
         elif ch in ";," and depth == 0:
             segments.append(line[start:k + 1])
             start = k + 1
     segments.append(line[start:])
-    return segments
+    return segments, depth, continued
 
 
 # ──────────────────────────────────────────────────────────────
@@ -728,6 +813,20 @@ class _Declare(_Stmt):
 
 
 @dataclass
+class _Argument(_Node):
+    """One line of an ``arguments`` block."""
+    name: str = ""
+    #: The field, for a name-value argument ``opts.Name``; ``"?"`` stands
+    #: for a class's properties (``opts.?matlab.graphics…``).
+    key: str = ""
+    dims: list | None = None         # a number, or None for ``:``
+    cls: str = ""
+    validators: list[_Node] = field(default_factory=list)
+    default: _Node = None
+    repeating: bool = False
+
+
+@dataclass
 class _Function(_Stmt):
     name: str = ""
     params: list[str] = field(default_factory=list)
@@ -739,6 +838,8 @@ class _Function(_Stmt):
     closed: bool = False
     #: A class's constructor: its output is the object being built.
     ctor: bool = False
+    #: The ``arguments`` blocks' declarations.
+    arguments: list[_Argument] = field(default_factory=list)
 
 
 @dataclass
@@ -1056,6 +1157,7 @@ class _Parser:
                     continue
                 params.append(self._ident("a parameter name"))
             self._advance()
+        arguments = self._arguments_blocks()
         body: list[_Stmt] = []
         nested: list[_Function] = []
         while True:
@@ -1075,13 +1177,82 @@ class _Parser:
                 break
             nested.append(child)
         node = _Function(start, name=name, params=params, outputs=outputs,
-                         body=body, nested=nested)
+                         body=body, nested=nested, arguments=arguments)
         if self.tok.kind == "kw" and self.tok.text in _BLOCK_END:
             node.end_line = self._close_block("function", start)
             node.closed = True
         else:      # file-terminated function: runs to the next 'function'
             node.end_line = self.toks[self.p - 1].line
         return node
+
+    def _arguments_blocks(self) -> list[_Argument]:
+        """The ``arguments … end`` blocks a function may open with."""
+        found: list[_Argument] = []
+        while True:
+            save = self.p
+            self._skip_seps()
+            if not (self._is("id", "arguments")
+                    and (self._peek().kind == "sep"
+                         or self._peek().text == "(")):
+                self.p = save
+                return found
+            start = self._advance().line
+            words = set()
+            if self._is_op("("):
+                words = {w.lower() for w in self._attrs()}
+            block = []
+            while True:
+                self._skip_seps()
+                if self._is("kw") and self.tok.text in _BLOCK_END:
+                    break
+                if self._is_op("~", "!"):       # an input left unnamed
+                    self._advance()
+                    self._end_statement()
+                    continue
+                if not self._is("id"):
+                    self._error("expected an argument's name")
+                block.append(self._argument("repeating" in words))
+            self._close_block("arguments", start)
+            if "output" not in words:
+                found.extend(block)
+
+    def _argument(self, repeating: bool) -> _Argument:
+        """``name(1,:) class {validators} = default``."""
+        arg = _Argument(self.tok.line, name=self._advance().text,
+                        repeating=repeating)
+        if self._is_op("."):
+            self._advance()
+            if self._is_op("?"):
+                self._advance()
+                self._dotted("a class name")
+                arg.key = "?"
+            else:
+                arg.key = self._ident("an argument's name")
+        if self._is_op("("):
+            self._advance()
+            arg.dims = []
+            while not self._is_op(")"):
+                if self._is_op(","):
+                    self._advance()
+                elif self._is_op(":"):
+                    self._advance()
+                    arg.dims.append(None)
+                elif self._is("num"):
+                    arg.dims.append(int(float(self._advance().text)))
+                else:
+                    self._error("expected a size such as (1,:)")
+            self._advance()
+        if self._is("id"):
+            arg.cls = self._dotted("a class name")
+        if self._is_op("{"):
+            self._advance()
+            arg.validators = self._args("}")
+        if self._is_op("="):
+            self._advance()
+            arg.default = self._expr()
+        if not self._is("eof"):
+            self._end_statement()
+        return arg
 
     def _ident(self, what: str) -> str:
         if not self._is("id"):
@@ -1348,6 +1519,13 @@ class _Parser:
                     and self._peek().text in (",", close):
                 args.append(_Colon(self._advance().line))
                 continue
+            if close == ")" and self.tok.kind == "id" \
+                    and self._peek().kind == "op" \
+                    and self._peek().text == "=":
+                # ``plot(x, y, LineWidth=2)`` is ``…, 'LineWidth', 2)``.
+                name = self._advance()
+                self._advance()
+                args.append(_Str(name.line, name.text))
             args.append(self._expr())
             if not self._is_op(",", close):
                 self._error(f"expected ',' or {close!r}")
@@ -1488,6 +1666,59 @@ def _is_function_name(name: str) -> bool:
     return hasattr(_Library, f"f_{name}") or hasattr(builtins, name)
 
 
+def _syms_made(s: _Stmt) -> list[tuple[str, str, list | None]] | None:
+    """
+    The symbols a ``syms a b`` statement makes, as (variable, symbol, size)
+    each, and its assumption words last; None when it is not one that can
+    be read here. ``syms`` assigns, so a function's own ``t`` is made by it.
+    """
+    e = getattr(s, "expr", None)
+    if not (isinstance(s, _ExprStmt) and isinstance(e, _Index)
+            and isinstance(e.target, _Name) and e.target.name == "syms"
+            and e.args and all(isinstance(a, _Str) for a in e.args)):
+        return None
+    words = [a.value.strip() for a in e.args]
+    flags = []
+    while words and words[-1].lower() in _SYMS_FLAGS:
+        flags.insert(0, words.pop().lower())
+    dims = None
+    made = []
+    for word in reversed(words):
+        if word.startswith("["):
+            dims = [int(n) if n.isdigit() else n
+                    for n in word.strip("[]").replace(",", " ").split()]
+            # ``syms A [n n] matrix``: n is read when it runs. Without
+            # ``matrix`` it would make variables unknown until then.
+            if not all(isinstance(n, int) or (
+                    n.isidentifier() and "matrix" in flags) for n in dims):
+                return None
+            continue
+        if not word.isidentifier():
+            return None
+        if dims and "matrix" not in flags:
+            rows, cols = (dims * 2)[:2]
+            made += [(n, n, None) for row in _element_names(word, rows, cols)
+                     for n in row]
+        made.append((word, word, dims))
+        dims = None
+    if not made:
+        return None
+    return [*reversed(made), ("", " ".join(
+        f for f in flags if f not in ("clear", "matrix")), None)]
+
+
+_SYMS_FLAGS = ("real", "positive", "integer", "rational", "clear", "matrix")
+
+
+def _element_names(name: str, rows: int, cols: int) -> list[list[str]]:
+    """``A`` of 2×2 is ``A1_1 … A2_2``; a vector's are ``A1 A2 …``."""
+    if rows == 1 or cols == 1:
+        flat = [f"{name}{k + 1}" for k in range(rows * cols)]
+        return [flat] if rows == 1 else [[n] for n in flat]
+    return [[f"{name}{i + 1}_{j + 1}" for j in range(cols)]
+            for i in range(rows)]
+
+
 def _assigned_names(body: list[_Stmt], top: bool = False) -> set[str]:
     """Every name a block binds — those are variables, never commands."""
     names: set[str] = set()
@@ -1524,6 +1755,8 @@ def _assigned_names(body: list[_Stmt], top: bool = False) -> set[str]:
                 names.update(s.names)
             elif isinstance(s, _Function) and top:
                 names.add(s.name)
+            elif isinstance(s, _ExprStmt):
+                names.update(n for n, _, _ in _syms_made(s) or () if n)
 
     visit(body)
     return names
@@ -1552,7 +1785,7 @@ def _cleared_names(body: list[_Stmt]) -> set[str]:
         words = []
         for a in e.args:
             if not isinstance(a, _Str) or a.value.startswith("-") \
-                    or a.value.lower() in ("all", "variables", "v"):
+                    or a.value.lower() in ("all", "variables"):
                 return None
             words.append(a.value)
         return words or None
@@ -1564,7 +1797,7 @@ def _cleared_names(body: list[_Stmt]) -> set[str]:
             if isinstance(s, (_For, _While)):
                 # A later pass of the loop sees what the body assigns.
                 seen.update(_assigned_names(s.body))
-            if isinstance(s, _Assign):
+            if isinstance(s, _Assign) or _syms_made(s):
                 seen.update(_assigned_names([s]))
             elif isinstance(s, _For):
                 seen.add(s.var)
@@ -1626,6 +1859,9 @@ class _Emitter:
         #: Names written into (``x(k) = v``, ``x.f = v``, ``[x{:}] = …``),
         #: not merely rebound: such a name must not still be the caller's.
         self._written: set[str] = set()
+        #: Functions of this file that no variable here hides: naming one
+        #: alone (``x = f``, or ``f`` as a statement) calls it.
+        self.functions: frozenset[str] = frozenset()
         #: Inside an anonymous function: the name of the dict holding the
         #: workspace variables it captured, and the names it captured.
         self.cap: str | None = None
@@ -1757,12 +1993,17 @@ class _Emitter:
         #: What a ``clear`` in the body may delete: the function's own
         #: variables (not its nested functions).
         inner._own = mine - {c.name for c in f.nested}
+        nested = {c.name for c in f.nested}
+        inner.functions = (self.functions - mine) | nested | (
+            {f.name} - mine)
         inner._outputs = f.outputs
         inner._fname = f.name
         inner.klass = self.klass
         params = [p for p in f.params if p != "varargin"]
         sig = [f"{_py_name(p)}=None" for p in params]
-        if "varargin" in f.params:
+        if f.arguments:
+            sig = ["*_given"]
+        elif "varargin" in f.params:
             sig.append("*varargin")
         else:
             sig.append("*_extra")      # caught below: too many inputs
@@ -1774,6 +2015,12 @@ class _Emitter:
             # exactly a persistent variable's lifetime.
             sig.append("_persist={}")
         outs = "(" + "".join(repr(o) + ", " for o in f.outputs) + ")"
+        if f.arguments:             # what ``nargin('f')`` answers
+            groups = {a.name for a in f.arguments if a.key}
+            n = len([p for p in params if p not in groups])
+            open_ended = "varargin" in f.params or any(
+                a.repeating for a in f.arguments)
+            outs += f", {-(n + 1) if open_ended else n}"
         self._put(i, f"@{_RT}.function_with({outs})", f.line)
         self._put(i, f"def {_py_name(f.name)}({', '.join(sig)}):", f.line)
         body_indent = i + 1
@@ -1781,13 +2028,15 @@ class _Emitter:
             # The parent's variables, written through to the parent.
             self._put(body_indent, "nonlocal " + ", ".join(
                 _py_name(n) for n in sorted(shared)), f.line)
-        if "varargin" not in f.params:
+        if f.arguments:
+            self._bind_arguments(f, inner, body_indent)
+        elif "varargin" not in f.params:
             self._put(body_indent, f"if _extra: raise {_RT}.too_many_inputs()",
                       f.line)
-        if params:
+        if params and not f.arguments:
             count = " + ".join(f"({_py_name(p)} is not None)" for p in params)
             self._put(body_indent, f"nargin = int({count})", f.line)
-        if "varargin" in f.params:
+        if "varargin" in f.params and not f.arguments:
             self._put(body_indent, f"varargin = {_RT}.varargs(varargin)",
                       f.line)
             if params:
@@ -1826,6 +2075,68 @@ class _Emitter:
         self.lines.extend(inner.lines)
         self._bind(f.name)
 
+    def _bind_arguments(self, f: _Function, inner: _Emitter,
+                        i: int) -> None:
+        """
+        A function with ``arguments`` blocks: its inputs handed out to the
+        positional, repeating and name-value arguments declared, then each
+        given its default, its size and class, and its validators.
+        """
+        named: dict[str, list[str]] = {}
+        for a in f.arguments:
+            if a.key:
+                named.setdefault(a.name, []).append(a.key)
+        repeating = [a.name for a in f.arguments if a.repeating]
+        plain = [p for p in f.params
+                 if p not in named and p not in repeating and p != "varargin"]
+        defaults = {a.name for a in f.arguments
+                    if not a.key and a.default is not None}
+        declared = {a.name for a in f.arguments}
+        needed = 0
+        for k, p in enumerate(plain):
+            if (p in declared or p.startswith("_unused")) \
+                    and p not in defaults:
+                needed = k + 1
+        rest = repeating or (["varargin"] if "varargin" in f.params else [])
+        names = [*plain, *rest, *named]
+        self._put(i, "".join(f"{_py_name(n)}, " for n in names)
+                  + f"nargin = {_RT}.bind_arguments(_given, {len(plain)}, "
+                    f"{needed}, {rest!r}, {named!r})", f.line)
+        for a in f.arguments:
+            var = _py_name(a.name)
+            if a.repeating:
+                continue
+            where = (f"name-value argument '{a.key}'" if a.key else
+                     f"argument at position {f.params.index(a.name) + 1}"
+                     if a.name in f.params else f"argument '{a.name}'")
+            if a.key == "?":
+                continue
+            value = f"{var}[{a.key!r}]" if a.key else var
+            missing = (f"{a.key!r} not in {var}" if a.key
+                       else f"{var} is None")
+            if a.default is not None:
+                self._put(i, f"if {missing}:", a.line)
+                self._put(i + 1, f"{value} = {inner.expr(a.default)}",
+                          a.line)
+            if a.dims is None and not a.cls and not a.validators:
+                continue
+            self._put(i, f"if not ({missing}):", a.line)
+            if a.dims is not None or a.cls:
+                dims = None if a.dims is None else tuple(a.dims)
+                self._put(i + 1, f"{value} = {_RT}.convert_argument({value}, "
+                                 f"{dims!r}, {a.cls!r}, {where!r})", a.line)
+            for v in a.validators:
+                if isinstance(v, _Name):
+                    subject = _Name(a.line, a.name)
+                    if a.key:
+                        subject = _Field(a.line, subject, a.key)
+                    v = _Index(a.line, v, [subject])
+                self._put(i + 1, f"{_RT}.validate_argument(lambda: "
+                                 f"{inner.expr(v, nargout=0)}, {where!r})",
+                          a.line)
+            if len(self.lines) and self.lines[-1][1].startswith("if not ("):
+                self._put(i + 1, "pass", a.line)     # pragma: no cover
+
     def _classdef(self, c: _ClassDef, i: int) -> None:
         """The class's methods as functions, then one call that builds it."""
         methods = []
@@ -1837,7 +2148,8 @@ class _Emitter:
                 py = f"{c.name}__{f.name.replace('.', '_')}"
                 clone = _Function(f.line, end_line=f.end_line, name=py,
                                   params=f.params, outputs=f.outputs,
-                                  body=f.body, ctor=kind == "ctor")
+                                  body=f.body, ctor=kind == "ctor",
+                                  arguments=f.arguments)
                 self.klass = c.name
                 self._function(clone, i)
                 explicit = sorted({n.superclass for n in _walk(f.body)
@@ -2092,10 +2404,53 @@ class _Emitter:
             self._put(i + 2, "pass", s.line)
         return True
 
+    def _load_in_function(self, s: _ExprStmt, i: int) -> bool:
+        """
+        ``load`` in a function sets the function's own variables, which are
+        Python locals. A name the function never assigns itself is kept in
+        ``_loaded``, where the runtime's ``lookup`` finds it.
+        """
+        e = s.expr
+        if isinstance(e, _Name):
+            target, args = e.name, []
+        elif isinstance(e, _Index) and isinstance(e.target, _Name):
+            target, args = e.target.name, e.args
+        else:
+            return False
+        if self._own is None or target != "load" or target in self.vars \
+                or target in self.functions:
+            return False
+        self._switch_count += 1
+        new = f"_ld{self._switch_count}"
+        self._put(i, f"{new} = {_RT}.load_values(({self._arglist(args)}))",
+                  s.line)
+        for name in sorted(self._own):
+            self._put(i, f"if {name!r} in {new}:", s.line)
+            self._store(_Name(s.line, name), f"{new}.pop({name!r})", i + 1,
+                        s.line)
+        self._put(i, f"_loaded = {{**locals().get('_loaded', {{}}), "
+                     f"**{new}}}", s.line)
+        return True
+
     def _expr_stmt(self, s: _ExprStmt, i: int) -> None:
-        if self._clear_in_function(s, i):
+        if self._clear_in_function(s, i) or self._load_in_function(s, i):
+            return
+        made = None if "syms" in self.vars else _syms_made(s)
+        if made:
+            *symbols, (_, flags, _) = made
+            for name, symbol, dims in symbols:
+                dims = dims and "[" + ", ".join(
+                    f"int({self._name_ref(n)})" if isinstance(n, str)
+                    else str(n) for n in dims) + "]"
+                self._store(_Name(s.line, name), f"{_RT}.new_symbol("
+                            f"{symbol!r}, {dims}, {flags.split()!r})",
+                            i, s.line)
             return
         e = s.expr
+        if isinstance(e, _Name) and e.name in self.functions:
+            self._put(i, f"{_RT}.statement({self.expr(e, nargout=0)}, "
+                         f"{s.echo})", s.line)
+            return
         if isinstance(e, _Name) and e.name in self.vars:
             if s.echo:
                 self._put(i, f"{_RT}.show({e.name!r}, "
@@ -2159,6 +2514,8 @@ class _Emitter:
 
     def _name_ref(self, name: str) -> str:
         """A bare name: a variable as is; a function is called with no args."""
+        if name in self.functions:
+            return f"{_RT}.call({_py_name(name)}, (), nargout=1)"
         if name in self.linked:
             return self._linked_read(name)
         if name in self.captured:
@@ -2202,7 +2559,8 @@ class _Emitter:
                 return f"{_RT}.string({node.value!r})"
             return repr(node.value)
         if isinstance(node, _Name):
-            if nargout != 1 and node.name not in self.vars:
+            if nargout != 1 and (node.name not in self.vars
+                                 or node.name in self.functions):
                 return (f"{_RT}.call({self._callee(node.name)}, (), "
                         f"nargout={nargout})")
             return self._name_ref(node.name)
@@ -2275,6 +2633,7 @@ class _Emitter:
             return f"{_RT}.{fn}([{rows}])"
         if isinstance(node, _Lambda):
             inner = _Emitter(self.vars | set(node.params))
+            inner.functions = self.functions - set(node.params)
             inner.klass = self.klass
             inner.cap = self.cap or "_cap"
             used = _names_in(node.body) - set(node.params)

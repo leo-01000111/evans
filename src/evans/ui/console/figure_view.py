@@ -318,12 +318,23 @@ class FigureView(QWidget):
         # Panes from different m×n grids share the least common multiple.
         rows = math.lcm(*(p["rows"] for p in panes)) if panes else 1
         cols = math.lcm(*(p["cols"] for p in panes)) if panes else 1
+        free = any(p["rows"] == 24 and p["cols"] == 24 for p in panes)
+        if free:                        # axes('Position', ...): even cells
+            grid.setSpacing(0)
+            for k in range(rows):
+                grid.setRowStretch(k, 1)
+            for k in range(cols):
+                grid.setColumnStretch(k, 1)
         for pane in panes:
             m, n = pane["rows"], pane["cols"]
             cells = [c - 1 for c in pane["cells"]]
             r0, r1 = min(c // n for c in cells), max(c // n for c in cells)
             c0, c1 = min(c % n for c in cells), max(c % n for c in cells)
-            grid.addWidget(FigureView(pane["spec"]), r0 * rows // m,
+            view = FigureView(pane["spec"])
+            if free:
+                for part in (view, *view.findChildren(QWidget)):
+                    part.setMinimumSize(1, 1)
+            grid.addWidget(view, r0 * rows // m,
                            c0 * cols // n, (r1 - r0 + 1) * rows // m,
                            (c1 - c0 + 1) * cols // n)
         if self.spec.extra.get("xlabel"):
@@ -634,7 +645,7 @@ class _Axes2D:
                 where.replace("outside", ""), (-10, 10)))
         if extra.get("yyaxis"):
             self.right_box()
-        for trace in self.spec.traces:
+        for trace in self.spec.shown():
             getattr(self, "_" + trace.style, self._line)(self.target(trace),
                                                          trace)
         self._decorate()
@@ -653,7 +664,8 @@ class _Axes2D:
                             f"{extra['subtitle']}</span>",
                       color=theme.tokens().ink)
         for entry in extra.get("texts", []):
-            self._text(entry)
+            if not entry.get("hidden"):
+                self._text(entry)
         for entry in extra.get("xlines", []):
             self._refline(entry, vertical=True)
         for entry in extra.get("ylines", []):
@@ -667,6 +679,8 @@ class _Axes2D:
             plot.setAspectLocked(True)
         if extra.get("ydir") == "reverse":
             plot.invertY(True)
+        if extra.get("xdir") == "reverse":
+            plot.invertX(True)
         if extra.get("axis_off"):
             plot.hideAxis("left")
             plot.hideAxis("bottom")
@@ -688,8 +702,66 @@ class _Axes2D:
                     axis.setPen(colour)
                     axis.setTextPen(colour)
         _limits(plot, spec)
+        self._looks()
         if extra.get("colorbar") and self.mapped:
             self._colorbar(extra["colorbar"])
+
+    def _looks(self) -> None:
+        """Ticks, background, and the look of the labels, as a script set
+        them on the axes."""
+        plot, extra, spec = self.plot, self.extra, self.spec
+        if extra.get("background"):
+            plot.getViewBox().setBackgroundColor(extra["background"])
+        size = extra.get("fontsize")
+        for axis, side, log in (("x", "bottom", self.logx),
+                                ("y", "left", self.logy)):
+            item = plot.getAxis(side)
+            if size:
+                item.setTickFont(theme.data_font(size * 0.85))
+            ticks = extra.get(axis + "tick")
+            words = extra.get(axis + "ticklabels")
+            if words is not None and ticks is None and words:
+                box = plot.getViewBox()
+                box.updateAutoRange()
+                lo, hi = box.viewRange()["xy".index(axis)]
+                ticks = [v for _step, level in item.tickValues(
+                    lo, hi, 400)[:1] for v in level]
+                ticks = [10 ** v for v in ticks] if log else ticks
+                ticks = sorted(ticks)
+            if ticks is None:
+                if words is not None:
+                    item.setTicks([[]])
+                continue
+            pairs = []
+            for i, at in enumerate(ticks):
+                if log and at <= 0:
+                    continue
+                word = f"{at:g}" if words is None else (
+                    words[i % len(words)] if words else "")
+                pairs.append((float(np.log10(at)) if log else float(at),
+                              word))
+            item.setTicks([pairs])
+        styles = extra.get("label_style", {})
+        for which, side in (("xlabel", "bottom"), ("ylabel", "left")):
+            style = styles.get(which, {})
+            text = getattr(spec, which)
+            if text and (size or any(k in style for k in (
+                    "color", "fontsize", "fontweight"))):
+                plot.setLabel(side, text, **{
+                    "color": self.ink(style.get("color",
+                                                theme.tokens().ink)),
+                    "font-size": f"{style.get('fontsize', size or 10):g}pt",
+                    "font-weight": "bold" if style.get("fontweight")
+                    == "bold" else "normal"})
+        style = styles.get("title", {})
+        if spec.title and not extra.get("subtitle") and any(
+                k in style for k in ("color", "fontsize")):
+            text = spec.title
+            if "fontsize" in style:
+                text = f"<span style='font-size:{style['fontsize']:g}pt'>" \
+                       f"{text}</span>"
+            set_title(plot, text, color=self.ink(style.get(
+                "color", theme.tokens().ink)))
 
     def _colorbar(self, options: dict) -> None:
         colour_map = pg.ColorMap(np.linspace(0, 1, len(self.cmap)),
@@ -699,6 +771,11 @@ class _Axes2D:
                               label=options.get("label") or None,
                               colorMapMenu=False)
         bar.axis.setTextPen(theme.tokens().ink)
+        if options.get("ticks") is not None:
+            words = options.get("ticklabels")
+            bar.axis.setTicks([[(float(v), words[i % len(words)] if words
+                                 else f"{v:g}")
+                                for i, v in enumerate(options["ticks"])]])
         self.plot.layout.addItem(bar, 2, 5)
         self.plot.layout.setColumnFixedWidth(4, 5)
 
@@ -719,6 +796,8 @@ class _Axes2D:
         self.plot.addItem(item)
 
     def _refline(self, entry: dict, vertical: bool) -> None:
+        if entry.get("hidden"):
+            return
         colour = self.ink(entry.get("color", theme.tokens().ink))
         style = _QT_STYLES.get(entry.get("linestyle", "-"), Qt.SolidLine)
         line = pg.InfiniteLine(

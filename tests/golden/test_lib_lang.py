@@ -35,8 +35,8 @@ def error(it, source) -> str:
 # ── the "not in Evans" error ───────────────────────────────────
 
 def test_a_missing_matlab_function_says_it_is_not_a_typo(it):
-    message = error(it, "accumarray(1, 2)")
-    assert "Unrecognized function or variable 'accumarray'" in message
+    message = error(it, "polarplot(1, 2)")
+    assert "Unrecognized function or variable 'polarplot'" in message
     assert "not a typo" in message
 
 

@@ -321,7 +321,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-7960 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+8550 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -431,8 +431,6 @@ These are known and written down. A missing feature stops with an error. `randi`
 - **MIMO transfer functions** have no `step`, `impulse`, `feedback`, `zero` or
   conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
-- **`categorical` arrays** are not supported (MATLAB answers, Evans stops with an
-  error).
 - **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
 - **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
   (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
@@ -444,7 +442,7 @@ These are known and written down. A missing feature stops with an error. `randi`
   are skipped with a warning.
 - **Tables and dates:** no time zones, `stack`/`unstack`, `retime` or
   `synchronize`.
-- **Sparse:** no function handles as `A` in the iterative solvers and `eigs`,
+- **Sparse:** no function handles as `A` in the iterative solvers,
   and no `lsqr`, `ilu` or `ichol`.
 
 ## Not included

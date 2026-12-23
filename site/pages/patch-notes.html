@@ -17,6 +17,47 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v0.38.5">
+      <div class="card prose notes">
+        <h2>0.38.5 &middot; 23 December 2026</h2>
+        <p>What stopped published MATLAB courses from running: 21 of them, in linear algebra, differential equations, finite elements, fluids, signals, statistics, robotics and quantum mechanics, were gone through script by script.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><code>h = plot(...)</code> gives a handle: <code>h.LineWidth = 2</code>, <code>ax = gca; ax.XLim = [0 5]</code>, <code>get</code>, <code>set</code>, <code>delete</code>, <code>findobj</code>, <code>isgraphics</code> and <code>linkaxes</code> work on lines, axes, figures, labels and legends. <code>axes</code>, <code>line</code>, <code>xticks</code> and <code>xticklabels</code> are there too.</li>
+          <li><code>arguments</code> blocks, <code>f(x, Name=value)</code>, and local functions called by their name alone.</li>
+          <li><code>categorical</code> arrays, with <code>bar</code> and <code>histogram</code> along the categories.</li>
+          <li>About 270 functions that were missing. Arrays: <code>accumarray</code>, <code>gradient</code>, <code>maxk</code>, <code>mat2cell</code>, <code>toeplitz</code>, <code>rref</code>. Maths: <code>fft2</code>, <code>conv2</code>, <code>besselj</code>, <code>bvp4c</code>, <code>deval</code>, <code>griddedInterpolant</code>. Text: <code>cellstr</code>, <code>strings</code>, <code>replace</code>, <code>extractAfter</code>, <code>compose</code>, <code>sscanf</code>. Statistics: the density, cumulative, inverse and random functions of 15 distributions, <code>movstd</code>, <code>pca</code>. Signals: <code>square</code>, <code>chirp</code>, <code>unwrap</code>, <code>medfilt1</code>. Control: <code>dlqr</code>, <code>care</code>, <code>dare</code>, <code>icare</code>, <code>idare</code>, <code>lyap</code>, <code>dlyap</code>, <code>balreal</code>, <code>getPeakGain</code>. Pictures: <code>imread</code>, <code>imwrite</code>, <code>imshow('file.png')</code>.</li>
+          <li>Plots: <code>spy</code>, <code>fsurf</code>, <code>fmesh</code>, <code>fcontour</code>, <code>fimplicit</code>, <code>contour3</code>, <code>stem3</code>, <code>trisurf</code>, <code>triplot</code>, <code>pcolor</code>, <code>rectangle</code>, <code>streamline</code>, <code>streamslice</code>, <code>sphere</code>, <code>animatedline</code>.</li>
+          <li>Symbolic: <code>jacobian</code>, <code>hessian</code>, <code>symsum</code>, <code>coeffs</code>, <code>vpasolve</code>, <code>piecewise</code>, <code>assume</code>, <code>fourier</code>, <code>equationsToMatrix</code>, <code>rewrite</code>, and <code>eig</code>, <code>sum</code> and <code>round</code> of formulas.</li>
+          <li><code>eigs</code> takes a function handle and its options.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>clear v</code> emptied the whole workspace, whatever else was in it.</li>
+          <li><code>load</code> inside a function changed the workspace instead of the function's variables: a variable the function already had silently kept its old value.</li>
+          <li><code>load</code>, <code>readmatrix</code>, <code>readtable</code>, <code>fopen</code>, <code>imread</code> and <code>audioread</code> find files on the path, not only in the current folder.</li>
+          <li><code>histcounts</code> and <code>histogram</code> pick MATLAB's bins: one per whole number for whole numbers, and round edges when you give the number of bins or their width.</li>
+          <li>A string column of a table became a cell, so <code>T.name == "x"</code> was an error.</li>
+          <li><code>["a"; "b"] + ["1" "2"]</code> and a string plus a char matrix.</li>
+          <li><code>clearvars -except x</code> cleared <code>x</code> as well.</li>
+          <li><code>[p, S, mu] = polyfit(x, y, n)</code> and <code>polyval</code>'s error estimate were errors.</li>
+          <li><code>M(1, 2) = a^2</code> on a symbolic matrix was an error.</li>
+          <li><code>struct("f", ["x" "y"])</code> made two structs instead of one, and <code>string([a b])</code> of formulas gave one char vector.</li>
+          <li><code>"f = " + 0.1</code> gave <code>f = 0.1000</code> instead of <code>f = 0.1</code>.</li>
+          <li>A matrix with each row on its own line, <code>[a b</code> then <code>c d]</code>, was read as commands.</li>
+          <li><code>solve(..., 'Real', true)</code> still returned the complex solutions.</li>
+          <li><code>eigs(A, k, 'smallestreal')</code> failed on large matrices.</li>
+          <li><code>sprintf('%.d', 2)</code> was an error, and <code>syms t</code> did not work inside a function.</li>
+          <li><code>char(@sin)</code> gave the name of a Python object instead of <code>sin</code>.</li>
+          <li><code>&amp;</code>, <code>|</code> and <code>~</code> between symbolic conditions, <code>A\b</code> of a symbolic system that is not square, and <code>fplot(x, y)</code> of a curve were errors.</li>
+          <li><code>fill(x, y, 'r', 'FaceColor', 'b')</code> ignored the second colour.</li>
+          <li>Live scripts: some closed with an error on opening, and text between the lines of a loop, an <code>if</code> or a function cut it in half.</li>
+          <li><code>.mlx</code> functions beside a script are found.</li>
+          <li>The <em>Not in Evans</em> help page listed about 70 functions Evans has.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v0.38.4">
       <div class="card prose notes">
         <h2>0.38.4 &middot; 23 December 2026</h2>

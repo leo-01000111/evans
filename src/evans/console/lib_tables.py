@@ -35,6 +35,7 @@ from .matlab_runtime import (
 )
 from .tables import (
     ColumnTable,
+    StrCol,
     TimeRange,
     Timetable,
     _name_cell,
@@ -94,10 +95,16 @@ def _number_col(a: np.ndarray) -> np.ndarray:
     return a.astype(complex if np.iscomplexobj(a) else float)
 
 
+def _text_col(values: list):
+    """Text, one per row: a string column when each is a string."""
+    return StrCol(values) if all(isinstance(v, _mr.Str) for v in values) \
+        else list(values)
+
+
 def _struct_var(values: list, name: str):
     """One table variable from one value per row (a struct array's field)."""
     if values and all(isinstance(v, str) for v in values):
-        return list(values)
+        return _text_col(values)
     nums = [_numeric(v) for v in values]
     if values and all(a is not None for a in nums):
         if all(a.size == 1 for a in nums):
@@ -116,7 +123,9 @@ def _struct_var(values: list, name: str):
 def _field_rows(value, name: str):
     """One table variable from a scalar struct's field, row by row."""
     if isinstance(value, str):
-        return [value]
+        return _text_col([value])
+    if isinstance(value, _mr.StrArray) and 1 in value.dims[1:]:
+        return StrCol(value)
     if isinstance(value, Cell):
         r, c = value.dims
         if c > 1 and r * c > 1:
@@ -174,6 +183,9 @@ def _directions(direction, n: int) -> list[bool]:
 def concat_objects(rows: list[list]):
     """``[a, b; c, d]`` where an element is a table or datetime/duration."""
     flat = [x for r in rows for x in r]
+    if any(hasattr(x, "_ml_graphic") for x in flat):
+        from .lib_handles import join
+        return join(rows)
     if any(isinstance(x, ColumnTable) for x in flat):
         stacked = []
         for r in rows:
@@ -185,6 +197,9 @@ def concat_objects(rows: list[list]):
         for x in stacked[1:]:
             acc = _vcat(acc, x)
         return acc
+    if any(getattr(x, "ml_class", "") == "categorical" for x in flat):
+        from .lib_categorical import join
+        return join(rows)
     if any(isinstance(x, _Vec) for x in flat):
         kind = type(next(x for x in flat if isinstance(x, _Vec)))
         if not all(isinstance(x, kind) for x in flat):
@@ -209,6 +224,13 @@ def _hcat(a, b):
 
 
 def _vcat(a, b):
+    if isinstance(a, ColumnTable) and isinstance(b, Cell) \
+            and not isinstance(a, Timetable):       # [T; {1, "a"}]
+        if b.dims[1] != len(a.columns):
+            raise MatlabError("Dimensions of the arrays being concatenated "
+                              "are not consistent.")
+        b = ColumnTable(a.columns, [_struct_var([r[k] for r in b.grid()], n)
+                                    for k, n in enumerate(a.columns)])
     if not (isinstance(a, ColumnTable) and isinstance(b, ColumnTable)):
         raise MatlabError("A table can only be concatenated with tables.")
     if sorted(a.columns) != sorted(b.columns):
@@ -242,7 +264,7 @@ class _GroupInfo:
 
 def _scalar_col(values: list):
     if all(isinstance(v, str) for v in values):
-        return list(values)
+        return _text_col(values)
     if all(isinstance(v, (_Vec)) for v in values):
         return values[0]._new(np.concatenate([v.flat() for v in values])
                               .reshape(-1, 1))
@@ -296,7 +318,9 @@ class TableLibrary:
             n = int(size[0])
             mk = {"double": lambda: np.full(n, np.nan),
                   "logical": lambda: np.zeros(n, bool),
-                  "cell": lambda: [""] * n, "string": lambda: [""] * n,
+                  "cell": lambda: [""] * n,
+                  "string": lambda: StrCol([_mr.Missing()] * n),
+                  "cellstr": lambda: [""] * n,
                   "char": lambda: [""] * n,
                   "datetime": lambda: Datetime.blank(n),
                   "duration": lambda: Duration.blank(n)}
@@ -520,7 +544,9 @@ class TableLibrary:
         lines = ["Variables:", ""]
         for n, c in zip(T.columns, T._data, strict=False):
             h = T.height
-            if isinstance(c, list):
+            if isinstance(c, StrCol):
+                lines += [f"    {n}: {h}×1 string", ""]
+            elif isinstance(c, list):
                 lines += [f"    {n}: {h}×1 cell array of character vectors",
                           ""]
             elif isinstance(c, _Vec):
@@ -896,10 +922,21 @@ class TableLibrary:
     def f_fitlm(self, X, y=None, *args):
         return _fit(X, y, args)
 
-    def f_predict(self, mdl, Xnew):
+    @_nargout
+    def f_predict(self, mdl, Xnew, *args, nargout=1):
+        """``yhat = predict(mdl, X)``; ``[yhat, ci] = predict(...)`` adds the
+        confidence interval of the curve, or of a new observation."""
         if not isinstance(mdl, LinearModel):
             raise MatlabError("predict needs a model from fitlm.")
-        return mdl.predict(Xnew)
+        o = _opts(args, {"alpha": "alpha", "prediction": "prediction"},
+                  "predict")
+        y = mdl.predict(Xnew)
+        if nargout < 2:
+            return y
+        return y, mdl.interval(Xnew, float(_as_array(o.get("alpha", 0.05))
+                                           .reshape(-1)[0]),
+                               str(o.get("prediction", "curve")).lower()
+                               == "observation")
 
 
 def _one(col, i):
@@ -1069,6 +1106,10 @@ class LinearModel:
         self._beta = beta
 
     def predict(self, Xnew):
+        return _normalise((self._design(Xnew) @ self._beta).reshape(-1, 1))
+
+    def _design(self, Xnew) -> np.ndarray:
+        """The matrix of the model's terms at new points."""
         if isinstance(Xnew, ColumnTable):
             cols = [Xnew._data[Xnew.column_index(nm)] for nm in
                     self._pred_names()]
@@ -1079,7 +1120,18 @@ class LinearModel:
                 A = A.T
         if self._names[0] == "(Intercept)":
             A = np.column_stack([np.ones(A.shape[0]), A])
-        return _normalise((A @ self._beta).reshape(-1, 1))
+        return A
+
+    def interval(self, Xnew, alpha: float, observation: bool):
+        """The confidence interval of :meth:`predict`, a row per point."""
+        from scipy import stats
+        A = self._design(Xnew)
+        spread = np.einsum("ij,jk,ik->i", A,
+                           np.linalg.pinv(self._X.T @ self._X), A)
+        half = stats.t.ppf(1 - alpha / 2, self.DFE) * np.sqrt(
+            self.MSE * (spread + observation))
+        y = A @ self._beta
+        return np.column_stack([y - half, y + half])
 
     def _pred_names(self):
         return [n for n in self._names if n != "(Intercept)"]

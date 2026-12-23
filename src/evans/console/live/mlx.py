@@ -42,7 +42,7 @@ from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 from ...files import replacing
-from .document import Cell, CellKind, LiveDocument
+from .document import Cell, CellKind, LiveDocument, join_open_blocks
 from .markup import Node, escape_markdown, parse_blocks, parse_inline
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -118,7 +118,7 @@ def parse_document_xml(xml: bytes | str) -> list[Cell]:
                 continue
             cells.append(Cell.text(text, section_break=pending_break))
         pending_break = False
-    return cells
+    return join_open_blocks(cells)
 
 
 def _paragraph_properties(p):

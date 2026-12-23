@@ -1373,6 +1373,32 @@ class StatsLibrary:
             float)
         return _out(out)
 
+    def f_randsample(self, pop, k, replace=False, w=None):
+        """``randsample(n, k)``, ``randsample(values, k, replace, weights)``:
+        ``k`` values drawn at random, by default each at most once."""
+        single = _numel(pop) == 1 and not isinstance(pop, str)
+        values = np.arange(1.0, float(np.asarray(pop).reshape(-1)[0]) + 1) \
+            if single else np.asarray(pop).reshape(-1, order="F")
+        k = int(np.asarray(k).reshape(-1)[0])
+        again = bool(np.asarray(replace).reshape(-1)[0]) \
+            if _numel(replace) else False
+        p = None
+        if w is not None and _numel(w):
+            p = np.asarray(w, float).reshape(-1)
+            if p.size != values.size or (p < 0).any() or not p.sum():
+                raise MatlabError("W must be a vector of nonnegative weights, "
+                                  "one for each value.")
+            p, again = p / p.sum(), True
+        if k > values.size and not again:
+            raise MatlabError(f"K must be no greater than the "
+                              f"{values.size} values when sampling without "
+                              f"replacement.")
+        pick = np.random.choice(values.size, k, replace=again, p=p)
+        out = values[pick]
+        row = not single and np.ndim(pop) == 2 and np.shape(pop)[0] == 1 \
+            or np.ndim(pop) == 1 and not single
+        return _out(out.reshape(1, -1) if row else out.reshape(-1, 1))
+
     def f_randperm(self, n, k=None):
         if _numel(n) != 1:
             raise MatlabError("N must be a nonnegative integer.")

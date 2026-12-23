@@ -34,6 +34,8 @@ import numpy as np
 
 from . import matlab_runtime as _mr  # noqa: F401
 from .figures import FigureSpec
+from .lib_categorical import axis_places
+from .lib_categorical import make as make_categorical
 from .matlab_runtime import (
     Cell,
     Figures,
@@ -168,6 +170,8 @@ _PROPS = {
     "position": ("position", "array"),
     "label": ("label", "label"),
     "location": ("location", "text"),
+    "visible": ("hidden", "off"),
+    "handlevisibility": ("unlisted", "off"),
 }
 
 
@@ -177,6 +181,9 @@ def _set_prop(props: dict, name: str, value) -> None:
         return
     key, kind = entry
     if kind == "colour":
+        if not isinstance(value, str) and np.size(value) == 4:
+            props["alpha"] = float(np.asarray(value).reshape(-1)[3])
+            value = np.asarray(value).reshape(-1)[:3]
         props[key] = _colour(value, name)
     elif kind == "face":
         word = value.lower() if isinstance(value, str) else None
@@ -187,6 +194,9 @@ def _set_prop(props: dict, name: str, value) -> None:
     elif kind == "onoff":
         props[key] = (value.lower() == "on") if isinstance(value, str) \
             else bool(_scalar_of(value))
+    elif kind == "off":
+        props[key] = not ((value.lower() == "on") if isinstance(value, str)
+                          else bool(_scalar_of(value)))
     elif kind == "marker":
         word = str(value).lower()
         props[key] = _MARKER_NAMES.get(word, word[:1] or None)
@@ -202,10 +212,30 @@ def _set_prop(props: dict, name: str, value) -> None:
         props[key] = None
 
 
+def _grid_cells(place) -> dict:
+    """
+    The grid cells nearest a ``[left bottom width height]`` position, in
+    fractions of the figure from its lower-left corner.
+    """
+    if place.size != 4 or not np.isfinite(place).all():
+        raise MatlabError("Position is [left bottom width height].")
+    n = 24
+    left, bottom, width, height = np.clip(place, 0.0, 1.0)
+    c0 = min(int(math.floor(n * left)), n - 1)
+    c1 = max(min(int(math.ceil(n * (left + width) - 1e-9)), n), c0 + 1)
+    r0 = min(int(math.floor(n * (1 - bottom - height) + 1e-9)), n - 1)
+    r0 = max(r0, 0)
+    r1 = max(min(int(math.ceil(n * (1 - bottom))), n), r0 + 1)
+    return {"rows": n, "cols": n, "cells": tuple(
+        r * n + c + 1 for r in range(r0, r1) for c in range(c0, c1))}
+
+
 def _label_text(value) -> str:
     """Text for a label: a char array, or a cell's lines joined."""
     if isinstance(value, Cell):
-        return "\n".join(_as_text(v) for v in value)
+        return "\n".join(_label_text(v) for v in value)
+    if _is_number(value):
+        return f"{float(value):g}"
     return _as_text(value)
 
 
@@ -360,6 +390,17 @@ def _image_matrix(C, who: str) -> np.ndarray:
 #  The library
 # ──────────────────────────────────────────────────────────────
 
+def _category_counts(lib, x, norm: str) -> np.ndarray:
+    """How often each category occurs, as ``histogram`` normalises it."""
+    counts = np.asarray(_vector(lib.f_countcats(x(None))), float).reshape(-1)
+    total = max(float(np.sum(counts)), 1.0)
+    if norm in ("probability", "pdf"):
+        counts = counts / total
+    elif norm in ("cumcount", "cdf"):
+        counts = np.cumsum(counts) / (total if norm == "cdf" else 1.0)
+    return counts
+
+
 class PlotLibrary:
     """Plotting: see the module's docstring."""
 
@@ -370,6 +411,11 @@ class PlotLibrary:
         Drop a leading axes or layout handle, making its axes current.
         Returns the remaining arguments and the handle (or None).
         """
+        for k, a in enumerate(args[1:-1], 1):
+            if isinstance(a, str) and a.lower() == "parent" \
+                    and isinstance(args[k + 1], Graphic):
+                args = (args[k + 1], *args[:k], *args[k + 2:])
+                break
         if args and isinstance(args[0], Graphic):
             handle = args[0]
             if handle.kind == "axes":
@@ -432,15 +478,20 @@ class PlotLibrary:
                 raise MatlabError("figure: the number must be a positive "
                                   "integer.")
             figs.go_to(int(value[0]))
+            args = args[1:]
         else:
             figs.new()
         # A handle is the figure's number: the one its next plot will get.
-        return figs.number_of(figs.figure()) if nargout else None
+        from .lib_handles import FigureNumber, figure_set
+        fig = FigureNumber.of(self.rt, figs.figure())
+        for name, value in zip(args[::2], args[1::2], strict=False):
+            figure_set(self.rt, int(fig), _as_text(name), value)
+        return fig if nargout else None
 
     @_nargout
     def f_gcf(self, nargout=1):
-        figs = self.rt.figures
-        return figs.number_of(figs.figure())
+        from .lib_handles import FigureNumber
+        return FigureNumber.of(self.rt, self.rt.figures.figure())
 
     @_nargout
     def f_gca(self, nargout=1):
@@ -448,6 +499,13 @@ class PlotLibrary:
 
     @_nargout
     def f_subplot(self, m, n=None, p=None, *_, nargout=0):
+        if isinstance(m, Graphic):         # subplot(ax)
+            self.rt.figures.select(m)
+            return m if nargout else None
+        if isinstance(m, str) and m.lower() == "position":
+            self.rt.figures.place(_grid_cells(
+                np.asarray(n, float).reshape(-1)))
+            return self.rt.figures.handle() if nargout else None
         if n is None:                      # subplot(211)
             digits = str(int(m))
             if len(digits) != 3:
@@ -464,9 +522,12 @@ class PlotLibrary:
     @_nargout
     def f_tiledlayout(self, *args, nargout=0):
         """``tiledlayout(m, n)``, or ``'flow'``, ``'horizontal'``, ``'vertical'``."""
+        args, _handle = self._target(args)
         data, _props, flags = _options(args, ("flow", "horizontal",
                                               "vertical"))
         numbers = [d for d in data if not isinstance(d, str)]
+        if len(numbers) == 3:                       # tiledlayout(fig, m, n)
+            numbers = numbers[1:]
         if len(numbers) >= 2:
             rows, cols = (int(_scalar_of(v)) for v in numbers[:2])
             if rows < 1 or cols < 1:
@@ -535,6 +596,8 @@ class PlotLibrary:
         spec.extra.update(kind_extra or {})
         values, props, _flags = _options(args)
         label = props.pop("label", "")
+        if props.get("unlisted"):
+            label = ""
         k = 0
         series = []
         while k < len(values):
@@ -757,6 +820,9 @@ class PlotLibrary:
         else:
             x, y = numbers[0], _as2d(numbers[1])
         y = y.T if y.shape[0] == 1 else y
+        places = axis_places(x)
+        if places is not None:                # bars along categories
+            x = places[0]
         x = np.arange(1.0, y.shape[0] + 1) if x is None else \
             np.asarray(x, float).reshape(-1)
         width = float(_scalar_of(numbers[2])) if len(numbers) > 2 else 0.8
@@ -765,6 +831,10 @@ class PlotLibrary:
         stacked = "stacked" in flags
         spec = FigureSpec("xy")
         spec.extra["bar_width"] = width * step / (1 if stacked else groups)
+        if places is not None:
+            axis = "y" if horizontal else "x"
+            spec.extra[f"{axis}tick"] = places[1]
+            spec.extra[f"{axis}ticklabels"] = places[2]
         base = np.zeros(y.shape[0])
         extra = {"horizontal": True} if horizontal else {}
         for k in range(groups):
@@ -827,7 +897,8 @@ class PlotLibrary:
                       else (0.0, 1.0))
             if lo == hi:
                 lo, hi = lo - 0.5, hi + 0.5
-            edges = np.linspace(lo, hi, int(n) + 1)
+            edges = _mr._bin_edges(data, n) if limits is None else \
+                np.linspace(lo, hi, int(n) + 1)
         elif "binwidth" in opts:
             w = float(_scalar_of(opts["binwidth"]))
             if not w > 0:
@@ -835,11 +906,15 @@ class PlotLibrary:
             lo, hi = (limits if limits is not None else
                       (float(data.min()), float(data.max())) if data.size
                       else (0.0, 1.0))
-            edges = lo + w * np.arange(max(1, math.ceil((hi - lo) / w)) + 1)
+            left = lo if limits is not None else w * math.floor(lo / w)
+            edges = left + w * np.arange(max(1, math.ceil(
+                (hi - left) / w)) + 1)
+            if limits is not None:
+                edges[-1] = hi
         else:
             edges = _mr._bin_edges(data, bins)
             if limits is not None and bins is None:
-                edges = edges[(edges >= limits[0]) & (edges <= limits[1])]
+                edges = np.linspace(*limits, max(edges.size - 1, 1) + 1)
         counts = np.histogram(data, bins=edges)[0].astype(float)
         width = np.diff(edges)
         norm = _mr._as_text(opts.get("normalization", "count")).lower()
@@ -859,20 +934,74 @@ class PlotLibrary:
                               "'pdf' or 'cdf'.")
         return data, edges, counts
 
+    @staticmethod
+    def _looks(bins, rest) -> list:
+        """The name-value pairs of ``histogram`` that say how it looks."""
+        args = [*([bins] if isinstance(bins, str) else []), *rest]
+        return [a for name, value in zip(args[::2], args[1::2], strict=False)
+                if isinstance(name, str) and name.lower() in _PROPS
+                for a in (name, value)]
+
     @_nargout
     def f_histogram(self, x, bins=None, *rest, nargout=1):
         """Counts in bins drawn as bars; returns Values and BinEdges."""
-        data, edges, counts = self._hist_counts("histogram", x, bins, rest)
+        args, _handle = self._target((x, *(() if bins is None else (bins,)),
+                                      *rest))
+        x, bins, rest = args[0], args[1] if len(args) > 1 else None, args[2:]
+        if axis_places(x) is not None:           # one bar per category
+            return self._category_bars(x, bins, rest, nargout)
+        binning = [bins, *rest]
+        if isinstance(bins, str):
+            bins, binning = None, [None, bins, *rest]
+        rest_, k = [], 1
+        while k < len(binning):
+            name = binning[k]
+            if not (isinstance(name, str) and name.lower() in _PROPS):
+                rest_ += binning[k:k + 2]
+            k += 2
+        data, edges, counts = self._hist_counts("histogram", x, bins, rest_)
         centres = (edges[:-1] + edges[1:]) / 2
         spec = FigureSpec("xy")
         spec.extra["bar_width"] = float(np.min(np.diff(edges))) if \
             edges.size > 1 else 1.0
-        spec.add(centres, counts, style="bar")
+        _data, look, _flags = _options(self._looks(bins, rest))
+        spec.add(centres, counts, look.pop("label", ""), style="bar", **look)
         self.rt.figures.collect(spec)
-        return Struct(Values=counts.astype(float), BinEdges=edges,
-                      NumBins=int(counts.size),
-                      BinWidth=float(spec.extra["bar_width"]),
-                      Data=data) if nargout else None
+        if not nargout:
+            return None
+        from .lib_handles import Drawn, Handles
+        bars = Drawn(self.rt.figures.handle(), spec.traces[0], "histogram")
+        bars.store.update(values=counts.astype(float), binedges=edges,
+                          numbins=int(counts.size),
+                          binwidth=float(spec.extra["bar_width"]),
+                          data=data, bincounts=counts.astype(float))
+        return Handles.of([bars])
+
+    def _category_bars(self, x, bins, rest, nargout):
+        """``histogram`` of a categorical array: a bar for each category."""
+        names = self.f_categories(x)
+        args = [bins, *rest] if isinstance(bins, str) else list(rest)
+        norm, width, looks = "count", 0.9, []
+        for name, value in zip(args[::2], args[1::2], strict=False):
+            low = _mr._as_text(name).lower()
+            if low == "normalization":
+                norm = _mr._as_text(value).lower()
+            elif low == "barwidth":
+                width = float(_scalar_of(value))
+            elif low in _PROPS:
+                looks += [name, value]
+        counts = _category_counts(self, x, norm)
+        bars = self.rt.call(self.f_bar, (make_categorical(names), counts,
+                                         width, *looks), nargout=1)
+        if not nargout:
+            return None
+        from .lib_handles import Drawn, Handles
+        bar = bars.one()
+        out = Drawn(bar.axes, bar.trace, "histogram")
+        out.store.update(values=counts, data=x, numdisplaybins=len(names),
+                         bincounts=_category_counts(self, x, "count"),
+                         categories=names, normalization=norm)
+        return Handles.of([out])
 
     @_nargout
     def f_histcounts(self, x, bins=None, *rest, nargout=1):
@@ -965,8 +1094,9 @@ class PlotLibrary:
                 X, Y = _as2d(np.asarray(group[0], float)), \
                     _as2d(np.asarray(group[1], float))
                 Z = group[2] if three else None
-                self._polygon_columns(spec, X, Y, Z, group[-1], props, label,
-                                      who)
+                # A 'FaceColor' beside the colour argument wins over it.
+                self._polygon_columns(spec, X, Y, Z, props.get(
+                    "color") or group[-1], props, label, who)
                 k += len(group)
         self.rt.figures.collect(spec, add=add)
 
@@ -978,6 +1108,13 @@ class PlotLibrary:
             Z = _as2d(np.asarray(Z, float))
         for c in range(X.shape[1]):
             colour_c = colour
+            if not isinstance(colour, (str, type(None))) and \
+                    _numel(colour) == X.size > X.shape[1] > 1:
+                colour_c = _as2d(np.asarray(colour, float))[:, c]
+                self._polygon(spec, X[:, c], Y[:, c],
+                              None if Z is None else Z[:, c], None,
+                              {**props, "cdata": colour_c}, label, who)
+                continue
             if not isinstance(colour, (str, type(None))) and \
                     _numel(colour) == X.shape[1] and _numel(colour) != 3:
                 colour_c = np.asarray(colour, float).reshape(-1)[c]
@@ -1012,6 +1149,10 @@ class PlotLibrary:
         ``patch(x, y, c)``, or by ``'XData'``/``'YData'`` or
         ``'Faces'``/``'Vertices'``: polygons, always added to the axes.
         """
+        args = tuple(args)
+        if args and isinstance(args[0], Struct):       # faces and vertices
+            args = tuple(a for pair in args[0].items() for a in pair) \
+                + args[1:]
         lead = list(args[:4])
         if len(lead) == 4 and not any(isinstance(a, str) for a in lead) \
                 and _numel(lead[2]) == _numel(lead[0]) > 1:
@@ -1137,7 +1278,10 @@ class PlotLibrary:
                  **line)
         self.rt.figures.collect(spec)
         if nargout:
-            return _contour_matrix(X, Y, Z, levels)
+            from .lib_handles import Drawn, Handles
+            M = _contour_matrix(X, Y, Z, levels)
+            return M if nargout < 2 else (M, Handles.of(
+                [Drawn(self.rt.figures.handle(), spec.traces[0])]))
         return None
 
     @_nargout
@@ -1316,6 +1460,9 @@ class PlotLibrary:
         self._image(args, "image")
 
     def f_imshow(self, *args):
+        """``imshow(A)``, ``imshow('photo.png')``."""
+        if args and isinstance(args[0], str):
+            args = (self.f_imread(args[0]), *args[1:])
         self._image(args, "imshow")
 
     @_nargout
@@ -1370,7 +1517,10 @@ class PlotLibrary:
         else:
             spec.extra["colorbar"] = {"location": word,
                                       "label": props.get("label", "")}
-        return Graphic("axes", spec) if nargout else None
+        if not nargout:
+            return None
+        from .lib_handles import Colorbar, Handles
+        return Handles.of([Colorbar(self.rt.figures.handle())])
 
     @_nargout
     def f_caxis(self, *args, nargout=0):
@@ -1477,8 +1627,24 @@ class PlotLibrary:
     def f_zlabel(self, *args):
         self._axis_label("z", args)
 
-    def f_legend(self, *args):
+    @_nargout
+    def f_legend(self, *args, nargout=0):
+        from .lib_handles import Drawn, Handles, Legend
+        self._legend(args, Handles, Drawn)
+        if not nargout:
+            return None
+        return Handles.of([Legend(self.rt.figures.handle())])
+
+    def _legend(self, args, Handles, Drawn):
         args, _handle = self._target(args)
+        chosen = None
+        if args and isinstance(args[0], Handles):    # legend([h1 h2], ...)
+            chosen = [i.trace for i in args[0].flat()
+                      if isinstance(i, Drawn)]
+            if chosen:
+                self.rt.figures.select(next(
+                    i for i in args[0].flat() if isinstance(i, Drawn)).axes)
+            args = args[1:]
         labels: list[str] = []
         k = 0
         location = None
@@ -1491,7 +1657,8 @@ class PlotLibrary:
                 low = a.lower()
                 if low in ("location", "orientation", "box", "fontsize",
                            "numcolumns", "interpreter", "autoupdate",
-                           "textcolor", "color", "edgecolor"):
+                           "textcolor", "color", "edgecolor", "fontweight",
+                           "fontname", "position", "units", "linewidth"):
                     if low == "location" and k + 1 < len(args):
                         location = str(args[k + 1]).lower()
                     k += 2
@@ -1510,9 +1677,20 @@ class PlotLibrary:
             spec.extra.pop("legend", None)
         if location is not None:
             spec.extra["legend_location"] = location
+        if chosen is not None:
+            # Only the curves named are listed.
+            spec.extra.pop("legend", None)
+            for trace in spec.traces:
+                if not any(trace is t for t in chosen):
+                    trace.label = ""
+            for trace, label in zip(chosen, labels, strict=False):
+                trace.label = label
+            return None
         if not labels:
             return None
-        named = [t for t in spec.traces if t.label] or spec.traces
+        shown = [t for t in spec.traces
+                 if not t.props.get("unlisted")]
+        named = [t for t in shown if t.label] or shown
         for trace, label in zip(named, labels, strict=False):
             trace.label = label
         for k, entry in enumerate(spec.extra.get("phase", [])):
@@ -1599,7 +1777,8 @@ class PlotLibrary:
         if nargout:
             limits = self._limits(spec)
             i = "xyz".index(axis) * 2
-            return np.array(target.get(key) or limits[i:i + 2])
+            return np.array(target.get(key) or limits[i:i + 2]
+                            or (0.0, 1.0))
         return None
 
     @_nargout
@@ -1641,6 +1820,7 @@ class PlotLibrary:
                                                 "fontweight", "background")
                           if k in props})
             texts.append(entry)
+            self.rt.figures.drawn.append(("texts", entry))
 
     def _refline(self, axis: str, args):
         args, spec = self._axes(args)
@@ -1670,6 +1850,7 @@ class PlotLibrary:
             entry.update({k: line[k] for k in ("color", "linestyle",
                                                "linewidth") if k in line})
             lines.append(entry)
+            self.rt.figures.drawn.append((axis + "lines", entry))
 
     def f_xline(self, *args):
         """``xline(x)``, ``xline(x, linespec, label)``: a vertical line across the axes."""
@@ -1693,9 +1874,9 @@ class PlotLibrary:
         figs.touch()
         entry: dict = {"type": kind}
         if kind in ("line", "arrow", "doublearrow", "textarrow"):
-            if len(args) < 3:
-                raise MatlabError(f"annotation('{kind}', x, y) needs the "
-                                  f"start and end as x = [x1 x2], y = [y1 y2].")
+            if len(args) < 3 or isinstance(args[1], str):
+                line = np.array([0.3, 0.4])      # MATLAB's own default
+                args = (args[0], line, line, *args[1:])
             entry["x"], entry["y"] = list(_vector(args[1])), \
                 list(_vector(args[2]))
             rest = args[3:]
@@ -1718,6 +1899,7 @@ class PlotLibrary:
         if kind == "textbox" and "edgecolor" not in entry:
             entry["edgecolor"] = "#000000"
         owner.extra.setdefault("annotations", []).append(entry)
+        figs.drawn.append(("annotations", entry))
 
     # ── saving figures ──────────────────────────────────────────
 
@@ -1726,8 +1908,8 @@ class PlotLibrary:
         spec = None
         if isinstance(handle, Graphic):
             spec = handle.figure
-        elif _is_number(handle) and 1 <= int(handle) <= len(figs.specs):
-            spec = figs.specs[int(handle) - 1]
+        elif _is_number(handle):
+            spec = figs.find(int(handle))
         spec = spec or figs.figure()
         if spec is None or spec not in figs.drawable():
             raise MatlabError("There is no figure to save.")

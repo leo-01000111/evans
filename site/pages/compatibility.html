@@ -12,10 +12,11 @@
           <li><code>if</code>, <code>for</code>, <code>while</code>, <code>switch</code> and <code>try</code> blocks;</li>
           <li>local functions, and function files in the script's folder, called the way MATLAB calls them, with <code>cd</code>, <code>pwd</code> and <code>addpath</code>;</li>
           <li>nested functions, <code>varargin</code>, <code>eval</code>, <code>feval</code> and <code>inputParser</code>;</li>
-          <li>cells, structs and struct arrays, <code>containers.Map</code>, tables and timetables;</li>
+          <li><code>arguments</code> blocks and <code>f(x, Name=value)</code> calls;</li>
+          <li>cells, structs and struct arrays, <code>containers.Map</code>, categorical arrays, tables and timetables;</li>
           <li>N-D arrays, integer and single types, logical arrays, <code>"…"</code> string arrays and sparse matrices;</li>
           <li><code>classdef</code> classes: properties, methods, inheritance, handle classes, events and enumerations;</li>
-          <li><code>hold on</code>, <code>grid on</code> and <code>close all</code>;</li>
+          <li><code>hold on</code>, <code>grid on</code>, <code>close all</code>, and plot handles such as <code>h = plot(...); h.LineWidth = 2</code>;</li>
           <li>multiple outputs: <code>[y, t] = step(G)</code> returns MATLAB's outputs in MATLAB's order without plotting.</li>
         </ul>
         <p>An error names the MATLAB line.</p>
@@ -72,10 +73,8 @@
     <section class="proj-section" id="limits">
       <div class="card prose">
         <h2>Known limits</h2>
-        <p>None of them is fixed yet:</p>
         <ul>
           <li>TeX text in labels. MATLAB reads <code>'\alpha (rad)'</code> and <code>'\alpha_c'</code> as TeX by default and draws a Greek letter and a subscript. Evans prints the text as typed, in saved figures and on screen. Until this is fixed, write plain labels (<code>'alpha (rad)'</code>).</li>
-          <li><code>nextpow2</code> is not there. <code>2^ceil(log2(N))</code> gives the same number.</li>
           <li>No command line. Evans runs in its window only. The engine underneath has no window of its own, so scripts and models could run from a terminal, and from other programs; that is planned for after 1.0.</li>
         </ul>
         <p>The full list of missing functions is the <em>Not in Evans</em> help page.</p>
