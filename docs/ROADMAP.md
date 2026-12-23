@@ -24,12 +24,12 @@ moved into `docs/ROADMAPv2.md` (see the paragraph before the questions).
 
 Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
-## At a glance (2026-11-29)
+## At a glance (2026-12-23)
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 2 | Leon answers ROADMAPv2's questions; then the tag after R9 |
-| Phase 8, interface rework (R9) | 2 | R9: the snapshots question, then the release (notes reviewed, Leon's go) |
+| 1.0 | 1 | The tag, after R9 |
+| Phase 8, interface rework (R9) | 1 | R9: only the release is left (notes approved; Leon's go) |
 
 ---
 
@@ -42,22 +42,11 @@ added 2026-11-16). The packages are tracked where they live; only the tag is an 
 here.
 
 - **Phase 8's open package:** R9 (hardening, documentation, release). R7 (projects)
-  and R8 (the Start page) are done; the Start page's look is being redone after
-  Leon's review of 2026-11-29 (thin centred column, unplanned layout, unreadable
-  example pictures, a window flashing up when Start opens).
-- [ ] **`docs/ROADMAPv2.md`, written from scratch** (Leon, 2026-11-29): the plan after
-      1.0, built from every item still open in this file, not a copy of it. Its own
-      phases and order; this file's `[ ]` items each land in it or are closed in
-      `docs/HISTORY.md` with a reason. At the tag, this file is archived to the history
-      and `ROADMAPv2.md` becomes the roadmap. **M**
-      *Drafted 2026-11-29 (`docs/ROADMAPv2.md`, 8 phases, a 100-row map from this
-      file's old items). This file was trimmed to the road to 1.0 the same day.
-      `docs/PROGRESSRULES.md` and `tests/test_roadmap_counts.py` already read both files.
-      Waiting for Leon: its 12 questions and the one and a half proposed closures.*
+  and R8 (the Start page) are done.
 - [ ] **Tag 1.0,** after which versions follow the policy below.
-      *Release notes drafted 2026-11-30 in `docs/RELEASE-NOTES-1.0-draft.md` for Leon's
-      review; at the tag they become the 1.0.0 section of `CHANGELOG.md` and the site's
-      patch notes, and the draft file goes.*
+      *Release notes drafted 2026-11-30 in `docs/RELEASE-NOTES-1.0-draft.md`, brought up to
+      0.38.2 and approved by Leon on 2026-12-23; at the tag they become the 1.0.0 section of
+      `CHANGELOG.md` and the site's patch notes, and the draft file goes.*
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,
 `tests/golden/test_matlab_reference.py`; it skips where `evans_reference.mat` is
@@ -145,13 +134,12 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 2 open (R9: first-use comments, the release); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9: the release); blocks 1.0**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
-in `docs/HISTORY.md`, part 6. What the audit found and is still open: no start screen
-(R8). R7 (2026-11-28) made a project a folder that ties a model, its scripts and its
-figures together on disk. The
+in `docs/HISTORY.md`, part 6. R7 (2026-11-28) made a
+project a folder that ties a model, its scripts and its figures together on disk. The
 packages are written for a coding agent that has not seen the discussion, so they spell
 out behaviour, files, traps and tests. **Read 8.1 and 8.2 before any package.**
 
@@ -343,73 +331,6 @@ R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`
     `docs/HISTORY.md`, part 6. The rest of the hand check is still Leon's.
 
 ---
-
-- [x] **R9: the rest of the hand check.** The fourth pass (2026-11-30, a real screen at
-      125 % scaling, 1280×720, Day and Night) checked: the classic analysis tabs; the Start
-      page (Tab order, Ctrl+0, pictures redrawn wider, a vanished recent project, *On
-      launch* across a quit and relaunch); Tab through the side panels and the palette; the
-      R0 glyphs; the Live toolbar's More menu; the context bar wrapping; the vertical
-      Properties tab on a short canvas; undo across a snapshot and a console change; the run
-      lock on a long heavy run; the amber and the dash patterns; the leftover-strings sweep.
-      Its 14 findings are fixed in 0.34.1 (`docs/HISTORY.md`, part 6). **S**
-      - *Checked 2026-11-30 (fifth pass, Leon's laptop screen):* the Docs button (opens
-        help); a side panel dragged wider, closed and reopened (keeps its width); the Design
-        tab at the 240 px minimum (clipped, see below); quick insert at the canvas corners
-        (stays inside); Ctrl+, and Ctrl+Shift+E from each workspace; the search field at the
-        minimum width and its animation; the Compare menu and legend in a small pane; the
-        0.34.1 fixes on screen.
-      - Watch: once, in a parallel run (2026-11-30), an xdist worker crashed in
-        `tests/golden/test_run_responsive.py`; it did not happen again in 18 reruns. And the
-        app has the deadlock the suite had: the console builds its completion lists on a
-        background thread, and a garbage collection there can free a widget while the main
-        thread delivers deferred deletes. The suite now builds them up front; the app could
-        do the same at start-up if it is ever seen.
-      - **Releases blocked by Windows CI (2026-11-30).** 0.34.0, 0.34.1 and 0.34.2 are tagged
-        but unpublished. Each Windows CI run since the per-test flush of deferred deletes
-        (`tests/conftest.py`) crashed in a different Qt teardown race: a running QThread
-        destroyed, garbage collection on the solver thread (both fixed on main), and last an
-        access violation on a non-Python thread during `tests/test_theme.py`. None reproduces
-        locally (about ten full runs). Options for Leon: keep chasing on CI, flush per module
-        instead of per test, or drop the flush (the suite slows again).
-      - CI, 2026-11-30: the Files tab folder test held a model index while the model
-        changed; it went stale (a segfault on macOS, no rows on Linux). Fixed in the test;
-        if Linux CI still fails it, look at the Files tab on Linux by hand.
-
-- [x] **The suite in parallel** (Leon, 2026-11-30: "especially now that we're in the
-      final debugging process before a major release"). Done 2026-11-30: `pytest-xdist`
-      is in the `dev` extra and `python -m pytest -n 12` runs the whole suite in about
-      4 minutes, against 22 minutes plain (6761 passed, 10 skipped both ways; times in
-      `docs/HISTORY.md`). The plain run stays the reference before a release. *sonnet.* **S**
-
-- [x] **R9: fifth-pass findings** (2026-11-30). **S** *Fixed in 0.35.1; the compared-curves end was the dash pattern ending on a gap (the time axis was already shared, tests added).*
-      - The Design side panel at its 240 px minimum: the Gain page's *Set K for …* buttons
-        and the root-locus plot are cut off at the right, with no sideways scrollbar.
-      - The help window's title repeats itself: "Evans help · Evans Help".
-      - Compared curves in an analysis pane end at different times (G at 5 s, T at 5.5 s);
-        the Design view got one shared time axis in 0.34.1, the panes did not.
-      - *Answered by Leon 2026-11-30:* Ctrl+Shift+E exports what is on screen. Done
-        (File ▸ Export ▸ *Export what is shown…*).
-
-- [ ] **R9: Leon's first-use comments on 0.35.1** (2026-11-30). **S**
-      - Done: Start page: the first rail button had the focus at launch and showed its
-        frame; the numerator field takes it now.
-      - Done: The search palette closes on a press on the title bar or outside the window.
-      - Done: The project's name in the title bar is signal yellow.
-      - Done: Model toolbar on a narrow window, before *More*: the Stop and Step boxes fit
-        their text, then Undo and Redo, then Linearise, lose their words. Save As is
-        always in Save's small menu.
-      - Done: The snapshot bar is off by default.
-      - Done: Help ▸ About: no course, the stack, in development since September 2026,
-        links to Walter R. Evans's Wikipedia page, the home page and Ko-fi.
-      - Done: Site: much less text on the home and tour pages, the trademark footer on one
-        line, the *Not in Evans* sentence gone from MATLAB scripts, the install page's
-        wording.
-      - Done: The home page's overview video, remade with `/brag` (2026-11-30; the plugin is
-        latent-spaces/brag).
-      - Done: Snapshots, now that there are projects (*Decided by Leon 2026-12-12:* keep them,
-        the bar off by default, and save them in the project's `loop.json`, since no other
-        way keeps more than one design of a loop). A snapshot taken or deleted makes the loop
-        unsaved; they open and close with the project.
 
 ## After 1.0
 

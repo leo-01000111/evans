@@ -3800,3 +3800,74 @@ What is missing is what ties it together:
   - *Changed test:* `test_every_form_of_clear_in_a_script` used `s.a = 1; clear s; s.a`; `s`
     is the transfer-function variable again after `clear s`, so it uses `q`.
   - *Open:* ROADMAPv2 1.14.
+
+- **ROADMAP.md tidied (2026-12-23):** the finished items below left it. What is still open
+  there is R9's release and the 1.0 tag.
+- **`docs/ROADMAPv2.md`, written from scratch** (asked by Leon 2026-11-29, drafted the same
+  day). The plan after 1.0, built from every item then open in ROADMAP.md: 8 phases and a
+  100-row map from the old items. Leon answered its 12 questions on 2026-11-30, and
+  `docs/PROGRESSRULES.md` and `tests/test_roadmap_counts.py` read both files. At the tag it
+  becomes the roadmap.
+
+- [x] **R9: the rest of the hand check.** The fourth pass (2026-11-30, a real screen at
+      125 % scaling, 1280×720, Day and Night) checked: the classic analysis tabs; the Start
+      page (Tab order, Ctrl+0, pictures redrawn wider, a vanished recent project, *On
+      launch* across a quit and relaunch); Tab through the side panels and the palette; the
+      R0 glyphs; the Live toolbar's More menu; the context bar wrapping; the vertical
+      Properties tab on a short canvas; undo across a snapshot and a console change; the run
+      lock on a long heavy run; the amber and the dash patterns; the leftover-strings sweep.
+      Its 14 findings are fixed in 0.34.1 (`docs/HISTORY.md`, part 6). **S**
+      - *Checked 2026-11-30 (fifth pass, Leon's laptop screen):* the Docs button (opens
+        help); a side panel dragged wider, closed and reopened (keeps its width); the Design
+        tab at the 240 px minimum (clipped, see below); quick insert at the canvas corners
+        (stays inside); Ctrl+, and Ctrl+Shift+E from each workspace; the search field at the
+        minimum width and its animation; the Compare menu and legend in a small pane; the
+        0.34.1 fixes on screen.
+      - Watch: once, in a parallel run (2026-11-30), an xdist worker crashed in
+        `tests/golden/test_run_responsive.py`; it did not happen again in 18 reruns. And the
+        app has the deadlock the suite had: the console builds its completion lists on a
+        background thread, and a garbage collection there can free a widget while the main
+        thread delivers deferred deletes. The suite now builds them up front; the app could
+        do the same at start-up if it is ever seen. *Since 0.35.0 the app collects garbage
+        only on the GUI thread (`evans.ui.collector`), which removes that cause.*
+      - **Releases blocked by Windows CI (2026-11-30; solved in 0.35.0).** 0.34.0, 0.34.1
+        and 0.34.2 are tagged but unpublished. Each Windows CI run since the per-test flush of deferred deletes
+        (`tests/conftest.py`) crashed in a different Qt teardown race: a running QThread
+        destroyed, garbage collection on the solver thread (both fixed on main), and last an
+        access violation on a non-Python thread during `tests/test_theme.py`. None reproduces
+        locally (about ten full runs). Options for Leon: keep chasing on CI, flush per module
+        instead of per test, or drop the flush (the suite slows again).
+      - CI, 2026-11-30: the Files tab folder test held a model index while the model
+        changed; it went stale (a segfault on macOS, no rows on Linux). Fixed in the test;
+        if Linux CI still fails it, look at the Files tab on Linux by hand.
+
+- [x] **R9: fifth-pass findings** (2026-11-30). **S** *Fixed in 0.35.1; the compared-curves
+      end was the dash pattern ending on a gap (the time axis was already shared, tests added).*
+      - The Design side panel at its 240 px minimum: the Gain page's *Set K for …* buttons
+        and the root-locus plot are cut off at the right, with no sideways scrollbar.
+      - The help window's title repeats itself: "Evans help · Evans Help".
+      - Compared curves in an analysis pane end at different times (G at 5 s, T at 5.5 s);
+        the Design view got one shared time axis in 0.34.1, the panes did not.
+      - *Answered by Leon 2026-11-30:* Ctrl+Shift+E exports what is on screen. Done
+        (File ▸ Export ▸ *Export what is shown…*).
+
+- [x] **R9: Leon's first-use comments on 0.35.1** (2026-11-30). **S**
+      - Start page: the first rail button had the focus at launch and showed its
+        frame; the numerator field takes it now.
+      - The search palette closes on a press on the title bar or outside the window.
+      - The project's name in the title bar is signal yellow.
+      - Model toolbar on a narrow window, before *More*: the Stop and Step boxes fit
+        their text, then Undo and Redo, then Linearise, lose their words. Save As is
+        always in Save's small menu.
+      - The snapshot bar is off by default.
+      - Help ▸ About: no course, the stack, in development since September 2026,
+        links to Walter R. Evans's Wikipedia page, the home page and Ko-fi.
+      - Site: much less text on the home and tour pages, the trademark footer on one
+        line, the *Not in Evans* sentence gone from MATLAB scripts, the install page's
+        wording.
+      - The home page's overview video, remade with `/brag` (2026-11-30; the plugin is
+        latent-spaces/brag).
+      - Snapshots, now that there are projects (*Decided by Leon 2026-12-12:* keep them,
+        the bar off by default, and save them in the project's `loop.json`, since no other
+        way keeps more than one design of a loop). A snapshot taken or deleted makes the loop
+        unsaved; they open and close with the project.
