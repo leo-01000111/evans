@@ -26,6 +26,7 @@ def win(styled_app):
     yield window
     window._sim_tab.mark_saved()
     window.hide()
+    window.deleteLater()          # or it slows every test file after this one
 
 
 @pytest.fixture(scope="module")

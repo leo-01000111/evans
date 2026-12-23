@@ -232,6 +232,15 @@ _COMMAND = re.compile(
     r"|(?![-+*/^\\=<>&|~:.]\s|=|\()[A-Za-z0-9'\-][^;,%\n]*?)"
     r"\s*(?P<end>[;,]?)\s*(?P<comment>%.*)?$")
 
+#: ``cd /home/me``, ``save /tmp/x.mat a`` and ``load ~/x.mat``: after a
+#: command that takes a file, a slash starts a path, not a division.
+_PATH_COMMAND = re.compile(
+    r"^(?P<indent>\s*)(?P<name>cd|ls|dir|load|save|open|edit|run|type|delete"
+    r"|mkdir|rmdir|addpath|rmpath|copyfile|movefile|diary|load_system"
+    r"|open_system)[ \t]+"
+    r"(?P<args>(?:~?/(?=\S)|~?/?(?=\s*(?:[;,%]|$)))[^;,%\n]*?)"
+    r"\s*(?P<end>[;,]?)\s*(?P<comment>%.*)?$")
+
 
 _DECLARATION_BLOCK = re.compile(r"^\s*(properties|events|enumeration)\b")
 
@@ -245,6 +254,7 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
     neither assigns nor starts a binary operator followed by a space.
     """
     out = []
+    assigned: set[str] = set()
     in_block_comment = False
     declaring = False
     for line in source.splitlines():
@@ -267,12 +277,22 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
                 declaring = True
                 out.append(line)
                 continue
-        out.append("".join(_command_form(seg) for seg in _segments(line)))
+        assigned.update(_ASSIGNED.findall(line))
+        out.append("".join(_command_form(seg, assigned)
+                           for seg in _segments(line)))
     return "\n".join(out)
 
 
-def _command_form(segment: str) -> str:
+#: Names given a value on a line: ``load /2`` then divides.
+_ASSIGNED = re.compile(r"(?:^|[;,])\s*([A-Za-z_]\w*)\s*=(?!=)")
+
+
+def _command_form(segment: str, assigned: set[str] = frozenset()) -> str:
     m = _COMMAND.match(segment)
+    if not m:
+        m = _PATH_COMMAND.match(segment)
+        if m and (not m.group("args") or m.group("name") in assigned):
+            return segment
     if not m or m.group("name") in _KEYWORDS:
         return segment
     # A quoted argument is one word, spaces and all: ``disp 'hello world'``.

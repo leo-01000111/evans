@@ -205,7 +205,9 @@ def test_724_marginal_is_not_stable(it, model):
     "tf(1,[1 1e-12])",                      # slow, and stable
     "tf(1,[1 -(1-1e-11)],1)",
     "tf(1e9,[1 2e4 1e8])",
-    "c2d(tf(1,[1 5 10 10 5 1]),0.001)",     # five poles beside z = 1
+    # Five poles beside z = 1. As a tf its coefficients are too coarse to say:
+    # rounding alone moves such poles by 1e-3.
+    "c2d(ss(tf(1,[1 5 10 10 5 1])),0.001)",
     "ss(diag([-1e-12 -1e6]),[1;1],[1 1],0)",
 ])
 def test_724_slow_and_stiff_models_stay_stable(it, model):

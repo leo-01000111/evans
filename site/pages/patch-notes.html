@@ -28,7 +28,7 @@
         <h3>Fixed</h3>
         <ul>
           <li>Unsaved work: a second unsaved model survives a crash, Ctrl+S saves in a live script, a failed update no longer skips the unsaved-work question, and Save follows renamed files and asks before replacing one changed on disk.</li>
-          <li><code>save</code> and <code>load</code> keep whole numbers as doubles and the shape of cells.</li>
+          <li><code>save</code> and <code>load</code> keep whole numbers as doubles and the shape of cells, and on macOS and Linux commands take a full path (<code>save /tmp/x.mat</code>).</li>
           <li>The simulator: an Integrator after a Transport Delay (it stayed at zero), vector signals through blocks with state, and scripts that rebuild the open model.</li>
           <li>Analysis: sharp resonances in <code>bode</code>, the Nyquist verdict with poles on the axis, step times of slow systems and repeated poles, and the sample time of discrete models.</li>
           <li><code>kalman</code> noise inputs, <code>stepinfo</code> options, Dirac terms in <code>ilaplace</code>, and <code>linearize</code> with workspace variables.</li>

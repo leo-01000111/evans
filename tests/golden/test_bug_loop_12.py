@@ -109,3 +109,22 @@ def test_1203_the_linearise_button_runs_initfcn_first(app, tmp_path,
         w._sim_tab.mark_saved()
         w._console.editor.close_all_settled()
         w.deleteLater()
+
+
+# ── found by CI: a path after a command, on Linux and macOS ─────────
+
+
+@pytest.mark.parametrize("line, call", [
+    ("save /tmp/v.mat", "save('/tmp/v.mat')"),
+    ("save /tmp/v.mat x -v7.3", "save('/tmp/v.mat', 'x', '-v7.3')"),
+    ("x = 1; load ~/v.mat", "x = 1; load('~/v.mat')"),
+    ("cd /;", "cd('/');"),
+    ("cd ~", "cd('~')"),
+    ("addpath /var/a1/2b  % mine", "addpath('/var/a1/2b')"),
+    ("save / 2", "save / 2"),
+    ("load = 4; load /2", "load = 4; load /2"),
+    ("a /b", "a /b"),
+])
+def test_a_slash_after_a_file_command_starts_a_path(line, call):
+    from evans.console.matlab import _command_syntax
+    assert _command_syntax(line).split("%")[0].split() == call.split()

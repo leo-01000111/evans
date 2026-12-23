@@ -35,6 +35,7 @@ def window(app):
     w._console.editor.close_all_settled()
     w._sim_tab.mark_saved()
     w.hide()
+    w.deleteLater()          # or it slows every test file after this one
 
 
 @pytest.fixture
