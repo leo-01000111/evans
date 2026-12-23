@@ -30,7 +30,7 @@ from ....core.statefbk import DesignError
 from ... import theme
 from ...guard import GuardedPanel, guard
 from ...plots import add_hline, apply_theme, curve_pen, make_plot
-from .widgets import fill_table, frame_poles, make_table
+from .widgets import fill_table, frame_poles, make_table, wrapped_label
 
 
 class ObserverView(QWidget, GuardedPanel):
@@ -73,8 +73,8 @@ class ObserverView(QWidget, GuardedPanel):
         reduced.clicked.connect(self._reduced)
         row.addWidget(reduced)
         place_lay.addLayout(row)
-        place_lay.addWidget(QLabel(
-            "Rule of thumb: 2–5× faster than the controller poles, so the\n"
+        place_lay.addWidget(wrapped_label(
+            "Rule of thumb: 2–5× faster than the controller poles, so the "
             "estimate has settled before the feedback acts on it."))
         left_lay.addWidget(place_box)
 
@@ -87,8 +87,8 @@ class ObserverView(QWidget, GuardedPanel):
         self._v_label = QLabel("measurement noise V = 1")
         kalman_lay.addWidget(self._v_label)
         kalman_lay.addWidget(self._v_slider)
-        kalman_lay.addWidget(QLabel(
-            "Large V means a sensor you do not trust, so the filter leans\n"
+        kalman_lay.addWidget(wrapped_label(
+            "Large V means a sensor you do not trust, so the filter leans "
             "on its model and responds slowly."))
         design = QPushButton("Design Kalman filter")
         design.clicked.connect(self._kalman)
@@ -113,7 +113,7 @@ class ObserverView(QWidget, GuardedPanel):
         sep_box = QGroupBox("Separation principle")
         sep_lay = QVBoxLayout(sep_box)
         self._separation = QLabel(
-            "Design a state feedback on the Feedback tab as well, and the "
+            "Design a state feedback on the Design tab as well, and the "
             "combined closed-loop poles appear here.")
         self._separation.setWordWrap(True)
         self._separation.setFont(theme.data_font(9))
@@ -232,7 +232,7 @@ class ObserverView(QWidget, GuardedPanel):
         K, L = self.ctx.K, self.ctx.L
         if K is None or L is None:
             self._separation.setText(
-                "Design a state feedback on the Feedback tab as well, and the "
+                "Design a state feedback on the Design tab as well, and the "
                 "combined closed-loop poles appear here.")
             self._poles_table.setRowCount(0)
             return

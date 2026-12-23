@@ -42,6 +42,7 @@ from ..plots import (
     apply_theme,
     curve_pen,
     install_hover_readout,
+    leave_headroom,
     make_plot,
     role_colour,
 )
@@ -232,6 +233,7 @@ class TimeTab(QWidget, GuardedPanel):
                 add_text_annotation(pi, m.tp, m.y_max,
                                     f"  tp={m.tp:.3g}s\n  Mp={m.Mp_pct:.1f}%",
                                     color=role_colour("danger"))
+                leave_headroom(pi, m.tp, m.y_max, float(np.nanmin(resp.y)))
                 hover.model.add_mark(
                     m.tp, m.y_max,
                     f"peak {m.y_max:.4g} at t = {m.tp:.3g} s "

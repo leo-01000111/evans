@@ -9,7 +9,6 @@ import numpy as np
 import pyqtgraph as pg
 import sympy as sp
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -28,7 +27,7 @@ from ...core.architecture import CourseArchitecture
 from ...core.stability import root_locus, routh_from_closed_loop
 from ...core.tf_utils import analyse
 from .. import theme
-from ..design import card_with
+from ..design import card_with, keep_header_case
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -171,11 +170,7 @@ class StabilityTab(QWidget, GuardedPanel):
         headers = [f"s{_superscript(n_rows - 1 - r)}" for r in range(n_rows)]
         self._routh_table.setVerticalHeaderLabels(headers)
         # The header face is uppercase; the power of s is a lowercase s.
-        vhead = self._routh_table.verticalHeader()
-        vhead.setProperty("_hp_font", True)     # the global header face is
-        vfont = theme.label_font(7.5)           # uppercase: keep ours as set
-        vfont.setCapitalization(QFont.MixedCase)
-        vhead.setFont(vfont)
+        keep_header_case(self._routh_table.verticalHeader())
         self._routh_table.setHorizontalHeaderLabels(
             [f"col {c}" for c in range(n_cols + 1)])
 

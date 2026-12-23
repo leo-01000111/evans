@@ -7,6 +7,36 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.4 - 2026-12-23
+
+Fields, tables and dialogs that were cut off or empty, found by looking at every
+screen at several window sizes.
+
+### Changed
+
+- The model Evans opens with is never asked about when you close or replace it,
+  edited or not. Once saved to a file it is asked about like any other.
+
+### Fixed
+
+- The up and down buttons of the Stop and Step boxes on the Model tab were
+  empty on Windows. Every number box now draws its own arrows.
+- The boxes of `inputdlg` showed only the top half of what was typed.
+- Cedric's Ask and Clear buttons were cut off at the edge of the side panel.
+- Table headers and buttons keep ζ, ωn, λ, τ and G(s) as written. They were put
+  in capitals, so ζ read Z.
+- The PID tuning window opens tall enough for its results, and dialogs can no
+  longer be made so small that their fields overlap.
+- The explanations on the Modern control tabs wrap, and table headers and
+  values there and in System overview are no longer cut.
+- The pickers above each Analyse plot show their whole text when there is room.
+- The labels of a peak (tp, Mp, Ms) are no longer cut by the top of the plot.
+- Edit block is greyed out until a block is chosen, and follows a preset, an
+  undo or a console command that changes that block.
+- The fields of the Properties panel and of Preferences stay together instead
+  of spreading over the height.
+- The Estimation tab points to the Design tab by its name.
+
 ## 0.38.3 - 2026-12-23
 
 A security fix and a bug-fixing release: more than 140 wrong answers and raw

@@ -29,9 +29,11 @@ from ..plots import (
     freq_marker,
     freq_text,
     freq_vline,
+    leave_headroom,
     make_freq_plot,
     plot_freq,
     role_colour,
+    to_freq_coord,
 )
 
 
@@ -167,10 +169,14 @@ class PerformanceTab(QWidget, GuardedPanel):
                       f"  Ms = {10 ** (Ms_dB / 20):.3g} ({Ms_dB:.2f} dB)\n"
                       f"  → modulus margin {10 ** (-Ms_dB / 20):.3g}",
                       role_colour("danger"))
+            shown = np.concatenate([bd_S.plot_dB, bd_T.plot_dB])
+            leave_headroom(pi, float(to_freq_coord(w_peak)), Ms_dB,
+                           float(np.nanmin(shown)))
 
         if np.isfinite(bd_L.bw_3dB):
             freq_vline(pi, bd_L.bw_3dB, color=role_colour("ok"),
-                       label=f"BW={bd_L.bw_3dB:.3g}")
+                       label=f"BW={bd_L.bw_3dB:.3g}",
+                       label_position=0.06)
 
     @guard("Trade-off plot")
     def _draw_tradeoff(self, S, T, wb=None) -> None:

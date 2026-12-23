@@ -25,7 +25,7 @@ from ....core.statefbk import DesignError, acker, control_effort, lqi, lqr, plac
 from ... import theme
 from ...guard import GuardedPanel, guard
 from ...plots import add_hline, apply_theme, curve_pen, make_plot
-from .widgets import fill_table, frame_poles, make_table
+from .widgets import fill_table, frame_poles, make_table, wrapped_label
 
 
 class FeedbackView(QWidget, GuardedPanel):
@@ -65,8 +65,8 @@ class FeedbackView(QWidget, GuardedPanel):
                 lambda _checked=False, m=method: self._place(m))
             row.addWidget(button)
         place_lay.addLayout(row)
-        place_lay.addWidget(QLabel(
-            "Robust placement conditions the eigenvectors; Ackermann is the\n"
+        place_lay.addWidget(wrapped_label(
+            "Robust placement conditions the eigenvectors; Ackermann is the "
             "closed form the course derives. Same poles, different gains."))
         left_lay.addWidget(place_box)
 
@@ -84,8 +84,8 @@ class FeedbackView(QWidget, GuardedPanel):
         self._r_label = QLabel("R = 1")
         lqr_lay.addWidget(self._r_label)
         lqr_lay.addWidget(self._r_slider)
-        lqr_lay.addWidget(QLabel(
-            "Drag R: small R buys speed with control effort,\n"
+        lqr_lay.addWidget(wrapped_label(
+            "Drag R: small R buys speed with control effort, "
             "large R buys economy with sluggishness."))
 
         self._integral = QCheckBox("Add integral action (LQI)")

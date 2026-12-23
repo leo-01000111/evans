@@ -321,3 +321,78 @@ def test_opening_a_live_script_over_an_unsaved_one(win, tmp_path,
     _answer(monkeypatch, live, "save")
     assert live.open(other)                # saved over o.m, then reopened
     assert "again = 1" in live._as_text()
+
+
+# ── the starter model ───────────────────────────────────────────
+
+
+@pytest.fixture
+def starter(win):
+    """The window as Evans opens it: the starter model on the Model tab."""
+    win._sim_tab._load_default_model()
+    yield win
+    win._sim_tab.new_model(settle=False)
+
+
+def test_the_starter_model_is_never_asked_about(starter, monkeypatch):
+    sim = starter._sim_tab
+    asked = _answer(monkeypatch, sim)
+    sim._canvas.add_block("Gain")
+    _edit_model(sim)
+    assert sim.is_starter and sim.is_unsaved()
+    assert starter.confirm_quit()
+    assert starter.open_example(_example())
+    assert asked == []
+
+
+def test_a_saved_starter_is_the_users_and_is_asked_about(
+        starter, tmp_path, monkeypatch):
+    sim = starter._sim_tab
+    path = tmp_path / "mine.evx"
+    monkeypatch.setattr("evans.ui.sim.sim_tab.QFileDialog.getSaveFileName",
+                        lambda *a, **k: (str(path), ""))
+    sim.save_model()
+    assert not sim.is_starter
+    _edit_model(sim, 33.0)
+    asked = _answer(monkeypatch, sim, "cancel")
+    assert not starter.confirm_quit()
+    assert len(asked) == 1
+
+
+def test_a_new_model_after_the_starter_is_asked_about(starter, monkeypatch):
+    sim = starter._sim_tab
+    sim.new_model()
+    assert not sim.is_starter
+    sim._canvas.add_block("Gain")
+    asked = _answer(monkeypatch, sim, "cancel")
+    assert not starter.confirm_quit()
+    assert len(asked) == 1
+
+
+def test_toolbar_style_is_fusion_and_not_the_platforms(app):
+    """Windows 11's own style draws a number box's arrows as empty buttons."""
+    from evans.ui.sim.arrange import OverflowStyle
+    style = OverflowStyle()
+    assert style.baseStyle().metaObject().className() == "QFusionStyle"
+
+
+def test_a_number_box_does_not_squeeze_its_label(styled_app):
+    """The arrows' width counted twice cut "Amplitude:" down to "Ampli"."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QLabel
+
+    from evans.core.architecture import CourseArchitecture
+    from evans.core.tf_utils import second_order
+    from evans.ui.tabs.time_tab import TimeTab
+    tab = TimeTab(CourseArchitecture(G=second_order(1.0, 0.5, 2.0)))
+    try:
+        tab.setAttribute(Qt.WA_DontShowOnScreen)
+        tab.resize(1000, 700)
+        tab.show()
+        styled_app.processEvents()
+        label = next(w for w in tab.findChildren(QLabel)
+                     if w.text() == "Amplitude:")
+        assert label.width() >= label.sizeHint().width()
+    finally:
+        tab.close()
+        tab.deleteLater()

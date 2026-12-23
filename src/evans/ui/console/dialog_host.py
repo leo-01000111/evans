@@ -55,8 +55,12 @@ class _Form(QDialog):
         for prompt, rows, default in zip(prompts, lines, defaults, strict=False):
             box = QPlainTextEdit(default)
             box.setTabChangesFocus(True)
+            # The text, the document's own margin above and below it, and the
+            # stylesheet's border and padding.
+            box.ensurePolished()
             line = box.fontMetrics().lineSpacing()
-            box.setFixedHeight(line * max(rows, 1) + 12)
+            margin = 2 * int(box.document().documentMargin())
+            box.setFixedHeight(line * max(rows, 1) + margin + 14)
             if rows <= 1:
                 box.setLineWrapMode(QPlainTextEdit.NoWrap)
                 box.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

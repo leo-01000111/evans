@@ -43,7 +43,7 @@ from ...plots import (
     make_plot,
     plot_freq,
 )
-from .widgets import fill_table, make_table
+from .widgets import fill_table, make_table, wrapped_label
 
 
 class DiscreteView(QWidget, GuardedPanel):
@@ -87,7 +87,7 @@ class DiscreteView(QWidget, GuardedPanel):
         self._method.currentIndexChanged.connect(self.refresh)
         row.addWidget(self._method)
         sample_lay.addLayout(row)
-        self._nyquist = QLabel("")
+        self._nyquist = wrapped_label()
         sample_lay.addWidget(self._nyquist)
 
         back = QPushButton("d2c — recover the continuous model")
@@ -100,9 +100,9 @@ class DiscreteView(QWidget, GuardedPanel):
 
         dead_box = QGroupBox("Deadbeat control")
         dead_lay = QVBoxLayout(dead_box)
-        dead_lay.addWidget(QLabel(
-            "Every pole at z = 0: the state reaches zero exactly after n\n"
-            "samples. No continuous design can do this — and nothing is left\n"
+        dead_lay.addWidget(wrapped_label(
+            "Every pole at z = 0: the state reaches zero exactly after n "
+            "samples. No continuous design can do this — and nothing is left "
             "in reserve, so it is as fragile as it is fast."))
         dead_button = QPushButton("Design deadbeat")
         dead_button.clicked.connect(self._deadbeat)

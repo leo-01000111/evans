@@ -47,6 +47,12 @@ from . import theme
 
 # ──────────────────────────────────────────────────────────────
 
+def _same_tf(a: ctl.TransferFunction, b: ctl.TransferFunction) -> bool:
+    return (a.dt == b.dt
+            and np.array_equal(a.num[0][0], b.num[0][0])
+            and np.array_equal(a.den[0][0], b.den[0][0]))
+
+
 class BlockEditor(QWidget):
     """
     Compact editor panel for one TF block.
@@ -70,8 +76,20 @@ class BlockEditor(QWidget):
         self._block_id = block_id
         self._current_tf = tf
         self._group.setTitle(f"Edit: {label or block_id}")
+        self._offer(True)
         self._populate_from_tf(tf)
         self._refresh_info()
+
+    def sync(self, arch) -> None:
+        """
+        The loop changed elsewhere (a preset, undo, the console): show the
+        block as it is now, or Apply would put its old value back.
+        """
+        if self._block_id is None:
+            return
+        block = arch.get_block(self._block_id)
+        if not _same_tf(block.tf, self._current_tf):
+            self.load_block(self._block_id, block.tf, block.label)
 
     # ── UI construction ───────────────────────────────────────
 
@@ -129,6 +147,16 @@ class BlockEditor(QWidget):
         grp_lay.addWidget(self._info_label)
 
         root.addWidget(self._group)
+        self._offer(False)
+
+    def _offer(self, chosen: bool) -> None:
+        """The fields work once there is a block for them to change."""
+        for widget in (self._mode_combo, *self._mode_widgets(),
+                       self._apply_btn, self._reset_btn):
+            widget.setEnabled(chosen)
+        if not chosen:
+            self._info_label.setText(
+                "Click a block in the diagram to edit it.")
 
     # ── Per-mode widgets ──────────────────────────────────────
 

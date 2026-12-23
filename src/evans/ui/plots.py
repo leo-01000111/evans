@@ -49,9 +49,9 @@ from dataclasses import dataclass
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph import InfiniteLine, PlotItem, PlotWidget, mkBrush, mkPen
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
-from PySide6.QtWidgets import QAbstractGraphicsShapeItem
+from PySide6.QtWidgets import QAbstractGraphicsShapeItem, QGraphicsRectItem
 
 from ..core.viewer import num
 from . import theme
@@ -656,12 +656,12 @@ def plot_freq(plot: PlotItem, omega, y, **kwargs):
 
 
 def freq_vline(plot: PlotItem, omega: float, color: str | None = None,
-               label: str = "", width: float = 1.5):
+               label: str = "", width: float = 1.5, **kwargs):
     """Vertical marker at a frequency, given in **raw ω** (default: reference blue)."""
     if omega is None or not np.isfinite(omega) or omega <= 0:
         return None
     return add_vline(plot, float(to_freq_coord(omega)),
-                     color=color, label=label, width=width)
+                     color=color, label=label, width=width, **kwargs)
 
 
 def freq_marker(plot: PlotItem, omega: float, y: float,
@@ -812,15 +812,56 @@ def add_band(plot: PlotItem, y_center: float, half_width: float,
     return region
 
 
+class _InsideText(pg.TextItem):
+    """
+    A text item that stays inside its plot from top to bottom.
+
+    A peak is the highest thing drawn, so its label, which sits above it, was
+    cut by the top of the plot. It slides down just as far as it has to.
+    """
+
+    def updateTextPos(self) -> None:              # noqa: N802 (pyqtgraph API)
+        super().updateTextPos()
+        view = self.getViewBox()
+        if view is None or self.scene() is None:
+            return
+        frame = view.sceneBoundingRect()
+        drawn = self.textItem.sceneBoundingRect()
+        anchor = self.mapToScene(QPointF(0, 0))
+        if drawn.height() >= frame.height() or not (
+                frame.top() - 1 <= anchor.y() <= frame.bottom() + 1):
+            return                   # no room, or its point is out of view
+        shift = (max(frame.top() + 2 - drawn.top(), 0.0)
+                 or min(frame.bottom() - 2 - drawn.bottom(), 0.0))
+        if shift:
+            here = self.mapFromScene(anchor)
+            there = self.mapFromScene(anchor + QPointF(0, shift))
+            self.textItem.setPos(self.textItem.pos() + there - here)
+
+
 def add_text_annotation(plot: PlotItem, x: float, y: float,
                          text: str, color: str | None = None,
                          anchor=(0, 1)) -> pg.TextItem:
     """Add a floating text annotation (default: ink, in the data font)."""
-    item = pg.TextItem(text=text, color=color or role_colour("data"), anchor=anchor)
+    item = _InsideText(text=text, color=color or role_colour("data"), anchor=anchor)
     item.setFont(theme.data_font(8.5))
     item.setPos(x, y)
     plot.addItem(item)
     return item
+
+
+def leave_headroom(plot: PlotItem, x: float, top: float, bottom: float) -> None:
+    """
+    Make the automatic range leave room above a peak for its label.
+
+    ``x`` is a plot coordinate (``to_freq_coord`` for a frequency); ``top``
+    and ``bottom`` are the values the curves span.
+    """
+    if not (np.isfinite(x) and np.isfinite(top) and np.isfinite(bottom)):
+        return
+    room = QGraphicsRectItem(x, top, 0.0, 0.16 * max(top - bottom, 0.0))
+    room.setPen(QPen(Qt.NoPen))
+    plot.addItem(room)
 
 
 def widen_degenerate_range(x_lo: float, x_hi: float, y_lo: float, y_hi: float):

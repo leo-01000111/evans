@@ -14,7 +14,7 @@ is validated on a throwaway instance before the live block is touched.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QEvent, QSize, Signal
 from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
@@ -26,6 +26,40 @@ from PySide6.QtWidgets import (
 
 from ..design import NORMAL, TIGHT, EmptyState, PanelHeader
 from .params import ParamForm, shown_params
+
+
+class _FormArea(QScrollArea):
+    """
+    As tall as the form in it, so Apply sits right below the last field; it
+    scrolls when the panel is shorter than that. A message fills the panel.
+    """
+
+    def setWidget(self, widget: QWidget) -> None:   # noqa: N802 (Qt API)
+        fills = isinstance(widget, EmptyState)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding
+                           if fills else QSizePolicy.Maximum)
+        super().setWidget(widget)
+        self.updateGeometry()
+
+    def sizeHint(self) -> QSize:                    # noqa: N802 (Qt API)
+        form = self.widget()
+        if form is None:
+            return super().sizeHint()
+        height = form.sizeHint().height()
+        if form.hasHeightForWidth():
+            height = max(form.heightForWidth(self.viewport().width()),
+                         form.minimumSizeHint().height())
+        return QSize(form.sizeHint().width(), height)
+
+    def resizeEvent(self, event) -> None:           # noqa: N802 (Qt API)
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.updateGeometry()
+
+    def eventFilter(self, obj, event) -> bool:      # noqa: N802 (Qt API)
+        if event.type() == QEvent.LayoutRequest and obj is self.widget():
+            self.updateGeometry()
+        return super().eventFilter(obj, event)
 
 
 class BlockInspector(QWidget):
@@ -57,10 +91,10 @@ class BlockInspector(QWidget):
         self.header = PanelHeader("Properties")
         outer.addWidget(self.header)
 
-        self._scroll = QScrollArea()
+        self._scroll = _FormArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QScrollArea.NoFrame)
-        outer.addWidget(self._scroll, stretch=1)
+        outer.addWidget(self._scroll)
 
         self._apply = QPushButton("Apply")
         self._apply.setToolTip("Apply these parameters (undoable)")
@@ -79,6 +113,7 @@ class BlockInspector(QWidget):
         self._status.setWordWrap(True)
         self._status.setStyleSheet("color: palette(mid);")
         outer.addWidget(self._status)
+        outer.addStretch()           # room to spare goes below the buttons
 
         self.clear()
 

@@ -16,13 +16,19 @@ from __future__ import annotations
 
 from enum import Enum
 
-from PySide6.QtCore import QPointF, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPalette
 from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QSizePolicy,
+    QStyle,
+    QStyleOptionComboBox,
+    QStylePainter,
     QVBoxLayout,
     QWidget,
 )
@@ -336,3 +342,80 @@ class EmptyState(QWidget):
 def monospace(point_size: int = 9) -> QFont:
     """The font for transfer functions and anything column-aligned."""
     return theme.data_font(point_size * 0.95)
+
+
+def keep_header_case(header: QHeaderView) -> None:
+    """
+    The header's face, with its text as written.
+
+    The global header face is uppercase, which turns ωn into ΩN, ζ into Z
+    and λ into Λ: other quantities. The sections are painted with the
+    viewport's font, so it is set there as well as on the header.
+    """
+    header.setProperty("_hp_font", True)        # the global hook leaves it be
+    face = theme.label_font(7.5)
+    face.setCapitalization(QFont.MixedCase)
+    header.setFont(face)
+    header.viewport().setFont(face)
+
+
+class ElidedCombo(QComboBox):
+    """A combo that cuts a long text with an ellipsis, not mid-letter."""
+
+    def _text_room(self, option: QStyleOptionComboBox) -> int:
+        """The width the text gets when the combo is ``option.rect`` wide."""
+        room = self.style().subControlRect(
+            QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
+            self).width()
+        if not option.currentIcon.isNull():
+            # The label draws the icon first, then the text beside it: that
+            # width is not the text's to use (else the text is cut mid-word).
+            room -= option.iconSize.width() + 4
+        return room
+
+    def shown_text(self) -> str:
+        """The current text as drawn: cut with an ellipsis, not mid-word."""
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        return self.fontMetrics().elidedText(
+            self.currentText(), Qt.ElideRight, max(self._text_room(option), 1))
+
+    def paintEvent(self, event) -> None:          # noqa: N802 (Qt API)
+        painter = QStylePainter(self)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        painter.drawComplexControl(QStyle.CC_ComboBox, option)
+        option.currentText = self.shown_text()
+        painter.drawControl(QStyle.CE_ComboBoxLabel, option)
+
+
+class _KeepsRoom(QObject):
+    """See :func:`keep_room`."""
+
+    def eventFilter(self, dialog, event) -> bool:   # noqa: N802 (Qt API)
+        if event.type() in (QEvent.Resize, QEvent.Show, QEvent.LayoutRequest):
+            layout = dialog.layout()
+            if layout is not None:
+                need = layout.totalMinimumSize().height()
+                if layout.hasHeightForWidth():
+                    need = max(need, layout.totalMinimumHeightForWidth(
+                        dialog.width()))
+                if need != dialog.minimumHeight():
+                    dialog.setMinimumHeight(need)
+                    # That may resize the dialog inside this very event, and
+                    # the layout would keep the old size: have it look again.
+                    layout.invalidate()
+                    QCoreApplication.postEvent(
+                        dialog, QEvent(QEvent.LayoutRequest))
+        return False
+
+
+def keep_room(dialog: QDialog) -> None:
+    """
+    Never let ``dialog`` get too short for its fields.
+
+    Qt's own minimum counts a wrapped text as one or two lines whatever the
+    width, so a dialog could be made (or open) short enough for the fields to
+    be squashed or drawn over one another. This follows the width.
+    """
+    dialog.installEventFilter(_KeepsRoom(dialog))

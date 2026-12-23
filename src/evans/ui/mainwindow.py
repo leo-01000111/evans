@@ -1001,7 +1001,8 @@ class MainWindow(QMainWindow):
 
     def _settle_model(self) -> bool:
         """The model's unsaved changes, with the Model tab in view."""
-        if not (self._sim_tab.is_unsaved() or self._sim_tab.running):
+        sim = self._sim_tab
+        if not sim.running and (sim.is_starter or not sim.is_unsaved()):
             return True
         self._stack.set_current(Workspace.MODEL)
         return self._sim_tab.settle_unsaved()
@@ -1905,6 +1906,7 @@ class MainWindow(QMainWindow):
             self._grid.refresh(self._arch, live=True)
             return
         self._diagram.build()
+        self._editor.sync(self._arch)
         self._update_all_tabs()
         self._refresh_status()
         self._design.loop_changed()
@@ -1920,6 +1922,7 @@ class MainWindow(QMainWindow):
             self._after_loop_change))
         self._loop_baseline = after
         self._diagram.build()
+        self._editor.sync(self._arch)
         self._design.loop_changed()
 
     def _sync_undo_group(self) -> None:

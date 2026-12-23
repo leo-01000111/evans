@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
+    QLabel,
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
@@ -17,15 +19,52 @@ from PySide6.QtWidgets import (
 )
 
 from ... import theme
+from ...design import keep_header_case
 
 
-def make_table(headers: list[str], max_height: int | None = None) -> QTableWidget:
-    table = QTableWidget(0, len(headers))
+def wrapped_label(text: str = "") -> QLabel:
+    """Explanation text, wrapped to the width it gets."""
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
+class FitTable(QTableWidget):
+    """
+    A table whose columns are as wide as their header and cells.
+
+    The last one takes the room left over; when there is none, the table
+    scrolls sideways rather than cut a header or a value.
+    """
+
+    def fit_columns(self) -> None:
+        head = self.horizontalHeader()
+        if head.viewport().font().capitalization() != QFont.MixedCase:
+            keep_header_case(head)       # its box gave it the uppercase face
+        last = self.columnCount() - 1
+        for c in range(last + 1):
+            self.setColumnWidth(c, max(self.sizeHintForColumn(c),
+                                       head.sectionSizeHint(c)) + 4)
+        spare = self.viewport().width() - head.length()
+        if last >= 0 and spare > 0:
+            self.setColumnWidth(last, self.columnWidth(last) + spare)
+
+    def resizeEvent(self, event) -> None:         # noqa: N802 (Qt API)
+        super().resizeEvent(event)
+        self.fit_columns()
+
+    def showEvent(self, event) -> None:           # noqa: N802 (Qt API)
+        super().showEvent(event)
+        self.fit_columns()
+
+
+def make_table(headers: list[str], max_height: int | None = None) -> FitTable:
+    table = FitTable(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
     table.setEditTriggers(QTableWidget.NoEditTriggers)
     table.setAlternatingRowColors(True)
     table.verticalHeader().setVisible(False)
-    table.horizontalHeader().setStretchLastSection(True)
+    keep_header_case(table.horizontalHeader())
     table.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
     if max_height:
         table.setMaximumHeight(max_height)
@@ -43,6 +82,8 @@ def fill_table(table: QTableWidget, rows: list[list[str]]) -> None:
     for r, row in enumerate(rows):
         for c, text in enumerate(row):
             table.setItem(r, c, table_item(str(text)))
+    if isinstance(table, FitTable):
+        table.fit_columns()
 
 
 def matrix_text(M) -> str:
@@ -95,7 +136,7 @@ class MatrixEditor(QWidget):
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         self._boxes: dict[str, QPlainTextEdit] = {}
-        for name, height in (("A", 84), ("B", 60), ("C", 46), ("D", 34)):
+        for name, height in (("A", 84), ("B", 60), ("C", 46), ("D", 40)):
             box = QPlainTextEdit()
             box.setMaximumHeight(height)
             box.setFont(theme.data_font(9))

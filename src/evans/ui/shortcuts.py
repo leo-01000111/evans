@@ -87,6 +87,7 @@ class ShortcutsDialog(QDialog):
         self.setObjectName("ShortcutsDialog")
         self.setAccessibleName("Keyboard shortcuts")
         self.setModal(False)
+        self.setMinimumSize(320, 240)
         self.resize(560, 560)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(PANEL, PANEL, PANEL, PANEL)
@@ -94,7 +95,7 @@ class ShortcutsDialog(QDialog):
 
         body = QWidget()
         grid = QGridLayout(body)
-        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setContentsMargins(0, 0, NORMAL, 0)    # clear of the scrollbar
         grid.setHorizontalSpacing(SECTION)
         grid.setVerticalSpacing(TIGHT)
         grid.setColumnStretch(0, 1)
