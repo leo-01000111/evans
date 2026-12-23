@@ -126,6 +126,7 @@ class PreferencesDialog(QDialog):
             "Where a double-click on a Scope block opens it")
         self._add(model, "Scope opens in", self.scope_in, "Scope opens in")
 
+        outer.addStretch(1)          # room to spare goes below the sections
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.close)
         buttons.button(QDialogButtonBox.Close).setAccessibleName("Close")

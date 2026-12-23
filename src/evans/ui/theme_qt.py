@@ -27,10 +27,11 @@ Three decisions worth knowing about:
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QStandardPaths, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
@@ -340,9 +341,22 @@ QSpinBox QLineEdit, QDoubleSpinBox QLineEdit, QComboBox QLineEdit {{
     border: none; background: transparent; padding: 0; }}
 QTextEdit, QPlainTextEdit, QTextBrowser {{ padding: 4px; }}
 
-QSpinBox, QDoubleSpinBox {{ padding-right: 22px; }}
-/* The spin buttons stay Fusion's own: styling them in QSS makes Qt shrink
-   the frame by the buttons' width and strand them outside it. */
+/* Drawn here in full, arrows included: left to the style under the sheet,
+   Qt 6.12 paints them as empty boxes in a toolbar. Qt adds their width to
+   the box's own, so the box has no extra padding on the right for them. */
+QSpinBox::up-button, QDoubleSpinBox::up-button {{
+    subcontrol-origin: padding; subcontrol-position: top right; width: 18px;
+    border: none; border-left: 1px solid {t.ink_muted}; background: {t.ground}; }}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{
+    subcontrol-origin: padding; subcontrol-position: bottom right; width: 18px;
+    border: none; border-left: 1px solid {t.ink_muted}; background: {t.ground}; }}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{
+    background: {t.rule}; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
+    image: url({ic["up"]}); width: 8px; height: 8px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
+    image: url({ic["down"]}); width: 8px; height: 8px; }}
 
 QComboBox {{ padding-right: 24px; min-height: 18px; }}
 QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: top right;
@@ -496,6 +510,11 @@ class _DockTitle(QWidget):
         self._close.setVisible(bool(f & QDockWidget.DockWidgetClosable))
 
 
+#: Text that uppercase would turn into something else: a Greek letter
+#: (ζ would read Z) or a function of s or z.
+_NOTATION = re.compile(r"[α-ω]|\((?:s|z)\)")
+
+
 class _FontHook(QObject):
     """Give sign-legend widgets their face as they are polished."""
 
@@ -514,7 +533,11 @@ class _FontHook(QObject):
         if isinstance(obj, (QPushButton, QToolButton, QTabBar)):
             if not _in_dock_title(obj) and not obj.property("_hp_font"):
                 obj.setProperty("_hp_font", True)
-                obj.setFont(theme.sign_font(9))
+                face = theme.sign_font(9)
+                text = "" if isinstance(obj, QTabBar) else obj.text()
+                if _NOTATION.search(text):
+                    face.setCapitalization(QFont.MixedCase)
+                obj.setFont(face)
         elif isinstance(obj, QHeaderView):
             if not obj.property("_hp_font"):
                 obj.setProperty("_hp_font", True)

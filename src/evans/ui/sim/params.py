@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from ...sim.block import Block, BlockError, create
 from .. import theme
+from ..design import keep_room
 
 
 class ParamForm(QWidget):
@@ -76,6 +77,7 @@ class ParamForm(QWidget):
         self._error.setWordWrap(True)
         self._error.hide()
         root.addWidget(self._error)
+        root.addStretch()            # room to spare goes below the fields
         self._restyle()
         theme.notifier().changed.connect(self._restyle)
 
@@ -207,6 +209,7 @@ class ParamDialog(QDialog):
         self.changes: dict[str, Any] = {}
         self.setWindowTitle(f"{block.type_name} — {block.block_id}")
         self.setMinimumWidth(380)
+        keep_room(self)
 
         root = QVBoxLayout(self)
         self.form = ParamForm(block)

@@ -211,6 +211,12 @@ class OverflowStyle(QProxyStyle):
     #: Wide enough for "MORE" in the sign font, with its padding.
     EXTENT = 64
 
+    def __init__(self) -> None:
+        # By name, so it owns a Fusion of its own. Left out, the base is the
+        # platform's style and not the application's: on Windows 11 that drew
+        # the arrows of a number box in the toolbar as two empty buttons.
+        super().__init__("Fusion")
+
     def pixelMetric(self, metric, option=None, widget=None):  # noqa: N802
         if metric == QStyle.PM_ToolBarExtensionExtent:
             return self.EXTENT
@@ -225,8 +231,8 @@ def style_overflow_button(bar: QToolBar) -> QToolButton | None:
     into an empty framed box. The button is given the highlight colour and its
     tooltip is kept by the caller (see :func:`hidden_actions`). Returns the
     button, or None when the toolbar has none. The style it installs is owned
-    by ``bar`` (no base style is passed: a QProxyStyle takes ownership of its
-    base, and the application's own style would be freed twice at exit).
+    by ``bar`` (its base is a style of its own: a QProxyStyle takes ownership of
+    its base, and the application's own style would be freed twice at exit).
     """
     style = OverflowStyle()
     style.setParent(bar)

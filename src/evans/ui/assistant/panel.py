@@ -52,6 +52,7 @@ from ...assistant.context import Context
 from ...assistant.protocol import Command, Edit, History, StaleEdit, Text
 from .. import persist, theme
 from ..cedric import CedricMark
+from ..design import ElidedCombo
 from .ask_float import ASK, QUESTIONS
 from .sources import Source
 
@@ -135,11 +136,14 @@ class AssistantPanel(QWidget):
         header.setContentsMargins(0, 0, 0, 0)
         self.mark = CedricMark()
         header.addWidget(self.mark)
-        self._model_box = QComboBox()
+        self._model_box = ElidedCombo()
         self._model_box.setToolTip("Free models on OpenRouter right now")
         self._model_box.setSizeAdjustPolicy(
             QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self._model_box.setMinimumContentsLength(14)
+        # It gives way first: at the side panel's usual width the row was
+        # wider than the panel, and Clear and Ask were cut off.
+        self._model_box.setMinimumWidth(80)
         self._model_box.activated.connect(self._on_model_chosen)
         header.addWidget(self._model_box, stretch=1)
         self._clear_button = QPushButton("Clear")

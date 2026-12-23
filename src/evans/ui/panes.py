@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -43,9 +43,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QScrollArea,
     QSizePolicy,
-    QStyle,
     QStyleOptionComboBox,
-    QStylePainter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -55,7 +53,7 @@ from ..core.architecture import CourseArchitecture
 from ..core.collection import SystemCollection
 from ..core.viewer import ResponseKind
 from . import iconset
-from .design import TIGHT, monospace
+from .design import TIGHT, ElidedCombo, monospace
 from .guard import GuardedPanel, guard
 
 
@@ -273,7 +271,7 @@ class MetricsPane(QWidget, GuardedPanel):
 #  One pane
 # ──────────────────────────────────────────────────────────────
 
-class _FitCombo(QComboBox):
+class _FitCombo(ElidedCombo):
     """
     A combo as wide as what it currently shows, and no wider.
 
@@ -292,28 +290,6 @@ class _FitCombo(QComboBox):
         self.currentIndexChanged.connect(
             lambda _i: self.setToolTip(self.currentText()))
 
-    def shown_text(self) -> str:
-        """The current text as drawn: cut with an ellipsis, not mid-word."""
-        option = QStyleOptionComboBox()
-        self.initStyleOption(option)
-        room = self.style().subControlRect(
-            QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField,
-            self).width()
-        if not option.currentIcon.isNull():
-            # The label draws the icon first, then the text beside it: that
-            # width is not the text's to use (else the text is cut mid-word).
-            room -= option.iconSize.width() + 4
-        return self.fontMetrics().elidedText(
-            self.currentText(), Qt.ElideRight, max(room, 1))
-
-    def paintEvent(self, event) -> None:          # noqa: N802 (Qt API)
-        painter = QStylePainter(self)
-        option = QStyleOptionComboBox()
-        self.initStyleOption(option)
-        painter.drawComplexControl(QStyle.CC_ComboBox, option)
-        option.currentText = self.shown_text()
-        painter.drawControl(QStyle.CE_ComboBoxLabel, option)
-
     def sizeHint(self):
         hint = super().sizeHint()
         fm = self.fontMetrics()
@@ -321,6 +297,14 @@ class _FitCombo(QComboBox):
         base = fm.horizontalAdvance("0") * 12
         extra = max(0, text_w - base)
         hint.setWidth(hint.width() + extra + 4)
+        # What the arrow, the borders and the icon leave of that must hold
+        # the text, or it elides with room to spare beside it.
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        option.rect = QRect(QPoint(0, 0), hint)
+        short = text_w + 2 - self._text_room(option)
+        if short > 0:
+            hint.setWidth(hint.width() + short)
         return hint
 
 

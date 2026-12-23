@@ -42,6 +42,7 @@ from ...core.timeresp import step_response
 from ...core.tuning import PIDParams, pid_tf
 from .. import theme
 from ..apps.pid_tuner import SPEED_TICKS, TRANSIENT_TICKS, _ends, _settles
+from ..design import keep_room
 from ..plots import add_hline, curve_pen, make_plot
 
 
@@ -65,7 +66,8 @@ class PIDTuneDialog(QDialog):
         #: Parameters to write to the block; empty until OK is accepted.
         self.changes: dict[str, float] = {}
         self.setWindowTitle(f"Tune {block.block_id}")
-        self.resize(500, 400)
+        self.resize(520, 600)
+        keep_room(self)
 
         root = QVBoxLayout(self)
         root.setSpacing(4)

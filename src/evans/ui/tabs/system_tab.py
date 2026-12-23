@@ -7,7 +7,6 @@ from __future__ import annotations
 import control as ctl
 import numpy as np
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -24,7 +23,7 @@ from PySide6.QtWidgets import (
 from ...core.architecture import CourseArchitecture
 from ...core.tf_utils import analyse, factored_str
 from .. import theme
-from ..design import card_with
+from ..design import card_with, keep_header_case
 from ..guard import GuardedPanel, guard
 from ..plots import apply_theme, draw_pz_map, make_plot
 from .modern.widgets import frame_poles
@@ -208,25 +207,14 @@ def _make_table(headers: list[str]) -> QTableWidget:
     t.setAlternatingRowColors(True)
     t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
     t.setMaximumHeight(160)
-    # The global header face is uppercase, which turns ωn into ΩN, ζ into Z
-    # and τ into T. Keep these headers as written.
-    _keep_case(t)
+    keep_header_case(t.horizontalHeader())
     return t
-
-
-def _keep_case(t: QTableWidget) -> None:
-    """The header's face, as written: the global one is uppercase."""
-    head = t.horizontalHeader()
-    head.setProperty("_hp_font", True)
-    face = theme.label_font(7.5)
-    face.setCapitalization(QFont.MixedCase)
-    head.setFont(face)
 
 
 def _fit_table(t: QTableWidget) -> None:
     """Re-measure the columns after the rows changed, and tell the layout."""
     # Placed in its card, the header took the card's uppercase face again.
-    _keep_case(t)
+    keep_header_case(t.horizontalHeader())
     head = t.horizontalHeader()
     last = t.columnCount() - 1
     for c in range(last):
@@ -253,9 +241,11 @@ class _FitTable(QTableWidget):
         last = self.columnCount() - 1
         need = sum(self.columnWidth(i) for i in range(last))
         if last >= 0:
-            # The last column (the pole's kind) asks only for its header;
-            # a longer cell is cut with "…" and reads in full as a tooltip.
-            need += max(head.sectionSizeHint(last), head.minimumSectionSize())
+            # The last column (the pole's kind) asks for its header and an
+            # ordinary kind; a longer cell is cut with "…" and reads in full
+            # as a tooltip.
+            need += max(head.sectionSizeHint(last), head.minimumSectionSize(),
+                        min(self.sizeHintForColumn(last), 96))
         need += 2 * self.frameWidth() + 4
         if self.verticalScrollBar().isVisible():
             need += self.verticalScrollBar().width()

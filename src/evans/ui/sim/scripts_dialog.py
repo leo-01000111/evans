@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from ...sim.model import SimModel
 from ...sim.scripts import ModelScript, resolve, stored_path
-from ..design import NORMAL
+from ..design import NORMAL, keep_room
 
 #: The table's columns.
 NAME, ON_OPEN, BEFORE_RUN = range(3)
@@ -107,7 +107,9 @@ class ModelScriptsDialog(QDialog):
         layout.addWidget(intro)
         layout.addLayout(row, stretch=1)
         layout.addWidget(buttons)
+        self.setMinimumWidth(420)
         self.resize(620, 340)
+        keep_room(self)
         self._fill()
 
     # ── the list ────────────────────────────────────────────────

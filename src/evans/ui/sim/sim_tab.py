@@ -380,6 +380,8 @@ class SimTab(QWidget, GuardedPanel):
         #: The file the model on the canvas came from or was last saved to;
         #: None for the starter, an example, or one the console put there.
         self._path: Path | None = None
+        #: Whether the model is the one Evans opened with; see `is_starter`.
+        self._starter = False
         #: Whether this .fmdl's first Save has offered the new format.
         self._format_asked = False
         # Any other model on the canvas is not that file's.
@@ -681,10 +683,10 @@ class SimTab(QWidget, GuardedPanel):
         # Qt lays the overflow button out in a slot as wide as the style's
         # PM_ToolBarExtensionExtent, about 12 px; a labelled button in that
         # slot is cut off. The toolbar gets a style that asks for more.
-        # No base style passed: QProxyStyle takes ownership of a base it is
-        # given, and handed the application's own style it freed that style
-        # a second time at exit (an access violation after every clean run).
-        # Without one it follows the application style and owns nothing.
+        # Its base is a Fusion of its own: QProxyStyle takes ownership of a
+        # base it is given, and handed the application's own style it freed
+        # that style a second time at exit (an access violation after every
+        # clean run).
         self._toolbar_style = _OverflowStyle()
         self._toolbar_style.setParent(bar)
         bar.setStyle(self._toolbar_style)
@@ -1087,6 +1089,7 @@ class SimTab(QWidget, GuardedPanel):
         self._settings_from_model()
         # The starter is not the user's work: nothing to recover yet.
         self.mark_saved()
+        self._starter = True
 
     # ── running ─────────────────────────────────────────────────
 
@@ -1736,6 +1739,7 @@ class SimTab(QWidget, GuardedPanel):
 
     def _forget_path(self) -> None:
         self._path = None
+        self._starter = False
         self._format_asked = False
         self._show_unsaved()
 
@@ -1932,6 +1936,14 @@ class SimTab(QWidget, GuardedPanel):
         self._file_label.setToolTip(
             str(path) if path is not None else "Not saved to a file yet")
 
+    @property
+    def is_starter(self) -> bool:
+        """
+        Whether the canvas still holds the model Evans opened with, edited or
+        not, and it was never saved. Its changes are never asked about.
+        """
+        return self._starter and self._path is None
+
     def _ask_to_save(self) -> str:
         """'save', 'discard' or 'cancel'. A method so tests can answer it."""
         return ask_to_save(
@@ -1943,11 +1955,12 @@ class SimTab(QWidget, GuardedPanel):
         """
         Before the diagram is replaced or Evans quits: save, discard or
         cancel its changes. True unless the user cancelled, which includes
-        cancelling Save's file dialog. Nothing unsaved asks nothing.
+        cancelling Save's file dialog. Nothing unsaved asks nothing, and
+        neither does the starter model.
         """
         if not self.settle_run():
             return False
-        if not self.is_unsaved():
+        if self.is_starter or not self.is_unsaved():
             return True
         choice = self._ask_to_save()
         if choice == "cancel":

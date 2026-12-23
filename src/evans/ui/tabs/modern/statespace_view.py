@@ -192,6 +192,7 @@ class StateSpaceView(QWidget, GuardedPanel):
                 if not mode.visible:
                     item.setForeground(Qt.red)
                 self._modes.setItem(row, col, item)
+        self._modes.fit_columns()
 
     def _draw_pz(self, info) -> None:
         plot = self._pz.getPlotItem()
