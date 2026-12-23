@@ -9831,12 +9831,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if "-v7.3" in flags or ("-append" in flags
                                 and matfile73.is_v73(path)):
             if "-append" in flags and matfile73.is_v73(path):
-                chosen = {**matfile73.load(path)[0], **chosen}
+                old, skipped = matfile73.load(path)
+                _refuse_append(path, skipped, chosen)
+                chosen = {**old, **chosen}
             matfile73.save(path, chosen)
             return None
         data = {k: _to_mat(v) for k, v in chosen.items()}
         if "-append" in flags and os.path.isfile(path):
-            old = _read_mat5(path)
+            old, skipped = _read_mat5(path)
+            _refuse_append(path, skipped, chosen)
             if _old_mat_file(path):
                 old = {k: _to_mat(_struct_cells(_from_mat(v)))
                        for k, v in old.items()}
@@ -9852,12 +9855,12 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError(f"Unable to find file or directory "
                               f"'{_as_text(filename)}'.")
         from . import matfile73
+        skipped = []
         if path.lower().endswith(".mat") and matfile73.is_v73(path):
             values, skipped = matfile73.load(path)
-            for warning in skipped:
-                print("Warning: " + warning)
         elif path.lower().endswith(".mat"):
-            values = {k: _from_mat(v) for k, v in _read_mat5(path).items()}
+            values, skipped = _read_mat5(path)
+            values = {k: _from_mat(v) for k, v in values.items()}
             if _old_mat_file(path):
                 values = {k: _struct_cells(v) for k, v in values.items()}
         else:                                  # a text file of numbers
@@ -9878,6 +9881,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if patterns:
             values = {k: v for k, v in values.items()
                       if any(fnmatch.fnmatchcase(k, p) for p in patterns)}
+        for warning in skipped:
+            if not patterns or any(
+                    fnmatch.fnmatchcase(_skipped_variable(warning), p)
+                    for p in patterns):
+                print("Warning: " + warning)
         if nargout:                 # -1: from inside a function
             return Struct(values)
         self.rt.ns.update({_ns_key(k): v for k, v in values.items()})
@@ -10962,8 +10970,89 @@ def _to_mat(value):
     return value
 
 
-def _read_mat5(path: str) -> dict:
-    """The variables of a version 5 file, as arrays of MATLAB's classes."""
+def _skipped_variable(warning: str) -> str:
+    """The variable a "cannot be loaded" warning is about: its first quote."""
+    return re.split(r"[.({]", warning.split("'")[1])[0]
+
+
+def _refuse_append(path: str, skipped: list[str], chosen) -> None:
+    """Stop ``save -append`` from rewriting a file without what it can't read."""
+    lost = [n for n in dict.fromkeys(map(_skipped_variable, skipped))
+            if n not in chosen]
+    if lost:
+        names = ", ".join(f"'{n}'" for n in lost)
+        raise MatlabError(
+            f"Unable to append to '{os.path.basename(path)}': Evans cannot "
+            f"read {names} in it, and saving would lose that data. Save to "
+            f"another file.")
+
+
+def _opaque_class(value) -> str | None:
+    """The class of a value scipy could only read as raw bytes, else None."""
+    from scipy.io.matlab import MatlabFunction, MatlabOpaque
+    if isinstance(value, MatlabFunction):
+        return "function_handle"
+    if not isinstance(value, MatlabOpaque):
+        return None
+    name = value.reshape(-1)[0]["s2"] if value.size else b""
+    return (name.decode("ascii", "replace") if isinstance(name, bytes)
+            else str(name)) or "object"
+
+
+def _blank_opaque(value, where: str, skipped: list[str]):
+    """``value`` with every table or object inside it emptied, and noted."""
+    cls = _opaque_class(value)
+    if cls is not None:
+        skipped.append(f"'{where}' of class '{cls}' cannot be loaded and was "
+                       f"left empty.")
+        return np.zeros((0, 0))
+    if not isinstance(value, np.ndarray):
+        return value
+    many = value.size > 1
+    for k, index in enumerate(np.ndindex(value.shape), 1):
+        if value.dtype.names:
+            for n in value.dtype.names:
+                at = f"{where}({k}).{n}" if many else f"{where}.{n}"
+                value[index][n] = _blank_opaque(value[index][n], at, skipped)
+        elif value.dtype == object:
+            value[index] = _blank_opaque(value[index], f"{where}{{{k}}}",
+                                         skipped)
+        else:
+            break
+    return value
+
+
+def _opaque_variables(path: str) -> list[tuple[str, str]]:
+    """
+    The name and class of each variable of a class scipy cannot read.
+    ``loadmat`` files them all under the name "None", so only the last is
+    left; one file per variable keeps them apart.
+    """
+    import io
+    import struct
+
+    import scipy.io
+    with open(path, "rb") as f:
+        data = f.read()
+    header, at, found = data[:128], 128, []
+    order = "<" if header[126:128] == b"IM" else ">"
+    while at + 8 <= len(data):
+        size = struct.unpack(order + "I", data[at + 4:at + 8])[0]
+        element, at = data[at:at + 8 + size], at + 8 + size
+        value = scipy.io.loadmat(io.BytesIO(header + element)).get("None")
+        cls = _opaque_class(value)
+        if cls is not None:
+            raw = value.reshape(-1)[0]["s0"]
+            found.append((raw.decode("ascii", "replace")
+                          if isinstance(raw, bytes) else str(raw), cls))
+    return found
+
+
+def _read_mat5(path: str) -> tuple[dict, list[str]]:
+    """
+    The variables of a version 5 file, as arrays of MATLAB's classes, and a
+    warning per table or other object that cannot be read.
+    """
     import warnings
 
     import scipy.io
@@ -10974,10 +11063,26 @@ def _read_mat5(path: str) -> dict:
     if any(issubclass(w.category, np.exceptions.ComplexWarning)
            for w in caught):
         # mat_dtype=True casts a complex array to real; take those as stored.
-        plain = scipy.io.loadmat(path, **options)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            plain = scipy.io.loadmat(path, **options)
         raw = {k: _mat_keep_complex(v, plain[k]) for k, v in raw.items()
                if not k.startswith("__")}
-    return {k: v for k, v in raw.items() if not k.startswith("__")}
+    values: dict = {}
+    skipped: list[str] = []
+    for k, v in raw.items():
+        if k.startswith("__"):
+            continue
+        if k == "None" and _opaque_class(v) is not None:
+            skipped += [f"Variable '{name}' of class '{cls}' cannot be loaded "
+                        f"and was skipped."
+                        for name, cls in _opaque_variables(path)]
+        elif _opaque_class(v) is not None:
+            skipped.append(f"Variable '{k}' of class '{_opaque_class(v)}' "
+                           f"cannot be loaded and was skipped.")
+        else:
+            values[k] = _blank_opaque(v, k, skipped)
+    return values, skipped
 
 
 def _mat_keep_complex(typed, plain):

@@ -7,6 +7,18 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.6 - 2026-12-23
+
+Tables and other MATLAB objects in `.mat` files.
+
+### Fixed
+
+- `load` warns about each table, timetable, string, datetime, function handle or other
+  object it cannot read in a MATLAB `.mat` file. In version 5 files they used to load as
+  a struct of raw bytes, under the name `None`, with no message.
+- `save -append` refuses to rewrite a `.mat` file holding something Evans cannot read,
+  instead of losing it.
+
 ## 0.38.5 - 2026-12-23
 
 What stopped published MATLAB courses from running: 21 of them, in linear algebra,
