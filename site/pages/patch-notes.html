@@ -17,6 +17,18 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v0.38.6">
+      <div class="card prose notes">
+        <h2>0.38.6 &middot; 23 December 2026</h2>
+        <p>Tables and other MATLAB objects in <code>.mat</code> files.</p>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>load</code> warns about each table, timetable, string, datetime, function handle or other object it cannot read in a MATLAB <code>.mat</code> file. In version 5 files they used to load as a struct of raw bytes, under the name <code>None</code>, with no message.</li>
+          <li><code>save -append</code> refuses to rewrite a <code>.mat</code> file holding something Evans cannot read, instead of losing it.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v0.38.5">
       <div class="card prose notes">
         <h2>0.38.5 &middot; 23 December 2026</h2>

@@ -97,7 +97,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 |---|---|---|
 | Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
-| Phase 3, other people's MATLAB code | 17 | 3.19, what the course run left |
+| Phase 3, other people's MATLAB code | 18 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 3 | 5.1, TeX text in labels |
 | Phase 6, platform and distribution | 12 | 6.1, when SignPath answers |
@@ -318,7 +318,7 @@ limits by dragging on the panes.
       Split from v1's "profiler, `publish`, git status" row. **S–M**
       *Decided by Leon 2026-11-30:* keep it (it had been proposed for closing).
 
-## Phase 3 — Running other people's MATLAB code **17 open**
+## Phase 3 — Running other people's MATLAB code **18 open**
 
 Someone else's script should run, or stop with an error that names what is missing.
 First the language gaps the verification kit's own harness hit (it is ordinary MATLAB
@@ -355,7 +355,11 @@ sparse.
       `boxplot`, `ksdensity`, `lowpass`/`highpass`/`bandpass`, `pspectrum`, `polarplot`,
       `getframe`/`VideoWriter`, `imfilter` and its family. The whole list is
       `console/matlab_names.py`. Loops that fill a grid point by point run about 100 times
-      slower than MATLAB's (a cavity-flow solver took minutes), which is 4.x's subject. **L**
+      slower than MATLAB's (a cavity-flow solver took minutes): see 3.20. **L**
+- [ ] **3.20 Faster console loops.** Scripts that fill a grid point by point run about
+      100 times slower than MATLAB's. In the course run of 2026-12-23, 23 of 262 files did
+      not finish in 150 s, most of them fluid dynamics. Start with a benchmark made of
+      such loops. **L** *Decided by Leon 2026-12-23:* part of 2.0.
 - [ ] **3.8 N-D arrays in general.** Most functions outside the ones built for N-D see
       the `A(:,:)` view. List which ones course code uses, fix those first. **M**
 - [ ] **3.9 `classdef`:** arrays of objects, `subsref`/`subsasgn`, property validation,
@@ -366,7 +370,9 @@ sparse.
       handles and classes in a MATLAB-written v7.3 file are skipped with a warning.
       Writing: `save` skips function handles, tables, datetimes, durations, maps and
       LTI models with a warning per variable, and stops with "Cannot save variable"
-      when one is named alone. **L**
+      when one is named alone. In an ordinary (v7) file they are skipped with a
+      warning too; reading tables, timetables and strings there comes first, since about
+      30 data files of the course run hold them. **L**
 - [ ] **3.12 `cellfun` and `arrayfun` with `'ErrorHandler'`;** refused today. **S**
 - [ ] **3.13 `cd` lasts until changed,** as in MATLAB. Today it lasts one run; with a
       project open a console line starts in the project folder (R7). Check MATLAB's
@@ -647,8 +653,8 @@ measured data towards hardware in the loop.
 - [ ] **7.5 Symbolic:** symbolic functions (`syms y(t)`) and `dsolve`, `ztrans`/
       `iztrans`. Also symbolic arrays of more
       than two dimensions. Symbolic functions are the hard part, and in the course run of
-      2026-12-23 they stopped more sections than anything else Evans could have. Worth
-      doing first after 1.0. **M**
+      2026-12-23 they stopped more sections than anything else Evans could have. **M**
+      *Decided by Leon 2026-12-23:* a focus of 2.0.
 
 ## Phase 8 — Scope bets, decided **3 open**
 
@@ -682,7 +688,7 @@ and the site's patch notes.
 
 - **1.1, fewer known limitations.** Items 1.1 to 1.6 (the wrong results and the probe's
   list), 2.17, 2.1 (MIMO plots), 2.2 (time delays), 2.3 (Lyapunov, Riccati and the rest),
-  2.4, 7.5 (symbolic functions), 5.1 (TeX labels), 5.2. Afterwards the *Known limitations*
+  2.4, 5.1 (TeX labels), 5.2. Afterwards the *Known limitations*
   list should hold only the language gaps of Phase 3.
 - **1.2, Simulink speed and clearer errors.** Items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
   the scope items 4.22 to 4.24.
@@ -690,14 +696,17 @@ and the site's patch notes.
   3.12 to 3.15, and the command line 3.17.
 - **1.4, the analysis workflow.** Items 2.5 to 2.10, 2.13, 2.14, 2.15.
 - **1.5, models that grow.** Items 4.6, 4.7, 4.11, 4.14, 4.15, 4.21, and 4.16 (buses, decided).
-- **1.6 and later**, one large item per release, in roughly this order: 4.3
-  (accelerator), 2.11 and 2.12 (requirements and dragging on the panes), 3.11 (`.mat`
+- **1.6 and later**, one large item per release, in roughly this order: 2.11 and 2.12 (requirements and dragging on the panes), 3.11 (`.mat`
   for every class), 3.5 and 3.8, 3.9 (`classdef`), 3.10, 4.8,
   4.12, 4.17 to 4.20, 2.16, 3.16, 3.18, then Phase 7 (7.1 and 7.3 first) and Phase 8.
   Phase 6 items ship when what they wait for happens (SignPath's answer, real users).
 
-**What would justify a 2.0.** Only a change the stability policy forbids in 1.x, and
-then several together, announced in the changelog's *Changed* section one minor release
+- **2.0, speed and symbolic functions** (*decided by Leon 2026-12-23*). Items 3.20 (console
+  loops), 4.3 (the simulator's accelerator) and 7.5 (symbolic functions, `dsolve`). The
+  benchmark and the quick wins (4.1, 4.2) stay in 1.2, as the groundwork.
+
+**What 2.0 may also break.** 2.0 is the only release that may make a change the
+stability policy forbids in 1.x: several together, announced in the changelog's *Changed* section one minor release
 before. The likely ones:
 
 - A model-file change older readers cannot handle (for example if buses, masks or
