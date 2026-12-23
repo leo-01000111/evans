@@ -114,6 +114,9 @@ class TypesLibrary:
     def f_double(self, x=0):
         if isinstance(x, CharMatrix):
             return x.codes()
+        if getattr(x, "ml_class", "") == "categorical":
+            codes = np.where(x.a == 0, np.nan, x.a)
+            return codes.item() if codes.size == 1 else _normalise(codes)
         if isinstance(x, StrArray):
             r, c = x.dims
             vals = [_string_to_double(v) for v in x]
@@ -358,6 +361,8 @@ class TypesLibrary:
                               for v in x], x.rows)
         if isinstance(x, (bool, np.bool_)):
             return Str("true" if x else "false")
+        if hasattr(x, "_ml_text") or callable(x):
+            return Str(self.f_func2str(x))
         arr = np.asarray(x)
         if arr.dtype == object or arr.ndim > 2:
             raise MatlabError("Conversion to string is not possible for "
@@ -387,8 +392,10 @@ def _text(v) -> str:
     v = v.item() if isinstance(v, np.generic) else v
     if isinstance(v, str):
         return v
-    if isinstance(v, (bool, int)):
-        return str(int(v))
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
     if isinstance(v, float):
         if v != v:
             return "NaN"

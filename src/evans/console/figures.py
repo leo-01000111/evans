@@ -62,7 +62,10 @@ class FigureSpec:
     ``logx``/``logy``, ``grid``, ``zlabel``, ``texts`` (``text`` calls),
     ``xlines``/``ylines``, ``colormap`` (an n×3 array), ``colorbar``,
     ``clim``, ``view`` (azimuth, elevation), ``colororder``, ``aspect``
-    (``"equal"``), ``ydir`` (``"reverse"``), ``axis_off``, ``right`` (the
+    (``"equal"``), ``xdir``/``ydir`` (``"reverse"``), ``axis_off``,
+    ``background`` (hex), ``fontsize``, ``xtick``/``xticklabels``/
+    ``xtickangle`` (and y, z), ``label_style`` (the look of the ``title``,
+    ``xlabel``, …), ``legend_title``, ``right`` (the
     ``yyaxis right`` labels and limits) and ``annotations`` (``annotation``
     shapes in figure-normalised units).
     """
@@ -84,11 +87,21 @@ class FigureSpec:
             dict(props)))
         return self
 
+    def shown(self) -> list[Trace]:
+        """
+        The traces to draw: not those a script hid, nor a curve whose
+        ``XData`` and ``YData`` were left with different lengths.
+        """
+        return [t for t in self.traces if not t.props.get("hidden") and (
+            t.style not in _CURVES or t.x.size == t.y.size)]
+
     @property
     def is_3d(self) -> bool:
         """Whether this figure needs 3-D axes."""
         return any(t.style in STYLES_3D for t in self.traces)
 
+
+_CURVES = frozenset({"line", "dashed", "scatter", "stem", "bar", "area"})
 
 #: The trace styles drawn on 3-D axes.
 STYLES_3D = frozenset({"line3", "scatter3", "surface", "mesh", "quiver3",

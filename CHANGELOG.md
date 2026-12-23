@@ -7,6 +7,62 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 0.38.5 - 2026-12-23
+
+What stopped published MATLAB courses from running: 21 of them, in linear algebra,
+differential equations, finite elements, fluids, signals, statistics, robotics and
+quantum mechanics, were gone through script by script.
+
+### Added
+
+- `h = plot(...)` gives a handle: `h.LineWidth = 2`, `ax = gca; ax.XLim = [0 5]`,
+  `get`, `set`, `delete`, `findobj`, `isgraphics` and `linkaxes` work on lines, axes,
+  figures, labels and legends. `axes`, `line`, `xticks` and `xticklabels` are there too.
+- `arguments` blocks, `f(x, Name=value)`, and local functions called by their name alone.
+- `categorical` arrays, with `bar` and `histogram` along the categories.
+- About 270 functions that were missing. Arrays: `accumarray`, `gradient`, `maxk`,
+  `mat2cell`, `toeplitz`, `rref`. Maths: `fft2`, `conv2`, `besselj`, `bvp4c`, `deval`,
+  `griddedInterpolant`. Text: `cellstr`, `strings`, `replace`, `extractAfter`,
+  `compose`, `sscanf`. Statistics: the density, cumulative, inverse and random functions of 15
+  distributions, `movstd`, `pca`. Signals: `square`, `chirp`, `unwrap`, `medfilt1`.
+  Control: `dlqr`, `care`, `dare`, `icare`, `idare`, `lyap`,
+  `dlyap`, `balreal`, `getPeakGain`. Pictures: `imread`, `imwrite`, `imshow('file.png')`.
+- Plots: `spy`, `fsurf`, `fmesh`, `fcontour`, `fimplicit`, `contour3`, `stem3`, `trisurf`,
+  `triplot`, `pcolor`, `rectangle`, `streamline`, `streamslice`, `sphere`, `animatedline`.
+- Symbolic: `jacobian`, `hessian`, `symsum`, `coeffs`, `vpasolve`, `piecewise`, `assume`,
+  `fourier`, `equationsToMatrix`, `rewrite`, and `eig`, `sum` and `round` of formulas.
+- `eigs` takes a function handle and its options.
+
+### Fixed
+
+- `clear v` emptied the whole workspace, whatever else was in it.
+- `load` inside a function changed the workspace instead of the function's variables: a
+  variable the function already had silently kept its old value.
+- `load`, `readmatrix`, `readtable`, `fopen`, `imread` and `audioread` find files on the
+  path, not only in the current folder.
+- `histcounts` and `histogram` pick MATLAB's bins: one per whole number for whole numbers,
+  and round edges when you give the number of bins or their width.
+- A string column of a table became a cell, so `T.name == "x"` was an error.
+- `["a"; "b"] + ["1" "2"]` and a string plus a char matrix.
+- `clearvars -except x` cleared `x` as well.
+- `[p, S, mu] = polyfit(x, y, n)` and `polyval`'s error estimate were errors.
+- `M(1, 2) = a^2` on a symbolic matrix was an error.
+- `struct("f", ["x" "y"])` made two structs instead of one, and `string([a b])` of
+  formulas gave one char vector.
+- `"f = " + 0.1` gave `f = 0.1000` instead of `f = 0.1`.
+- A matrix with each row on its own line, `[a b` then `c d]`, was read as commands.
+- `solve(..., 'Real', true)` still returned the complex solutions.
+- `eigs(A, k, 'smallestreal')` failed on large matrices.
+- `sprintf('%.d', 2)` was an error, and `syms t` did not work inside a function.
+- `char(@sin)` gave the name of a Python object instead of `sin`.
+- `&`, `|` and `~` between symbolic conditions, `A\b` of a symbolic system that is not
+  square, and `fplot(x, y)` of a curve were errors.
+- `fill(x, y, 'r', 'FaceColor', 'b')` ignored the second colour.
+- Live scripts: some closed with an error on opening, and text between the lines of a
+  loop, an `if` or a function cut it in half.
+- `.mlx` functions beside a script are found.
+- The *Not in Evans* help page listed about 70 functions Evans has.
+
 ## 0.38.4 - 2026-12-23
 
 Fields, tables and dialogs that were cut off or empty, found by looking at every

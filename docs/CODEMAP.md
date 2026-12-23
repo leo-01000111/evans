@@ -46,7 +46,7 @@ them (grep, go-to-definition), don't read them whole.**
 |---|---|---|
 | `console/matlab_runtime.py` | 6000 | everything translated MATLAB calls: indexing, assignment, cells, structs, errors, `InputParser` |
 | `console/matlab.py` | 2000 | the MATLAB → Python translator (parser, `classdef`, nested functions) |
-| `console/lib_*.py` | 500–1800 each | commands, grouped: `lib_plot`, `lib_optim`, `lib_files`, `lib_stats`, `lib_signal`, `lib_dates`, `lib_tables`, `lib_sparse`, `lib_system`, `lib_text`, `lib_cells`, `lib_lang`, `lib_sim`, `lib_types`, `lib_ui`, `lib_classes` |
+| `console/lib_*.py` | 500–1800 each | commands, grouped: `lib_plot`, `lib_optim`, `lib_files`, `lib_stats`, `lib_signal`, `lib_dates`, `lib_tables`, `lib_sparse`, `lib_system`, `lib_text`, `lib_cells`, `lib_lang`, `lib_sim`, `lib_types`, `lib_ui`, `lib_classes`, `lib_args` (`arguments` blocks), `lib_handles` (what `h = plot(...)` returns), `lib_maths`, `lib_strings`, `lib_common`, `lib_categorical`, `lib_plot_more` |
 | `console/figure_mpl.py` | 1100 | matplotlib rendering (3-D, pies, PDF/EPS) |
 | `ui/console/figure_view.py` | 1450 | pyqtgraph rendering of 2-D figures, data tips |
 | `ui/mainwindow.py` | 1900 | the window: menus, side panels, layout, quit, recovery |

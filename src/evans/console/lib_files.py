@@ -879,7 +879,7 @@ class FileLibrary:
                                "range": "Range", "filetype": "FileType",
                                "outputtype": "OutputType",
                                "sheet": "Sheet"}, "readmatrix")
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         _refuse_spreadsheet(path, "readmatrix")
         if str(opts.get("FileType", "text")).lower() not in (
                 "text", "delimitedtext", "spreadsheet"):
@@ -919,7 +919,7 @@ class FileLibrary:
         return _result(_numeric_grid(rows, math.nan))
 
     def _dlm(self, fn: str, filename, delim, r=0, c=0, rng=None):
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         _refuse_spreadsheet(path, fn)
         lines = [ln for ln in _parse_lines(_read_text(path, filename))
                  if ln.strip()]
@@ -1118,7 +1118,7 @@ class FileLibrary:
             "variablenamingrule": "VariableNamingRule",
             "texttype": "TextType", "sheet": "Sheet",
             "range": "Range"}, "readtable")
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         _refuse_spreadsheet(path, "readtable")
         if str(opts.get("FileType", "text")).lower() not in (
                 "text", "delimitedtext", "spreadsheet"):
@@ -1269,7 +1269,7 @@ class FileLibrary:
             sheet = args[0] if args else None
             rng = args[1] if len(args) > 1 and not _empty_arg(args[1]) \
                 else None
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         if _ext(path) == "":
             path += ".xlsx"
         _refuse_spreadsheet(path, "xlsread")
@@ -1324,7 +1324,7 @@ class FileLibrary:
 
     def f_sheetnames(self, filename):
         """The names of a workbook's sheets, as a column."""
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         _refuse_spreadsheet(path, "sheetnames")
         if not os.path.isfile(path):
             _read_text(path, filename)
@@ -1375,7 +1375,9 @@ class FileLibrary:
         except LookupError:
             raise MatlabError(f"The encoding '{encoding}' is not "
                               f"supported.") from None
-        path = self.rt.resolve(filename)
+        # Only a file to be read is looked for on the path.
+        path = self.rt.locate(filename) if mode == "r" \
+            else self.rt.resolve(filename)
         try:
             fh = open(path, _PERMISSIONS[mode])
         except OSError as exc:

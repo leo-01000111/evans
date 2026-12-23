@@ -58,6 +58,12 @@ class ClassLibrary:
             and m.access == "public"
 
     def f_isprop(self, x, name):
+        if hasattr(x, "_ml_graphic"):
+            try:
+                self.f_get(x, name)
+            except MatlabError:
+                return False
+            return True
         if not isinstance(x, ClassObject):
             return False
         p = x.cls.find_prop(_as_text(name))
@@ -67,6 +73,8 @@ class ClassLibrary:
         return isinstance(x, ClassObject)
 
     def f_isvalid(self, x):
+        if hasattr(x, "_ml_graphic"):
+            return self.f_isgraphics(x)
         return bool(x.alive) if isinstance(x, ClassObject) else False
 
     def f_delete(self, *names):

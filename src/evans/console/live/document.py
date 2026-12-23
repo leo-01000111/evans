@@ -13,6 +13,7 @@ writers all work on this model, so every one of them can be tested headless.
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -234,6 +235,48 @@ class LiveDocument:
                 parts.append("%%")
             parts.append(cell.source.strip("\n"))
         return "\n".join(parts) + "\n"
+
+
+#: A word that may open a block (cheaper to look for than to translate).
+_OPENS = re.compile(r"^\s*(if|for|parfor|while|switch|try|function)\b", re.M)
+
+_FUNCTION = re.compile(r"^\s*function\b", re.M)
+
+
+def join_open_blocks(cells: list[Cell]) -> list[Cell]:
+    """
+    Text written between the lines of a loop or an ``if`` does not end it:
+    such code runs as one block. It becomes one code cell here, with the
+    text inside it kept as comments. A block nothing further on closes is
+    left as it was, for the error to point at.
+    """
+    from ..matlab import incomplete, translates
+
+    def open_(source: str) -> bool:
+        """Unfinished, or a function whose own ``end`` is still to come."""
+        return incomplete(source) or bool(
+            _FUNCTION.search(source)) and translates(source + "\nend")
+    out: list[Cell] = []
+    i = 0
+    while i < len(cells):
+        cell = cells[i]
+        i += 1
+        out.append(cell)
+        if not (cell.is_code and _OPENS.search(cell.source)
+                and i < len(cells) and open_(cell.source)):
+            continue
+        source = cell.source
+        for k in range(i, len(cells)):
+            if cells[k].is_code:
+                source += "\n" + cells[k].source
+                if not open_(source):
+                    cell.source = source
+                    i = k + 1
+                    break
+            else:
+                source += "".join(f"\n% {line}".rstrip() for line in
+                                  cells[k].source.splitlines() if line.strip())
+    return out
 
 
 # ──────────────────────────────────────────────────────────────

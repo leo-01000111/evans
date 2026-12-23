@@ -7,6 +7,7 @@ column each. A column is one of
 
 * a 1-D numpy array (double, logical or complex),
 * a list of ``str`` (a cell array of char vectors),
+* a :class:`StrCol` (a string array),
 * a :class:`.lib_dates.Datetime` or :class:`.lib_dates.Duration` column.
 
 ``T(rows, vars)`` reaches the table through ``Runtime.call`` (a table is
@@ -45,13 +46,27 @@ from .matlab_runtime import (
 # ──────────────────────────────────────────────────────────────
 
 
+class StrCol(list):
+    """A string array as a column: a list of :class:`.matlab_runtime.Str`."""
+
+    def __init__(self, items=()) -> None:
+        super().__init__(v if isinstance(v, _mr.Str) else _mr.Str(v)
+                         for v in items)
+
+    def __add__(self, other):
+        return StrCol([*self, *other])
+
+    def __mul__(self, n):
+        return StrCol(list(self) * n)
+
+
 def col_take(col, idx):
     idx = np.asarray(idx, dtype=int).reshape(-1)
     if isinstance(col, np.ndarray):
         return col[idx]
     if isinstance(col, _Vec):
         return col.take(idx)
-    return [col[i] for i in idx]
+    return type(col)(col[i] for i in idx)
 
 
 def col_blank(col, n: int):
@@ -62,6 +77,8 @@ def col_blank(col, n: int):
         if col.dtype == bool:
             return np.zeros(n, dtype=bool)
         return np.full(n, np.nan, dtype=col.dtype)
+    if isinstance(col, StrCol):
+        return StrCol([_mr.Missing()] * n)
     return [""] * n
 
 
@@ -74,7 +91,7 @@ def col_concat(a, b):
                                b.astype(complex if np.iscomplexobj(a)
                                         or np.iscomplexobj(b) else float)])
     if isinstance(a, list) and isinstance(b, list):
-        return a + b
+        return StrCol([*a, *b]) if isinstance(b, StrCol) else a + b
     if type(a) is type(b) and isinstance(a, _Vec):
         return a._new(np.concatenate([a.flat(), b.flat()]).reshape(-1, 1))
     raise MatlabError("Unable to concatenate table variables of different "
@@ -103,7 +120,7 @@ def col_set(col, rows, vals):
         out = list(col)
         for r, v in zip(rows, vals, strict=False):
             out[r] = v
-        return out
+        return type(col)(out)
     if type(col) is not type(vals):
         raise MatlabError(f"Unable to assign a {type(vals).__name__.lower()}"
                           f" to a {col.ml_class} table variable.")
@@ -116,6 +133,9 @@ def col_texts(col):
     """(text per row, right-aligned?) for display."""
     if isinstance(col, _Vec):
         return col.texts(), True
+    if isinstance(col, StrCol):
+        return (["<missing>" if isinstance(v, _mr.Missing)
+                 else f'"{v}"' for v in col], False)
     if isinstance(col, list):
         return (["{0×0 char}" if isinstance(v, str) and not v
                  else "{" + _mr._brief(v) + "}" for v in col], False)
@@ -144,6 +164,8 @@ def col_value(col):
         return _normalise(col.reshape(-1, 1))
     if isinstance(col, _Vec):
         return col._new(col.flat().reshape(-1, 1))
+    if isinstance(col, StrCol):
+        return _mr._strarray(col, len(col))
     return Cell(col, rows=len(col))
 
 
@@ -183,7 +205,9 @@ def to_col(value, k: int, n: int | None = None):
         items = list(value)
         if n is not None and len(items) == 1 and n != 1:
             items = items * n
-        return items
+        return StrCol(items) if isinstance(value, _mr.StrArray) else items
+    if isinstance(value, _mr.Str):
+        return StrCol([value]) * (1 if n is None else n)
     if isinstance(value, str):
         if n is not None:
             return [value] * n
@@ -438,6 +462,11 @@ class ColumnTable(Table):
             return np.zeros((len(rows), 0))
         texts = [isinstance(p, list) for p in parts]
         if all(texts):
+            if all(isinstance(p, StrCol) for p in parts):
+                return _mr._strarray([v for p in parts for v in p],
+                                     len(rows)) if len(parts) == 1 else \
+                    _mr.StrArray.from_grid([[p[i] for p in parts]
+                                            for i in range(len(rows))])
             grid = [[p[i] for p in parts] for i in range(len(rows))]
             if len(grid) == 1 and len(grid[0]) == 1:
                 return Cell(grid[0], rows=1)
@@ -446,8 +475,8 @@ class ColumnTable(Table):
             a = texts.index(True)
             b = texts.index(False)
             j, k = sorted((a, b))
-            ta = "cell" if texts[j] else "double"
-            tb = "cell" if texts[k] else "double"
+            ta, tb = ("string" if isinstance(parts[i], StrCol) else
+                      "cell" if texts[i] else "double" for i in (j, k))
             raise MatlabError(
                 f"Unable to concatenate the table variables "
                 f"'{self.columns[ks[j]]}' and '{self.columns[ks[k]]}', "

@@ -97,9 +97,9 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 |---|---|---|
 | Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
-| Phase 3, other people's MATLAB code | 18 | 3.3, the missing elementary functions |
+| Phase 3, other people's MATLAB code | 17 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
-| Phase 5, plotting | 5 | 5.1, TeX text in labels |
+| Phase 5, plotting | 3 | 5.1, TeX text in labels |
 | Phase 6, platform and distribution | 12 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | 7.1, `tfest`; then 7.3, `serialport` |
 | Phase 8, scope bets | 3 | 8.4, code-first models, once 4.6 exists |
@@ -279,9 +279,9 @@ limits by dragging on the panes.
       error and the `tf` help page points at `pade`. Store the delay exactly, use it
       where it is exact (frequency response, `margin`, the step response by shifting)
       and say where a Padé approximation is used. On the *Known limitations*. **M–L**
-- [ ] **2.3 Control and data functions the probe met:** `lyap`, `care`, `dare`,
-      `sigma`, `residue`, `zp2tf`, `tf2zp`, `accumarray`, `histc` (added 2026-11-29).
-      scipy has the solvers; each needs MATLAB's calling forms and a help page. **M**
+- [ ] **2.3 Control and data functions the probe met:** `sigma` and `residue`, each
+      with MATLAB's calling forms and a help page. (`lyap`, `care`, `dare` and the rest
+      are done, 2026-12-23.) **S**
 - [ ] **2.4 Limits tuning on a worker thread.** The search takes 3 to 4 s and freezes
       the window. **S**
 - [ ] **2.5 Time-domain limits: undershoot, delay time and peak time.** Undershoot is a
@@ -318,7 +318,7 @@ limits by dragging on the panes.
       Split from v1's "profiler, `publish`, git status" row. **S–M**
       *Decided by Leon 2026-11-30:* keep it (it had been proposed for closing).
 
-## Phase 3 — Running other people's MATLAB code **18 open**
+## Phase 3 — Running other people's MATLAB code **17 open**
 
 Someone else's script should run, or stop with an error that names what is missing.
 First the language gaps the verification kit's own harness hit (it is ordinary MATLAB
@@ -335,15 +335,9 @@ sparse.
       set them and `evalin` takes `'base'` only, because Evans has no caller frame it
       can write to. On the *Known limitations*. **M**
 - [ ] **3.2 What the kit's harness still misses:** `setappdata`/`getappdata`,
-      `onCleanup`, `evalc`, `zip`, `findall`, `allchild`; `warning('off', id)`;
+      `onCleanup`, `zip`, `allchild`; `warning('off', id)`;
       `lastwarn` seeing the library's warnings, not only the script's; `getReport` with
       a stack (Evans keeps none yet). **M**
-- [ ] **3.3 Elementary functions still missing:** `and`, `colon`, `cummax`, `cummin`,
-      `range`, `rms`, `bounds`, `normalize`, `rescale`, `vecnorm`, `sec`, `csc`, `cot`,
-      `asinh`, `acosh`, `atanh`, `sind`, `cosd`, `expm1`, `log1p`, `nextpow2` (wrap the
-      private `_nextpow2` in `lib_signal.py`). Each with a help page. **S–M**
-- [ ] **3.4 `categorical` arrays** (corpus probe 496), the part of the tables work that
-      is on the *Known limitations*. **M**
 - [ ] **3.5 Tables and dates, the rest:** time zones, `stack`/`unstack`,
       `retime`/`synchronize`, matrix-valued variables, `fitlm` interactions, a
       datetime's two-line display, `plot` with a datetime axis. **L**
@@ -356,11 +350,17 @@ sparse.
 - [ ] **3.7 Integer types and `containers.Map`:** integer-valued Map keys (stored as
       doubles today), key types other than text and double, `copy`, Map arrays, integer
       N-D arrays. **S–M**
+- [ ] **3.19 What the course run left** (21 MathWorks courses, 2026-12-23): `dictionary`,
+      `inputname`, `functions`, `cvpartition` and the regression trees, `makedist`/`fitdist`,
+      `boxplot`, `ksdensity`, `lowpass`/`highpass`/`bandpass`, `pspectrum`, `polarplot`,
+      `getframe`/`VideoWriter`, `imfilter` and its family. The whole list is
+      `console/matlab_names.py`. Loops that fill a grid point by point run about 100 times
+      slower than MATLAB's (a cavity-flow solver took minutes), which is 4.x's subject. **L**
 - [ ] **3.8 N-D arrays in general.** Most functions outside the ones built for N-D see
       the `A(:,:)` view. List which ones course code uses, fix those first. **M**
 - [ ] **3.9 `classdef`:** arrays of objects, `subsref`/`subsasgn`, property validation,
       `dynamicprops`, `@Class` and `+pkg` folders. **L**
-- [ ] **3.10 Sparse:** function handles as `A` in the iterative solvers and `eigs`;
+- [ ] **3.10 Sparse:** function handles as `A` in the iterative solvers;
       `lsqr`, `ilu`, `ichol`. **M**
 - [ ] **3.11 `.mat` files hold every class, both ways.** Reading: tables, function
       handles and classes in a MATLAB-written v7.3 file are skipped with a warning.
@@ -534,15 +534,14 @@ subsystems exist (`sim/blocks/subsystem.py`, `compile.flatten`).
 - [ ] **4.24 Scope to console:** send the plotted channels to the workspace as a
       `timeseries` or struct, and *Open as figure* to go on with plot commands. **S–M**
 
-## Phase 5 — Plotting **5 open**
+## Phase 5 — Plotting **3 open**
 
 Plots are where a lab report is judged, so labels must come out as MATLAB draws them.
 2-D figures are drawn by pyqtgraph (`ui/console/figure_view.py`); 3-D, pies, PDF and EPS
-by matplotlib (`console/figure_mpl.py`). Handle graphics is last because it is large and
-touches every plot function.
+by matplotlib (`console/figure_mpl.py`).
 
 **Done when** a course's plotting script, labels and legends included, gives the same
-figure as MATLAB, and `h = plot(...)` returns a handle that `set` accepts.
+figure as MATLAB.
 
 - [ ] **5.1 TeX text in labels.** MATLAB's default interpreter is `'tex'`, so
       `ylabel('\alpha (rad)')` shows α and `legend('\alpha_c')` a subscript. Evans
@@ -553,11 +552,6 @@ figure as MATLAB, and `h = plot(...)` returns a handle that `set` accepts.
       2026-11-24 by the lab-report session. **M**
 - [ ] **5.2 `legend` honours every `'Location'`,** not only the four corners. **S**
 - [ ] **5.3 `[az, el] = view` reads back the angle** the mouse set on 3-D axes. **S**
-- [ ] **5.4 `imread`,** into `uint8` arrays. **S**
-- [ ] **5.5 Handle graphics:** `h = plot(...)`, `set(h, …)`, `h.Color = …`,
-      `cb.Label.String`. Today every plot function returns nothing useful
-      (`h = plot(1:3)` is a `double`) and properties go in as name-value pairs only.
-      **L**
 
 ## Phase 6 — Platform and distribution **12 open**
 
@@ -651,7 +645,10 @@ measured data towards hardware in the loop.
 - [ ] **7.4 Serial in and out blocks for the Model tab,** and a run paced to real time.
       **L**
 - [ ] **7.5 Symbolic:** symbolic functions (`syms y(t)`) and `dsolve`, `ztrans`/
-      `iztrans`, `fourier`/`ifourier`. Symbolic functions are the hard part. **M**
+      `iztrans`. Also symbolic arrays of more
+      than two dimensions. Symbolic functions are the hard part, and in the course run of
+      2026-12-23 they stopped more sections than anything else Evans could have. Worth
+      doing first after 1.0. **M**
 
 ## Phase 8 — Scope bets, decided **3 open**
 
@@ -685,17 +682,17 @@ and the site's patch notes.
 
 - **1.1, fewer known limitations.** Items 1.1 to 1.6 (the wrong results and the probe's
   list), 2.17, 2.1 (MIMO plots), 2.2 (time delays), 2.3 (Lyapunov, Riccati and the rest),
-  2.4, 3.4 (`categorical`), 5.1 (TeX labels), 5.2. Afterwards the *Known limitations*
+  2.4, 7.5 (symbolic functions), 5.1 (TeX labels), 5.2. Afterwards the *Known limitations*
   list should hold only the language gaps of Phase 3.
 - **1.2, Simulink speed and clearer errors.** Items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
   the scope items 4.22 to 4.24.
-- **1.3, other people's code, and Evans without a window.** Items 3.1, 3.2, 3.3, 3.6, 3.7,
+- **1.3, other people's code, and Evans without a window.** Items 3.1, 3.2, 3.6, 3.7,
   3.12 to 3.15, and the command line 3.17.
 - **1.4, the analysis workflow.** Items 2.5 to 2.10, 2.13, 2.14, 2.15.
 - **1.5, models that grow.** Items 4.6, 4.7, 4.11, 4.14, 4.15, 4.21, and 4.16 (buses, decided).
 - **1.6 and later**, one large item per release, in roughly this order: 4.3
   (accelerator), 2.11 and 2.12 (requirements and dragging on the panes), 3.11 (`.mat`
-  for every class), 3.5 and 3.8, 3.9 (`classdef`), 3.10, 5.5 (handle graphics), 4.8,
+  for every class), 3.5 and 3.8, 3.9 (`classdef`), 3.10, 4.8,
   4.12, 4.17 to 4.20, 2.16, 3.16, 3.18, then Phase 7 (7.1 and 7.3 first) and Phase 8.
   Phase 6 items ship when what they wait for happens (SignPath's answer, real users).
 
@@ -714,7 +711,7 @@ before. The likely ones:
 - A settings rework that cannot migrate old keys.
 
 A fix that brings an answer in line with MATLAB is not a breaking change (policy rule 2):
-`rng` streams (3.14), `cd` lasting (3.13) and `h = plot(...)` returning a handle (5.5)
+`rng` streams (3.14) and `cd` lasting (3.13)
 ship in 1.x under *Changed*. The Linux build is a milestone that could be named 2.0, but
 it breaks nothing and need not wait for one.
 
@@ -789,7 +786,7 @@ row 74, was kept as 2.18.
 |---|---|---|---|---|
 | 1 | `docs/ROADMAPv2.md` from scratch | 1.0 | done at 1.0 | this file |
 | 2 | Tag 1.0 | 1.0 | done at 1.0 | |
-| 3 | `nextpow2` | Phase 1 | 3.3 | merged into the missing elementary functions |
+| 3 | `nextpow2` | Phase 1 | done | 2026-12-23 |
 | 4 | `cftool` GUI | Phase 1 | 2.16 | |
 | 5 | `fit` with custom equations | Phase 1 | 2.15 | |
 | 6 | `cellfun`/`arrayfun` `'ErrorHandler'` | Phase 1 | 3.12 | |
@@ -822,8 +819,8 @@ row 74, was kept as 2.18.
 | 33 | Scope scaling | Phase 2, editor | 4.22 | |
 | 34 | Scope look and readouts | Phase 2, editor | 4.23 | |
 | 35 | Scope hand-off to the console | Phase 2, editor | 4.24 | |
-| 36 | Handle graphics | Phase 3 | 5.5 | |
-| 37 | `imread` | Phase 3 | 5.4 | |
+| 36 | Handle graphics | Phase 3 | done | 2026-12-23 |
+| 37 | `imread` | Phase 3 | done | 2026-12-23 |
 | 38 | Nichols K sweep and M-circles | Phase 3 | 2.8 | the already-drawn M-contours noted; teaching, not plotting |
 | 39 | `[az, el] = view` readback | Phase 3 | 5.3 | |
 | 40 | `legend` `'Location'` corners only | Phase 3 | 5.2 | |
@@ -831,7 +828,7 @@ row 74, was kept as 2.18.
 | 42 | `eval`/`evalin` in functions | Phase 4 | 3.1 | merged with the kit's caller-frame part |
 | 43 | Integer types (Map keys, N-D) | Phase 4 | 3.7 | merged with `containers.Map` |
 | 44 | `containers.Map` gaps | Phase 4 | 3.7 | merged with integer types |
-| 45 | Tables and dates | Phase 4 | 3.5, 3.4 | `categorical` split out as 3.4 |
+| 45 | Tables and dates | Phase 4 | 3.5 | `categorical` done 2026-12-23 |
 | 46 | String arrays | Phase 4 | 3.6 | |
 | 47 | N-D arrays | Phase 4 | 3.8 | sharpened: course functions first |
 | 48 | `classdef` | Phase 4 | 3.9 | |
@@ -849,12 +846,12 @@ row 74, was kept as 2.18.
 | 60 | macOS notarisation, Intel build | Phase 6, distribution | 6.4 | held until real users |
 | 61 | Windows signing through SignPath | Phase 6, distribution | 6.1 | |
 | 62 | Mac self-update | Phase 6, distribution | 6.5 | |
-| 63 | Fix what the edge probe finds | Phase 6, bug finding | 1.1, 1.3, 3.3, 2.3 | steps 1 to 4 done; the "left" list split by kind; the release check is in the suite |
+| 63 | Fix what the edge probe finds | Phase 6, bug finding | 1.1, 1.3, 2.3 | steps 1 to 4 done; the "left" list split by kind; the release check is in the suite |
 | 64 | Docs kept current by tests | Phase 6, bug finding | 1.8 | |
 | 65 | Help-page batches, one a week | Phase 6, bug finding | 1.9 | merged with help coverage (row 73) |
 | 66 | Recovery leftovers | Phase 6, autosave | 6.2 | |
 | 67 | Record again at the school computer | Phase 6, corpus | 1.7 | |
-| 68 | 3 corpus probes where Evans errors | Phase 6, corpus | 3.4, 2.2 | `categorical` to 3.4, the delays to 2.2 |
+| 68 | 3 corpus probes where Evans errors | Phase 6, corpus | 2.2 | `categorical` done 2026-12-23, the delays to 2.2 |
 | 69 | N-D cells and empties | Phase 6, corpus | 1.1, 1.5 | the two wrong sizes to 1.1, the refusals to 1.5 |
 | 70 | `save` writes only some classes | Phase 6, corpus | 3.11 | merged with `.mat` v7.3 reading |
 | 71 | Char matrices, what is left | Phase 6, corpus | 1.4 | `strvcat` kept with it |

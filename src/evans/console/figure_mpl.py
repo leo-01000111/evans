@@ -194,8 +194,15 @@ def _view_3d(spec: FigureSpec) -> bool:
 
 
 def _style(ax, look: Look, spec: FigureSpec) -> None:
-    ax.set_facecolor(look.background)
-    ax.tick_params(colors=look.ink, labelsize=8)
+    if spec is None:                      # a theme switch: only recolour
+        if not getattr(ax, "evans_background", None):
+            ax.set_facecolor(look.background)
+        ax.tick_params(colors=look.ink)
+    else:
+        ax.evans_background = spec.extra.get("background")
+        ax.set_facecolor(ax.evans_background or look.background)
+        ax.tick_params(colors=look.ink,
+                       labelsize=0.8 * spec.extra.get("fontsize", 10))
     for spine in getattr(ax, "spines", {}).values():
         spine.set_color(look.muted)
     for axis in ("xaxis", "yaxis", "zaxis"):
@@ -259,7 +266,7 @@ class _Painter:
 
     def paint(self) -> None:
         kind = self.spec.kind
-        for trace in self.spec.traces:
+        for trace in self.spec.shown():
             ax = self.ax
             if trace.props.get("side") == "right" and not self.three:
                 if self.right is None:
@@ -568,14 +575,16 @@ class _Painter:
         for entry in extra.get("ylines", []) if not self.three else []:
             self._refline(ax.axhline, entry, vertical=False)
         for entry in extra.get("texts", []):
-            self._text(entry)
+            if not entry.get("hidden"):
+                self._text(entry)
         title = spec.title
         if extra.get("subtitle"):
             title = f"{title}\n{extra['subtitle']}" if title else \
                 extra["subtitle"]
-        ax.set_title(title, color=look.ink, fontsize=10)
-        ax.set_xlabel(spec.xlabel)
-        ax.set_ylabel(spec.ylabel)
+        size = extra.get("fontsize", 10)
+        ax.set_title(title, **self._label_look("title", size))
+        ax.set_xlabel(spec.xlabel, **self._label_look("xlabel", size))
+        ax.set_ylabel(spec.ylabel, **self._label_look("ylabel", size))
         right = extra.get("right", {})
         if self.right is not None or extra.get("yyaxis"):
             if self.right is None and not self.three:
@@ -591,7 +600,8 @@ class _Painter:
                                            colors=self.cycle[1 % len(
                                                self.cycle)])
         if self.three:
-            ax.set_zlabel(extra.get("zlabel", ""))
+            ax.set_zlabel(extra.get("zlabel", ""),
+                          **self._label_look("zlabel", size))
             az, el = extra.get("view") or (-37.5, 30.0)
             ax.view_init(elev=el, azim=az - 90)
         if extra.get("tight"):
@@ -605,6 +615,9 @@ class _Painter:
                           else "datalim")
         if extra.get("ydir") == "reverse":
             ax.invert_yaxis()
+        if extra.get("xdir") == "reverse":
+            ax.invert_xaxis()
+        self._ticks()
         if extra.get("grid", "on") != "off" and not extra.get("axis_off") \
                 and not chart_grid \
                 and any(t.style not in ("image",) for t in spec.traces):
@@ -617,9 +630,45 @@ class _Painter:
                          if location.startswith(k)), "right")
             bar = ax.figure.colorbar(self.mappable, ax=ax, location=side)
             bar.ax.tick_params(colors=look.ink, labelsize=8)
+            if extra["colorbar"].get("ticks") is not None:
+                bar.set_ticks(extra["colorbar"]["ticks"])
+            if extra["colorbar"].get("ticklabels"):
+                places = bar.get_ticks()
+                words = extra["colorbar"]["ticklabels"]
+                bar.set_ticks(places, labels=[
+                    words[i % len(words)] for i in range(len(places))])
             if extra["colorbar"].get("label"):
                 bar.set_label(extra["colorbar"]["label"], color=look.ink)
         self._legend()
+
+    def _label_look(self, which: str, size: float) -> dict:
+        """A title's or label's size, colour and weight, as set."""
+        style = self.spec.extra.get("label_style", {}).get(which, {})
+        return {"color": self.ink(style.get("color", self.look.ink)),
+                "fontsize": style.get("fontsize", size),
+                "fontweight": "bold" if style.get("fontweight") == "bold"
+                else "normal"}
+
+    def _ticks(self) -> None:
+        """The ticks a script placed, and what it wrote at them."""
+        extra, ax = self.spec.extra, self.ax
+        for axis in ("x", "y") + (("z",) if self.three else ()):
+            ticks = extra.get(axis + "tick")
+            words = extra.get(axis + "ticklabels")
+            lims = getattr(ax, f"get_{axis}lim")()
+            if ticks is None and words:
+                ticks = getattr(ax, f"get_{axis}ticks")()
+                ticks = [t for t in ticks if min(lims) <= t <= max(lims)]
+            if ticks is not None:
+                getattr(ax, f"set_{axis}ticks")(list(ticks))
+                getattr(ax, f"set_{axis}lim")(*lims)
+            if words is not None:
+                getattr(ax, f"set_{axis}ticklabels")(
+                    [words[i % len(words)] for i in range(len(ticks))]
+                    if words else [])
+            if extra.get(axis + "tickangle"):
+                ax.tick_params(axis=axis,
+                               labelrotation=extra[axis + "tickangle"])
 
     # ── control charts' own grids ───────────────────────────────
 
@@ -702,6 +751,8 @@ class _Painter:
         ax.set_ylim(ylim)
 
     def _refline(self, draw, entry: dict, vertical: bool) -> None:
+        if entry.get("hidden"):
+            return
         colour = self.ink(entry.get("color", "#262626"))
         if _dark(self.look.background) and colour == "#262626":
             colour = self.look.ink
@@ -752,7 +803,8 @@ class _Painter:
         kw = {"loc": _LEGEND.get(location, "upper right"), "fontsize": 8}
         if location in _OUTSIDE:
             kw["bbox_to_anchor"] = _OUTSIDE[location]
-        legend = self.ax.legend(handles, labels, **kw)
+        legend = self.ax.legend(handles, labels,
+                                title=extra.get("legend_title") or None, **kw)
         legend.get_frame().set_facecolor(self.look.background)
         for text in legend.get_texts():
             text.set_color(self.look.ink)

@@ -36,8 +36,10 @@ from .matlab_runtime import (
     Deferred,
     MatlabError,
     Runtime,
+    Struct,
     _as2d,
     _as_text,
+    _is_number,
     _nargout,
     _normalise,
     _number,
@@ -884,15 +886,24 @@ class SparseLibrary:
 
     @_nargout
     def f_eigs(self, A, *args, nargout=1):
-        """``d = eigs(A, k, sigma)`` and ``[V, D] = eigs(A, k, sigma)``."""
-        if callable(A) and not isinstance(A, (np.ndarray, Sparse)):
-            raise MatlabError("eigs with a function handle is not in Evans; "
-                              "pass the matrix.")
-        mat = _csc(A, "eigs")
-        n = mat.shape[0]
-        if mat.shape[0] != mat.shape[1]:
-            raise MatlabError("Input matrix must be square.")
+        """
+        ``d = eigs(A, k, sigma)`` and ``[V, D, flag] = eigs(…)``; ``A`` may
+        be a function of a vector, ``eigs(Afun, n, k, sigma)``. Options come
+        as name-value pairs or a structure.
+        """
         args = list(args)
+        fun = A if callable(A) and not isinstance(
+            A, (np.ndarray, Sparse)) else None
+        if fun is not None:
+            if not args or not _is_number(args[0]):
+                raise MatlabError("eigs: after a function comes the size n "
+                                  "of the problem.")
+            n, mat = int(_scalar(args.pop(0))), None
+        else:
+            mat = _csc(A, "eigs")
+            n = mat.shape[0]
+            if mat.shape[0] != mat.shape[1]:
+                raise MatlabError("Input matrix must be square.")
         B = None
         if args and (isinstance(args[0], Sparse) or (
                 isinstance(args[0], np.ndarray) and args[0].ndim == 2
@@ -901,33 +912,69 @@ class SparseLibrary:
         k = min(6, n) if not args or _empty(args[0]) \
             else int(_scalar(args[0]))
         sigma = args[1] if len(args) > 1 else "largestabs"
-        if len(args) > 2:
-            raise MatlabError("eigs options structures are not in Evans.")
+        kw, symmetric = _eigs_options(args[2:], n)
         k = max(1, min(k, n))
         which, shift = _eigs_target(sigma)
-        symmetric = (mat - mat.T).nnz == 0 and not np.iscomplexobj(mat.data) \
-            if n < 20000 else False
-        if n <= max(k + 2, 40) or B is not None and n <= 40:
-            vals, vecs = _dense_eigs(mat, B, k, which, shift)
+        if mat is not None:
+            symmetric = (abs(mat - mat.conj().T)).nnz == 0
+            if n <= max(k + 2, 40):
+                vals, vecs = _dense_eigs(mat, B, k, which, shift)
+                return _eigs_out(vals, vecs, nargout)
+            op = mat.astype(complex if np.iscomplexobj(mat.data) else float)
         else:
-            solver = spla.eigsh if symmetric else spla.eigs
-            kw = {"M": B} if B is not None else {}
-            if shift is not None:
-                kw.update(sigma=shift, which="LM")
-            else:
-                kw.update(which=which)
+            op = spla.LinearOperator((n, n), dtype=float, matvec=lambda v:
+                                     np.asarray(self.rt.call(
+                                         fun, (np.asarray(v).reshape(-1, 1),)),
+                                         float).reshape(-1))
+        # ARPACK's symmetric solver names the two ends of a real spectrum
+        # algebraically (SA, LA), the general one by the real part (SR, LR).
+        names = {"SR": "SA", "LR": "LA"} if symmetric \
+            else {"SA": "SR", "LA": "LR"}
+        solver = spla.eigsh if symmetric else spla.eigs
+        if B is not None:
+            kw["M"] = B
+        if shift is not None:
+            kw.update(sigma=shift, which="LM")
+            if fun is not None:         # the function solves (A - sI)y = x
+                op, kw["OPinv"] = spla.aslinearoperator(
+                    sp.eye(n)), op
+        else:
+            kw["which"] = names.get(which, which)
+        if which == "BE" and not symmetric:
+            raise MatlabError("eigs: 'bothendsreal' is for symmetric "
+                              "matrices.")
+        if (symmetric and mat is not None and B is None and which in (
+                "SA", "SR") and shift is None and n <= 20000):
+            # Every eigenvalue is above Gershgorin's bound, so the smallest
+            # are the nearest to it: found in a few steps, where asking for
+            # that end of the spectrum outright may not converge.
+            diagonal = op.diagonal().real
+            radius = np.asarray(abs(op).sum(axis=1)).reshape(-1) \
+                - abs(diagonal)
+            low = float(np.min(diagonal - radius))
+            kw.update(sigma=low - 1e-6 * max(abs(low), 1.0), which="LM")
+        if k >= n - (0 if symmetric else 1):
+            dense = np.column_stack([op @ e for e in np.eye(n)])
+            if fun is not None and shift is not None:
+                dense = np.linalg.inv(np.column_stack(
+                    [kw["OPinv"] @ e for e in np.eye(n)])) \
+                    + shift * np.eye(n)
+            vals, vecs = _dense_eigs(sp.csc_matrix(dense), B, k,
+                                     which, shift)
+            return _eigs_out(vals, vecs, nargout)
+        try:
             try:
-                vals, vecs = solver(mat.astype(float if not np.iscomplexobj(
-                    mat.data) else complex), k=k, **kw)
-            except spla.ArpackNoConvergence as exc:
-                raise MatlabError("eigs: ARPACK did not converge.") \
-                    from exc
-            vals, vecs = _order(vals, vecs, which, shift)
-        if nargout <= 1:
-            return _col(_clean(vals))
-        D = np.diag(_clean(vals))
-        return (_normalise(_clean(vecs)), _normalise(D),
-                0.0)[:max(nargout, 1)]
+                vals, vecs = solver(op, k=k, **kw)
+            except RuntimeError as exc:
+                if "singular" not in str(exc).lower():
+                    raise
+                # An eigenvalue at the shift itself: step off it.
+                kw["sigma"] -= 1e-10 * max(float(abs(op).max()), 1e-300)
+                vals, vecs = solver(op, k=k, **kw)
+        except spla.ArpackNoConvergence as exc:
+            raise MatlabError("eigs: ARPACK did not converge.") from exc
+        vals, vecs = _order(vals, vecs, which, shift)
+        return _eigs_out(vals, vecs, nargout)
 
     @_nargout
     def f_svds(self, A, k=6, sigma="largest", nargout=1):
@@ -969,6 +1016,46 @@ def _clean(a: np.ndarray) -> np.ndarray:
             1.0, np.abs(a).max() if a.size else 1.0)):
         return a.real
     return a
+
+
+def _eigs_out(vals, vecs, nargout: int):
+    if nargout <= 1:
+        return _col(_clean(vals))
+    D = np.diag(_clean(vals))
+    return (_normalise(_clean(vecs)), _normalise(D),
+            0.0)[:max(nargout, 1)]
+
+
+def _eigs_options(rest: list, n: int) -> tuple[dict, bool]:
+    """
+    The solver's settings from an options structure or name-value pairs,
+    and whether a function given for the matrix is symmetric.
+    """
+    pairs = []
+    if rest and isinstance(rest[0], Struct):
+        pairs = list(rest.pop(0).items())
+    if len(rest) % 2 or not all(isinstance(v, str) for v in rest[::2]):
+        raise MatlabError("eigs: options come as a structure or as "
+                          "name-value pairs.")
+    pairs += zip(rest[::2], rest[1::2], strict=True)
+    kw: dict = {}
+    symmetric = False
+    for name, value in pairs:
+        key = str(name).lower()
+        if key in ("tol", "tolerance"):
+            kw["tol"] = float(_scalar(value))
+        elif key in ("maxit", "maxiterations"):
+            kw["maxiter"] = max(int(_scalar(value)), 1) * n
+        elif key in ("p", "subspacedimension"):
+            kw["ncv"] = min(int(_scalar(value)), n)
+        elif key in ("v0", "startvector"):
+            kw["v0"] = np.asarray(value, float).reshape(-1)
+        elif key in ("issym", "isfunctionsymmetric"):
+            symmetric = bool(_scalar(value))
+        elif key not in ("disp", "display", "isreal", "failuretreatment",
+                         "issymmetricdefinite", "cholb", "iscompact"):
+            raise MatlabError(f"eigs: unknown option '{name}'.")
+    return kw, symmetric
 
 
 def _eigs_target(sigma):

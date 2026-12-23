@@ -3986,3 +3986,11 @@ What is missing is what ties it together:
         the bar off by default, and save them in the project's `loop.json`, since no other
         way keeps more than one design of a loop). A snapshot taken or deleted makes the loop
         unsaved; they open and close with the project.
+
+- [x] **What published MATLAB courses needed** (2026-12-23). **L** 21 MathWorks courses run
+      script by script. Built from it, out of `ROADMAPv2.md`: 3.3 (elementary functions),
+      3.4 (`categorical`), 5.4 (`imread`), 5.5 (handle graphics), most of 2.3 (Lyapunov and
+      Riccati equations), and `eigs` with a function handle (3.10). Also `arguments` blocks,
+      MATLAB's histogram bins, data files found on the path, and `clear v`, which emptied
+      the workspace. The tests are in `tests/golden/test_course_fixes.py`; what is left is
+      v2 items 3.19 and 7.5.

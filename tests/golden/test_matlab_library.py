@@ -669,13 +669,13 @@ def test_subplot_spanning_cells_and_three_digit_form(it, sink):
 
 def test_bar_and_histogram(it, sink):
     run(it, "bar([3 1 2])\nh = histogram([1 2 2 3 3 3], [0.5 1.5 2.5 3.5]);"
-            "\n[N, edges] = histcounts([1 2 2 3 3 3], 3);")
+            "\nv = h.Values;\n[N, edges] = histcounts([1 2 2 3 3 3], 3);")
     bar = sink.figures[-2]
     assert bar.traces[0].style == "bar"
     np.testing.assert_allclose(bar.traces[0].y, [3, 1, 2])
-    np.testing.assert_allclose(val(it, "h").Values, [1, 2, 3])
+    np.testing.assert_allclose(val(it, "v"), [1, 2, 3])
     np.testing.assert_allclose(val(it, "N"), [1, 2, 3])
-    np.testing.assert_allclose(val(it, "edges"), [1, 5 / 3, 7 / 3, 3])
+    np.testing.assert_allclose(val(it, "edges"), [.6, 1.4, 2.2, 3])
 
 
 def test_zpkdata_still_answers(it):

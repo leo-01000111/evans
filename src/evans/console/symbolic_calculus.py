@@ -1,0 +1,758 @@
+"""
+More symbolic maths: vector calculus, sums, assumptions, matrices.
+==================================================================
+The second half of :mod:`.symbolic`, with the same conventions: every
+function takes the runtime first; :data:`OVERLOADS` take over from a numeric
+function when an argument is symbolic, :data:`NEW` have no numeric twin.
+
+``assume(x > 0)`` holds for ``x`` wherever it already is, which SymPy's
+symbols cannot do: an assumption is part of the symbol there. So it is kept
+in a table by name, and the functions it matters to (:data:`ASSUMING`) are
+run on the formula with the assumed symbols in place of the plain ones,
+which come back in the answer.
+"""
+
+from __future__ import annotations
+
+import functools
+
+import numpy as np
+import sympy as sp
+
+from . import symbolic as _s
+from .matlab_runtime import (
+    Cell,
+    MatlabError,
+    Struct,
+    _as2d,
+    _as_text,
+    _normalise,
+    _numel,
+    _scalar_of,
+)
+from .symbolic import (
+    Sym,
+    _as_var,
+    _default_var,
+    _is_var,
+    _map,
+    is_sym,
+    symvar,
+    to_double,
+    to_expr,
+    to_sym,
+)
+
+
+def _variables(f: Sym, given) -> list:
+    """The variables asked for, or all those of ``f`` in MATLAB's order."""
+    if given is None:
+        return symvar(f)
+    return [_as_var(v) for v in _s._items(given)]
+
+
+def _columns_of(entries: list) -> Sym:
+    return Sym(sp.ImmutableMatrix(len(entries), 1, entries))
+
+
+# ──────────────────────────────────────────────────────────────
+#  Vector calculus
+# ──────────────────────────────────────────────────────────────
+
+def jacobian(rt, f, v=None):
+    f = to_sym(f)
+    return Sym(sp.ImmutableMatrix([[sp.diff(e, x) for x in _variables(f, v)]
+                                   for e in f.matrix()]))
+
+
+def gradient(rt, f, v=None):
+    f = to_sym(f)
+    if f.is_matrix:
+        raise MatlabError("gradient: the symbolic input must be a scalar.")
+    return _columns_of([sp.diff(f.expr, x) for x in _variables(f, v)])
+
+
+def hessian(rt, f, v=None):
+    f = to_sym(f)
+    names = _variables(f, v)
+    return Sym(sp.ImmutableMatrix([[sp.diff(f.expr, a, b) for b in names]
+                                   for a in names]))
+
+
+def laplacian(rt, f, v=None):
+    f = to_sym(f)
+    return Sym(sum((sp.diff(f.expr, x, 2) for x in _variables(f, v)),
+                   sp.Integer(0)))
+
+
+def divergence(rt, V, v=None):
+    V = to_sym(V)
+    names = _variables(V, v)
+    field = list(V.matrix())
+    if len(field) != len(names):
+        raise MatlabError("divergence: give as many variables as the field "
+                          "has components.")
+    return Sym(sum((sp.diff(e, x) for e, x in zip(field, names, strict=True)),
+                   sp.Integer(0)))
+
+
+def curl(rt, V, v=None):
+    V = to_sym(V)
+    names = _variables(V, v)
+    field = list(V.matrix())
+    if len(field) != 3 or len(names) != 3:
+        raise MatlabError("curl needs a field of 3 components and 3 "
+                          "variables.")
+    (a, b, c), (x, y, z) = field, names
+    return _columns_of([sp.diff(c, y) - sp.diff(b, z),
+                        sp.diff(a, z) - sp.diff(c, x),
+                        sp.diff(b, x) - sp.diff(a, y)])
+
+
+# ──────────────────────────────────────────────────────────────
+#  Sums, polynomials, equations
+# ──────────────────────────────────────────────────────────────
+
+def _range(f: Sym, args) -> tuple:
+    args = list(args)
+    var = _as_var(args.pop(0)) if args and (
+        _is_var(args[0]) and len(args) != 2 or isinstance(args[0], str)) \
+        else _default_var(f.expr, "k" if f.expr.has(sp.Symbol("k")) else None)
+    if len(args) == 1 and _numel(args[0]) == 2:
+        args = _s._items(args[0])
+    if len(args) not in (0, 2):
+        raise MatlabError("Give both bounds, or neither.")
+    return var, [to_expr(a) for a in args]
+
+
+def symsum(rt, f, *args):
+    """``symsum(f, k, a, b)``; without bounds, the indefinite sum."""
+    f = to_sym(f)
+    var, bounds = _range(f, args)
+    if bounds:
+        return _map(f, lambda e: _s._tidy(
+            sp.summation(e, (var, *bounds))))
+
+    def indefinite(e):
+        # F with F(k + 1) - F(k) = f(k), and no constant term.
+        n = sp.Dummy("n", integer=True, positive=True)
+        total = sp.summation(e, (var, 0, n - 1)).subs(n, var)
+        if total.has(sp.Sum):
+            raise MatlabError("symsum: no closed form was found.")
+        return sp.expand(total)
+    return _map(f, indefinite)
+
+
+def symprod(rt, f, *args):
+    f = to_sym(f)
+    var, bounds = _range(f, args)
+    if not bounds:
+        raise MatlabError("symprod needs both bounds.")
+    return _map(f, lambda e: sp.simplify(sp.product(e, (var, *bounds))))
+
+
+def coeffs(rt, p, *args, nargout=1):
+    """
+    ``c = coeffs(p)``, lowest power first and without the zeros;
+    ``[c, t] = coeffs(p)`` and ``coeffs(p, 'All')`` go highest first.
+    """
+    p = to_sym(p)
+    every = any(isinstance(a, str) and a.lower() == "all" for a in args)
+    rest = [a for a in args if not (isinstance(a, str)
+                                    and a.lower() == "all")]
+    names = _variables(p, rest[0] if rest else None)
+    if not names:
+        return (p, Sym(1)) if nargout >= 2 else p
+    try:
+        poly = sp.Poly(sp.expand(p.expr), *names)
+    except sp.PolynomialError:
+        raise MatlabError("The first argument must be a polynomial.") \
+            from None
+    terms = poly.terms()
+    if every and len(names) == 1:
+        found = dict(terms)
+        terms = [((k,), found.get((k,), sp.Integer(0)))
+                 for k in range(poly.degree(), -1, -1)]
+    if nargout < 2 and not every:
+        terms = terms[::-1]
+    row = Sym(sp.ImmutableMatrix([[c for _m, c in terms]]))
+    if nargout < 2:
+        return row
+    return row, Sym(sp.ImmutableMatrix([[sp.prod(
+        x ** k for x, k in zip(names, m, strict=True)) for m, _c in terms]]))
+
+
+def charpoly(rt, A, x=None):
+    """The characteristic polynomial: its coefficients, or in ``x``."""
+    numeric = not is_sym(A)
+    m = _s._square(A)
+    lam = sp.Dummy("lam")
+    poly = m.charpoly(lam)
+    if x is not None:
+        v, terms = _as_var(x), poly.all_coeffs()
+        return Sym(sum(c * v ** (len(terms) - 1 - k)
+                       for k, c in enumerate(terms)))
+    out = Sym(sp.ImmutableMatrix([poly.all_coeffs()]))
+    return to_double(out) if numeric else out
+
+
+def equations_to_matrix(rt, *args, nargout=1):
+    """``[A, b] = equationsToMatrix(eqns, vars)``: linear equations."""
+    items = [e for a in args for e in _s._items(a)]
+    eqs = [to_expr(a) for a in items if not _is_var(a)]
+    names = [_as_var(a) for a in items if _is_var(a)]
+    eqs = [e.lhs - e.rhs if isinstance(e, sp.Equality) else e for e in eqs]
+    if not names:
+        names = symvar(Sym(sp.ImmutableMatrix([eqs])))
+    try:
+        A, b = sp.linear_eq_to_matrix(eqs, names)
+    except Exception:                       # NonlinearError
+        raise MatlabError("Unable to convert to matrix form because the "
+                          "system does not seem to be linear.") from None
+    return (Sym(A), Sym(b)) if nargout >= 2 else Sym(A)
+
+
+def vpasolve(rt, eqs, *args, nargout=1):
+    """``vpasolve(eqn, x)``, ``vpasolve(eqn, x, x0)``: numbers, to 32
+    digits."""
+    items = [to_expr(e) for e in _s._items(eqs)]
+    items = [e.lhs - e.rhs if isinstance(e, sp.Equality) else e
+             for e in items]
+    args = list(args)
+    joined = Sym(sp.ImmutableMatrix([items]))
+    names = [_as_var(v) for v in _s._items(args.pop(0))] if args \
+        else symvar(joined)
+    if len(names) != len(items):
+        raise MatlabError("vpasolve needs as many equations as unknowns.")
+    if joined.free() - set(names):
+        raise MatlabError("vpasolve: the equations hold symbols besides the "
+                          "unknowns. Substitute values for them first.")
+    span = None
+    start = None
+    if args and _numel(args[0]):
+        at = _as2d(np.asarray(to_double(args[0])))
+        if at.shape == (len(names), 2):
+            span, start = at, at.mean(axis=1)
+        elif len(names) == 1 and at.size == 2:
+            span, start = at.reshape(1, 2), [at.mean()]
+        else:
+            start = at.reshape(-1)
+    if len(items) == 1:
+        found = _roots(items[0], names[0], start, span)
+        return found
+    if start is None:
+        start = [1.0] * len(names)
+    try:
+        got = sp.nsolve(items, names, [sp.sympify(v) for v in start],
+                        prec=32)
+    except (ValueError, ZeroDivisionError):
+        got = None
+    values = [Sym(v) for v in got] if got is not None else \
+        [Sym(sp.ImmutableMatrix(0, 1, []))] * len(names)
+    if nargout >= 2:
+        return tuple(values[:nargout])
+    return Struct({str(n): v for n, v in zip(names, values, strict=True)})
+
+
+def _roots(e, x, start, span) -> Sym:
+    none = Sym(sp.ImmutableMatrix(0, 1, []))
+
+    def inside(v) -> bool:
+        return span is None or (abs(sp.im(v)) < 1e-25 and
+                                span[0, 0] <= sp.re(v) <= span[0, 1])
+    try:
+        poly = sp.Poly(sp.numer(sp.together(e)), x)
+        roots = poly.nroots(n=32, maxsteps=200)
+        roots = [r for r in roots if inside(r)]
+        if start is not None and span is None and roots:
+            roots = [min(roots, key=lambda r: abs(r - start[0]))]
+        return _columns_of(roots) if roots else none
+    except sp.PolynomialError:
+        pass
+    for x0 in ([start[0]] if start is not None
+               else [0.5, 1.0, -1.0, 0.0, 3.0, -3.0, 10.0]):
+        try:
+            v = sp.nsolve(e, x, sp.sympify(x0), prec=32)
+        except (ValueError, ZeroDivisionError, TypeError):
+            continue
+        if inside(v):
+            return Sym(v)
+    return none
+
+
+def side(which: str):
+    def get(rt, e):
+        e = to_sym(e)
+
+        def one(x):
+            if not isinstance(x, sp.core.relational.Relational):
+                raise MatlabError("The input must be an equation or "
+                                  "inequality.")
+            return getattr(x, which)
+        return _map(e, one)
+    return get
+
+
+def children(rt, e, k=None):
+    """The parts of a formula: a cell of them, or the ``k``-th."""
+    e = to_sym(e)
+    parts = [Sym(a) for a in (e.expr.args or (e.expr,))] \
+        if not e.is_matrix else [Sym(a) for a in e.expr]
+    if k is not None:
+        return parts[int(_scalar_of(k)) - 1]
+    return Cell(parts)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Rewriting
+# ──────────────────────────────────────────────────────────────
+
+_TARGETS = {"exp": sp.exp, "log": sp.log, "sin": sp.sin, "cos": sp.cos,
+            "tan": sp.tan, "cot": sp.cot, "sinh": sp.sinh, "cosh": sp.cosh,
+            "tanh": sp.tanh, "sqrt": sp.sqrt, "heaviside": sp.Heaviside,
+            "piecewise": sp.Piecewise, "gamma": sp.gamma,
+            "factorial": sp.factorial, "sincos": sp.sin}
+
+
+def rewrite(rt, f, target):
+    word = _as_text(target).lower()
+    if word not in _TARGETS:
+        raise MatlabError(f"rewrite: unknown target '{target}'.")
+    goal = _TARGETS[word]
+
+    def one(e):
+        if word == "sincos":
+            return sp.expand(e.rewrite(sp.exp).rewrite(sp.cos)) if e.has(
+                sp.exp) and not e.has(sp.sinh, sp.cosh, sp.tanh) \
+                else e.replace(sp.tan, lambda a: sp.sin(a) / sp.cos(a)) \
+                .replace(sp.cot, lambda a: sp.cos(a) / sp.sin(a))
+        return e.rewrite(goal)
+    return _map(to_sym(f), one)
+
+
+def combine(rt, f, target=None, *_options):
+    word = _as_text(target).lower() if target is not None else ""
+    if word == "log":
+        return _map(to_sym(f), lambda e: sp.logcombine(e, force=bool(
+            _options)))
+    if word == "sincos":
+        from sympy.simplify.fu import TR8
+        return _map(to_sym(f), TR8)
+    return _map(to_sym(f), sp.powsimp)
+
+
+def piecewise(rt, *args):
+    """``piecewise(cond1, val1, cond2, val2, …, otherwise)``."""
+    if len(args) < 2:
+        raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+    pairs = []
+    for k in range(0, len(args) - 1, 2):
+        cond = args[k]
+        if isinstance(cond, (bool, np.bool_)):
+            cond = sp.true if cond else sp.false
+        else:
+            cond = to_expr(cond)
+        pairs.append((to_expr(args[k + 1]), cond))
+    pairs.append((to_expr(args[-1]) if len(args) % 2 else sp.nan, True))
+    return Sym(sp.Piecewise(*pairs, evaluate=False) if any(
+        c not in (sp.true, sp.false) for _v, c in pairs[:-1])
+        else sp.Piecewise(*pairs))
+
+
+def rectangular_pulse(rt, *args):
+    """``rectangularPulse(a, b, x)``: 1 between ``a`` and ``b``, 1/2 at
+    each end."""
+    a, b, x = args if len(args) == 3 else (-sp.Rational(1, 2),
+                                           sp.Rational(1, 2), args[0])
+    if any(is_sym(v) for v in args):
+        a, b = to_expr(a), to_expr(b)
+        half = sp.S.Half
+        return _map(to_sym(x), lambda e: sp.Heaviside(e - a, half)
+                    - sp.Heaviside(e - b, half))
+    x = np.asarray(x, float)
+    return _number(np.heaviside(x - float(a), 0.5)
+                   - np.heaviside(x - float(b), 0.5))
+
+
+def triangular_pulse(rt, *args):
+    """``triangularPulse(a, b, c, x)``: up from ``a`` to 1 at ``b``, down
+    to ``c``."""
+    if len(args) == 3:
+        a, c, x = args
+        b = _s.binary("rdivide", _s.binary("plus", a, c), 2)
+    elif len(args) == 4:
+        a, b, c, x = args
+    else:
+        a, b, c, x = -1, 0, 1, args[0]
+    A, B, C = to_expr(a), to_expr(b), to_expr(c)
+
+    def one(e):
+        return sp.Piecewise(((e - A) / (B - A), (A <= e) & (e < B)),
+                            ((C - e) / (C - B), (B <= e) & (e < C)),
+                            (0, True))
+    if any(is_sym(v) for v in args):
+        return _map(to_sym(x), one)
+    x = np.asarray(x, float)
+    return _number(np.interp(x, [float(A), float(B), float(C)],
+                             [0.0, 1.0, 0.0], left=0, right=0))
+
+
+def _number(a):
+    a = np.asarray(a)
+    return a.item() if a.ndim == 0 else _normalise(a)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Fourier
+# ──────────────────────────────────────────────────────────────
+
+def fourier(rt, f, *names):
+    """``fourier(f, x, w)``: the integral of ``f(x) exp(-i w x)``."""
+    f = to_sym(f)
+    x = _as_var(names[0]) if len(names) == 2 else _default_var(f.expr, "x")
+    w = _as_var(names[-1]) if names else sp.Symbol(
+        "w" if str(x) != "w" else "v")
+    t, k = sp.Dummy("t", real=True), sp.Dummy("k", real=True)
+    return _map(f, lambda e: _finished("fourier", sp.integrate(
+        (e.subs(x, t) * sp.exp(-sp.I * k * t)).rewrite(sp.exp),
+        (t, -sp.oo, sp.oo), conds="none"), e, w).subs(k, w))
+
+
+def ifourier(rt, F, *names):
+    F = to_sym(F)
+    w = _as_var(names[0]) if len(names) == 2 else _default_var(F.expr, "w")
+    x = _as_var(names[-1]) if names else sp.Symbol(
+        "x" if str(w) != "x" else "t")
+    t, k = sp.Dummy("t", real=True), sp.Dummy("k", real=True)
+    return _map(F, lambda e: _finished("ifourier", sp.integrate(
+        (e.subs(w, k) * sp.exp(sp.I * k * t)).rewrite(sp.exp),
+        (k, -sp.oo, sp.oo), conds="none") / (2 * sp.pi), e, x).subs(t, x))
+
+
+def _finished(who: str, out, _e, _var):
+    if out.has(sp.Integral, sp.nan, sp.oo, sp.zoo):
+        raise MatlabError(f"{who}: Evans found no closed form for this "
+                          f"transform.")
+    return sp.simplify(out)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Matrices and rounding
+# ──────────────────────────────────────────────────────────────
+
+def eig(rt, A, *_flags, nargout=1):
+    """Exact eigenvalues; ``[V, D] = eig(A)`` with the vectors too."""
+    m = _s._square(A)
+    try:
+        if nargout < 2:
+            values = [v for v, n in m.eigenvals().items() for _k in range(n)]
+            values.sort(key=sp.default_sort_key)
+            return _columns_of(values)
+        found = sorted(m.eigenvects(),
+                       key=lambda t: sp.default_sort_key(t[0]))
+    except (sp.matrices.exceptions.MatrixError, NotImplementedError):
+        raise MatlabError("eig: Evans cannot find exact eigenvalues of this "
+                          "matrix. Use eig(double(A)).") from None
+    vectors, values = [], []
+    for value, _n, basis in found:
+        for v in basis:
+            vectors.append(sp.simplify(v))
+            values.append(value)
+    return Sym(sp.ImmutableMatrix(sp.Matrix.hstack(*vectors))), \
+        Sym(sp.ImmutableMatrix(sp.diag(*values)))
+
+
+def _round(e):
+    if e.is_number:
+        return sp.sign(e) * sp.floor(sp.Abs(e) + sp.S.Half)
+    return sp.Function("round")(e)
+
+
+def round_(rt, x, digits=0):
+    n = sp.Integer(10) ** int(_scalar_of(digits))
+    return _map(to_sym(x), lambda e: _round(e * n) / n)
+
+
+def _fix(e):
+    return sp.sign(e) * sp.floor(sp.Abs(e))
+
+
+def _reduce(name: str, start, join):
+    """``sum`` or ``prod`` of a symbolic array, along a dimension."""
+    def total(rt, x, dim=None):
+        x = to_sym(x)
+        m = x.matrix()
+        if isinstance(dim, str):
+            return Sym(functools.reduce(join, m, start))
+        axis = int(_scalar_of(dim)) - 1 if dim is not None else (
+            1 if m.rows == 1 else 0)
+        if axis == 0:
+            return Sym(sp.ImmutableMatrix([[functools.reduce(
+                join, m[:, j], start) for j in range(m.cols)]]))
+        if axis == 1:
+            return Sym(sp.ImmutableMatrix([[functools.reduce(
+                join, m[i, :], start)] for i in range(m.rows)]))
+        return x
+    total.__name__ = name
+    return total
+
+
+def null(rt, A, *_):
+    basis = to_sym(A).matrix().nullspace()
+    m = to_sym(A).matrix()
+    return Sym(sp.ImmutableMatrix(sp.Matrix.hstack(*basis))) if basis \
+        else Sym(sp.ImmutableMatrix(m.cols, 0, []))
+
+
+def rref(rt, A, *_, nargout=1):
+    reduced, pivots = to_sym(A).matrix().rref()
+    return (Sym(reduced), np.array([p + 1.0 for p in pivots])) \
+        if nargout >= 2 else Sym(reduced)
+
+
+def dot(rt, a, b, dim=None):
+    if dim is not None:
+        raise MatlabError("dot: Evans takes no dimension for symbolic "
+                          "vectors.")
+    x, y = list(to_sym(a).matrix()), list(to_sym(b).matrix())
+    if len(x) != len(y):
+        raise MatlabError("A and B must be same size.")
+    return Sym(sum((sp.conjugate(p) * q for p, q in zip(x, y, strict=True)),
+                   sp.Integer(0)))
+
+
+def cross(rt, a, b, *_):
+    A, B = to_sym(a).matrix(), to_sym(b).matrix()
+    if len(A) != 3 or len(B) != 3:
+        raise MatlabError("A and B must be vectors of 3 elements.")
+    out = sp.Matrix(list(A)).cross(sp.Matrix(list(B)))
+    return Sym(out.T if A.rows == 1 else out)
+
+
+def norm(rt, x, p=2):
+    m = to_sym(x).matrix()
+    kind = _as_text(p).lower() if isinstance(p, str) else to_double(p)
+    if 1 in m.shape or kind == "fro":
+        if kind in (2, "fro"):
+            return Sym(sp.sqrt(sum(sp.Abs(e) ** 2 for e in m)))
+        if kind == 1:
+            return Sym(sum(sp.Abs(e) for e in m))
+        if kind in ("inf", np.inf):
+            return Sym(sp.Max(*(sp.Abs(e) for e in m)))
+    raise MatlabError("norm: Evans has the vector norms and 'fro' for "
+                      "symbolic input.")
+
+
+# ──────────────────────────────────────────────────────────────
+#  Assumptions
+# ──────────────────────────────────────────────────────────────
+
+def _table(rt) -> dict:
+    """name → the conditions assumed of it (words and inequalities)."""
+    found = getattr(rt, "assumed", None)
+    if found is None:
+        found = rt.assumed = {}
+    return found
+
+
+def _conditions(cond) -> list:
+    if isinstance(cond, sp.And):
+        return [c for a in cond.args for c in _conditions(a)]
+    return [cond]
+
+
+def assume(rt, cond, kind=None, *, more: bool = False):
+    """``assume(x > 0)``, ``assume(x, 'real')``, ``assume(x, 'clear')``."""
+    table = _table(rt)
+    if kind is not None:
+        words = [_as_text(kind).lower()] if isinstance(kind, str) else [
+            _as_text(k).lower() for k in kind]
+        for v in _s._items(cond):
+            name = str(_as_var(v))
+            if words == ["clear"]:
+                table.pop(name, None)
+                continue
+            for w in words:
+                if w not in _s._ASSUMPTIONS:
+                    raise MatlabError(f"Unknown assumption '{w}'. Use real, "
+                                      f"positive, integer or rational.")
+            table[name] = (table.get(name, []) if more else []) + words
+        return
+    fresh: dict = {}
+    for c in to_sym(cond).matrix():
+        for one in _conditions(c):
+            names = [s for s in one.free_symbols]
+            if len(names) != 1 or not isinstance(
+                    one, sp.core.relational.Relational):
+                raise MatlabError("assume: Evans takes conditions on one "
+                                  "variable each, such as x > 0.")
+            fresh.setdefault(names[0].name, []).append(one)
+    for name, conds in fresh.items():
+        table[name] = (table.get(name, []) if more else []) + conds
+
+
+def assume_also(rt, cond, kind=None):
+    assume(rt, cond, kind, more=True)
+
+
+def assumptions(rt, x=None):
+    """The conditions assumed, as a row of them."""
+    wanted = None if x is None else {s.name for s in to_sym(x).free()}
+    out = []
+    for name, conds in _table(rt).items():
+        if wanted is None or name in wanted:
+            for c in conds:
+                out.append(sp.Symbol(f"in({name}, '{c}')")
+                           if isinstance(c, str) else c)
+    return Sym(sp.ImmutableMatrix([out])) if out else np.zeros((0, 0))
+
+
+def _stand_in(symbol, conds) -> sp.Symbol:
+    """The SymPy symbol that has the assumptions a table entry says."""
+    known: dict = {k: True for k, v in symbol.assumptions0.items()
+                   if v and k in ("real", "positive", "integer", "rational")}
+    for c in conds:
+        if isinstance(c, str):
+            known[c] = True
+            continue
+        c = c if c.lhs == symbol else c.reversed
+        if c.lhs != symbol or not c.rhs.is_real:
+            continue
+        known.setdefault("real", True)
+        if isinstance(c, sp.StrictGreaterThan) and c.rhs >= 0 or (
+                isinstance(c, sp.GreaterThan) and c.rhs > 0):
+            known["positive"] = True
+        elif isinstance(c, sp.GreaterThan) and c.rhs == 0:
+            known["nonnegative"] = True
+        elif isinstance(c, sp.StrictLessThan) and c.rhs <= 0 or (
+                isinstance(c, sp.LessThan) and c.rhs < 0):
+            known["negative"] = True
+        elif isinstance(c, sp.LessThan) and c.rhs == 0:
+            known["nonpositive"] = True
+        elif isinstance(c, sp.Unequality) and c.rhs == 0:
+            known["zero"] = False
+    return sp.Symbol(symbol.name, **known)
+
+
+def _replace(value, table):
+    """``value`` with symbols swapped, inside cells, structs and tuples."""
+    if isinstance(value, Sym):
+        return Sym(value.expr.xreplace(table)) if not value.is_matrix else \
+            Sym(value.expr.applyfunc(lambda e: e.xreplace(table)))
+    if isinstance(value, Struct):
+        return Struct({k: _replace(v, table) for k, v in value.items()})
+    if isinstance(value, tuple):
+        return tuple(_replace(v, table) for v in value)
+    return value
+
+
+#: Functions whose answer depends on what is assumed.
+ASSUMING = frozenset("""simplify int solve limit isAlways rewrite combine
+    expand symsum fourier ifourier laplace ilaplace""".split())
+
+
+def assuming(name: str, fn):
+    """``fn`` run with the assumptions made with ``assume``."""
+    @functools.wraps(fn)
+    def run(rt, *args, **kwargs):
+        table = _table(rt)
+        if not table:
+            return fn(rt, *args, **kwargs)
+        there = {}
+        for a in args:
+            if isinstance(a, Sym):
+                for s in a.free():
+                    if s.name in table:
+                        there[s] = _stand_in(s, table[s.name])
+        back = {new: old for old, new in there.items()}
+        out = fn(rt, *(_replace(a, there) for a in args), **kwargs)
+        out = _replace(out, back)
+        if name == "solve" and isinstance(out, Sym):
+            out = _allowed(out, args, table)
+        return out
+    return run
+
+
+def _allowed(found: Sym, args, table) -> Sym:
+    """The solutions the assumed inequalities do not rule out."""
+    names = {s.name for a in args if isinstance(a, Sym) for s in a.free()
+             if s.name in table}
+    if len(names) != 1:
+        return found
+    conds = [c for c in table[names.pop()] if not isinstance(c, str)]
+
+    def fine(v) -> bool:
+        if not v.is_number:
+            return True
+        for c in conds:
+            s = next(iter(c.free_symbols))
+            try:
+                if c.subs(s, v) == sp.false:
+                    return False
+            except TypeError:                      # a complex solution
+                return False
+        return True
+    keep = [v for v in found.matrix() if fine(v)]
+    return _columns_of(keep)
+
+
+# ──────────────────────────────────────────────────────────────
+#  Showing
+# ──────────────────────────────────────────────────────────────
+
+def display_formula(rt, formula, *_):
+    """``displayFormula('y == x^2')``: the formula, written as given."""
+    if isinstance(formula, Sym):
+        print(formula)
+        return
+    for line in ([formula] if isinstance(formula, str) else formula):
+        print(_as_text(line))
+
+
+def sympref(rt, *args):
+    """Accepted for compatibility: formulas always print one way."""
+    return Struct()
+
+
+NEW = {
+    "jacobian": jacobian, "hessian": hessian, "laplacian": laplacian,
+    "divergence": divergence, "curl": curl,
+    "symsum": symsum, "symprod": symprod, "coeffs": coeffs,
+    "charpoly": charpoly, "equationsToMatrix": equations_to_matrix,
+    "vpasolve": vpasolve, "lhs": side("lhs"), "rhs": side("rhs"),
+    "children": children, "rewrite": rewrite, "combine": combine,
+    "piecewise": piecewise, "rectangularPulse": rectangular_pulse,
+    "triangularPulse": triangular_pulse,
+    "fourier": fourier, "ifourier": ifourier,
+    "assume": assume, "assumeAlso": assume_also, "assumptions": assumptions,
+    "displayFormula": display_formula, "sympref": sympref,
+}
+
+OVERLOADS = {
+    "gradient": gradient, "eig": eig, "round": round_,
+    "floor": lambda rt, x: _map(to_sym(x), sp.floor),
+    "ceil": lambda rt, x: _map(to_sym(x), sp.ceiling),
+    "fix": lambda rt, x: _map(to_sym(x), _fix),
+    "factorial": lambda rt, x: _map(to_sym(x), sp.factorial),
+    "gamma": lambda rt, x: _map(to_sym(x), sp.gamma),
+    "erf": lambda rt, x: _map(to_sym(x), sp.erf),
+    "erfc": lambda rt, x: _map(to_sym(x), sp.erfc),
+    "sec": lambda rt, x: _map(to_sym(x), sp.sec),
+    "csc": lambda rt, x: _map(to_sym(x), sp.csc),
+    "cot": lambda rt, x: _map(to_sym(x), sp.cot),
+    "asinh": lambda rt, x: _map(to_sym(x), sp.asinh),
+    "acosh": lambda rt, x: _map(to_sym(x), sp.acosh),
+    "atanh": lambda rt, x: _map(to_sym(x), sp.atanh),
+    "atan2": lambda rt, y, x: Sym(sp.atan2(to_expr(y), to_expr(x))),
+    "sum": _reduce("sum", sp.Integer(0), lambda a, b: a + b),
+    "prod": _reduce("prod", sp.Integer(1), lambda a, b: a * b),
+    "trace": lambda rt, A: Sym(_s._square(A).trace()),
+    "rank": lambda rt, A: int(to_sym(A).matrix().rank()),
+    "null": null, "rref": rref, "dot": dot, "cross": cross, "norm": norm,
+    "expm": lambda rt, A: Sym(sp.simplify(_s._square(A).exp())),
+}
+
+COUNTS_OUTPUTS = {"coeffs", "equationsToMatrix", "vpasolve", "eig", "rref"}
+
+__all__ = ["ASSUMING", "COUNTS_OUTPUTS", "NEW", "OVERLOADS",
+           "assuming"]

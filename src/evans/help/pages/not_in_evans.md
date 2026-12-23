@@ -8,83 +8,87 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Arrays and indexing
 
-`accumarray`, `bsxfun`, `cat`, `colon`, `cummax`, `cummin`, `histc`, `idivide`, `mat2cell`, `mink`, `maxk`, `ndgrid`, `nnz`, `nonzeros`, `permute`, `squeeze`, `issorted`, `bounds`, `normalize`, `rescale`, `histcounts2`, `histogram2`, `vander`, `hilb`, `invhilb`, `toeplitz`, `hankel`, `pascal`, `rosser`, `wilkinson`, `gallery`, `hadamard`, `compan`, `blkdiag`, `shiftdim`, `swapbytes`
-
-## Sets
-
-`setxor`, `uniquetol`, `ismembertol`
-
-## Numeric types
-
-`int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `uint64`, `single`, `intmax`, `intmin`, `flintmax`, `cast`, `bitand`, `bitor`, `bitxor`, `bitshift`, `bitcmp`, `isinteger`, `isfloat`
+`rosser`, `gallery`, `swapbytes`, `celldisp`, `cellplot`, `cplxpair`, `createArray`, `paddata`, `resize`, `trimdata`, `isregular`, `dictionary`
 
 ## Sparse and iterative solvers
 
-`sparse`, `speye`, `spones`, `sprand`, `full`, `issparse`, `spalloc`, `pcg`, `gmres`, `bicg`, `bicgstab`, `minres`, `lsqr`, `eigs`, `svds`, `ilu`, `ichol`
+`lsqr`, `ilu`, `ichol`, `qmr`, `treelayout`, `treeplot`, `gplot`, `symmlq`, `cgs`
 
 ## Linear algebra
 
-`lsqminnorm`, `linsolve`, `givens`, `hess`, `schur`, `qz`, `balance`, `sylvester`, `polyeig`, `condeig`
+`givens`, `qz`, `balance`, `polyeig`, `condeig`, `cholupdate`, `funm`, `gsvd`, `ldl`, `lscov`, `ordeig`, `ordschur`, `rsf2csf`, `pagesvd`
 
 ## Maths and numerics
 
-`rat`, `rats`, `ellipke`, `ellipj`, `legendre`, `besselj`, `bessely`, `besseli`, `besselk`, `airy`, `expint`, `psi`, `gammainc`, `betainc`, `nextpow2`, `primefactors`, `perms`, `del2`, `gradient`, `dblquad`, `integral3`, `lsqlin`, `ga`, `patternsearch`, `particleswarm`, `simulannealbnd`
+`rats`, `ellipj`, `primefactors`, `lsqlin`, `ga`, `patternsearch`, `particleswarm`, `simulannealbnd`, `interp3`, `interpn`, `griddatan`, `boundary`, `dsearchn`, `fminimax`, `fgoalattain`, `fseminf`, `optimvar`, `optimproblem`, `fcn2optimexpr`
 
 ## Differential equations
 
-`ode113`, `ode15i`, `odeget`, `dde23`, `ddesd`, `bvp4c`, `bvp5c`, `pdepe`
+`ode15i`, `odeget`, `dde23`, `ddesd`, `pdepe`
 
 ## Strings
 
-`strvcat`, `sscanf`, `validatestring`, `strjust`, `regexptranslate`, `compose`, `extractBetween`, `extractAfter`, `extractBefore`, `insertAfter`, `insertBefore`, `erase`, `eraseBetween`, `replace`, `replaceBetween`, `reverse`, `strip`, `count`, `matches`, `textwrap`
+`textwrap`, `num2hex`, `hex2num`, `strread`, `textread`
 
 ## Tables, dates and categories
 
-`calendar`, `eomday`, `categorical`, `stack`, `unstack`, `grouptransform`, `retime`, `synchronize`, `timeit`, `cputime`, `etime`, `weeknum`, `iscategorical`, `splitvars`, `mergevars`, `rmmissing`, `fillmissing`, `standardizeMissing`, `ismissing`, `isoutlier`, `rmoutliers`, `filloutliers`
+`calendar`, `stack`, `unstack`, `grouptransform`, `retime`, `synchronize`, `weeknum`, `splitvars`, `mergevars`, `standardizeMissing`, `filloutliers`, `calendarDuration`, `exceltime`, `juliandate`, `tzoffset`, `convertvars`, `groupfilter`, `groupcounts`, `inner2outer`, `rows2vars`, `pivot`, `vartype`
 
 ## Language and functions
 
-`inputname`, `narginchk`, `nargoutchk`, `nargchk`, `evalc`, `lasterr`, `onCleanup`, `isvarname`, `genvarname`, `mlock`, `munlock`, `builtin`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `nthargout`, `ismethod`, `isprop`, `methods`, `properties`, `metaclass`, `isobject`, `isjava`, `javaObject`, `pyrun`, `pyenv`
+`inputname`, `nargchk`, `lasterr`, `onCleanup`, `genvarname`, `mlock`, `munlock`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `metaclass`, `isjava`, `javaObject`, `pyrun`, `pyenv`, `import`, `functions`, `lasterror`, `superiorto`, `substr`, `isenum`
 
 ## Files, dialogs and hardware
 
-`imread`, `imwrite`, `imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `readlines`, `writelines`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uigetfile`, `uiputfile`, `uigetdir`, `inputdlg`, `msgbox`, `errordlg`, `warndlg`, `questdlg`, `listdlg`, `waitbar`, `ginput`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`
+`imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`, `audioplayer`, `audiorecorder`, `VideoWriter`, `VideoReader`, `audiodevinfo`, `readstruct`, `writestruct`
 
 ## Plotting
 
-`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `stem3`, `waterfall`, `ribbon`, `trisurf`, `triplot`, `trimesh`, `slice`, `isosurface`, `streamline`, `streamslice`, `comet`, `comet3`, `animatedline`, `getframe`, `movie`, `refresh`, `hggroup`, `daspect`, `pbaspect`, `camlight`, `lighting`, `material`, `light`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `rotate3d`, `datacursormode`, `linkaxes`, `linkprop`, `copyobj`, `findobj`, `findall`, `ishandle`, `isgraphics`, `set`, `get`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `fcontour`, `fsurf`, `fmesh`, `fplot3`, `bar3`, `bar3h`
+`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `hggroup`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `rotate3d`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`
 
 ## Text in plots
 
 Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in titles, labels and legends as TeX (its default text interpreter), and Evans prints them as typed. Write plain text, for example `'alpha (rad)'`, for now.
 
+## Images
+
+`edge`, `fspecial`, `graythresh`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imbinarize`, `imcrop`, `imfilter`, `imhist`, `imresize`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`
+
 ## Graphs, geometry and clustering
 
-`graph`, `digraph`, `shortestpath`, `conncomp`, `minspantree`, `delaunay`, `convhull`, `voronoi`, `inpolygon`, `polyarea`, `polyshape`, `rectint`, `knnsearch`, `kmeans`, `pdist`, `pdist2`, `linkage`, `cluster`, `dbscan`
+`graph`, `digraph`, `shortestpath`, `conncomp`, `minspantree`, `voronoi`, `polyshape`, `rectint`, `knnsearch`, `kmeans`, `linkage`, `cluster`, `dbscan`
 
 ## Statistics and distributions
 
-`mad`, `range`, `iqr`, `zscore`, `histfit`, `normfit`, `normrnd`, `unifrnd`, `unifpdf`, `unifcdf`, `exprnd`, `exppdf`, `expcdf`, `poissrnd`, `binornd`, `binopdf`, `binocdf`, `chi2pdf`, `chi2cdf`, `tpdf`, `tcdf`, `fpdf`, `fcdf`, `gampdf`, `gamcdf`, `betapdf`, `betacdf`, `wblpdf`, `wblcdf`, `lognpdf`, `logncdf`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `ttest2`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `pca`, `factoran`, `mvnrnd`, `mvnpdf`, `mvncdf`, `movsum`, `movstd`, `movvar`, `movmin`, `movmax`, `movmad`, `movprod`, `movfun`
+`histfit`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `factoran`, `mvncdf`, `movmad`, `movfun`, `cvpartition`, `anova2`, `bootstrp`, `boxplot`, `clusterdata`, `cmdscale`, `crosstab`, `datasample`, `dendrogram`, `dummyvar`, `fitdist`, `friedman`, `glmfit`, `glmval`, `grpstats`, `haltonset`, `hist3`, `icdf`, `jackknife`, `jbtest`, `kruskalwallis`, `kstest2`, `lasso`, `lhsdesign`, `mahal`, `makedist`, `mle`, `nlinfit`, `nlparci`, `nlpredci`, `normplot`, `partialcorr`, `cdf`, `pdf`, `random`, `probplot`, `qqplot`, `ridge`, `robustfit`, `signtest`, `silhouette`, `sobolset`, `tabulate`, `trimmean`, `vartest`, `vartest2`, `ztest`
+
+## Curve fitting
+
+`cfit`, `csape`, `csaps`, `spapi`, `spaps`, `excludedata`, `fittype`, `fitoptions`, `fnder`, `fnint`, `fnplt`, `fnval`, `smooth`
 
 ## Signal processing
 
-`conv2`, `filter2`, `fft2`, `ifft2`, `fftn`, `ifftn`, `unwrap`, `peak2peak`, `rms`, `snr`, `sinad`, `thd`, `bandpass`, `lowpass`, `highpass`, `bandstop`, `envelope`, `medfilt1`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2zp`, `zp2tf`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `hilbert`, `chirp`, `gauspuls`, `sawtooth`, `square`, `sinc`, `pulstran`, `rectpuls`, `tripuls`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`
+`snr`, `sinad`, `thd`, `bandpass`, `lowpass`, `highpass`, `bandstop`, `envelope`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `gauspuls`, `pulstran`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`, `pspectrum`, `bandpower`, `bilinear`, `buffer`, `buttap`, `cceps`, `cheb1ap`, `chirpz`, `convmtx`, `cpsd`, `czt`, `demod`, `diric`, `enbw`, `filtic`, `filtord`, `fvtool`, `fwht`, `gmonopuls`, `goertzel`, `impinvar`, `latc2tf`, `lp2bp`, `lp2bs`, `lp2hp`, `lp2lp`, `meanfreq`, `medfreq`, `modulate`, `mscohere`, `obw`, `overshoot`, `pburg`, `peak2rms`, `phasez`, `polyscale`, `polystab`, `pulsewidth`, `rceps`, `risetime`, `settlingtime`, `sosfilt`, `stepz`, `taylorwin`, `tfestimate`, `upfirdn`, `vco`, `wvtool`, `zplane`
 
 ## Control and identification
 
-`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `sigma`, `sigmaplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `rlocfind`, `icare`, `idare`, `care`, `dare`, `dlqr`, `lqry`, `lqrd`, `kalmd`, `reg`, `augstate`, `connect`, `append`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `isproper`, `isdt`, `isct`, `issiso`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `d2d`, `upsample`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`
+`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `sigma`, `sigmaplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `rlocfind`, `lqry`, `lqrd`, `kalmd`, `reg`, `augstate`, `connect`, `append`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `d2d`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`, `chgTimeUnit`, `getoptions`, `setoptions`, `hasdelay`, `lft`, `lqg`, `lqgreg`, `ss2zp`, `sumblk`, `zp2ss`
 
 ## Symbolic
 
-`dsolve`, `ztrans`, `iztrans`, `fourier`, `ifourier`, `symsum`, `symprod`, `vpasolve`, `digits`, `assume`, `assumeAlso`, `assumptions`, `coeffs`, `horner`, `rewrite`, `isolate`, `children`, `lhs`, `rhs`, `jacobian`, `hessian`, `curl`, `divergence`, `laplacian`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `rref`, `charpoly`, `minpoly`, `odeToVectorField`, `daeFunction`, `piecewise`, `kroneckerDelta`, `rectangularPulse`, `triangularPulse`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `sympref`, `texlabel`
+`dsolve`, `ztrans`, `iztrans`, `digits`, `horner`, `isolate`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `minpoly`, `odeToVectorField`, `daeFunction`, `kroneckerDelta`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `texlabel`, `symunit`, `unitConvert`, `whittakerW`, `argnames`, `ccode`, `eliminate`, `factorIntegerPower`, `finverse`, `formula`, `fortran`, `funcs`, `massMatrixForm`, `quorem`, `reduceDifferentialOrder`, `resultant`, `simplifyFraction`, `subexpr`, `vectorPotential`
+
+## Symbolic functions
+
+Not a function but a missing form: `syms y(t)` and `f(x) = x^2` make symbolic functions in MATLAB, and `dsolve` needs them. In Evans write `f = x^2`, and `subs(f, x, 3)` for its value at 3.
 
 ## Simulink
 
-`slbuild`, `replace_block`, `sldebug`, `simset`, `simget`, `sltest`, `slproject`
+`slbuild`, `replace_block`, `sldebug`, `simset`, `simget`, `sltest`, `slproject`, `gcb`, `trim`
 
 ## System and environment
 
-`license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `winopen`, `open`, `edit`, `type`, `doc`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
+`license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `winopen`, `open`, `edit`, `type`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
 
 ## See also
 

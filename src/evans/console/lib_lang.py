@@ -176,7 +176,8 @@ class LanguageLibrary:
             glob = scope = self.rt.ns
             check = None
         else:
-            glob, scope = frame.f_globals, dict(frame.f_locals)
+            glob = frame.f_globals
+            scope = {**frame.f_locals.get("_loaded", {}), **frame.f_locals}
             check = dict(scope)
         try:
             value = self._run_text(text, glob, scope, nargout)
@@ -245,6 +246,8 @@ class LanguageLibrary:
 
     def f_nargin(self, f):
         fn = self._resolve_function(f, "nargin")
+        if getattr(fn, "_ml_inputs", None) is not None:
+            return fn._ml_inputs
         text = getattr(fn, "_ml_text", None)
         if text:
             params = re.match(r"@\(([^)]*)\)", text).group(1)
@@ -397,7 +400,7 @@ class LanguageLibrary:
             (_mr._scalar(out.reshape(-1)[0]) if out.size else out)
 
     def f_fileread(self, filename):
-        path = self.rt.resolve(filename)
+        path = self.rt.locate(filename)
         try:
             with open(path, "rb") as fh:
                 raw = fh.read()

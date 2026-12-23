@@ -100,7 +100,8 @@ class SystemLibrary:
         while frame is not None:
             if frame.f_globals.get("__ml__") is self.rt:
                 inside = frame.f_code.co_name != "<module>"
-                return dict(frame.f_locals), inside
+                local = dict(frame.f_locals)
+                return {**local.get("_loaded", {}), **local}, inside
             frame = frame.f_back
         return self.rt.ns, False
 
@@ -317,11 +318,11 @@ class SystemLibrary:
         return [full] if os.path.exists(full) else []
 
     def f_delete(self, *names):
+        from .lib_handles import delete_items
         for name in names:
             if not isinstance(name, str):
-                raise MatlabError("delete(h) of graphics objects isn't "
-                                  "supported in Evans; delete takes file "
-                                  "names.")
+                delete_items(self.rt, [name])
+                continue
             full = self.rt.resolve(name)
             if "*" not in os.path.basename(full) and os.path.isdir(full):
                 raise MatlabError(f"'{name}' is a folder; delete removes "

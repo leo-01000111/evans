@@ -8,10 +8,11 @@ A few eigenvalues and eigenvectors of a large matrix.
     d = eigs(A, k)
     d = eigs(A, k, sigma)
     [V, D] = eigs(A, k, sigma)
+    d = eigs(Afun, n, k, sigma)
 
 ## Description
 
-The `k` (default 6) eigenvalues nearest the target `sigma`: `'largestabs'` (the default), `'smallestabs'`, `'largestreal'`, `'smallestreal'`, `'la'`, `'sa'`, or a number, for those closest to it. Sorted with the target's nearest first. A symmetric matrix uses the symmetric solver; small ones are solved densely. `eigs(A, B, ...)` solves the generalised problem for a small `B`. A function handle for `A`, and the options structure, are not supported.
+The `k` (default 6) eigenvalues nearest the target `sigma`: `'largestabs'` (the default), `'smallestabs'`, `'largestreal'`, `'smallestreal'`, `'la'`, `'sa'`, or a number, for those closest to it. Sorted with the target's nearest first. A symmetric matrix uses the symmetric solver; small ones are solved densely. `eigs(A, B, ...)` solves the generalised problem for a small `B`. `Afun` is a function handle that returns `A*x` for a vector `x`, and `n` is the size of `A`; for `'smallestabs'` it returns `A\x`.
 
 ## Example
 

@@ -21,9 +21,11 @@ symbolic, and leave numbers alone.
 Numbers entering a formula are made exact, as MATLAB's ``sym`` does:
 ``0.1`` becomes ``1/10`` and ``pi`` becomes ``pi`` (:func:`_exact`).
 
-Not covered: symbolic functions (``syms y(t)``) and so ``dsolve``,
-``ztrans``, assumptions beyond those given to ``syms``, and the Live
-Editor's typeset display.
+What works on whole formulas (``jacobian``, ``symsum``, ``assume``,
+``piecewise`` ...) is in :mod:`.symbolic_calculus`.
+
+Not covered: symbolic functions (``syms y(t)``, ``f(x) = x^2``) and so
+``dsolve``, ``ztrans``, and the Live Editor's typeset display.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from fractions import Fraction
 
 import numpy as np
 import sympy as sp
+from sympy.logic.boolalg import Boolean
 from sympy.printing.str import StrPrinter
 
 from .matlab_runtime import Cell, MatlabError, Struct, _as_text
@@ -45,6 +48,16 @@ _ASSUMPTIONS = {"real": "real", "positive": "positive",
 # ──────────────────────────────────────────────────────────────
 #  The value
 # ──────────────────────────────────────────────────────────────
+
+def _plain(expr):
+    """An expression without SymPy's polar numbers, where an angle within
+    a half turn makes the ordinary ``exp`` the same number."""
+    def ordinary(z):
+        angle = sp.im(z)
+        return sp.exp(z) if angle.is_number and abs(angle) <= sp.pi \
+            else sp.exp_polar(z)
+    return sp.unpolarify(expr).replace(sp.exp_polar, ordinary)
+
 
 class Sym:
     """A symbolic scalar or matrix."""
@@ -59,6 +72,11 @@ class Sym:
         if isinstance(expr, sp.MatrixBase):
             expr = (expr[0, 0] if expr.shape == (1, 1)
                     else sp.ImmutableMatrix(expr))
+        if isinstance(expr, sp.Basic) and expr.has(sp.exp_polar,
+                                                   sp.polar_lift):
+            # SymPy's own notation, left behind by some integrals.
+            expr = (expr.applyfunc(_plain) if isinstance(
+                expr, sp.MatrixBase) else _plain(expr))
         self.expr = expr
 
     @property
@@ -222,8 +240,15 @@ def to_expr(x):
                       f"formula.")
 
 
+_NO_ND = "Symbolic arrays of more than two dimensions are not in Evans."
+
+
 def to_sym(x) -> Sym:
-    return x if isinstance(x, Sym) else Sym(to_expr(x))
+    if isinstance(x, Sym):
+        return x
+    if np.ndim(x) > 2:
+        raise MatlabError(_NO_ND)
+    return Sym(to_expr(x))
 
 
 def to_double(x):
@@ -339,6 +364,20 @@ class _MatlabPrinter(StrPrinter):
     def _print_BooleanFalse(self, expr):
         return "symfalse"
 
+    def _print_Piecewise(self, expr):
+        parts = [f"{self._print(cond)}, {self._print(value)}"
+                 if cond != sp.true else self._print(value)
+                 for value, cond in expr.args if value is not sp.nan]
+        return f"piecewise({', '.join(parts)})"
+
+    def _print_And(self, expr):
+        return " & ".join(self._print(a) for a in sorted(
+            expr.args, key=sp.default_sort_key))
+
+    def _print_Or(self, expr):
+        return " | ".join(self._print(a) for a in sorted(
+            expr.args, key=sp.default_sort_key))
+
     def _print_Integral(self, expr):
         f, (var, *bounds) = expr.args[0], expr.limits[0]
         tail = "".join(f", {self._print(b)}" for b in bounds)
@@ -398,7 +437,19 @@ _ELEMENTWISE = {
     "le":      sp.Le,
     "gt":      sp.Gt,
     "ge":      sp.Ge,
+    "and":     lambda a, b: sp.And(_condition(a), _condition(b)),
+    "or":      lambda a, b: sp.Or(_condition(a), _condition(b)),
 }
+
+
+def _condition(e):
+    """A formula where a condition is wanted: true when it is not 0."""
+    return e if isinstance(e, Boolean) else sp.Ne(e, 0)
+
+
+def negate(x) -> Sym:
+    """``~x`` of a symbolic condition."""
+    return _map(to_sym(x), lambda e: sp.Not(_condition(e)))
 
 
 def _elementwise(fn, a, b):
@@ -416,6 +467,23 @@ def _elementwise(fn, a, b):
     if am:
         return a.applyfunc(lambda x: fn(x, b))
     return b.applyfunc(lambda y: fn(a, y))
+
+
+def _left_divide(A, B):
+    """``A\\B``. A system that is not square, or is singular, gives one
+    solution with its free unknowns at 0, and Inf when it has none."""
+    if A.rows == A.cols:
+        try:
+            return A.inv() * B
+        except (ValueError, sp.matrices.exceptions.NonInvertibleMatrixError):
+            pass
+    R, pivots = A.row_join(B).rref()
+    if any(p >= A.cols for p in pivots):
+        return sp.Matrix(A.cols, B.cols, lambda i, j: sp.oo)
+    X = sp.zeros(A.cols, B.cols)
+    for row, col in enumerate(pivots):
+        X[col, :] = R[row, A.cols:]
+    return X
 
 
 def binary(op: str, a, b) -> Sym:
@@ -437,13 +505,15 @@ def binary(op: str, a, b) -> Sym:
         if bm:
             if not am or A.cols != B.cols:
                 raise MatlabError("Matrix dimensions must agree.")
-            return Sym(A * B.inv())
+            return Sym(_left_divide(B.T, A.T).T)
         return Sym(_elementwise(lambda x, y: x / y, A, B))
     if op == "mldivide":
         if am:
-            if not bm or A.rows != B.rows:
+            if not bm:
+                B = sp.Matrix([[B]])
+            if A.rows != B.rows:
                 raise MatlabError("Matrix dimensions must agree.")
-            return Sym(A.inv() * B)
+            return Sym(_left_divide(A, B))
         return Sym(_elementwise(lambda x, y: y / x, A, B))
     if op == "mpower":
         if am:
@@ -572,6 +642,23 @@ def _map(x: Sym, fn) -> Sym:
 # Each takes the runtime first (most ignore it) and the MATLAB arguments
 # after. An entry in OVERLOADS replaces the numeric function of that name
 # when any argument is symbolic; a NEW one is the only definition there is.
+
+def from_items(places, items) -> Sym:
+    """The matrix whose element (i, j) is ``items[places[i, j]]``."""
+    if np.ndim(places) > 2:
+        raise MatlabError(_NO_ND)
+    places = np.atleast_2d(places).astype(int)
+    if places.shape == (1, 1):
+        return Sym(sp.sympify(items[places[0, 0]]))
+    return Sym(sp.Matrix(*places.shape, [items[k] for k in places.flat]))
+
+
+def new_symbol(name: str, dims, flags) -> Sym:
+    """The symbol, or the matrix of symbols, ``syms name [m n]`` makes."""
+    if dims:
+        return _sym_array(name, dims, flags)
+    return Sym(_symbol(name, *flags))
+
 
 def syms(rt, *args, nargout=0):
     """``syms s t``, ``syms x real``: make symbols in the workspace."""
@@ -920,6 +1007,9 @@ def integrate(rt, f, *args):
         var = _as_var(args.pop(0))
     if var is None:
         var = _default_var(f.expr)
+    if len(args) == 1 and np.size(args[0]) == 2 or len(args) == 1 and \
+            isinstance(args[0], Sym) and args[0].is_matrix:
+        args = _items(args[0])                 # int(f, x, [a b])
     if len(args) == 2:
         a, b = to_expr(args[0]), to_expr(args[1])
         return _map(f, lambda e: sp.integrate(e, (var, a, b)))
@@ -993,7 +1083,7 @@ def solve(rt, *args, nargout=1):
     each, or one output each with ``[x, y] = solve(…)``.
     """
     items = []
-    skip = False
+    skip = real = False
     for i, a in enumerate(args):
         if skip:
             skip = False
@@ -1001,6 +1091,8 @@ def solve(rt, *args, nargout=1):
         if isinstance(a, str) and i + 1 < len(args) and not \
                 isinstance(args[i + 1], str) and a[:1].isupper():
             skip = True                        # 'Real', true and the like
+            if a.lower() == "real":
+                real = bool(to_double(args[i + 1]))
             continue
         items.append(a)
     if not items:
@@ -1031,6 +1123,10 @@ def solve(rt, *args, nargout=1):
         found = _solve_real(eqs, vars_)
     if len(eqs) == 1 and len(vars_) == 1:
         found = _every_root(eqs[0], vars_[0], found)
+    if real:
+        found = [d for d in found if all(
+            v.is_real is not False and not (v.is_number and abs(
+                sp.im(sp.N(v))) > 1e-12) for v in d.values())]
 
     def column(var):
         values = [d.get(var, var) for d in found]
@@ -1110,6 +1206,18 @@ def latex(rt, x):
 
 def char(rt, x, *_):
     return text(x)
+
+
+def string(rt, x, *_):
+    """``string(f)``: a string for each element."""
+    from .lib_types import _strarray
+    from .matlab_runtime import Str
+    x = to_sym(x)
+    if not x.is_matrix:
+        return Str(text(x))
+    rows, cols = x.expr.shape
+    return _strarray([text(Sym(x.expr[i, j])) for j in range(cols)
+                      for i in range(rows)], rows)
 
 
 def is_always(rt, cond, *_options):
@@ -1209,7 +1317,8 @@ def fplot(rt, f, *args):
     """
     ``fplot(f)``, ``fplot(f, [a b])``, ``fplot(f, [a b], 'r--')``: plot a
     symbolic expression of one variable, or a function handle, over an
-    interval — by default ``[-5 5]``, as in MATLAB.
+    interval — by default ``[-5 5]``, as in MATLAB. ``fplot(x, y, [a b])``
+    is a curve, both given as formulas or functions of a parameter.
     """
     if isinstance(f, dict) or (isinstance(f, list) and not isinstance(
             f, str)):
@@ -1217,12 +1326,22 @@ def fplot(rt, f, *args):
                           "or a symbolic expression.")
     rest = list(args)
     lo, hi = -5.0, 5.0
+    second = rest.pop(0) if rest and (
+        isinstance(rest[0], Sym) or callable(rest[0])) else None
     if rest and not isinstance(rest[0], str):
         bounds = np.atleast_1d(to_double(rest.pop(0))).astype(float)
         if bounds.size != 2:
             raise MatlabError("fplot: the interval must be [a b].")
         lo, hi = float(bounds[0]), float(bounds[1])
     x = np.linspace(lo, hi, 600)
+    if second is not None:
+        rt.lib.f_plot(_curve(rt, f, x), _curve(rt, second, x), *rest)
+        return
+    rt.lib.f_plot(x, _curve(rt, f, x), *rest)
+
+
+def _curve(rt, f, x: np.ndarray) -> np.ndarray:
+    """``f`` at the points ``x``, a number where it is constant."""
     if isinstance(f, Sym):
         if len(f.free()) > 1:
             raise MatlabError(
@@ -1235,7 +1354,7 @@ def fplot(rt, f, *args):
     y = np.asarray(y)
     if np.iscomplexobj(y):
         y = np.where(np.abs(y.imag) < 1e-12, y.real, np.nan)
-    rt.lib.f_plot(x, np.asarray(y, dtype=float), *rest)
+    return np.asarray(y, dtype=float)
 
 
 #: Elementwise functions: MATLAB name → SymPy function.
@@ -1260,7 +1379,7 @@ def _elementary(fn):
 OVERLOADS = {
     **{name: _elementary(fn) for name, fn in _ELEMENTARY.items()},
     "diff": diff, "det": det, "inv": inv,
-    "char": char, "string": char,
+    "char": char, "string": string,
 }
 
 #: Functions only the symbolic side has. ``int`` is spelled ``integrate``

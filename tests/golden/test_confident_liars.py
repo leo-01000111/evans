@@ -2365,8 +2365,8 @@ def test_histcounts_takes_name_value_options(it):
             "[b, e] = histcounts([1 2 2 3 5],'BinWidth',2); "
             "c = histcounts([1 2 2 3 5],'NumBins',2,'Normalization','probability'); "
             "h = histogram([1 2 2 3 5],'NumBins',2); d = h.Values;")
-    assert list(val(it, "a")) == [3, 2] and list(val(it, "b")) == [3, 2]
-    assert list(val(it, "e")) == [1, 3, 5]
+    assert list(val(it, "a")) == [3, 2] and list(val(it, "b")) == [1, 3, 1]
+    assert list(val(it, "e")) == [0, 2, 4, 6]    # multiples of the width
     assert list(val(it, "c")) == pytest.approx([0.6, 0.4])
     assert list(val(it, "d")) == [3, 2]
     assert "unknown option" in error_of(it, "histcounts([1 2],'Bogus',2)")

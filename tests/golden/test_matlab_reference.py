@@ -56,7 +56,6 @@ RTOL, ATOL = 1e-6, 1e-10
 #: sampled response; its peak time is 1.1 % off).
 LOOSE = {378: 2e-2, 418: 2e-2, 419: 2e-2, 422: 2e-2, 451: 2e-2}
 
-_MISSING = "MATLAB answers, Evans errors: missing function"
 _RERECORD = ("waiting to be re-recorded: MOSEK on that computer's path "
              "answered instead of MATLAB's own solver")
 
@@ -68,7 +67,6 @@ KNOWN: dict[int, str] = {
     472: f"{_RERECORD} (linprog)",
     476: f"{_RERECORD} (quadprog errored there)",
     477: f"{_RERECORD} (intlinprog errored there)",
-    496: f"{_MISSING} categorical",
 }
 
 
