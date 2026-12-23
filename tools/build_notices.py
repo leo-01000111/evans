@@ -30,7 +30,8 @@ TEXTS = ROOT / "packaging" / "licences"
 FONTS = ROOT / "src" / "evans" / "ui" / "fonts"
 
 #: The Qt for Python wheels: LGPL, and no copy of its text inside them.
-QT = ("pyside6", "pyside6-addons", "pyside6-essentials", "shiboken6")
+QT = ("pyside6", "pyside6-addons", "pyside6-essentials", "pyside6-pdf",
+      "pyside6-webengine", "shiboken6")
 
 _NAMED = re.compile(r"(licen[cs]e|copying|notice)", re.I)
 _CODE = {".py", ".pyc", ".pyi", ".h", ".c"}

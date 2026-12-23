@@ -31,6 +31,7 @@ def window(app):
     yield w
     w._console.editor.close_all_settled()
     w.hide()
+    w.deleteLater()          # or it slows every test file after this one
 
 
 @pytest.fixture

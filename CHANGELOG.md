@@ -28,6 +28,7 @@ errors fixed, each with a test. Update before opening files you did not make.
 - Save follows a file renamed in the Files tab and a model saved with
   `save_system`, and asks before replacing a file changed on disk.
 - `save` and `load` keep whole numbers as doubles and the shape of cells.
+- On macOS and Linux, commands take a full path: `save /tmp/x.mat`, `cd /home`.
 - Undo keeps model scripts and console edits, and dragging several blocks moves
   them all.
 - An Integrator after a Transport Delay gives the right answer with

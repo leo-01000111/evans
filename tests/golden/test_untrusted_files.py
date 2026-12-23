@@ -16,13 +16,21 @@ from evans.sim.solver import SimulationError
 from evans.sim.workspace import has_code, is_plain
 
 
+@pytest.fixture(scope="module")
+def app():
+    # Plain: styling the application for each test restyles every widget the
+    # suite has left, 20 s a test at the end of a full run.
+    from PySide6.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
 @pytest.fixture
 def marker(tmp_path):
     return tmp_path / "marker.txt"
 
 
 @pytest.fixture
-def tab(styled_app, tmp_path, monkeypatch):
+def tab(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QSettings
 
     from evans.ui import persist
@@ -43,6 +51,7 @@ def tab(styled_app, tmp_path, monkeypatch):
     yield made
     made.mark_saved()
     made.close()
+    made.deleteLater()
 
 
 def _payload(marker) -> str:
@@ -230,7 +239,7 @@ def test_not_plain(text):
 # ── live scripts ────────────────────────────────────────────────
 
 @pytest.fixture
-def live(styled_app, tmp_path, monkeypatch):
+def live(app, tmp_path, monkeypatch):
     from PySide6.QtCore import QSettings
 
     from evans.console.interpreter import Interpreter
@@ -242,6 +251,7 @@ def live(styled_app, tmp_path, monkeypatch):
     yield made
     made.mark_saved()
     made.close()
+    made.deleteLater()
 
 
 def _live_file(tmp_path, marker):

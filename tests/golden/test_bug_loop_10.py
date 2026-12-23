@@ -6,6 +6,8 @@ The window tests press real keys and buttons where offscreen Qt allows it.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pytest
 from PySide6.QtCore import Qt
@@ -33,6 +35,7 @@ def window(app):
     w._console.editor.close_all_settled()
     w._sim_tab.mark_saved()
     w.hide()
+    w.deleteLater()          # or it slows every test file after this one
 
 
 @pytest.fixture
@@ -285,9 +288,17 @@ def test_903_a_deleted_file_shows_as_unsaved(win, tmp_path, monkeypatch):
     win.open_recent(root / "scripts" / "a.m")
     document = editor.current_document()
     monkeypatch.setattr(win._files, "_ask_delete", lambda _p: True)
+    # A CI runner has no recycle bin.
+    from PySide6 import QtCore
+
+    class Trash:
+        @staticmethod
+        def moveToTrash(path):
+            os.remove(path)
+            return True
+    monkeypatch.setattr(QtCore, "QFile", Trash)
     for path in (root / "scripts" / "a.m", root / "m.evx"):
-        if not win._files.delete(path):
-            pytest.skip("no recycle bin here")
+        assert win._files.delete(path)
     assert document.modified and tab.is_unsaved()
 
 
