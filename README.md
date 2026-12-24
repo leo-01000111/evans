@@ -361,9 +361,7 @@ CI runs it on every build, Windows and macOS, before anything is released.
 
 ## Stability
 
-From 1.0, Evans keeps these promises through every 1.x release. Until then 0.x is
-working towards them, and a 0.x release may still break any of it (the
-[changelog](CHANGELOG.md) says when).
+Evans keeps these promises through every 1.x release.
 
 - **Model files.** A `.evx` file written by any 1.x opens in every later 1.x. A
   `.fmdl` file written by 0.9 or later opens in all of 1.x. A file from a newer
@@ -388,9 +386,9 @@ Not promised: the wording of error messages and warnings, how plots look
 
 ## Status
 
-[`docs/ROADMAP.md`](docs/ROADMAP.md) is the road to 1.0: what blocks it, the stability
-policy and the decisions that stand. [`docs/ROADMAPv2.md`](docs/ROADMAPv2.md) is
-everything planned after 1.0.
+1.0.0 was released on 25 December 2026. [`docs/ROADMAPv2.md`](docs/ROADMAPv2.md) is what is
+planned next. [`docs/ROADMAP.md`](docs/ROADMAP.md) has the stability policy in full and
+the decisions behind it.
 
 [`docs/HISTORY.md`](docs/HISTORY.md) is what was built and why. The engine plan came
 first, in eight phases: correctness, the classical half, modern control, the simulator,
