@@ -75,8 +75,8 @@ def col_blank(col, n: int):
         return col.blank(n, col.fmt)
     if isinstance(col, np.ndarray):
         if col.dtype == bool:
-            return np.zeros(n, dtype=bool)
-        return np.full(n, np.nan, dtype=col.dtype)
+            return np.zeros((n, *col.shape[1:]), dtype=bool)
+        return np.full((n, *col.shape[1:]), np.nan, dtype=col.dtype)
     if isinstance(col, StrCol):
         return StrCol([_mr.Missing()] * n)
     return [""] * n
@@ -84,6 +84,9 @@ def col_blank(col, n: int):
 
 def col_concat(a, b):
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
+        if a.shape[1:] != b.shape[1:]:
+            raise MatlabError("Unable to concatenate table variables with "
+                              "different numbers of columns.")
         if a.dtype == bool and b.dtype == bool:
             return np.concatenate([a, b])
         return np.concatenate([a.astype(complex if np.iscomplexobj(a)
@@ -111,6 +114,8 @@ def col_set(col, rows, vals):
         if np.iscomplexobj(vals) and not np.iscomplexobj(out):
             out = out.astype(complex)
         out = out.copy()
+        if out.ndim > 1 and vals.ndim == 1:
+            vals = vals.reshape(-1, 1)
         out[rows] = vals if out.dtype != bool else vals.astype(bool)
         return out
     if isinstance(col, list):
@@ -139,6 +144,11 @@ def col_texts(col):
     if isinstance(col, list):
         return (["{0×0 char}" if isinstance(v, str) and not v
                  else "{" + _mr._brief(v) + "}" for v in col], False)
+    if col.ndim > 1:
+        parts = [col_texts(col[:, j])[0] for j in range(col.shape[1])]
+        wide = [max(map(len, p), default=0) for p in parts]
+        return ["    ".join(t.rjust(w) for t, w in zip(row, wide, strict=True))
+                for row in zip(*parts, strict=True)], True
     if col.dtype == bool:
         return (["true" if v else "false" for v in col], False)
     return [short_g(v) for v in col], True
@@ -161,12 +171,25 @@ def short_g(v) -> str:
 def col_value(col):
     """A column as the MATLAB value ``T.Name`` gives."""
     if isinstance(col, np.ndarray):
-        return _normalise(col.reshape(-1, 1))
+        return _normalise(col.copy() if col.ndim > 1 else col.reshape(-1, 1))
     if isinstance(col, _Vec):
         return col._new(col.flat().reshape(-1, 1))
     if isinstance(col, StrCol):
         return _mr._strarray(col, len(col))
     return Cell(col, rows=len(col))
+
+
+def split_columns(names, data) -> tuple[list[str], list]:
+    """The variables with each matrix as ``name_1``, ``name_2``, ..."""
+    out_names, out = [], []
+    for name, c in zip(names, data, strict=True):
+        if isinstance(c, np.ndarray) and c.ndim > 1:
+            out_names += [f"{name}_{j + 1}" for j in range(c.shape[1])]
+            out += [c[:, j] for j in range(c.shape[1])]
+        else:
+            out_names.append(name)
+            out.append(c)
+    return out_names, out
 
 
 def col_keys(col):
@@ -178,6 +201,9 @@ def col_keys(col):
         return [(1, 0) if m else (0, int(v) if isinstance(col, Datetime)
                                   else float(v))
                 for v, m in zip(k, miss, strict=False)]
+    if isinstance(col, np.ndarray) and col.ndim > 1:
+        parts = [col_keys(col[:, j]) for j in range(col.shape[1])]
+        return [(0, row) for row in zip(*parts, strict=True)]
     if isinstance(col, list):
         return [(0, v) if isinstance(v, str) else (0, "") for v in col]
     return [(1, 0.0) if (isinstance(v, (float, complex, np.floating))
@@ -222,24 +248,21 @@ def to_col(value, k: int, n: int | None = None):
     if a.ndim == 0:
         a = a.reshape(1)
     if a.ndim == 1 and a.size > 1:
-        raise MatlabError(
-            f"Argument {k} is a row vector; a table variable must be a "
-            f"column. Transpose it with ' first.")
+        a = a.reshape(1, -1)                 # one row, several columns
     if a.ndim == 2:
-        if a.shape[1] != 1 and a.size:
-            raise MatlabError(
-                f"Argument {k} is a {a.shape[0]}×{a.shape[1]} matrix; "
-                f"Evans's tables hold one column per variable. Use "
-                f"array2table to split a matrix into variables.")
-        a = a.reshape(-1)
+        if a.shape[1] == 1 or not a.size:
+            a = a.reshape(-1)
+    elif a.ndim > 2:
+        raise MatlabError(f"Argument {k} has {a.ndim} dimensions; Evans's "
+                          f"tables hold vectors and matrices.")
     if a.dtype == bool:
         out = a.copy()
     elif np.iscomplexobj(a):
         out = a.astype(complex)
     else:
         out = a.astype(float)
-    if n is not None and out.size == 1 and n != 1:
-        out = np.repeat(out, n)
+    if n is not None and out.shape[0] == 1 and n != 1:
+        out = np.repeat(out, n, axis=0)
     return out
 
 
@@ -302,7 +325,8 @@ class _Rows:
     def __getitem__(self, i):
         if isinstance(i, slice):
             return [self[k] for k in range(*i.indices(len(self)))]
-        return {n: (c[i].item() if isinstance(c, np.ndarray)
+        return {n: (c[i].item() if isinstance(c, np.ndarray) and c.ndim == 1
+                    else c[i].copy() if isinstance(c, np.ndarray)
                     else c[i] if isinstance(c, list) else c.texts()[i])
                 for n, c in zip(self.table.columns, self.table._data, strict=True)}
 
@@ -920,5 +944,5 @@ class Timetable(ColumnTable):
 
 
 __all__ = ["ColumnTable", "Timetable", "TimeRange", "col_take", "col_set",
-           "col_concat", "col_keys", "col_value", "col_texts", "to_col",
+           "col_concat", "col_keys", "split_columns", "col_value", "col_texts", "to_col",
            "short_g"]

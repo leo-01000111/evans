@@ -123,8 +123,11 @@ class SystemLibrary:
         return out
 
     def _selected(self, args) -> tuple[dict, bool]:
-        """``who``/``whos`` arguments: name patterns, ``global``."""
+        """``who``/``whos`` arguments: name patterns, ``global``, ``-file``."""
         names = [_as_text(a) for a in args]
+        if len(names) > 1 and names[0].lower() == "-file":
+            pool = dict(self.f_load(names[1], *names[2:], nargout=1))
+            return dict(sorted(pool.items())), False
         for n in names:
             if n.lower() in ("-file", "-regexp"):
                 raise MatlabError(f"who/whos {n} isn't supported in Evans; "

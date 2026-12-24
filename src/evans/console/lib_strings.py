@@ -484,6 +484,10 @@ class StringLibrary:
             times.append(time.perf_counter() - start)
         return float(np.median(times))
 
-    def f_doc(self, name=None):
+    def f_doc(self, name=None, *more):
         from .api import help_cmd
+        if more:                              # doc UAV Toolbox
+            words = " ".join(_as_text(v) for v in (name, *more))
+            print(f"Evans has no documentation page for '{words}'.")
+            return None
         return help_cmd(None if name is None else _as_text(name))

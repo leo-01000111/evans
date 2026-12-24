@@ -2954,6 +2954,8 @@ class Runtime:
         #: Compiled name of a function file's chunk -> (file name, MATLAB
         #: line of each Python line, the file's lines): for error reports.
         self.frames: dict[str, tuple[str, list[int], list[str]]] = {}
+        #: The same for the script being run: its chunks' line maps, its text.
+        self.running: tuple[dict, list[str]] = ({}, [])
         #: The file each of those frames was compiled from (``mfilename``).
         self.frame_paths: dict[str, str] = {}
         #: The script open in the editor and running (None at the prompt).
@@ -6437,6 +6439,7 @@ from .lib_categorical import CategoricalLibrary  # noqa: E402
 from .lib_cells import CellLibrary  # noqa: E402
 from .lib_classes import ClassLibrary  # noqa: E402
 from .lib_common import CommonLibrary  # noqa: E402
+from .lib_compat import CompatLibrary  # noqa: E402
 from .lib_dates import (  # noqa: E402
     CalDuration,
     DateLibrary,
@@ -6705,7 +6708,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                SignalLibrary, OptimLibrary, SystemLibrary, SimulinkLibrary,
                PlotLibrary, LanguageLibrary, TypesLibrary,
                ArgumentLibrary, HandleLibrary, MathLibrary, StringLibrary,
-               CategoricalLibrary, MorePlotLibrary, CommonLibrary):
+               CategoricalLibrary, MorePlotLibrary, CommonLibrary,
+               CompatLibrary):
     """MATLAB's own functions, with MATLAB's shapes and argument rules."""
 
     def __init__(self, rt: Runtime) -> None:
@@ -8803,6 +8807,16 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         else:
             vals, vecs = np.linalg.eig(M)
         vals = np.real_if_close(vals)
+        if nargout >= 3:                       # W: the left eigenvectors
+            try:
+                left = np.linalg.inv(vecs).conj().T
+            except np.linalg.LinAlgError:
+                raise MatlabError("eig: this matrix has no full set of "
+                                  "eigenvectors, and Evans needs one for "
+                                  "[V, D, W].") from None
+            left = left / np.linalg.norm(left, axis=0)
+            return (np.real_if_close(vecs), np.diag(vals),
+                    np.real_if_close(left))
         if nargout >= 2:
             return np.real_if_close(vecs), np.diag(vals)
         return vals.reshape(-1, 1)
@@ -9663,17 +9677,35 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         start = np.asarray(x0, float)
         shape = start.shape
 
+        def shaped(v):
+            return _scalar(v[0]) if v.size == 1 else v.reshape(shape).copy()
+
         def g(v):
-            arg = _scalar(v[0]) if v.size == 1 else v.reshape(shape).copy()
-            return _objective_value(self.rt.call(f, (arg,), nargout=1))
+            return _objective_value(self.rt.call(f, (shaped(v),), nargout=1))
+
+        watch, tell, step = None, None, itertools.count()
+        for name in ("PlotFcns", "PlotFcn", "OutputFcn"):
+            given = self._option(options, name, None)
+            if given is not None and _numel(given):
+                watch = _function_arg(self.rt, given)
+        if watch is not None:
+            def tell(v, state="iter"):
+                values = Struct(iteration=next(step), fval=g(v),
+                                funccount=0, procedure="")
+                self.rt.call(watch, (shaped(v), values, state), nargout=1)
+
+            tell(start.reshape(-1), "init")
 
         n = start.size
         limit = 200 * n
-        res = minimize(g, start.reshape(-1), method="Nelder-Mead", options={
+        res = minimize(g, start.reshape(-1), method="Nelder-Mead",
+                       callback=tell, options={
             "xatol": float(self._option(options, "TolX", 1e-4)),
             "fatol": float(self._option(options, "TolFun", 1e-4)),
             "maxiter": int(self._option(options, "MaxIter", limit)),
             "maxfev": int(self._option(options, "MaxFunEvals", limit))})
+        if watch is not None:
+            tell(res.x, "done")
         x = res.x.reshape(shape) if n > 1 else _scalar(res.x[0])
         out = (x, float(res.fun), 1 if res.success else 0,
                Struct(iterations=int(res.nit), funcCount=int(res.nfev),
@@ -10853,6 +10885,21 @@ def _play(data: np.ndarray, rate: float) -> bool:
     return _play_winsound(data, rate) or _play_afplay(data, rate)
 
 
+def stop_sound() -> None:
+    """End whatever :func:`_play` started."""
+    for sink, _buffer in _PLAYERS:
+        sink.stop()
+    _PLAYERS.clear()
+    if "sounddevice" in sys.modules:
+        sys.modules["sounddevice"].stop()
+    if sys.platform == "win32":
+        import winsound
+        try:
+            winsound.PlaySound(None, 0)
+        except RuntimeError:
+            pass
+
+
 def _sound_file(data: np.ndarray, rate: float) -> str:
     """
     A .wav of ``data`` that lives until Evans exits: both last resorts play
@@ -11261,8 +11308,8 @@ def _write_mat5(path: str, data: dict) -> None:
 
 # ── saving figures ───────────────────────────────────────────────
 
-def _export_figure(spec: FigureSpec, path: str, *,
-                   dpi: float | None = None) -> None:
+def _export_figure(spec: FigureSpec, path: str, *, dpi: float | None = None,
+                   append: bool = False) -> None:
     """
     Draw a figure off-screen and write it to ``path``, in the format its
     extension names.
@@ -11270,12 +11317,15 @@ def _export_figure(spec: FigureSpec, path: str, *,
     PDF and EPS — the formats for papers — are drawn with matplotlib on a
     white page (:mod:`.figure_mpl`), with no Qt needed. The rest go through
     the figure UI's ``export_figure(view, path)``, which draws it as the
-    figure area does. ``dpi`` sets a picture's resolution.
+    figure area does. ``dpi`` sets a picture's resolution, and ``append`` adds
+    a frame to a GIF.
     """
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
     ext = os.path.splitext(path)[1].lower().lstrip(".")
+    if append and ext != "gif":
+        raise MatlabError("exportgraphics: Evans appends to .gif files only.")
     if ext in ("pdf", "eps"):
         from . import figure_mpl
         figure_mpl.save(spec, path, dpi=dpi)
@@ -11292,7 +11342,7 @@ def _export_figure(spec: FigureSpec, path: str, *,
     view = figure_view.FigureView(spec)
     view.resize(800, 600)
     try:
-        figure_view.export_figure(view, path, dpi=dpi)
+        figure_view.export_figure(view, path, dpi=dpi, append=append)
     except ValueError as exc:
         raise MatlabError(str(exc)) from None
     finally:

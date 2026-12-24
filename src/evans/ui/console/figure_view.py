@@ -1408,6 +1408,7 @@ EXPORT_FILTERS = {
     "eps": "EPS vector image (*.eps)",
     "jpg": "JPEG image (*.jpg)",
     "tif": "TIFF image (*.tif)",
+    "gif": "GIF image (*.gif)",
     "csv": "CSV data (*.csv)",
 }
 EXPORT_FORMATS = tuple(EXPORT_FILTERS)
@@ -1420,7 +1421,7 @@ _PICTURES = {"png": "PNG", "jpg": "JPG", "tif": "TIFF"}
 
 
 def export_figure(fig: FigureView, path: str | Path, *,
-                  dpi: float | None = None) -> Path:
+                  dpi: float | None = None, append: bool = False) -> Path:
     """
     Write a figure to ``path``, in the format its extension names.
 
@@ -1434,6 +1435,7 @@ def export_figure(fig: FigureView, path: str | Path, *,
 
     This is the one place a figure is written from, so the Save button, the
     plot's right-click menu and MATLAB's ``saveas``/``print`` all agree.
+    ``append`` adds the figure to an existing ``.gif`` as its next frame.
     Raises ``ValueError`` for an extension it does not know and ``OSError``
     when the file cannot be written. Marks the figure saved; returns the path.
     """
@@ -1444,7 +1446,9 @@ def export_figure(fig: FigureView, path: str | Path, *,
         raise ValueError(
             f"cannot save a figure as '{path.suffix or path.name}': use "
             + ", ".join(f".{f}" for f in EXPORT_FORMATS))
-    if fmt in _PICTURES:
+    if fmt == "gif":
+        _save_gif(_picture(fig, dpi), path, append)
+    elif fmt in _PICTURES:
         if not _picture(fig, dpi).save(str(path), _PICTURES[fmt]):
             raise OSError(f"Qt could not write {path}")
     elif fmt in ("pdf", "eps") or (fmt == "svg"
@@ -1456,6 +1460,26 @@ def export_figure(fig: FigureView, path: str | Path, *,
         _write_csv(fig.spec, path)
     fig.saved = True
     return path
+
+
+def _save_gif(picture: QImage, path: Path, append: bool) -> None:
+    """One frame, half a second long; Qt reads GIFs but does not write them."""
+    from PIL import Image, ImageSequence
+    picture = picture.convertToFormat(QImage.Format_RGB888)
+    size = picture.width(), picture.height()
+    frame = Image.frombuffer("RGB", size, bytes(picture.constBits()), "raw",
+                             "RGB", picture.bytesPerLine(), 1)
+    frames, pauses = [], []
+    if append and path.exists():
+        with Image.open(path) as old:
+            for k in ImageSequence.Iterator(old):
+                frames.append(k.convert("RGB").resize(size)
+                              if k.size != size else k.convert("RGB"))
+                pauses.append(k.info.get("duration", 500))
+    frames.append(frame)
+    pauses.append(500)
+    frames[0].save(path, "GIF", save_all=True, append_images=frames[1:],
+                   duration=pauses, loop=0)
 
 
 def _picture(fig: FigureView, dpi: float | None) -> QImage:

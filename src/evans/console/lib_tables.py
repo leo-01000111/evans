@@ -43,6 +43,7 @@ from .tables import (
     col_keys,
     col_take,
     col_value,
+    split_columns,
     to_col,
 )
 
@@ -362,6 +363,8 @@ class TableLibrary:
                     raise MatlabError("array2table: Evans needs each cell "
                                       "column to be all text or all "
                                       "numbers.")
+            if isinstance(A, _mr.StrArray):
+                data = [StrCol(col) for col in data]
             height = r
         else:
             if isinstance(A, (str, Struct, StructArray, Table)):
@@ -542,7 +545,7 @@ class TableLibrary:
     def f_summary(self, T):
         _need_table(T, "summary")
         lines = ["Variables:", ""]
-        for n, c in zip(T.columns, T._data, strict=False):
+        for n, c in zip(*split_columns(T.columns, T._data), strict=True):
             h = T.height
             if isinstance(c, StrCol):
                 lines += [f"    {n}: {h}×1 string", ""]
@@ -867,12 +870,18 @@ class TableLibrary:
             values.append(a)
         given = _opts(opts, {"variablenames": "VariableNames",
                              "rowtimes": "RowTimes", "timestep": "TimeStep",
+                             "samplerate": "SampleRate",
                              "starttime": "StartTime"}, "timetable")
+        if "SampleRate" in given:
+            given["TimeStep"] = Duration(np.array(
+                [[1 / float(_mr._scalar_of(given["SampleRate"]))]]), "s")
         if "RowTimes" in given:
             time = given["RowTimes"]
         elif "TimeStep" in given:
             n = len(to_col(values[0], 1)) if values else 0
             start = given.get("StartTime", Duration(np.array([[0.0]])))
+            if "StartTime" not in given:           # shown like the step
+                start = start._new(start.a, given["TimeStep"].fmt)
             time = start + Duration(np.arange(n, dtype=float).reshape(-1, 1)
                                     * given["TimeStep"].a)
         else:

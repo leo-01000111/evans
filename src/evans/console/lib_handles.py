@@ -71,6 +71,7 @@ _CLASSES = {
     "quiver": "matlab.graphics.chart.primitive.Quiver",
     "surface": "matlab.graphics.chart.primitive.Surface",
     "patch": "matlab.graphics.primitive.Patch",
+    "hggroup": "matlab.graphics.primitive.Group",
     "image": "matlab.graphics.primitive.Image",
     "text": "matlab.graphics.primitive.Text",
     "constantline": "matlab.graphics.chart.decoration.ConstantLine",
@@ -305,6 +306,19 @@ class Drawn(Item):
             return p.get("levels")
         if low == "displayname":
             return t.label
+        if low == "vertices" and self.type == "patch":
+            return np.column_stack([v for v in (t.x, t.y, t.z)
+                                    if v is not None]).astype(float)
+        if low == "faces" and self.type == "patch":
+            return np.arange(1.0, np.size(t.x) + 1).reshape(1, -1)
+        if low == "datatiptemplate":
+            from . import matlab_runtime as _mr
+            return self.store.get(low) or Struct(
+                DataTipRows=_mr.StructArray([
+                    Struct(Label=n, Value=n + "Data", Format="auto")
+                    for n in ("XY" if t.z is None else "XYZ")],
+                    rows=2 + (t.z is not None)),
+                Interpreter="tex", FontSize=10.0)
         if low == "visible":
             return _onoff(not p.get("hidden"))
         if low == "parent":
@@ -315,6 +329,12 @@ class Drawn(Item):
 
     def write(self, rt, low, value) -> bool:
         t, p = self.trace, self.trace.props
+        if low == "parent" and isinstance(value, Handles):
+            group = value.one()
+            if not isinstance(group, Bundle) or group.type != "hggroup":
+                raise MatlabError("The parent must be an axes or an hggroup.")
+            group.take([t])
+            return True
         if low in ("xdata", "ydata", "zdata"):
             data = np.asarray(value, float)
             if t.style not in ("surface", "mesh", "image", "contour",
@@ -327,6 +347,12 @@ class Drawn(Item):
             if low == "zdata" and t.style in ("line", "dashed", "scatter") \
                     and data.size:
                 t.style = "scatter3" if t.style == "scatter" else "line3"
+            return True
+        if low == "vertices" and self.type == "patch":
+            V = np.asarray(value, float)
+            t.x, t.y = V[:, 0], V[:, 1]
+            if t.z is not None:
+                t.z = V[:, 2]
             return True
         if low == "cdata" and t.style == "image":
             t.z = np.asarray(value, float)
@@ -377,6 +403,87 @@ class Drawn(Item):
         return True
 
 
+class Bundle(Drawn):
+    """
+    Several traces that are one object: a patch of many faces, or an
+    ``hggroup``. A property set on it is set on each of them.
+    """
+
+    def __init__(self, axes: Graphic, traces: list[Trace], type: str) -> None:
+        self.axes = axes
+        self.type = type
+        self.members: list[Trace] = []
+        self.kept: dict = {}
+        self.faces = None
+        self.deleted = False
+        self.take(traces)
+
+    def take(self, traces: list[Trace]) -> None:
+        for t in traces:
+            t.props["bundle"] = self
+            if self.members or self.type == "hggroup":
+                # One entry in the legend, not one per trace.
+                t.props["unlisted"] = True
+            if self.type == "hggroup" and not self.members \
+                    and self.kept.get("displayname"):
+                t.label = self.kept["displayname"]
+                t.props["unlisted"] = False
+            self.members.append(t)
+
+    @property
+    def trace(self) -> Trace | None:
+        return self.members[0] if self.members else None
+
+    @property
+    def store(self) -> dict:
+        return self.kept
+
+    @property
+    def alive(self) -> bool:
+        return not self.deleted
+
+    def same(self, other) -> bool:
+        return other is self
+
+    def _each(self) -> list[Drawn]:
+        return [Drawn(self.axes, t) for t in self.members]
+
+    def remove(self) -> None:
+        for item in self._each():
+            item.remove()
+        self.deleted = True
+
+    def read(self, rt, low):
+        if low == "children" and self.type == "hggroup":
+            return Handles.of(self._each()[::-1], column=True)
+        if low == "parent":
+            return self.axes
+        if low in ("vertices", "faces") and self.faces is not None:
+            return self.faces[low].copy()
+        if self.type == "hggroup" or not self.members:
+            return None
+        return Drawn(self.axes, self.members[0]).read(rt, low)
+
+    def write(self, rt, low, value) -> bool:
+        if low == "vertices" and self.faces is not None:
+            V = np.asarray(value, float)
+            self.faces["vertices"] = V
+            for t, face in zip(self.members, self.faces["faces"],
+                               strict=True):
+                at = face[np.isfinite(face)].astype(int) - 1
+                t.x, t.y = V[at, 0], V[at, 1]
+                if t.z is not None:
+                    t.z = V[at, 2]
+            return True
+        if low == "displayname" and self.members:
+            self.members[0].label = _label_text(value)
+            self.members[0].props["unlisted"] = False
+            return False
+        if low in ("tag", "userdata", "displayname", "handlevisibility"):
+            return False
+        return any([item.write(rt, low, value) for item in self._each()])
+
+
 class Entry(Item):
     """
     A ``text``, an ``xline``/``yline`` or an ``annotation``: a dict in one
@@ -394,6 +501,24 @@ class Entry(Item):
     def _spec(self) -> FigureSpec | None:
         return self.axes.figure if self.key == "annotations" \
             else self.axes.spec
+
+    def _extent(self, rt) -> np.ndarray:
+        """
+        About where the text is, ``[left bottom width height]`` in data
+        units: how wide it is drawn depends on the window.
+        """
+        e = self.entry
+        lines = str(e.get("string", "")).split("\n")
+        size = float(e.get("fontsize", 10.0))
+        wide = 0.55 * size * max(map(len, lines)) / 434.0
+        high = 1.5 * size * len(lines) / 342.0
+        xlim, ylim = (np.asarray(axes_get(rt, self.axes, n), float)
+                      for n in ("XLim", "YLim"))
+        w, h = wide * (xlim[1] - xlim[0]), high * (ylim[1] - ylim[0])
+        left = {"center": 0.5, "right": 1.0}.get(e.get("halign"), 0.0)
+        low = {"top": 1.0, "cap": 1.0, "bottom": 0.0, "baseline": 0.0}.get(
+            e.get("valign"), 0.5)
+        return np.array([e["x"] - left * w, e["y"] - low * h, w, h])
 
     def _list(self) -> list:
         spec = self._spec()
@@ -422,6 +547,8 @@ class Entry(Item):
             return np.asarray(e.get("position", [0.0] * 4), float)
         if low in ("x", "y") and low in e:
             return np.asarray(e[low], float)
+        if low == "extent" and self.key == "texts":
+            return self._extent(rt)
         if low == "string":
             return e.get("string", "")
         if low in ("value", "label", "linestyle", "linewidth", "fontsize",
@@ -905,7 +1032,13 @@ def children_of(ax: Graphic) -> Handles:
     spec = ax.spec
     if spec is None:
         return Handles.of([])
-    items: list = [Drawn(ax, t) for t in spec.traces]
+    items: list = []
+    for t in spec.traces:
+        bundle = t.props.get("bundle")
+        if bundle is None:
+            items.append(Drawn(ax, t))
+        elif not any(i is bundle for i in items):
+            items.append(bundle)
     items += [Entry(ax, key, e) for key in ("xlines", "ylines", "texts")
               for e in spec.extra.get(key, [])]
     return Handles.of(items[::-1], column=True)
@@ -1117,6 +1250,12 @@ def as_handles(value) -> Handles:
         return value
     if isinstance(value, Graphic):
         return Handles.of([value])
+    if isinstance(value, (np.ndarray, float, int)) and not np.any(value):
+        # h = zeros(1, 3); h(1) = plot(...), from when handles were numbers.
+        shape = np.shape(value)
+        a = np.empty(shape if len(shape) == 2 else (1, max(shape, default=1)),
+                     dtype=object)
+        return Handles(a)
     raise MatlabError("Unable to convert the value to a graphics object.")
 
 
@@ -1398,6 +1537,10 @@ def drawn_handles(rt, type: str) -> Handles:
     figs = rt.figures
     ax = figs.handle()
     items: list = []
+    if type == "patch" and len(figs.drawn) > 1 and isinstance(
+            figs.drawn[0].props.get("bundle") if isinstance(
+                figs.drawn[0], Trace) else None, Bundle):
+        return Handles.of([figs.drawn[0].props["bundle"]])
     for what in figs.drawn:
         if isinstance(what, Trace):
             items.append(Drawn(ax, what, type if type in _CLASSES else ""))
@@ -1406,6 +1549,21 @@ def drawn_handles(rt, type: str) -> Handles:
             items.append(Entry(ax if key != "annotations" else Graphic(
                 "axes", figs.figure()), key, entry))
     return Handles.of(items, column=type not in ("bar", "area"))
+
+
+def _parent_group(args) -> tuple[tuple, Bundle | None]:
+    """``args`` without ``'Parent', group``, and the hggroup."""
+    for k, a in enumerate(args[:-1]):
+        if isinstance(a, str) and a.lower() == "parent" \
+                and isinstance(args[k + 1], Handles):
+            group = args[k + 1].one()
+            if isinstance(group, Bundle) and group.type == "hggroup":
+                return (*args[:k], *args[k + 2:]), group
+    if args and isinstance(args[0], Handles) and args[0].a.size == 1 \
+            and isinstance(args[0].a.flat[0], Bundle) \
+            and args[0].a.flat[0].type == "hggroup":
+        return tuple(args[1:]), args[0].a.flat[0]
+    return tuple(args), None
 
 
 class HandleLibrary:
@@ -1431,6 +1589,24 @@ class HandleLibrary:
         return _normalise(out) if out.size != 1 else bool(out.flat[0])
 
     f_ishandle = f_ishghandle = f_isgraphics
+
+    def f_hggroup(self, *args):
+        """``g = hggroup``, ``hggroup(ax)``: objects set and deleted as one."""
+        args = list(args)
+        ax = args.pop(0) if args and isinstance(args[0], Graphic) else None
+        for k in range(0, len(args) - 1, 2):
+            if str(args[k]).lower() == "parent" and isinstance(
+                    args[k + 1], Graphic):
+                ax = args[k + 1]
+                del args[k:k + 2]
+                break
+        if ax is None:
+            self.rt.figures.ensure()
+            ax = self.rt.figures.handle()
+        group = Bundle(ax, [], "hggroup")
+        for name, value in zip(args[::2], args[1::2], strict=False):
+            group.set(self.rt, _as_text(name), value)
+        return Handles.of([group])
 
     def f_groot(self):
         return FigureNumber(0)
@@ -1645,10 +1821,24 @@ def wrap_plots(library: type) -> None:
                 return fn(self, *args)       # a plot made of other plots
             self._plotting = True
             self.rt.figures.drawn = []
+            args, group = _parent_group(args)
+            held = self.rt.figures.hold
+            if group is not None:                 # always added to the group
+                self.rt.figures.select(group.axes)
+                held, self.rt.figures.hold = self.rt.figures.hold, True
             try:
                 fn(self, *args)
             finally:
                 self._plotting = False
+                if group is not None:
+                    self.rt.figures.hold = held
+            if group is not None:
+                group.take([t for t in self.rt.figures.drawn
+                            if isinstance(t, Trace)])
+                if nargout:
+                    return Handles.of([Drawn(group.axes, t, type)
+                                       for t in self.rt.figures.drawn])
+                return None
             return drawn_handles(self.rt, type) if nargout else None
         return _nargout(f)
 

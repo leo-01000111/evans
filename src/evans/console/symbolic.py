@@ -36,6 +36,7 @@ from fractions import Fraction
 import numpy as np
 import sympy as sp
 from sympy.logic.boolalg import Boolean
+from sympy.printing.codeprinter import PrintMethodNotImplementedError
 from sympy.printing.str import StrPrinter
 
 from .matlab_runtime import Cell, MatlabError, Struct, _as_text
@@ -1241,6 +1242,15 @@ def heaviside(rt, x):
     return out.item() if out.ndim == 0 else out
 
 
+def kronecker_delta(rt, m, n=0):
+    """``kroneckerDelta(m, n)``: 1 where ``m == n``, else 0."""
+    if isinstance(m, Sym) or isinstance(n, Sym):
+        n = to_sym(n).expr
+        return _map(to_sym(m), lambda e: sp.KroneckerDelta(e, n))
+    out = (np.asarray(m, float) == np.asarray(n, float)).astype(float)
+    return out.item() if out.ndim == 0 else out
+
+
 def dirac(rt, *args):
     """``dirac(x)`` or ``dirac(n, x)``: Inf at 0, else 0, for numbers."""
     if not args:
@@ -1347,8 +1357,12 @@ def _curve(rt, f, x: np.ndarray) -> np.ndarray:
             raise MatlabError(
                 f"fplot needs an expression in one variable; this one has "
                 f"{', '.join(sorted(map(str, f.free())))}. Use subs first.")
-        handle = matlab_function(rt, f)
-        y = handle(x) if f.free() else np.full_like(x, to_double(f))
+        try:
+            y = matlab_function(rt, f)(x) if f.free() \
+                else np.full_like(x, to_double(f))
+        except PrintMethodNotImplementedError:
+            raise MatlabError("fplot cannot draw this expression: a part of "
+                              "it has no single value.") from None
     else:
         y = rt.call(f, (x,), nargout=1)
     y = np.asarray(y)
@@ -1395,6 +1409,7 @@ NEW = {
     "symvar": lambda rt, x, n=None: Sym(sp.ImmutableMatrix(
         [symvar(x, None if n is None else int(to_double(n)))])),
     "vpa": vpa, "pretty": pretty, "latex": latex, "isAlways": is_always,
+    "kroneckerDelta": kronecker_delta,
     "double": double, "heaviside": heaviside, "dirac": dirac,
     "matlabFunction": matlab_function, "fplot": fplot,
 }
