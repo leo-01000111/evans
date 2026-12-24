@@ -45,7 +45,7 @@ here.
   and R8 (the Start page) are done.
 - [ ] **Tag 1.0,** after which versions follow the policy below.
       *Release notes drafted 2026-11-30 in `docs/RELEASE-NOTES-1.0-draft.md`, brought up to
-      0.38.2 and approved by Leon on 2026-12-23; at the tag they become the 1.0.0 section of
+      0.38.2 and approved by Leon on 2026-12-23, then to 0.38.7 on 2026-12-24 (to approve); at the tag they become the 1.0.0 section of
       `CHANGELOG.md` and the site's patch notes, and the draft file goes.*
 
 Already landed: the MATLAB reference corpus checker (2026-11-28,

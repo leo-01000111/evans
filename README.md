@@ -423,7 +423,7 @@ there would set an exit code and print nothing.
 
 These are known and written down. A missing feature stops with an error. `randi` and
 `lsim`, listed first, can differ from MATLAB without one. They are fixed in
-1.x releases, not before 1.0. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
+1.x releases, not before 1.0, unless 2.0 is named. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
 
 - **`randi` after `rng(0)`** does not draw MATLAB's numbers. `rand` does.
 - **`lsim` without a method** always uses a first-order hold. MATLAB picks a zero-order
@@ -444,13 +444,16 @@ These are known and written down. A missing feature stops with an error. `randi`
 - **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
   (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
 - **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property
-  validation, `dynamicprops`, `@Class` or `+pkg` folders.
+  validation, `dynamicprops` or `@Class` folders.
+- **Symbolic functions** (`syms y(t)`, `f(x) = x^2`) and `dsolve` are not supported.
+  Planned for 2.0.
+- **Slow loops.** A script that fills a grid point by point runs about 100 times slower
+  than in MATLAB; vectorised code does not. Planned for 2.0.
 - **`eval`** inside a function reads variables but cannot set them, and `evalin`
   takes `'base'` only.
-- **`.mat` v7.3** files from MATLAB: tables, function handles and classes in them
-  are skipped with a warning.
-- **Tables and dates:** no time zones, `stack`/`unstack`, `retime` or
-  `synchronize`.
+- **`.mat` files** from MATLAB: function handles and objects of your own classes in
+  them are skipped with a warning.
+- **Tables and dates:** no time zones, `stack`/`unstack` or `synchronize`.
 - **Sparse:** no function handles as `A` in the iterative solvers,
   and no `lsqr`, `ilu` or `ichol`.
 

@@ -25,11 +25,11 @@
         <h2>Not supported yet</h2>
         <p>These stop with an error that names the missing feature. The <a href="compatibility.html">MATLAB compatibility</a> page has the full list.</p>
         <ul>
-          <li>Language: arrays of <code>classdef</code> objects, <code>subsref</code>/<code>subsasgn</code> and <code>+package</code> folders, and time zones.</li>
+          <li>Language: arrays of <code>classdef</code> objects, <code>subsref</code>/<code>subsasgn</code> and <code>@Class</code> folders, and time zones.</li>
           <li>Data: the old Excel format (<code>.xls</code>) and <code>.ods</code>. Save as <code>.xlsx</code>, which Evans reads and writes.</li>
           <li>Plotting: polar axes, and <code>'\alpha'</code> or <code>'x_1'</code> in titles and labels, which appear as typed.</li>
           <li>Simulink: opening <code>.slx</code> or <code>.mdl</code> files, buses, masks and block libraries, physical (Simscape-style) modelling, and a subsystem that is both enabled and triggered.</li>
-          <li>Symbolic maths: symbolic functions such as <code>syms y(t)</code> and <code>f(x) = x^2</code>, and so <code>dsolve</code>.</li>
+          <li>Symbolic maths: symbolic functions such as <code>syms y(t)</code> and <code>f(x) = x^2</code>, and so <code>dsolve</code>. Planned for 2.0.</li>
           <li>Command line: Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for after 1.0.</li>
           <li>Platforms: no Linux build yet, and the builds are not code-signed yet, so Windows and macOS warn the first time. See the <a href="install.html">install notes</a>.</li>
         </ul>
@@ -39,7 +39,7 @@
     <section class="proj-section" id="limitations">
       <div class="card prose notes">
         <h2>Known limitations</h2>
-        <p>Known and written down for 1.0. A missing feature stops with an error. <code>randi</code> and <code>lsim</code>, listed first, can differ from MATLAB without one. They are fixed in 1.x releases.</p>
+        <p>Known and written down for 1.0. A missing feature stops with an error. <code>randi</code> and <code>lsim</code>, listed first, can differ from MATLAB without one. They are fixed in 1.x releases, unless 2.0 is named.</p>
         <ul>
           <li><code>randi</code> after <code>rng(0)</code> does not draw MATLAB's numbers. <code>rand</code> does.</li>
           <li><code>lsim</code> without a method always uses a first-order hold. MATLAB picks a zero-order hold for an input that jumps. Pass <code>'zoh'</code> for such an input.</li>
@@ -48,10 +48,11 @@
           <li>Three answers differ from MATLAB within a tolerance, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off). The test against MATLAB's recorded answers allows 2 % on exactly these.</li>
           <li>Three optimisation probes are not compared yet. The recorded MATLAB answers for <code>linprog</code>, <code>quadprog</code> and <code>intlinprog</code> were taken with a third-party solver (MOSEK) on the path, so they are not MATLAB's own. They are being re-recorded; until then Evans' answers there are not checked against MATLAB.</li>
           <li>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn. Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
-          <li><code>classdef</code>: no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code>, <code>@Class</code> or <code>+pkg</code> folders.</li>
+          <li><code>classdef</code>: no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code> or <code>@Class</code> folders.</li>
+          <li>Slow loops: a script that fills a grid point by point runs about 100 times slower than in MATLAB; vectorised code does not. Planned for 2.0.</li>
           <li><code>eval</code> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
-          <li>MATLAB-written <code>.mat</code> v7.3 files: tables, function handles and classes in them are skipped with a warning.</li>
-          <li>Tables and dates: no time zones, <code>stack</code>/<code>unstack</code>, <code>retime</code> or <code>synchronize</code>. Sparse: no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>
+          <li>MATLAB-written <code>.mat</code> files: function handles and objects of your own classes in them are skipped with a warning.</li>
+          <li>Tables and dates: no time zones, <code>stack</code>/<code>unstack</code> or <code>synchronize</code>. Sparse: no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>
         </ul>
       </div>
     </section>
