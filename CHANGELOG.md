@@ -20,7 +20,8 @@ is on `main` but not released yet goes under Unreleased.
   along the axis. `xlim`, `xticks` and `XData` take and give them too.
 - `retime` for timetables, `imresize`, `viscircles`, and `open` and `edit`, which show
   a file in the app.
-- `fit` with `sin2` to `sin8`, `gauss2` to `gauss8` and `'Normalize'`.
+- `fit` with `sin2` to `sin8`, `gauss2` to `gauss8` and `'Normalize'`, and
+  `plot(f, x, y)` of a fit.
 - `'SeriesIndex'` picks a line's colour.
 - Package folders: `pkg.f(x)` runs `+pkg/f.m`, and `@pkg.f` is its handle.
 - `makedist` with `pdf`, `cdf`, `icdf` and `random`.

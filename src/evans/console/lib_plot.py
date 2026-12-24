@@ -682,7 +682,45 @@ class PlotLibrary:
         self.rt.figures.collect(spec)
 
     def f_plot(self, *args):
-        self._xy(args)
+        from .lib_optim import cfit
+        if args and isinstance(args[0], cfit):
+            self._plot_fit(*args)
+        else:
+            self._xy(args)
+
+    def _plot_fit(self, f, *args):
+        """``plot(f, x, y)``: the data and the fitted curve, or with
+        ``'residuals'`` how far the data is from it."""
+        kind, rest = "fit", list(args)
+        if rest and isinstance(rest[-1], str) and rest[-1].lower() in (
+                "fit", "residuals"):
+            kind = rest.pop().lower()
+        curve = rest.pop(0) if rest and isinstance(rest[0], str) else "r-"
+        look = rest.pop() if rest and isinstance(rest[-1], str) else "b."
+        if len(rest) not in (0, 2) or any(isinstance(a, str) for a in rest) \
+                or kind == "residuals" and not rest:
+            raise MatlabError("plot of a fit: use plot(f), plot(f, x, y) or "
+                              "plot(f, x, y, 'residuals').")
+        if not rest:
+            ends = np.asarray(self.f_xlim(nargout=1), float).reshape(-1)
+            x = np.linspace(ends[0], ends[1], 1000)
+            self._xy((x, np.asarray(f(x)).reshape(-1), curve))
+            names = ("fitted curve",)
+        else:
+            x, y = (np.asarray(a, float).reshape(-1) for a in rest)
+            if x.size != y.size or not x.size:
+                raise MatlabError("plot of a fit: x and y must have the same "
+                                  "number of values.")
+            at = np.linspace(x.min(), x.max(), 1000)
+            line = np.asarray(f(at)).reshape(-1)
+            if kind == "residuals":
+                y, line = y - np.asarray(f(x)).reshape(-1), 0 * at
+            self._xy((x, y, look, at, line, curve))
+            names = ("data", "zero line" if kind == "residuals"
+                     else "fitted curve")
+        self.f_xlabel("x")
+        self.f_ylabel("y")
+        self.f_legend(*names)
 
     def f_stem(self, *args):
         self._xy(args, style="stem")

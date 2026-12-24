@@ -448,17 +448,20 @@ def _start(key, x, y):
     if key == "sin1":
         n = x.size
         top = math.pi * n / span
-        rates = np.linspace(top / (20 * n), top, 10 * n)
-        gain = np.empty(rates.size)        # how much of y each rate explains
-        for k in range(0, rates.size, 256):
-            wave = np.exp(1j * np.outer(rates[k:k + 256], x))
-            S, C = wave.imag, wave.real
-            ss, cc, sc = (S * S).sum(1), (C * C).sum(1), (S * C).sum(1)
-            sy, cy = S @ y, C @ y
-            det = ss * cc - sc ** 2
-            det = np.where(det > 1e-12 * ss.size * ss * cc, det, np.inf)
-            gain[k:k + 256] = (cc * sy ** 2 - 2 * sc * sy * cy
-                               + ss * cy ** 2) / det
+        # The sums of sines and cosines at every rate come from one FFT, the
+        # points put on a grid 16 times finer than the shortest period.
+        rates = top * np.arange(1, 20 * n + 1) / (20 * n)
+        size = 320 * n
+        at = np.round((x - x[0]) * (8 * top / math.pi)).astype("int64") % size
+        ones = np.conj(np.fft.rfft(np.bincount(at, minlength=size)))
+        wave = np.conj(np.fft.rfft(np.bincount(at, y, size)))
+        k = np.arange(1, 20 * n + 1)
+        cy, sy = wave.real[k], wave.imag[k]
+        cc = (x.size + ones.real[2 * k]) / 2
+        ss, sc = x.size - cc, ones.imag[2 * k] / 2
+        det = ss * cc - sc ** 2
+        det = np.where(det > 1e-9 * x.size ** 2, det, np.inf)
+        gain = (cc * sy ** 2 - 2 * sc * sy * cy + ss * cy ** 2) / det
         b = rates[int(np.argmax(gain))]
         al, be = _linear_ls(np.column_stack([np.sin(b * x), np.cos(b * x)]),
                             y)
@@ -1797,10 +1800,13 @@ class OptimLibrary:
 
             def resid(c):
                 return (fn(c, xv) - yv) * sw
+            # A sum of terms creeps on noisy data: stop near MATLAB's limits.
+            several = key[:-1] in ("sin", "gauss") and key[-1] != "1"
+            tol = 1e-9 if several else 1e-15
             res = least_squares(resid, start, jac=lambda c: _central_jac(resid, c),
                                 method="trf" if bounded else "lm",
-                                bounds=(lo, hi), ftol=1e-15, xtol=1e-15,
-                                gtol=1e-15, max_nfev=2000 * p)
+                                bounds=(lo, hi), ftol=tol, xtol=tol,
+                                gtol=tol, max_nfev=400 if several else 2000 * p)
             coef = res.x
             if key == "sin1" and coef[0] < 0:
                 coef = np.array([-coef[0], coef[1], coef[2] + math.pi])
