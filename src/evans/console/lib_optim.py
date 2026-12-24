@@ -25,6 +25,7 @@ Conventions
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 
 import numpy as np
@@ -362,6 +363,17 @@ _MODELS = {
 }
 
 
+def _sum_model(kind: str, n: int):
+    """``sin3``, ``gauss2``: the names, formula and function of ``n`` terms
+    of the one-term model."""
+    _, one, fn = _MODELS[kind + "1"]
+    names = tuple(f"{c}{k + 1}" for k in range(n) for c in "abc")
+    formula = " + ".join(re.sub(r"\b([abc])1\b", rf"\g<1>{k + 1}", one)
+                         for k in range(n))
+    return names, formula, lambda p, x: sum(
+        fn(p[3 * k:3 * k + 3], x) for k in range(n))
+
+
 def _model(name: str):
     """(kind, coefficient names, formula, evaluator, degree) for a name."""
     key = name.strip().lower()
@@ -371,12 +383,15 @@ def _model(name: str):
             names = tuple(f"p{k + 1}" for k in range(n + 1))
             return ("Linear", key, names, _poly_formula(n),
                     lambda p, x: np.polyval(p, x), n)
+    terms = re.fullmatch(r"(sin|gauss)([2-8])", key)
+    if terms:
+        return ("General", key, *_sum_model(terms[1], int(terms[2])), None)
     if key in _MODELS:
         names, formula, fn = _MODELS[key]
         return ("General", key, names, formula, fn, None)
     raise MatlabError(
         f"Evans's fit supports the library models poly1 to poly9, exp1, "
-        f"exp2, power1, power2, sin1 and gauss1; '{name}' is not one of "
+        f"exp2, power1, power2, sin1 to sin8 and gauss1 to gauss8; '{name}' is not one of "
         f"them (custom fittype expressions are not supported).")
 
 
@@ -407,6 +422,18 @@ def _start(key, x, y):
             if best is None or r < best[0]:
                 best = (r, [a, b, c])
         return np.array(best[1])
+    several = re.fullmatch(r"(sin|gauss)([2-8])", key)
+    if several:                       # one term at a time, on what is left
+        from scipy.optimize import least_squares
+        left, found = y, []
+        one = _MODELS[several[1] + "1"][2]
+        for _ in range(int(several[2])):
+            p0 = _start(several[1] + "1", x, left)
+            p0 = least_squares(lambda c, y=left: one(c, x) - y, p0,
+                               max_nfev=200).x
+            found.append(p0)
+            left = left - one(p0, x)
+        return np.concatenate(found)
     if key == "exp2":
         rates = np.linspace(-8, 8, 33) / span
         best = None
@@ -449,6 +476,7 @@ class cfit:  # noqa: N801  (MATLAB's class name; _brief shows it)
         self._formula, self._fn = formula, fn
         self._values = np.asarray(values, float)
         self._bounds = bounds           # 2×p, or None
+        self._shift = None              # the mean and std x is scaled by
 
     def __getattr__(self, name):
         if name.startswith("_"):
@@ -469,6 +497,9 @@ class cfit:  # noqa: N801  (MATLAB's class name; _brief shows it)
         title = self._key[0].upper() + self._key[1:]
         lines = [f" {self._kind} model {title}:",
                  f" f(x) = {self._formula}"]
+        if self._shift is not None:
+            lines.append("   where x is normalized by mean {:.4g} and std "
+                         "{:.4g}".format(*self._shift))
         if self._bounds is None:
             lines.append(" Coefficients:")
         else:
@@ -1701,9 +1732,6 @@ class OptimLibrary:
                                       "Normalize"), "fit")
         if str(opts.get("Robust", "off")).lower() not in ("off",):
             raise MatlabError("Evans's fit does not support robust fitting.")
-        if str(opts.get("Normalize", "off")).lower() not in ("off",):
-            raise MatlabError("Evans's fit does not support "
-                              "'Normalize', 'on'.")
         xv = np.asarray(x, float)
         yv = np.asarray(y, float)
         if xv.ndim == 2 and min(xv.shape) > 1:
@@ -1734,6 +1762,11 @@ class OptimLibrary:
         if xv.size < p:
             raise MatlabError("Insufficient data: there must be at least as "
                               "many data points as coefficients.")
+        scaled = str(opts.get("Normalize", "off")).lower() == "on"
+        raw, plain, shift = xv, fn, (0.0, 1.0)
+        if scaled:                       # the model is in (x - mean)/std
+            shift = float(np.mean(xv)), float(np.std(xv, ddof=1)) or 1.0
+            xv = (xv - shift[0]) / shift[1]
         sw = np.sqrt(w)
         lo = _vec(opts.get("Lower"), p, "Lower")
         hi = _vec(opts.get("Upper"), p, "Upper")
@@ -1791,7 +1824,12 @@ class OptimLibrary:
                 bounds = np.vstack([coef - half, coef + half])
             except np.linalg.LinAlgError:
                 bounds = np.full((2, p), np.nan)
+        if scaled:
+            def fn(p, x):
+                return plain(p, (x - shift[0]) / shift[1])
+            xv = raw
         f = cfit(kind, key, names, formula, fn, coef, bounds)
+        f._shift = shift if scaled else None
         f._dfe, f._sse, f._J, f._w = dfe, sse, J, sw
         output = Struct(numobs=n, numparam=p, residuals=r.reshape(-1, 1),
                         Jacobian=J, exitflag=exitflag, algorithm=algorithm,

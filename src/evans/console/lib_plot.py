@@ -138,6 +138,7 @@ _MARKER_NAMES = {"none": None, "square": "s", "diamond": "d",
 #: accepted and ignored, as before.
 _PROPS = {
     "color": ("color", "colour"),
+    "seriesindex": ("color", "series"),
     "linewidth": ("linewidth", "number"),
     "markersize": ("markersize", "number"),
     "markerfacecolor": ("markerface", "face"),
@@ -180,7 +181,12 @@ def _set_prop(props: dict, name: str, value) -> None:
     if entry is None:
         return
     key, kind = entry
-    if kind == "colour":
+    if kind == "series":                    # the n-th of the default colours
+        n = int(_scalar_of(value)) if _is_number(value) or np.size(
+            value) == 1 and not isinstance(value, str) else 0
+        if n > 0 and key not in props:
+            props[key] = _hex(GEM[(n - 1) % len(GEM)])
+    elif kind == "colour":
         if not isinstance(value, str) and np.size(value) == 4:
             props["alpha"] = float(np.asarray(value).reshape(-1)[3])
             value = np.asarray(value).reshape(-1)[:3]
@@ -1804,27 +1810,42 @@ class PlotLibrary:
         target = spec.extra
         if axis == "y" and spec.extra.get("side") == "right":
             target = spec.extra.setdefault("right", {})
+        scale = spec.extra.get(axis + "time")
         if args and not isinstance(args[0], str):
+            if getattr(args[0], "ml_class", "") in ("datetime", "duration"):
+                from .time_axis import TimeScale
+                if scale is None:
+                    scale = spec.extra[axis + "time"] = TimeScale(args[0])
+                args = (scale.numbers(args[0]), *args[1:])
             lims = np.asarray(args[0], float).reshape(-1)
             if lims.size != 2:
                 raise MatlabError(f"{key} needs [min max].")
             target[key] = (lims[0], lims[1])
         elif args and args[0].lower() == "auto":
             target.pop(key, None)
-        if nargout:
+        if nargout or not args:
             limits = self._limits(spec)
             i = "xyz".index(axis) * 2
             return np.array(target.get(key) or limits[i:i + 2]
                             or (0.0, 1.0))
         return None
 
+    def _time_lim(self, axis: str, args, nargout: int):
+        """:meth:`_lim`, answering with times on an axis of times."""
+        out = self._lim(axis, args, nargout)
+        if out is None:
+            return None
+        spec = self._axes(args)[1]
+        scale = spec.extra.get(axis + "time")
+        return out if scale is None else scale.values(out)
+
     @_nargout
     def f_xlim(self, *args, nargout=0):
-        return self._lim("x", args, nargout)
+        return self._time_lim("x", args, nargout)
 
     @_nargout
     def f_ylim(self, *args, nargout=0):
-        return self._lim("y", args, nargout)
+        return self._time_lim("y", args, nargout)
 
     @_nargout
     def f_zlim(self, *args, nargout=0):

@@ -2763,7 +2763,7 @@ class Graphic:
         return found
 
     def _ml_field(self, rt, name: str):
-        return lib_handles.axes_get(rt, self, name)
+        return lib_handles.item_get(rt, self, name)
 
     def _ml_assign(self, rt, kind, key, rest, value, owned=False):
         return lib_handles.graphic_assign(self, rt, kind, key, rest, value)

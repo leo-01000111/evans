@@ -25,6 +25,8 @@ Hover over a curve to read its values, and click to pin a data tip there; click 
 
 For a logarithmic frequency axis use [semilogx](semilogx). To plot a model's response, call [step](step) or [bode](bode) directly; `[y, t] = step(G)` followed by `plot(t, y)` gives the same curve when you need to combine it with other data.
 
+`x` or `y` can be a [datetime](datetime) or [duration](duration). The axis then shows dates or times, and [xlim](xlim) takes and gives them.
+
 ## Example
 
 ```matlab

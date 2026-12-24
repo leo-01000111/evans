@@ -9,13 +9,13 @@ A table of named columns, built from column vectors.
 
 ## Description
 
-Each input is one column, all with the same number of rows: a numeric column vector or a column cell of char. The column names are the inputs' variable names, or `'VariableNames'` gives them as a cell.
+Each input is one variable, all with the same number of rows: a numeric column vector, a matrix or a column cell of char. The column names are the inputs' variable names, or `'VariableNames'` gives them as a cell.
 
 A table also takes `'RowNames'`, or `'Size'` with `'VariableTypes'` for an empty one. A variable holds numbers, logicals, text (a cell of char), datetimes or durations.
 
 Index with `T(rows, vars)` (a table), `T{rows, vars}` (the contents, joined into a matrix or cell), `T.Name`, and a row mask: `T(T.x > 2, :)`. Assign with `T.new = col`, `T.x(2) = 5`, `T(2, :) = {1, 'a'}`, `T(end+1, :) = ...`, `T{1, 'x'} = 3`, and delete with `T(rows, :) = []` or `T(:, 'x') = []`. `T.Properties.VariableNames` and `RowNames` can be set. `height`, `width`, `size`, `head`, `tail`, `summary`, `sortrows`, `unique`, `innerjoin`, `outerjoin`, `groupsummary`, `varfun`, `rowfun`, `removevars`, `addvars` and `[T1; T2]` work on it.
 
-Not in Evans: variables that are matrices (one column each), categorical variables, `stack`/`unstack`.
+Not in Evans: `stack`/`unstack`.
 
 ## Example
 

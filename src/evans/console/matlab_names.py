@@ -40,7 +40,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "textwrap", "num2hex", "hex2num", "strread", "textread",
     ),
     "Tables, dates and categories": (
-        "calendar", "stack", "unstack", "grouptransform", "retime",
+        "calendar", "stack", "unstack", "grouptransform",
         "synchronize", "weeknum", "splitvars", "mergevars",
         "standardizeMissing", "filloutliers", "calendarDuration",
         "exceltime", "juliandate", "tzoffset", "convertvars", "groupfilter",
@@ -81,7 +81,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     "Images": (
         "edge", "fspecial", "histeq", "imabsdiff", "imadd",
         "im2uint8", "imfilter", "imhist",
-        "imresize", "imrotate", "mat2gray", "mean2", "medfilt2", "std2",
+        "imrotate", "mat2gray", "mean2", "medfilt2", "std2",
         "corr2",
     ),
     "Graphs, geometry and clustering": (
@@ -158,7 +158,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     ),
     "System and environment": (
         "license", "usejava", "ispref", "getpref", "setpref", "addpref",
-        "rmpref", "prefdir", "userpath", "winopen", "open", "edit", "type",
+        "rmpref", "prefdir", "userpath", "winopen", "type",
         "lookfor", "helpwin", "demo", "web", "profile", "profsave",
         "checkcode", "publish", "diary", "echo", "bench", "memory",
         "gpuArray", "gather", "parpool", "parfeval", "batch", "gcp",

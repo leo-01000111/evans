@@ -105,6 +105,8 @@ class Interpreter:
         #: Set by the UI: the Model tab, as the Simulink commands see it
         #: (see :class:`evans.ui.sim.sim_tab.CanvasBridge`).
         self.simulink = None
+        #: Set by the UI: shows a file in the app, for ``open`` and ``edit``.
+        self.open_file = None
 
     # ── execution ───────────────────────────────────────────────
 

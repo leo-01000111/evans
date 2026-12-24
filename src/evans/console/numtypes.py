@@ -35,6 +35,7 @@ triu tril horzcat vertcat cat transpose ctranspose fftshift ifftshift
 idivide bitand bitor bitxor bitshift bitcmp rot90 union intersect setdiff
 median plus minus times rdivide ldivide mtimes mrdivide mldivide power mpower
 uminus uplus permute squeeze mode cummax cummin nonzeros kron gcd lcm
+rgb2gray im2gray imcrop imresize
 """.split())
 
 #: Functions whose result is ``single`` for a ``single`` input (and double
@@ -63,7 +64,7 @@ round fix
 BUILD = frozenset(list(INT_NAMES) + """
 single double logical cast zeros ones eye intmax intmin realmax realmin
 flintmax eps typecast audioread fread nan NaN inf Inf tic rand randn
-cellfun arrayfun
+cellfun arrayfun imread
 """.split())
 
 

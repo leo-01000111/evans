@@ -10,11 +10,11 @@ Fit a library curve model to data.
 
 ## Description
 
-`fittype` is a library model name: `'poly1'` to `'poly9'`, `'exp1'` (`a*exp(b*x)`), `'exp2'`, `'power1'` (`a*x^b`) and `'sin1'` (`a1*sin(b1*x+c1)`). Polynomials are solved exactly by linear least squares; the others are found by nonlinear least squares from a starting guess (or `'StartPoint'`), with `'Lower'` and `'Upper'` bounds.
+`fittype` is a library model name: `'poly1'` to `'poly9'`, `'exp1'` (`a*exp(b*x)`), `'exp2'`, `'power1'` (`a*x^b`), `'power2'`, `'sin1'` to `'sin8'` (a sum of `a1*sin(b1*x+c1)`) and `'gauss1'` to `'gauss8'` (a sum of `a1*exp(-((x-b1)/c1)^2)`). Polynomials are solved exactly by linear least squares; the others are found by nonlinear least squares from a starting guess (or `'StartPoint'`), with `'Lower'` and `'Upper'` bounds. `'Normalize', 'on'` fits in `(x - mean)/std`.
 
 The result displays like MATLAB's, evaluates as `f(xq)`, has its coefficients as fields (`f.a`), and works with `coeffvalues` and `confint`. `gof` holds `sse`, `rsquare`, `dfe`, `adjrsquare` and `rmse`.
 
-Custom equations, robust fitting, `'Normalize'`, surface fits and the `cftool` app are not supported.
+Custom equations, robust fitting, surface fits and the `cftool` app are not supported.
 
 ## Example
 

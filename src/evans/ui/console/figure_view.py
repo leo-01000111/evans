@@ -520,6 +520,18 @@ def _outline(x, y) -> QPainterPath:
     return path
 
 
+def _show_times(item: pg.AxisItem, scale) -> None:
+    """Make an axis write dates or durations, at round ones."""
+    def values(lo, hi, size):
+        room = 65 if item.orientation in ("bottom", "top") else 40
+        at = scale.ticks(lo, hi, min(8, max(2, int(size / room))))
+        return [(at[1] - at[0] if len(at) > 1 else 1.0, at)]
+
+    item.enableAutoSIPrefix(False)
+    item.tickValues = values
+    item.tickStrings = lambda values, _scale, _spacing: scale.labels(values)
+
+
 class _Axes2D:
     """Draws one 2-D axes' spec on a pyqtgraph plot."""
 
@@ -543,6 +555,8 @@ class _Axes2D:
         self.mapped = False                 # something follows the colour map
         self.images: list[tuple] = []
         self.hover = install_hover_readout(self.plot, log_x=self.logx)
+        self.hover.model.words = {
+            a: extra[a + "time"].label for a in "xy" if a + "time" in extra}
         self.quantity = "time" if spec.kind == "time" else "xy"
 
     # ── colours and pens ────────────────────────────────────────
@@ -720,6 +734,11 @@ class _Axes2D:
                 item.setTickFont(theme.data_font(size * 0.85))
             ticks = extra.get(axis + "tick")
             words = extra.get(axis + "ticklabels")
+            scale = extra.get(axis + "time")
+            if scale is not None:
+                _show_times(item, scale)
+                if ticks is not None and words is None:
+                    words = scale.labels(ticks)
             if words is not None and ticks is None and words:
                 box = plot.getViewBox()
                 box.updateAutoRange()

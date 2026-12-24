@@ -32,7 +32,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Tables, dates and categories
 
-`calendar`, `stack`, `unstack`, `grouptransform`, `retime`, `synchronize`, `weeknum`, `splitvars`, `mergevars`, `standardizeMissing`, `filloutliers`, `calendarDuration`, `exceltime`, `juliandate`, `tzoffset`, `convertvars`, `groupfilter`, `groupcounts`, `inner2outer`, `rows2vars`, `pivot`, `vartype`
+`calendar`, `stack`, `unstack`, `grouptransform`, `synchronize`, `weeknum`, `splitvars`, `mergevars`, `standardizeMissing`, `filloutliers`, `calendarDuration`, `exceltime`, `juliandate`, `tzoffset`, `convertvars`, `groupfilter`, `groupcounts`, `inner2outer`, `rows2vars`, `pivot`, `vartype`
 
 ## Language and functions
 
@@ -52,7 +52,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Images
 
-`edge`, `fspecial`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imfilter`, `imhist`, `imresize`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`
+`edge`, `fspecial`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imfilter`, `imhist`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`
 
 ## Graphs, geometry and clustering
 
@@ -88,7 +88,7 @@ Not a function but a missing form: `syms y(t)` and `f(x) = x^2` make symbolic fu
 
 ## System and environment
 
-`license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `winopen`, `open`, `edit`, `type`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
+`license`, `usejava`, `ispref`, `getpref`, `setpref`, `addpref`, `rmpref`, `prefdir`, `userpath`, `winopen`, `type`, `lookfor`, `helpwin`, `demo`, `web`, `profile`, `profsave`, `checkcode`, `publish`, `diary`, `echo`, `bench`, `memory`, `gpuArray`, `gather`, `parpool`, `parfeval`, `batch`, `gcp`, `distributed`, `codistributed`, `datastore`, `mapreduce`, `codegen`, `loadlibrary`, `calllib`, `actxserver`, `dos`, `unix`, `perl`, `ftp`, `sendmail`
 
 ## See also
 

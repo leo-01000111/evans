@@ -353,11 +353,10 @@ def test_table_row_and_variable_indexing(it):
 
 
 def test_table_refusals(it):
-    """One subscript, a row-vector variable, unequal heights, unknown
-    variables: MATLAB's errors, never a guess."""
+    """One subscript, unequal heights, unknown variables: MATLAB's errors,
+    never a guess."""
     run(it, "T = table([1;2], {'p';'q'});")
     assert "one subscript" in error_of(it, "x = T(1);")
-    assert "column" in error_of(it, "U = table([1 2 3]);")
     assert "same number of rows" in error_of(it, "U = table([1;2], [1;2;3]);")
     assert "Unrecognized" in error_of(it, "x = T.nope;")
     assert "Unrecognized" in error_of(it, "x = T(:, 'nope');")

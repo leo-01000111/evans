@@ -485,6 +485,7 @@ class MainWindow(QMainWindow):
         self._sim_tab.set_script_console(
             self._console.console,
             lambda: [runtime().folder, *runtime().path])
+        self._console.interpreter.open_file = self.open_recent
         self._console.interpreter.simulink = self._sim_tab.bridge(
             lambda model: self._on_console_model(model.name, model))
         self._sim_tab.simulated.connect(self._on_simulated)

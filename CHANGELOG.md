@@ -16,6 +16,12 @@ is on `main` but not released yet goes under Unreleased.
 - `pdepe` solves parabolic partial differential equations in one space dimension.
 - `lowpass`, `highpass`, `bandpass` and `bandstop` filter a signal in one call.
 - `cvpartition` with `training` and `test`; `imcrop`, `imbinarize` and `graythresh`.
+- `plot` and the other 2-D plots take datetimes and durations, with dates or times
+  along the axis. `xlim`, `xticks` and `XData` take and give them too.
+- `retime` for timetables, `imresize`, `viscircles`, and `open` and `edit`, which show
+  a file in the app.
+- `fit` with `sin2` to `sin8`, `gauss2` to `gauss8` and `'Normalize'`.
+- `'SeriesIndex'` picks a line's colour.
 - Package folders: `pkg.f(x)` runs `+pkg/f.m`, and `@pkg.f` is its handle.
 - `makedist` with `pdf`, `cdf`, `icdf` and `random`.
 - `audioplayer` with `play`, `playblocking`, `stop` and `isplaying`.
@@ -31,6 +37,8 @@ is on `main` but not released yet goes under Unreleased.
 
 ### Fixed
 
+- `imread`, `rgb2gray` and `im2gray` gave doubles from 0 to 255 instead of `uint8`, so
+  `im2double` left a picture unscaled.
 - `griddedInterpolant` with `'nearest'` extrapolation carried the line on outside
   the grid instead of holding the nearest value.
 - `h = fplot(...)` gave an empty array, `fplot(ax, ...)` failed, and
