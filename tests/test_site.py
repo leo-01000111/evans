@@ -91,3 +91,16 @@ def test_every_block_has_a_drawing():
     drawn = {p.stem for p in folder.glob("*.svg")}
     assert names - drawn == set(), "run python tools/build_block_drawings.py"
     assert drawn - names == set(), "drawings of blocks that no longer exist"
+
+
+def test_shared_links_have_a_picture_and_the_tour_shows_the_app(tmp_path):
+    build = _build_module()
+    build.build(tmp_path)
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert f'property="og:image" content="{build.URL}assets/share.png"' in home
+    assert (tmp_path / "assets/share.png").is_file()
+    tour = (tmp_path / "tour.html").read_text(encoding="utf-8")
+    for name in build.SHOTS:
+        for mode in ("day", "night"):
+            assert (tmp_path / f"assets/shots/{name}-{mode}.png").is_file()
+            assert f"assets/shots/{name}-{mode}.png" in tour

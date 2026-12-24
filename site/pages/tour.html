@@ -32,6 +32,7 @@
           </tbody>
         </table></div>
         <p>Hover a plot to read the value under the mouse. Margins, crossover, peak and settling time are marked.</p>
+        <figure class="shot"><img class="shot__day" src="assets/shots/theme-day.png" width="1800" height="1075" loading="lazy" alt="Four panes over one loop: step response, Bode plot, root locus and step metrics." /><img class="shot__night" src="assets/shots/theme-night.png" width="1800" height="1075" loading="lazy" alt="Four panes over one loop: step response, Bode plot, root locus and step metrics." /></figure>
       </div>
     </section>
 
@@ -43,6 +44,7 @@
 T = feedback(G, 1)
 stepinfo(T)
 bode(G)</code></pre>
+        @@shot:console@@
       </div>
     </section>
 
@@ -72,6 +74,7 @@ bode(G)</code></pre>
       <div class="card prose">
         <h2>Simulator</h2>
         <p>@@n_blocks@@ block types (<a href="blocks.html">reference</a>), subsystems, variable- and fixed-step solvers, scopes and <code>linearize</code>.</p>
+        @@shot:model@@
         <ul>
           <li>Drag between ports to wire two blocks.</li>
           <li>Double-click the canvas or start typing to add a block by name.</li>
@@ -85,6 +88,7 @@ bode(G)</code></pre>
     <section class="proj-section" id="apps">
       <div class="card prose">
         <h2>Design and compare</h2>
+        @@shot:design@@
         <div class="data-grid">
           <div class="data-grid__item">
             <div class="data-grid__label">Gain and Compensator · <code>sisotool</code></div>
