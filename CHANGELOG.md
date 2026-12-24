@@ -7,7 +7,10 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 0.38.7 - 2026-12-24
+
+More of the published MATLAB courses run: tables and dates from `.mat` files, plots
+against dates, and the small functions they were missing.
 
 ### Added
 
