@@ -23,6 +23,8 @@ Scenes and where they go (``--out DIR`` writes every file flat into DIR instead)
     start     docs/screenshots/start-{day,night}.png
     model     docs/screenshots/model-{day,night}.png
     console   docs/screenshots/console-{day,night}.png
+    design    docs/screenshots/design-{day,night}.png    (these last three are on
+              the site too)
 
 The size is 1800x1075 by default, the size of the two theme pictures the README
 and the site already use (their ``width`` and ``height``); change it with
@@ -181,17 +183,37 @@ def _scene_model(win, workdir: Path) -> None:
     # canvas too narrow, and the diagram fits it too small to read.
     tab.set_palette_visible(False)
     _settle(300)
-    tab._canvas.fit_all()
     scroll_tabs_to_start(tab.side_panel)
+    _settle(500)
+    tab._canvas.fit_all()
     _settle(300)
 
 
 def _scene_console(win, workdir: Path) -> None:
-    """The Console after ``G = tf(4,[1 2 4]); step(G)``."""
+    """The Console: a system, its step metrics, and two figures side by side."""
     from evans.ui.workspace import Workspace
     win.show_workspace(Workspace.CONSOLE)
     win._console.execute("G = tf(4,[1 2 4]);")
+    win._console.execute("stepinfo(G)")
     win._console.execute("step(G)")
+    win._console.execute("figure, surf(peaks), shading interp")
+    _settle(1500)
+    win._console.figures.set_split(True)
+    _settle(2000)
+
+
+def _scene_design(win, workdir: Path) -> None:
+    """Analyse with the Design tab open: a gain on the root locus."""
+    import control as ctl
+
+    from evans.ui.panes import Source
+    win.set_pane_layout(1)
+    win.begin_with(ctl.TransferFunction([10.0], [1.0, 7.0, 10.0, 0.0]))
+    pane = win._grid.plot_panes()[0]
+    pane.set_kind("step")
+    pane.set_source(Source.CLOSED_LOOP)
+    win.show_design("gain")
+    win._side_panels[win._stack.current].set_preferred_width(780)
     _settle(2500)
 
 
@@ -203,7 +225,9 @@ SCENES: tuple[Scene, ...] = (
     Scene("model", "docs/screenshots", "model-{mode}.png",
           "the saturating-PID example, run, scope docked", _scene_model),
     Scene("console", "docs/screenshots", "console-{mode}.png",
-          "the Console after G = tf(4,[1 2 4]); step(G)", _scene_console),
+          "the Console with step metrics and two figures", _scene_console),
+    Scene("design", "docs/screenshots", "design-{mode}.png",
+          "Analyse, the step response and the root locus to drag", _scene_design),
 )
 
 
@@ -297,11 +321,13 @@ def _make_window(size: tuple[int, int]):
     win.set_pane_layout(4)
     win.show()
     win.raise_()
-    # Logical size, so the picture comes out at the pixel size asked for on a
-    # scaled display.
-    ratio = win.devicePixelRatioF() or 1.0
-    win.resize(round(size[0] / ratio), round(size[1] / ratio))
+    # The size in logical pixels, whatever the display's scaling, so the window
+    # holds as much as on a plain one; _save shrinks a scaled display's picture.
+    win.resize(*size)
     _settle(800)
+    if (win.width(), win.height()) != size:
+        print(f"note: the window is {win.width()}x{win.height()}, "
+              f"not {size[0]}x{size[1]}")
     return win
 
 

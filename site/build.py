@@ -88,6 +88,12 @@ TEMPLATE = """<!DOCTYPE html>
   <meta property="og:title" content="{title} · Evans" />
   <meta property="og:description" content="{description}" />
   <meta property="og:url" content="{url}" />
+  <meta property="og:site_name" content="Evans" />
+  <meta property="og:image" content="https://evans.leongorecki.eu/assets/share.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Evans: the Analyse workspace with a closed-loop step response." />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="{url}" />
   <link rel="icon" href="assets/evans.svg" type="image/svg+xml" />
   <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -180,6 +186,29 @@ def nav(current: str) -> str:
     return "".join(items)
 
 
+#: Screenshots a page can show with ``@@shot:name@@``, and what each shows.
+SHOTS = {
+    "model": "The Model workspace: a block diagram with two PI loops around a "
+             "saturating actuator, and a scope comparing their step responses with "
+             "and without anti-windup.",
+    "console": "The Console: stepinfo printed for a second-order system, its step "
+               "response, and a 3-D surface plot beside it.",
+    "design": "The Analyse workspace with the Design tab open: the closed-loop step "
+              "response, and the root locus with a pole to drag.",
+}
+
+_SHOT = re.compile(r"@@shot:(\w+)@@")
+
+
+def themed_shot(name: str) -> str:
+    """A screenshot in the theme the page is in: the other one is not loaded."""
+    alt = reference.esc(SHOTS[name])
+    return '<figure class="shot">' + "".join(
+        f'<img class="shot__{mode}" src="assets/shots/{name}-{mode}.png" width="1800" '
+        f'height="1075" loading="lazy" alt="{alt}" />'
+        for mode in ("day", "night")) + "</figure>"
+
+
 def build(out: Path) -> dict:
     if out.exists():
         shutil.rmtree(out)
@@ -189,6 +218,10 @@ def build(out: Path) -> dict:
     (out / "assets/shots").mkdir()
     for shot in ("theme-day.png", "theme-night.png"):
         shutil.copy(ROOT / "docs" / shot, out / "assets/shots" / shot)
+    for shot in SHOTS:
+        for mode in ("day", "night"):
+            shutil.copy(ROOT / "docs/screenshots" / f"{shot}-{mode}.png",
+                        out / "assets/shots" / f"{shot}-{mode}.png")
 
     generated: dict[str, tuple[str, dict]] = {}
     stats: dict = {}
@@ -216,6 +249,7 @@ def build(out: Path) -> dict:
             body = (SITE / "pages" / source).read_text(encoding="utf-8")
             if "@@versions@@" in body:
                 body = body.replace("@@versions@@", versions(body))
+            body = _SHOT.sub(lambda m: themed_shot(m[1]), body)
             for key, value in fields.items():
                 body = body.replace(f"@@{key}@@", value)
         page = TEMPLATE.format(

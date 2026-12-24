@@ -189,7 +189,9 @@
     return counting;
   }
 
-  /* "(12 already installed)" under each system's heading. */
+  /* "(250 already installed)" under each system's heading, once there are
+     enough of them to say so. */
+  var ENOUGH = 200;
   function installed() {
     var lines = document.querySelectorAll("[data-installed]");
     if (!lines.length) return;
@@ -197,7 +199,7 @@
       if (!totals) return;
       Array.prototype.forEach.call(lines, function (p) {
         var n = totals[p.getAttribute("data-installed")];
-        if (typeof n !== "number") return;
+        if (typeof n !== "number" || n < ENOUGH) return;
         p.textContent = "(" + n.toLocaleString("en") + " already installed)";
         p.hidden = false;
       });
@@ -315,6 +317,33 @@
       line(b, "size", "");
       note(b, "Evans is a desktop application for Windows, macOS and Linux. " +
               "Open this page on a computer to download it.");
+    });
+    send();
+  }
+
+  /*
+   * "Send to my computer", on a phone: the phone's own share sheet (mail,
+   * messages, notes), or the link on the clipboard where there is none.
+   */
+  function send() {
+    var url = "https://evans.leongorecki.eu/install.html";
+    var canShare = !!navigator.share;
+    if (!canShare && !navigator.clipboard) return;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-send]"), function (b) {
+      var words = b.querySelector("span");
+      if (!canShare) words.textContent = "Copy the link";
+      b.hidden = false;
+      var beside = b.parentNode.querySelector("[data-download]");
+      if (beside && !direct(beside)) beside.classList.replace("hp-btn--primary", "hp-btn--ghost");
+      b.addEventListener("click", function () {
+        if (canShare) {
+          navigator.share({ title: "Install Evans", url: url }).catch(function () {});
+        } else {
+          navigator.clipboard.writeText(url).then(function () {
+            words.textContent = "Link copied";
+          }, function () { words.textContent = "Could not copy"; });
+        }
+      });
     });
   }
 
