@@ -254,3 +254,76 @@ def test_package_folders(tmp_path):
 f = @geo.flat.twice; disp(f(4)), disp(cellfun(@geo.flat.twice, {{1, 2}}))
 q = geo.Pt(7); disp(q.x)""")
     assert out.split() == ["12", "14", "10", "8", "2", "4", "7"]
+
+
+def test_plots_against_dates_and_durations():
+    it, out = run("""t = datetime(2024,1,1) + days(0:3); h = plot(t, 1:4);
+disp(isequal(h.XData, t)), x = xlim; disp(string(x(2)))
+hold on, xline(datetime(2024,1,2)), ax = gca;
+ax.XLim = [datetime(2024,1,1) datetime(2024,1,9)]; y = xlim; disp(string(y(2)))
+w = xticklabels; disp(w{1}), figure, plot(seconds(0:3), 1:4); z = xlim;
+disp(seconds(z))""")
+    assert out.split("\n")[:4] == ["1", "04-Jan-2024", "09-Jan-2024",
+                                   "Jan 02, 2024"]
+    assert out.split()[-2:] == ["0", "3"]
+
+
+def test_an_axis_of_dates_is_labelled_at_round_times():
+    from evans.console.lib_dates import Datetime
+    from evans.console.time_axis import TimeScale
+    scale = TimeScale(Datetime(np.array([["2024-01-01"]],
+                                        dtype="datetime64[us]")))
+    day = 19723.0                                   # 2024-01-01
+    for width, first in ((3000, "2024"), (300, "Jan 2024"),
+                         (0.5, "Jan 01, 00:00"), (1e-3, "Jan 01, 00:00:00")):
+        ticks = scale.ticks(day, day + width)
+        assert 2 <= len(ticks) <= 10
+        assert scale.labels(ticks)[0].endswith(first)
+
+
+def test_retime():
+    _, out = run("""T = timetable(datetime(2015,12,18,8,[3 33 63 120],5)', [1;2;3;5]);
+a = retime(T, 'hourly', 'mean'); disp(a.Var1')
+b = retime(T, 'hourly', 'nearest'); disp(b.Var1'), disp(string(b.Time(end)))
+c = retime(T, 'monthly', 'count'); disp(c.Var1)""")
+    assert out.split()[:7] == ["1.5000", "3.0000", "5.0000", "1", "3", "5",
+                               "5"]
+    assert "11:00:00" in out and out.split()[-1] == "4"
+
+
+def test_imresize():
+    _, out = run("""disp(imresize(magic(4), 0.5))
+disp(size(imresize(zeros(10, 20, 3), [5 NaN])))
+disp(imresize([10 200], [2 4], 'nearest'))""")
+    assert out.split() == ["8.5000"] * 4 + ["5", "10", "3"] + [
+        "10", "10", "200", "200"] * 2
+
+
+def test_fit_a_sum_of_sines_normalized():
+    _, out = run("""x = linspace(0, 10, 200)'; y = sin(x) + 0.5*sin(3*x + 1);
+f = fit(x, y, 'sin2'); fprintf('%.4f %.4f ', f.b1, f.b2)
+g = fit(x, y, 'sin2', 'Normalize', 'on'); fprintf('%.4f', g(1) - y(1)*0)""")
+    assert out.split() == ["1.0000", "3.0000", "0.4631"]
+
+
+def test_open_and_edit_hand_files_to_the_app(tmp_path):
+    (tmp_path / "hi.m").write_text("disp(1)\n")
+    it = Interpreter()
+    shown = []
+    it.open_file = shown.append
+    for r in it.run_script(f"""cd('{tmp_path.as_posix()}')
+edit hi
+open('hi.m')
+x = 4; save('d.mat', 'x'); S = open('d.mat'); disp(S.x)""", "matlab"):
+        assert not r.error, r.error
+    assert [p.endswith("hi.m") for p in shown] == [True, True]
+    assert "4" in r.output
+
+
+def test_pictures_keep_their_class(tmp_path):
+    """imread gave doubles from 0 to 255, which im2double left as they were."""
+    _, out = run(f"""cd('{tmp_path.as_posix()}')
+imwrite(uint8([0 51; 204 255]), 'q.png'); a = imread('q.png'); disp(class(a))
+d = im2double(a); disp(d(1,2)), disp(class(rgb2gray(cat(3, a, a, a))))
+disp(class(imcrop(a, [1 1 1 0]))), disp(class(imresize(a, 2)))""")
+    assert out.split() == ["uint8", "0.2000", "uint8", "uint8", "uint8"]

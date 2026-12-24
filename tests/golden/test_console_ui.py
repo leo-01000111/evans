@@ -653,7 +653,7 @@ def test_an_unknown_extension_is_refused(app, win, tmp_path):
 
     view = _figure(app, win, "step(G)")
     with pytest.raises(ValueError, match=".png"):
-        export_figure(view, tmp_path / "f.gif")
+        export_figure(view, tmp_path / "f.bmp")
 
 
 def test_the_plot_menu_offers_export(app, win, tmp_path, monkeypatch):

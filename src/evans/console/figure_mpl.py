@@ -656,6 +656,12 @@ class _Painter:
             ticks = extra.get(axis + "tick")
             words = extra.get(axis + "ticklabels")
             lims = getattr(ax, f"get_{axis}lim")()
+            if axis + "time" in extra:
+                scale = extra[axis + "time"]
+                if ticks is None:
+                    ticks = scale.ticks(min(lims), max(lims))
+                if words is None:
+                    words = scale.labels(ticks)
             if ticks is None and words:
                 ticks = getattr(ax, f"get_{axis}ticks")()
                 ticks = [t for t in ticks if min(lims) <= t <= max(lims)]

@@ -1195,6 +1195,8 @@ class HoverModel:
 
     def __init__(self, log_x: bool = False) -> None:
         self.log_x = log_x
+        #: What writes a position along an axis of dates or durations.
+        self.words: dict = {}
         self.curves: list[_HoverCurve] = []
         self.marks: list[_HoverMark] = []
         self.segments: list[_HoverSegment] = []
@@ -1270,6 +1272,10 @@ class HoverModel:
             if i >= 0 and d <= best_d:
                 p = None if c.param is None or i >= len(c.param) else c.param[i]
                 text = format_curve_point(c.quantity, c.x[i], c.y[i], p)
+                if self.words:
+                    text = ", ".join(
+                        f"{a} = {self.words.get(a, _num)(v)}"
+                        for a, v in (("x", c.x[i]), ("y", c.y[i])))
                 if show_names and c.name:
                     text = f"{c.name}\n{text}"
                 hit = HoverHit(text, float(c.vx[i]), float(c.vy[i]),

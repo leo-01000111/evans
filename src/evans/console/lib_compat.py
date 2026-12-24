@@ -12,6 +12,7 @@ A mixin of :class:`.matlab_runtime._Library`, imported the way
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 
@@ -30,6 +31,9 @@ from .matlab_runtime import (
 
 #: The MATLAB release whose results Evans's are checked against.
 RELEASE = "R2023a"
+
+#: Files ``open`` and ``edit`` show in the app.
+_SHOWN = (".m", ".mlx", ".evx", ".fmdl", ".txt", ".csv", ".py")
 
 
 def _release(name) -> str:
@@ -470,6 +474,53 @@ class CompatLibrary:
         return self._player(p, "isplaying").Running == "on"
 
     # ── probability distributions ───────────────────────────────
+
+    @_nargout
+    def f_open(self, name, nargout=0):
+        """``open('x.m')`` shows a file in the app; ``S = open('x.mat')``
+        loads one."""
+        text = _as_text(name)
+        path = self._file_to_show(text)
+        low = path.lower()
+        if low.endswith(".mat"):
+            values = self.rt.call(self.rt.lib.f_load, (path,), nargout=1)
+            if not nargout:
+                self.rt.ns["ans"] = values
+            return values if nargout else None
+        if low.endswith((".slx", ".mdl")):
+            raise MatlabError(f"'{text}' is a Simulink model, which Evans "
+                              f"cannot open.")
+        if low.endswith(_SHOWN):
+            show = getattr(self.rt.host, "open_file", None)
+            if show is not None:
+                show(path)
+            return None
+        raise MatlabError(f"open: Evans opens scripts, models of its own and "
+                          f"MAT-files, not '{text}'.")
+
+    def f_edit(self, *names):
+        """``edit name``: the script or function in the editor."""
+        for name in names:
+            path = self._file_to_show(_as_text(name))
+            if not path.lower().endswith(_SHOWN):
+                raise MatlabError(f"edit: '{_as_text(name)}' is not a text "
+                                  f"file Evans edits.")
+            show = getattr(self.rt.host, "open_file", None)
+            if show is not None:
+                show(path)
+
+    def _file_to_show(self, text: str) -> str:
+        found = self.rt.find_file(text, refresh=True)
+        path = found or self.rt.locate(text)
+        if not os.path.isfile(path):
+            raise MatlabError(f"File '{text}' not found.")
+        return path
+
+    def f_retime(self, T, *args):
+        """``TT2 = retime(TT1, 'hourly', 'mean')``, ``retime(TT, times,
+        method)`` or ``retime(TT, 'regular', method, 'TimeStep', dt)``."""
+        from .retime import retime
+        return retime(self, T, args)
 
     def f_cvpartition(self, group, *args):
         """

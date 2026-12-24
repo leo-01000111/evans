@@ -339,8 +339,8 @@ sparse.
       `lastwarn` seeing the library's warnings, not only the script's; `getReport` with
       a stack (Evans keeps none yet). **M**
 - [ ] **3.5 Tables and dates, the rest:** time zones, `stack`/`unstack`,
-      `retime`/`synchronize`, matrix-valued variables, `fitlm` interactions, a
-      datetime's two-line display, `plot` with a datetime axis. **L**
+      `synchronize`, `fitlm` interactions, a datetime's two-line display, a time or row
+      name as the subscript of a variable (`T.x(timerange(...))`). **L**
 - [ ] **3.6 String arrays:** `missing` as a value (growing a string array already pads
       with a `<missing>` that only shows as such: `ismissing`, `strlength` giving `NaN`,
       and comparisons treat it as `""` for now) and `strings(n)`; string `.^` and `*`
@@ -351,8 +351,8 @@ sparse.
       doubles today), key types other than text and double, `copy`, Map arrays, integer
       N-D arrays. **S–M**
 - [ ] **3.19 What the course run left** (21 MathWorks courses, 2026-12-23): `dictionary`,
-      `inputname`, `functions`, `cvpartition` and the regression trees, `makedist`/`fitdist`,
-      `boxplot`, `ksdensity`, `lowpass`/`highpass`/`bandpass`, `pspectrum`, `polarplot`,
+      `functions`, the regression trees, `fitdist`, `stepwiselm`,
+      `boxplot`, `ksdensity`, `pspectrum`, `polarplot`,
       `getframe`/`VideoWriter`, `imfilter` and its family. The whole list is
       `console/matlab_names.py`. Loops that fill a grid point by point run about 100 times
       slower than MATLAB's (a cavity-flow solver took minutes): see 3.20. **L**

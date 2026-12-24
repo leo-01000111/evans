@@ -873,7 +873,8 @@ def axes_get(rt, ax: Graphic, name: str):
                                   "scale", "dir", "grid", "axis",
                                   "limmode", "tickmode",
                                   "ticklabelrotation"):
-        lim = getattr(rt.lib, f"f_{axis}lim")
+        def lim(ax, nargout):
+            return rt.lib._lim(axis, (ax,), nargout)
         if rest == "lim":
             return lim(ax, nargout=1)
         if rest == "limmode":
@@ -883,10 +884,16 @@ def axes_get(rt, ax: Graphic, name: str):
         if rest == "tick":
             if axis + "tick" in extra:
                 return _normalise(np.asarray(extra[axis + "tick"], float))
-            return _auto_ticks(*np.asarray(lim(ax, nargout=1)).reshape(-1))
+            ends = np.asarray(lim(ax, nargout=1)).reshape(-1)
+            if axis + "time" in extra:
+                return _normalise(np.array(extra[axis + "time"].ticks(*ends)))
+            return _auto_ticks(*ends)
         if rest in ("ticklabel", "ticklabels"):
             words = extra.get(axis + "ticklabels")
-            if words is None:
+            if words is None and axis + "time" in extra:
+                words = extra[axis + "time"].labels(np.atleast_1d(
+                    axes_get(rt, ax, axis + "tick")))
+            elif words is None:
                 words = [_word(v) for v in np.atleast_1d(
                     axes_get(rt, ax, axis + "tick"))]
             return Cell(words, rows=max(len(words), 1))
@@ -1332,18 +1339,38 @@ def same_items(a, b) -> np.ndarray:
     return out
 
 
+def _time_numbers(rt, item, name: str, value):
+    """``ax.XLim = [t1 t2]``, ``h.XData = t``: the times as positions."""
+    low = name.lower()
+    scale = time_scale(rt, item, low)
+    if scale is None:
+        ax = item if isinstance(item, Graphic) else getattr(item, "axes",
+                                                            None)
+        if low[:1] not in ("x", "y") or low[1:] not in (
+                "data", "lim", "tick") or ax is None or ax.spec is None:
+            raise MatlabError(f"'{name}' cannot be a {value.ml_class} here.")
+        from .time_axis import TimeScale
+        scale = ax.spec.extra[low[0] + "time"] = TimeScale(value)
+    return scale.numbers(value)
+
+
 def item_get(rt, item, name: str):
     if item is None:
         raise MatlabError(f"Unrecognized property '{name}' for class "
                           f"'matlab.graphics.GraphicsPlaceholder'.")
     if isinstance(item, Graphic):
-        return axes_get(rt, item, name)
-    if not item.alive:
+        value = axes_get(rt, item, name)
+    elif not item.alive:
         raise MatlabError("Invalid or deleted object.")
-    return item.get(rt, name)
+    else:
+        value = item.get(rt, name)
+    scale = time_scale(rt, item, name.lower())
+    return value if scale is None else scale.values(value)
 
 
 def item_set(rt, item, name: str, value) -> None:
+    if getattr(value, "ml_class", "") in ("datetime", "duration"):
+        value = _time_numbers(rt, item, name, value)
     if isinstance(item, Graphic):
         axes_set(rt, item, name, value)
     elif item is None:
@@ -1356,10 +1383,10 @@ def graphic_assign(ax: Graphic, rt, kind, key, rest, value):
     """``ax.XLim = ...``, ``ax(2) = subplot(...)`` of a lone axes."""
     if kind == ".":
         if rest:
-            value = rt.assign(axes_get(rt, ax, key), rest, value)
+            value = rt.assign(item_get(rt, ax, key), rest, value)
             if isinstance(value, (Handles, Graphic)):
                 return ax
-        axes_set(rt, ax, key, value)
+        item_set(rt, ax, key, value)
         return ax
     out = Handles.of([ax])._ml_assign(rt, kind, key, rest, value)
     return out._new(out.a) if isinstance(out, Handles) else out
@@ -1526,7 +1553,7 @@ RETURNING = {
     "annotation": "annotation", "pcolor": "surface", "fplot3": "line",
     "trisurf": "patch", "trimesh": "patch", "triplot": "line",
     "stem3": "line", "waterfall": "line", "rectangle": "patch",
-    "streamline": "line", "streamslice": "line",
+    "viscircles": "line", "streamline": "line", "streamslice": "line",
 }
 
 #: Label function → which label its handle names.
@@ -1714,8 +1741,8 @@ class HandleLibrary:
             if isinstance(args[0], str):
                 axes_set(self.rt, ax, axis + "tickmode", args[0])
             else:
-                axes_set(self.rt, ax, axis + "tick", args[0])
-        return axes_get(self.rt, ax, axis + "tick") \
+                item_set(self.rt, ax, axis + "tick", args[0])
+        return item_get(self.rt, ax, axis + "tick") \
             if nargout or not args else None
 
     def _tick_labels(self, axis: str, args, nargout: int):
@@ -1809,6 +1836,38 @@ for _axis in "xyz":
                 _ticks_function(_axis, _what))
 
 
+def _plain_times(rt, name: str, args: tuple) -> tuple[tuple, dict]:
+    """Datetimes and durations as numbers: see :mod:`.time_axis`."""
+    if not any(getattr(a, "ml_class", "") in ("datetime", "duration")
+               for a in args):
+        return args, {}
+    from .time_axis import plain_arguments
+    ax = args[0] if args and isinstance(args[0], Graphic) else None
+    keeps = rt.figures.hold or name in ("text", "xline", "yline", "line")
+    if ax is None and keeps:
+        ax = rt.figures.handle()
+    extra = ax.spec.extra if ax is not None and ax.spec is not None \
+        and keeps else {}
+    return plain_arguments(name, args, {
+        a: extra[a + "time"] for a in "xy" if a + "time" in extra})
+
+
+def _keep_scales(rt, scales: dict) -> None:
+    ax = rt.figures.handle()
+    for axis, scale in scales.items():
+        ax.spec.extra[axis + "time"] = scale
+
+
+def time_scale(rt, item, low: str):
+    """The scale of the axis a property such as ``XData`` or ``XLim`` is
+    about, when its axes show times."""
+    if low[:1] not in ("x", "y") or low[1:] not in ("data", "lim", "tick"):
+        return None
+    ax = item if isinstance(item, Graphic) else getattr(item, "axes", None)
+    spec = ax.spec if ax is not None else None
+    return spec.extra.get(low[0] + "time") if spec is not None else None
+
+
 def wrap_plots(library: type) -> None:
     """
     Make each plot function of ``library`` return handles when asked for an
@@ -1821,6 +1880,7 @@ def wrap_plots(library: type) -> None:
         def f(self, *args, nargout=0):
             if getattr(self, "_plotting", False):
                 return fn(self, *args)       # a plot made of other plots
+            args, scales = _plain_times(self.rt, fn.__name__[2:], args)
             self._plotting = True
             self.rt.figures.drawn = []
             args, group = _parent_group(args)
@@ -1834,6 +1894,8 @@ def wrap_plots(library: type) -> None:
                 self._plotting = False
                 if group is not None:
                     self.rt.figures.hold = held
+            if scales:
+                _keep_scales(self.rt, scales)
             if group is not None:
                 group.take([t for t in self.rt.figures.drawn
                             if isinstance(t, Trace)])

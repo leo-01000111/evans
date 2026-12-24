@@ -42,6 +42,38 @@ def _flat(x) -> np.ndarray:
     return np.asarray(x, float).reshape(-1, order="F")
 
 
+def _cubic(x: np.ndarray) -> np.ndarray:
+    x = np.abs(x)
+    return np.where(x <= 1, 1.5 * x ** 3 - 2.5 * x ** 2 + 1, np.where(
+        x <= 2, -0.5 * x ** 3 + 2.5 * x ** 2 - 4 * x + 2, 0.0))
+
+
+#: Interpolation kernel and its width, by ``imresize`` method.
+_KERNELS = {
+    "nearest": (lambda x: ((x >= -0.5) & (x < 0.5)).astype(float), 1.0),
+    "bilinear": (lambda x: np.maximum(1 - np.abs(x), 0.0), 2.0),
+    "bicubic": (_cubic, 4.0),
+}
+
+
+def _resample(a: np.ndarray, axis: int, n: int, scale: float,
+              method: str) -> np.ndarray:
+    """``a`` with ``n`` samples along ``axis``."""
+    kernel, width = _KERNELS[method]
+    shrink = scale if scale < 1 and method != "nearest" else 1.0
+    width /= shrink
+    u = (np.arange(1, n + 1)) / scale + 0.5 * (1 - 1 / scale)
+    left = np.floor(u - width / 2)
+    index = left[:, None] + np.arange(int(np.ceil(width)) + 2)
+    weight = shrink * kernel(shrink * (u[:, None] - index))
+    weight /= weight.sum(axis=1, keepdims=True)
+    m = a.shape[axis]                            # mirrored past the edges
+    k = np.mod(index - 1, 2 * m).astype(int)
+    k = np.where(k >= m, 2 * m - 1 - k, k)
+    moved = np.moveaxis(a, axis, 0)
+    return np.moveaxis(np.einsum("ij,ij...->i...", weight, moved[k]), 0, axis)
+
+
 def _half_up(v: float) -> int:
     return int(np.floor(v + 0.5))
 
@@ -676,6 +708,7 @@ class MorePlotLibrary:
             raise MatlabError("imcrop: Evans needs the picture and the "
                               "rectangle, imcrop(A, [x y w h]).")
         a = np.asarray(A)
+        a = _as2d(a) if a.ndim < 2 else a
         r = np.asarray(rect, float).reshape(-1)
         if r.size != 4:
             raise MatlabError("imcrop: the rectangle must be [x y w h].")
@@ -683,6 +716,60 @@ class MorePlotLibrary:
         bottom, right = _half_up(r[1] + r[3]), _half_up(r[0] + r[2])
         out = a[max(top, 1) - 1:max(bottom, 0), max(left, 1) - 1:max(right, 0)]
         return out if nargout <= 1 else (out, r.reshape(1, -1))
+
+    def f_imresize(self, A, size, *rest):
+        """``B = imresize(A, scale)`` or ``imresize(A, [rows cols])``: by
+        cubic interpolation, averaging over more pixels when shrinking."""
+        a = np.asarray(A)
+        a = _as2d(a) if a.ndim < 2 else a
+        method = str(rest[0]).lower() if rest else "bicubic"
+        if method not in _KERNELS or len(rest) > 1:
+            raise MatlabError("imresize: the method must be 'nearest', "
+                              "'bilinear' or 'bicubic'.")
+        v = np.asarray(size, float).reshape(-1)
+        if v.size == 1:
+            scales = [float(v[0])] * 2
+            shape = [int(np.ceil(v[0] * n)) for n in a.shape[:2]]
+        elif v.size == 2:
+            if np.isnan(v).all():
+                raise MatlabError("imresize: give at least one length.")
+            known = 0 if np.isnan(v[1]) else 1
+            ratio = v[known] / a.shape[known]
+            shape = [int(np.ceil(ratio * n if np.isnan(w) else w))
+                     for w, n in zip(v, a.shape[:2], strict=True)]
+            scales = [m / n for m, n in zip(shape, a.shape[:2], strict=True)]
+        else:
+            raise MatlabError("imresize: give a scale or [rows cols].")
+        if min(shape) < 1 or not min(scales) > 0:
+            raise MatlabError("imresize: the size must be positive.")
+        out = a.astype(float)
+        for axis in np.argsort(scales):
+            out = _resample(out, int(axis), shape[axis], scales[axis], method)
+        if a.dtype == bool:
+            return out > 0.5
+        if a.dtype.kind in "iu":
+            ends = np.iinfo(a.dtype)
+            return np.clip(np.floor(out + 0.5), ends.min,
+                           ends.max).astype(a.dtype)
+        return _out(out)
+
+    def f_viscircles(self, *args):
+        """``viscircles([x y], r)``: circles over the picture or plot."""
+        args, _ = self._target(args)
+        if len(args) < 2:
+            raise MatlabError("viscircles needs the centres and the radii.")
+        centres = _as2d(np.asarray(args[0], float))
+        radii = np.broadcast_to(np.asarray(args[1], float).reshape(-1),
+                                (centres.shape[0],))
+        look = {"color": "r", "linewidth": 2.0}
+        for key, value in zip(args[2::2], args[3::2], strict=False):
+            name = str(key).lower()
+            if name != "enhancevisibility":
+                look[{"edgecolor": "color"}.get(name, name)] = value
+        t = np.linspace(0, 2 * np.pi, 181)
+        options = [v for pair in look.items() for v in pair]
+        for (x, y), r in zip(centres[:, :2], radii, strict=True):
+            self.f_line(x + r * np.cos(t), y + r * np.sin(t), *options)
 
     def f_graythresh(self, A):
         """Otsu's threshold, from 0 to 1, between dark and bright pixels."""
