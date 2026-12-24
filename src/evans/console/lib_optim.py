@@ -448,14 +448,21 @@ def _start(key, x, y):
     if key == "sin1":
         n = x.size
         top = math.pi * n / span
-        best = None
-        for b in np.linspace(top / (20 * n), top, 40 * n):
-            B = np.column_stack([np.sin(b * x), np.cos(b * x)])
-            al, be = _linear_ls(B, y)
-            r = np.sum((B @ [al, be] - y) ** 2)
-            if best is None or r < best[0]:
-                best = (r, [math.hypot(al, be), b, math.atan2(be, al)])
-        return np.array(best[1])
+        rates = np.linspace(top / (20 * n), top, 10 * n)
+        gain = np.empty(rates.size)        # how much of y each rate explains
+        for k in range(0, rates.size, 256):
+            wave = np.exp(1j * np.outer(rates[k:k + 256], x))
+            S, C = wave.imag, wave.real
+            ss, cc, sc = (S * S).sum(1), (C * C).sum(1), (S * C).sum(1)
+            sy, cy = S @ y, C @ y
+            det = ss * cc - sc ** 2
+            det = np.where(det > 1e-12 * ss.size * ss * cc, det, np.inf)
+            gain[k:k + 256] = (cc * sy ** 2 - 2 * sc * sy * cy
+                               + ss * cy ** 2) / det
+        b = rates[int(np.argmax(gain))]
+        al, be = _linear_ls(np.column_stack([np.sin(b * x), np.cos(b * x)]),
+                            y)
+        return np.array([math.hypot(al, be), b, math.atan2(be, al)])
     if key == "gauss1":
         k = int(np.argmax(np.abs(y)))
         a = y[k]
