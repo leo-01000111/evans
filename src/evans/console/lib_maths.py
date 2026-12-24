@@ -941,6 +941,16 @@ class MathLibrary:
             grids = list(grids[0])
         if V.ndim < 2 or 1 in V.shape and V.ndim == 2:
             V = V.reshape(-1)
+        if len(grids) == 1 and V.ndim > 1 and _numel(grids[0]) == V.shape[0]:
+            # One grid, several columns of values: each is interpolated.
+            each = [self.f_griddedInterpolant(grids[0], V[:, k], *words)
+                    for k in range(V.shape[1])]
+
+            def columns(q):
+                return _out(np.column_stack([
+                    np.asarray(f(q), float).reshape(-1) for f in each]))
+            return Interpolant("griddedInterpolant", columns, each[0].Method,
+                               each[0].ExtrapolationMethod)
         if not grids:
             grids = [np.arange(1.0, n + 1) for n in V.shape]
         axes = []
@@ -960,6 +970,8 @@ class MathLibrary:
         if len(axes) == 1:
             def value(*q):
                 x = q[0]
+                if outside == "nearest":
+                    x = np.clip(np.asarray(x, float), axes[0][0], axes[0][-1])
                 return self.f_interp1(axes[0], V, x, method,
                                       *([math.nan] if outside == "none"
                                         else ["extrap"]))
@@ -983,6 +995,17 @@ class MathLibrary:
                     return _out(fit(_matrix(q[0])).reshape(-1, 1))
                 q = np.broadcast_arrays(*(np.asarray(v, float) for v in q))
                 return _out(fit(np.stack(q, axis=-1)))
+
+            if outside == "nearest":
+                inside = fit
+
+                def fit(q):
+                    return inside(np.clip(q, [a[0] for a in axes],
+                                          [a[-1] for a in axes]))
+        if outside not in (method, "nearest", "none"):
+            raise MatlabError(f"griddedInterpolant: Evans extrapolates with "
+                              f"the interpolation method, 'nearest' or "
+                              f"'none', not '{outside}' after '{method}'.")
         return Interpolant("griddedInterpolant", value, method, outside)
 
     def f_scatteredInterpolant(self, *args):

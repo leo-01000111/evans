@@ -187,3 +187,70 @@ def test_handles_in_an_array_of_zeros():
     _, out = run("""h = zeros(1, 2); h(1) = plot(1:3); h(2) = yline(0);
 disp(numel(h)), disp(h(1).YData)""")
     assert out.split() == ["2", "1", "2", "3"]
+
+
+def test_partitions_cover_every_row_once():
+    _, out = run("""c = cvpartition(10, "HoldOut", 0.3);
+disp([sum(test(c)) sum(training(c)) sum(test(c) & training(c))])
+c = cvpartition(["a";"a";"a";"a";"b";"b"], "KFold", 2);
+disp(c.TestSize), t = test(c, 2); disp(sum(t(1:4)))
+disp(all(test(c, 1) + test(c, 2) == 1))""")
+    assert out.split() == ["3", "7", "0", "3", "3", "2", "1"]
+
+
+def test_cropping_and_black_and_white():
+    _, out = run("""A = magic(6); disp(isequal(imcrop(A,[2 1 2 3]), A(1:4,2:4)))
+disp(sum(sum(imbinarize(uint8([10 20; 200 250])))))""")
+    assert out.split() == ["1", "2"]
+
+
+def test_a_gridded_interpolant_holds_the_nearest_value_outside():
+    """It carried the line on, whatever extrapolation was asked for."""
+    _, out = run("""F = griddedInterpolant([0 1 2], [0 1 4], 'linear', 'nearest');
+disp(F(9)), G = griddedInterpolant({1:3,1:2},[1 2;3 4;5 6],'linear','nearest');
+disp(G(10, 1.5))
+H = griddedInterpolant([0;1;2], [0 10;1 20;2 30]); disp(H(0.5))""")
+    assert out.split() == ["4", "5.5000", "0.5000", "15.0000"]
+
+
+def test_table_units_follow_the_variables():
+    _, out = run("""T = table([1;2], [3;4]); T.Properties.VariableUnits{2} = 'V';
+S = T(1, 2); disp(S.Properties.VariableUnits{1})""")
+    assert out.split() == ["V"]
+
+
+def test_histogram_by_a_named_rule():
+    _, out = run("""h = histogram([1 1 2 3 3 3], 'BinMethod', 'integers');
+disp(h.BinEdges)""")
+    assert out.split() == ["0.5000", "1.5000", "2.5000", "3.5000"]
+
+
+def test_fplot_gives_handles():
+    """It gave an empty array."""
+    _, out = run("""syms x
+ax = axes; h = fplot(ax, sin(x), [0 1], 'r'); disp(h.Color)
+g = fplot([sin(x) cos(x)]); disp(numel(g))""")
+    assert out.split() == ["1", "0", "0", "2"]
+
+
+def test_end_in_an_index_into_handles_inside_a_call():
+    _, out = run("""h = plot(magic(3)); disp(numel(h(2:end)))
+legend(h(2:end), {'a', 'b'})""")
+    assert out.split() == ["2"]
+
+
+def test_package_folders(tmp_path):
+    inner = tmp_path / "+geo" / "+flat"
+    inner.mkdir(parents=True)
+    (tmp_path / "+geo" / "box.m").write_text(
+        "function [a, p] = box(x, y)\na = x*y; p = 2*(x + y);\nend\n")
+    (inner / "twice.m").write_text(
+        "function r = twice(x)\nr = geo.box(x, 2);\nend\n")
+    (tmp_path / "+geo" / "Pt.m").write_text(
+        "classdef Pt\nproperties\nx = 1\nend\nmethods\nfunction o = Pt(v)\n"
+        "if nargin, o.x = v; end\nend\nend\nend\n")
+    _, out = run(f"""cd('{tmp_path.as_posix()}')
+[a, p] = geo.box(3, 4); disp([a p]), disp(geo.flat.twice(5))
+f = @geo.flat.twice; disp(f(4)), disp(cellfun(@geo.flat.twice, {{1, 2}}))
+q = geo.Pt(7); disp(q.x)""")
+    assert out.split() == ["12", "14", "10", "8", "2", "4", "7"]

@@ -371,7 +371,9 @@ def test_solve_for_a_gain(it):
 # ──────────────────────────────────────────────────────────────
 
 def test_if_on_a_formula_needs_proof(it):
-    assert "isAlways" in fails(it, "syms x\nif x == 1, disp(1), end")
+    assert "isAlways" in fails(it, "syms x\nif x > 1, disp(1), end")
+    out = run(it, "if x == 1, disp(1), else, disp('different'), end")
+    assert out.strip().endswith("different")
     out = run(it, "if sym(2) == 2, disp('yes'), end")
     assert out.strip().endswith("yes")
 

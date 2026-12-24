@@ -1134,6 +1134,8 @@ def figure_set(rt, number: int, name: str, value) -> None:
     low = name.lower()
     if low == "currentaxes" and isinstance(value, Graphic):
         rt.figures.select(value)
+    elif low == "currentfigure" and number == 0 and not np.size(value):
+        rt.figures.new()                      # the next plot opens a figure
     elif low == "currentfigure" and number == 0:
         rt.figures.go_to(int(_scalar_of(value)))
     elif low == "colormap":

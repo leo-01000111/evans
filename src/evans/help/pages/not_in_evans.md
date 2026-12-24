@@ -52,7 +52,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Images
 
-`edge`, `fspecial`, `graythresh`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imbinarize`, `imcrop`, `imfilter`, `imhist`, `imresize`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`
+`edge`, `fspecial`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imfilter`, `imhist`, `imresize`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`
 
 ## Graphs, geometry and clustering
 
@@ -60,7 +60,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Statistics and distributions
 
-`histfit`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `factoran`, `mvncdf`, `movmad`, `movfun`, `cvpartition`, `anova2`, `bootstrp`, `boxplot`, `clusterdata`, `cmdscale`, `crosstab`, `datasample`, `dendrogram`, `dummyvar`, `fitdist`, `friedman`, `glmfit`, `glmval`, `grpstats`, `haltonset`, `hist3`, `jackknife`, `jbtest`, `kruskalwallis`, `kstest2`, `lasso`, `lhsdesign`, `mahal`, `mle`, `nlinfit`, `nlparci`, `nlpredci`, `normplot`, `partialcorr`, `probplot`, `qqplot`, `ridge`, `robustfit`, `signtest`, `silhouette`, `sobolset`, `tabulate`, `trimmean`, `vartest`, `vartest2`, `ztest`
+`histfit`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `factoran`, `mvncdf`, `movmad`, `movfun`, `anova2`, `bootstrp`, `boxplot`, `clusterdata`, `cmdscale`, `crosstab`, `datasample`, `dendrogram`, `dummyvar`, `fitdist`, `friedman`, `glmfit`, `glmval`, `grpstats`, `haltonset`, `hist3`, `jackknife`, `jbtest`, `kruskalwallis`, `kstest2`, `lasso`, `lhsdesign`, `mahal`, `mle`, `nlinfit`, `nlparci`, `nlpredci`, `normplot`, `partialcorr`, `probplot`, `qqplot`, `ridge`, `robustfit`, `signtest`, `silhouette`, `sobolset`, `tabulate`, `trimmean`, `vartest`, `vartest2`, `ztest`
 
 ## Curve fitting
 

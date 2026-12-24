@@ -612,6 +612,9 @@ class Duration(_Vec):
     def _coerce_value(self, value):
         if isinstance(value, Duration):
             return value
+        if isinstance(value, (int, float, np.ndarray)) \
+                and not isinstance(value, bool):          # a number of days
+            return Duration(np.atleast_2d(np.asarray(value, float)) * 86400.0)
         raise MatlabError("Only a duration can be assigned into a duration "
                           "array.")
 

@@ -363,7 +363,7 @@ sparse.
 - [ ] **3.8 N-D arrays in general.** Most functions outside the ones built for N-D see
       the `A(:,:)` view. List which ones course code uses, fix those first. **M**
 - [ ] **3.9 `classdef`:** arrays of objects, `subsref`/`subsasgn`, property validation,
-      `dynamicprops`, `@Class` and `+pkg` folders. **L**
+      `dynamicprops`, `@Class` folders, `import`. **L**
 - [ ] **3.10 Sparse:** function handles as `A` in the iterative solvers;
       `lsqr`, `ilu`, `ichol`. **M**
 - [ ] **3.11 `.mat` files hold every class, both ways.** Reading: tables, function

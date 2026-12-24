@@ -34,10 +34,11 @@ Put `Name.m` in the current folder or on the path and call `Name(...)`. Typing a
 - **Operators**: define `plus`, `minus`, `times`, `mtimes`, `rdivide`, `mrdivide`, `power`, `mpower`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `uminus`, `transpose`, `ctranspose`, and `disp` or `display` for how the object prints. Any other method name also works for functions such as `size` and `numel`.
 - **Events** declared in an `events` block work with `addlistener` and `notify` on handle objects. **Enumerations** work for members with constructor arguments (`Color.Red`).
 - `class`, `isa`, `properties`, `methods`, `ismethod`, `isprop`, `isobject`, `isvalid` accept objects.
+- A class or function file in a **package folder** `+pkg` is `pkg.Name`; the folder that holds `+pkg` must be the current one or on the path. `import` is not supported.
 
 ## What is left out
 
-Arrays of objects (`[a b]`, `objs(2)`), `subsref`/`subsasgn` overloads, property validation and `AbortSet`, `dynamicprops`, class folders (`@Name`, `+pkg`), methods defined in separate files, and `metaclass`.
+Arrays of objects (`[a b]`, `objs(2)`), `subsref`/`subsasgn` overloads, property validation and `AbortSet`, `dynamicprops`, class folders (`@Name`), methods defined in separate files, and `metaclass`.
 
 ## See also
 

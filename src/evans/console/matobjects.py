@@ -188,6 +188,16 @@ def _texts(value) -> list[str]:
     return [str(v) for v in value] if isinstance(value, Cell) else []
 
 
+def _set_in(s, name: str) -> bool:
+    """
+    Whether a flag is on: a table with names such as "Q=0" is saved with
+    valid ones, the real ones beside them.
+    """
+    value = s.get(name, False)
+    return isinstance(value, (bool, int, float, np.generic, np.ndarray)) \
+        and bool(np.any(value))
+
+
 def _columns(data):
     from .tables import to_col
     return [to_col(v, k + 1) for k, v in enumerate(data)]
@@ -197,10 +207,14 @@ def _table(p):
     from .tables import ColumnTable
     extra = p.get("props")
     extra = extra if isinstance(extra, Struct) else {}
-    t = ColumnTable(_texts(p["varnames"]), _columns(p["data"]),
+    names = _texts(p["varnames"])
+    if _set_in(extra, "useVariableNamesOriginal"):
+        names = _texts(extra.get("VariableNamesOriginal")) or names
+    t = ColumnTable(names, _columns(p["data"]),
                     _texts(extra.get("VariableDescriptions")) or None,
                     height=int(_scalar_of(p["nrows"])),
                     row_names=_texts(p.get("rownames")) or None)
+    t.units = _texts(extra.get("VariableUnits")) or None
     if isinstance(extra.get("Description"), str):
         t.description = str(extra["Description"])
     return t
@@ -221,10 +235,17 @@ def _timetable(p):
                                          * float(step.a.flat[0]))
     if not isinstance(time, (Datetime, Duration)):
         raise Unsupported("timetable")
-    names = _texts(s.get("dimNames"))
-    return Timetable(_texts(s["varNames"]), _columns(s["data"]), time,
-                     names[0] if names else "Time",
-                     _texts(s.get("varDescriptions")) or None)
+    dims = _texts(s.get("dimNames"))
+    if _set_in(s, "useDimNamesOrig"):
+        dims = _texts(s.get("dimNamesOrig")) or dims
+    names = _texts(s["varNames"])
+    if _set_in(s, "useVarNamesOrig"):
+        names = _texts(s.get("varNamesOrig")) or names
+    t = Timetable(names, _columns(s["data"]), time,
+                  dims[0] if dims else "Time",
+                  _texts(s.get("varDescriptions")) or None)
+    t.units = _texts(s.get("varUnits")) or None
+    return t
 
 
 def _map(p):

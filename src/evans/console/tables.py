@@ -364,6 +364,8 @@ class ColumnTable(Table):
                            if self.row_names.count(n) > 1)
                 raise MatlabError(f"Duplicate row name: '{dup}'.")
         self.description = ""
+        #: ``Properties.VariableUnits``: one text per variable, or None.
+        self.units: list[str] | None = None
 
     # a copy to write into -------------------------------------------
     def copy(self):
@@ -396,6 +398,7 @@ class ColumnTable(Table):
             Description=self.description,
             VariableNames=Cell(self.columns, rows=1),
             VariableDescriptions=Cell(self._descriptions, rows=1),
+            VariableUnits=Cell(self._all_units(), rows=1),
             RowNames=(Cell(self.row_names, rows=len(self.row_names))
                       if self.row_names else Cell()),
             DimensionNames=Cell(["Row", "Variables"], rows=1))
@@ -468,8 +471,14 @@ class ColumnTable(Table):
         desc = ([self._descriptions[k] for k in ks]
                 if self._descriptions else [])
         rn = [self.row_names[i] for i in rows] if self.row_names else None
-        return self._like([self.columns[k] for k in ks], data, desc,
-                          len(rows), rn)
+        t = self._like([self.columns[k] for k in ks], data, desc,
+                      len(rows), rn)
+        t.units = self._units_of(ks)
+        return t
+
+    def _units_of(self, ks) -> list[str] | None:
+        units = self._all_units()
+        return [units[k] for k in ks] if units else None
 
     # T{rows, cols} --------------------------------------------------
     def brace(self, args):
@@ -573,9 +582,21 @@ class ColumnTable(Table):
         self._set_var(key, col)
         return self
 
+    def _all_units(self) -> list[str]:
+        """The units, with '' for variables added since they were set."""
+        if self.units is None:
+            return []
+        n = len(self.columns)
+        return (self.units + [""] * n)[:n]
+
     def _set_property(self, rt, prop, rest, value):
         if rest:
-            current = {"VariableNames": Cell(self.columns, rows=1),
+            current = {"VariableUnits": Cell(self._all_units() or [""] * len(
+                self.columns), rows=1),
+                       "VariableDescriptions": Cell(
+                           self._descriptions or [""] * len(self.columns),
+                           rows=1),
+                       "VariableNames": Cell(self.columns, rows=1),
                        "RowNames": Cell(self.row_names or [],
                                         rows=len(self.row_names or []))
                        }.get(prop)
@@ -599,6 +620,9 @@ class ColumnTable(Table):
                 self.row_names = names
         elif prop == "Description":
             self.description = str(value)
+        elif prop == "VariableUnits":
+            self.units = None if not _mr._numel(value) else list(
+                _name_cell(value, len(self.columns), "VariableUnits"))
         elif prop == "VariableDescriptions":
             self._descriptions = list(_name_cell(value, len(self.columns),
                                                  "VariableDescriptions"))
@@ -627,6 +651,7 @@ class ColumnTable(Table):
 
     def delete_vars(self, ks) -> None:
         keep = [k for k in range(len(self.columns)) if k not in set(ks)]
+        self.units = self._units_of(keep)
         self._descriptions = ([self._descriptions[k] for k in keep]
                               if self._descriptions else [])
         self.columns = [self.columns[k] for k in keep]
@@ -859,8 +884,10 @@ class Timetable(ColumnTable):
         data = [col_take(self._data[k], rows) for k in ks]
         desc = ([self._descriptions[k] for k in ks]
                 if self._descriptions else [])
-        return self._like([self.columns[k] for k in ks], data, desc,
-                          len(rows), None, self.time.take(rows))
+        t = self._like([self.columns[k] for k in ks], data, desc,
+                      len(rows), None, self.time.take(rows))
+        t.units = self._units_of(ks)
+        return t
 
     def __getattr__(self, name: str):
         if name == self.__dict__.get("time_name", "\0"):
