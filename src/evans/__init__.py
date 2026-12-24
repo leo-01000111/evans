@@ -1,3 +1,3 @@
 """Evans — a classical and modern control workbench."""
 
-__version__ = "0.38.6"
+__version__ = "0.38.7"

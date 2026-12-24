@@ -17,6 +17,46 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v0.38.7">
+      <div class="card prose notes">
+        <h2>0.38.7 &middot; 24 December 2026</h2>
+        <p>More of the published MATLAB courses run: tables and dates from <code>.mat</code> files, plots against dates, and the small functions they were missing.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><code>load</code> reads tables, timetables, strings, datetimes, durations, categoricals and <code>containers.Map</code> from <code>.mat</code> files saved by MATLAB, version 5 and 7.3.</li>
+          <li><code>pdepe</code> solves parabolic partial differential equations in one space dimension.</li>
+          <li><code>lowpass</code>, <code>highpass</code>, <code>bandpass</code> and <code>bandstop</code> filter a signal in one call.</li>
+          <li><code>cvpartition</code> with <code>training</code> and <code>test</code>; <code>imcrop</code>, <code>imbinarize</code> and <code>graythresh</code>.</li>
+          <li><code>plot</code> and the other 2-D plots take datetimes and durations, with dates or times along the axis. <code>xlim</code>, <code>xticks</code> and <code>XData</code> take and give them too.</li>
+          <li><code>retime</code> for timetables, <code>imresize</code>, <code>viscircles</code>, and <code>open</code> and <code>edit</code>, which show a file in the app.</li>
+          <li><code>fit</code> with <code>sin2</code> to <code>sin8</code>, <code>gauss2</code> to <code>gauss8</code> and <code>'Normalize'</code>, and <code>plot(f, x, y)</code> of a fit.</li>
+          <li><code>'SeriesIndex'</code> picks a line's colour.</li>
+          <li>Package folders: <code>pkg.f(x)</code> runs <code>+pkg/f.m</code>, and <code>@pkg.f</code> is its handle.</li>
+          <li><code>makedist</code> with <code>pdf</code>, <code>cdf</code>, <code>icdf</code> and <code>random</code>.</li>
+          <li><code>audioplayer</code> with <code>play</code>, <code>playblocking</code>, <code>stop</code> and <code>isplaying</code>.</li>
+          <li><code>hggroup</code>, <code>gallery</code> (<code>'tridiag'</code> and <code>'minij'</code>), <code>inputname</code>, <code>kroneckerDelta</code>, <code>dataTipTextRow</code>, <code>rotate3d</code>, <code>optimplotfval</code> and <code>isMATLABReleaseOlderThan</code>.</li>
+          <li>A table variable can be a matrix, with several columns.</li>
+          <li>Figures can be saved as <code>.gif</code>, and <code>exportgraphics(..., 'Append', true)</code> adds a frame.</li>
+          <li><code>fminsearch</code> calls a function given as <code>'PlotFcns'</code> or <code>'OutputFcn'</code>.</li>
+          <li><code>Properties.VariableUnits</code> of a table, and <code>'BinMethod'</code> for <code>histogram</code>.</li>
+          <li><code>whos -file</code>, <code>[V, D, W] = eig(A)</code>, <code>del2</code> with a spacing per direction, <code>'SampleRate'</code> for <code>timetable</code>, <code>'DateLocale'</code> for <code>readtable</code>, the <code>Extent</code> of a text and the <code>Vertices</code> and <code>Faces</code> of a patch.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>imread</code>, <code>rgb2gray</code> and <code>im2gray</code> gave doubles from 0 to 255 instead of <code>uint8</code>, so <code>im2double</code> left a picture unscaled.</li>
+          <li><code>griddedInterpolant</code> with <code>'nearest'</code> extrapolation carried the line on outside the grid instead of holding the nearest value.</li>
+          <li><code>h = fplot(...)</code> gave an empty array, <code>fplot(ax, ...)</code> failed, and <code>fplot([sin(x) cos(x)])</code> draws a curve for each.</li>
+          <li><code>legend(h(2:end))</code>, or any call on a part of a list of handles up to <code>end</code>, failed.</li>
+          <li><code>if x == y</code> with symbols that differ is false, as in MATLAB; it was an error.</li>
+          <li>A table loaded with names such as <code>Q=0</code> keeps them.</li>
+          <li><code>exportgraphics</code>, <code>saveas</code> and <code>print</code> failed when a script had drawn two figures.</li>
+          <li><code>arrayfun</code> and <code>cellfun</code> make a string array when the function returns strings.</li>
+          <li>A patch of many faces is one object, not one per face.</li>
+          <li><code>text</code> puts several lines given for one point under each other.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v0.38.6">
       <div class="card prose notes">
         <h2>0.38.6 &middot; 23 December 2026</h2>
