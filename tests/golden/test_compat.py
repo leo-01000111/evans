@@ -327,3 +327,23 @@ imwrite(uint8([0 51; 204 255]), 'q.png'); a = imread('q.png'); disp(class(a))
 d = im2double(a); disp(d(1,2)), disp(class(rgb2gray(cat(3, a, a, a))))
 disp(class(imcrop(a, [1 1 1 0]))), disp(class(imresize(a, 2)))""")
     assert out.split() == ["uint8", "0.2000", "uint8", "uint8", "uint8"]
+
+
+def test_a_sum_of_sines_fits_noisy_data_in_reasonable_time():
+    """sin8 on a few thousand noisy points ran for minutes."""
+    import time
+    began = time.perf_counter()
+    _, out = run("""rng(1); x = linspace(3, 53, 3000)';
+y = 2*sin(1.7*x + 1) + 0.7*sin(9*x) + 0.3*randn(3000, 1);
+[f, g] = fit(x, y, 'sin8'); fprintf('%.1f %.2f %d', f.a1, f.b1, g.rmse < 0.31)""")
+    assert out.split() == ["2.0", "1.70", "1"]
+    assert time.perf_counter() - began < 60
+
+
+def test_plot_of_a_fit():
+    _, out = run("""x = (1:5)'; y = 2*x + [0;1;0;-1;0]; f = fit(x, y, 'poly1');
+h = plot(f, x, y); disp(numel(h)), disp(isequal(h(1).YData(:), y))
+disp(abs(h(2).YData(end) - f(5)) < 1e-9), figure
+r = plot(f, x, y, 'residuals'); disp(max(abs(r(2).YData)))
+disp(abs(r(1).YData(2) - (y(2) - f(2))) < 1e-9)""")
+    assert out.split() == ["2", "1", "1", "0", "1"]

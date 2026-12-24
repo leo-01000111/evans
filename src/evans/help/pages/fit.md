@@ -14,6 +14,8 @@ Fit a library curve model to data.
 
 The result displays like MATLAB's, evaluates as `f(xq)`, has its coefficients as fields (`f.a`), and works with `coeffvalues` and `confint`. `gof` holds `sse`, `rsquare`, `dfe`, `adjrsquare` and `rmse`.
 
+`plot(f, x, y)` draws the data and the fitted curve, `plot(f, x, y, 'residuals')` how far the data is from it, and `plot(f)` the curve over the current x limits.
+
 Custom equations, robust fitting, surface fits and the `cftool` app are not supported.
 
 ## Example
