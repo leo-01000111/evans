@@ -42,6 +42,10 @@ def _flat(x) -> np.ndarray:
     return np.asarray(x, float).reshape(-1, order="F")
 
 
+def _half_up(v: float) -> int:
+    return int(np.floor(v + 0.5))
+
+
 class MorePlotLibrary:
     """See the module's docstring."""
 
@@ -160,6 +164,14 @@ class MorePlotLibrary:
             if isinstance(a.expr, sp.Equality):
                 return Sym(a.expr.lhs - a.expr.rhs)
         return a
+
+    def f_fplot(self, *args):
+        """``fplot(f, [a b])``: see :func:`.symbolic.fplot`."""
+        from .symbolic import fplot
+        args, _ = self._target(args)
+        if not args:
+            raise MatlabError("fplot needs a function.")
+        fplot(self.rt, *args)
 
     def f_fplot3(self, fx, fy, fz, *args):
         """``fplot3(x, y, z, [a b])``: a curve in space."""
@@ -655,6 +667,49 @@ class MorePlotLibrary:
         return _out(grey)
 
     f_im2gray = f_rgb2gray
+
+    @_nargout
+    def f_imcrop(self, A, rect=None, *rest, nargout=1):
+        """``B = imcrop(A, [x y w h])``: the pixels whose centres are in the
+        rectangle, which are ``w+1`` by ``h+1`` for whole numbers."""
+        if rect is None or rest:
+            raise MatlabError("imcrop: Evans needs the picture and the "
+                              "rectangle, imcrop(A, [x y w h]).")
+        a = np.asarray(A)
+        r = np.asarray(rect, float).reshape(-1)
+        if r.size != 4:
+            raise MatlabError("imcrop: the rectangle must be [x y w h].")
+        top, left = _half_up(r[1]), _half_up(r[0])
+        bottom, right = _half_up(r[1] + r[3]), _half_up(r[0] + r[2])
+        out = a[max(top, 1) - 1:max(bottom, 0), max(left, 1) - 1:max(right, 0)]
+        return out if nargout <= 1 else (out, r.reshape(1, -1))
+
+    def f_graythresh(self, A):
+        """Otsu's threshold, from 0 to 1, between dark and bright pixels."""
+        a = np.asarray(A)
+        grey = np.asarray(self.f_im2double(a), float)
+        p = np.bincount(np.floor(np.clip(grey, 0, 1).reshape(-1) * 255
+                                 + 0.5).astype(int), minlength=256) \
+            / max(grey.size, 1)
+        weight, mean = np.cumsum(p), np.cumsum(p * np.arange(1, 257))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            between = (mean[-1] * weight - mean) ** 2 / (weight * (1 - weight))
+        between[~np.isfinite(between)] = -np.inf
+        if not np.isfinite(between.max()):
+            return 0.0
+        return float(np.mean(np.nonzero(between == between.max())[0])) / 255
+
+    def f_imbinarize(self, A, level=None, *rest):
+        """``BW = imbinarize(A, level)``: true above the level, which is
+        ``graythresh(A)`` when it is not given."""
+        if isinstance(level, str) or rest:
+            raise MatlabError("imbinarize: Evans has a single level, not the "
+                              "'adaptive' method.")
+        a = np.asarray(A)
+        if a.ndim > 2:
+            raise MatlabError("imbinarize needs a grey image; use im2gray.")
+        level = self.f_graythresh(a) if level is None else level
+        return np.asarray(self.f_im2double(a)) > np.asarray(level, float)
 
     def f_im2double(self, A):
         a = np.asarray(A)

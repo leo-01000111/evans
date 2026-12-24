@@ -1599,7 +1599,11 @@ class _Parser:
             body = self._expr()
             return _Lambda(t.line, params, body,
                            _source_text(self.toks[start:self.p]))
-        return _Handle(t.line, self._ident("a function name after '@'"))
+        name = self._ident("a function name after '@'")
+        while self._is_op(".") and not self.tok.space_before:
+            self._advance()                       # @package.function
+            name += "." + self._ident("a name after '.'")
+        return _Handle(t.line, name)
 
 
 def _source_text(tokens: list[_Tok]) -> str:
@@ -2676,7 +2680,8 @@ class _Emitter:
                     f"{text})")
         if isinstance(node, _Handle):
             # ``@max`` is the function, whatever variable has its name.
-            if _is_function_name(node.name) and node.name not in self.linked:
+            if "." in node.name or _is_function_name(node.name) \
+                    and node.name not in self.linked:
                 return (f"{_RT}.function_handle({node.name!r}, globals(), "
                         f"locals())")
             return self._callee(node.name)

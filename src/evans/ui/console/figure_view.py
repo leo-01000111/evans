@@ -1464,14 +1464,19 @@ def export_figure(fig: FigureView, path: str | Path, *,
 
 def _save_gif(picture: QImage, path: Path, append: bool) -> None:
     """One frame, half a second long; Qt reads GIFs but does not write them."""
-    from PIL import Image, ImageSequence
+    from PIL import Image, ImageSequence, UnidentifiedImageError
     picture = picture.convertToFormat(QImage.Format_RGB888)
     size = picture.width(), picture.height()
     frame = Image.frombuffer("RGB", size, bytes(picture.constBits()), "raw",
                              "RGB", picture.bytesPerLine(), 1)
     frames, pauses = [], []
     if append and path.exists():
-        with Image.open(path) as old:
+        try:
+            old = Image.open(path)
+        except UnidentifiedImageError:
+            raise ValueError(f"cannot add to {path.name}: it is not a "
+                             f"GIF image") from None
+        with old:
             for k in ImageSequence.Iterator(old):
                 frames.append(k.convert("RGB").resize(size)
                               if k.size != size else k.convert("RGB"))

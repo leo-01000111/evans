@@ -15,6 +15,8 @@ is on `main` but not released yet goes under Unreleased.
   `containers.Map` from `.mat` files saved by MATLAB, version 5 and 7.3.
 - `pdepe` solves parabolic partial differential equations in one space dimension.
 - `lowpass`, `highpass`, `bandpass` and `bandstop` filter a signal in one call.
+- `cvpartition` with `training` and `test`; `imcrop`, `imbinarize` and `graythresh`.
+- Package folders: `pkg.f(x)` runs `+pkg/f.m`, and `@pkg.f` is its handle.
 - `makedist` with `pdf`, `cdf`, `icdf` and `random`.
 - `audioplayer` with `play`, `playblocking`, `stop` and `isplaying`.
 - `hggroup`, `gallery` (`'tridiag'` and `'minij'`), `inputname`, `kroneckerDelta`,
@@ -22,12 +24,20 @@ is on `main` but not released yet goes under Unreleased.
 - A table variable can be a matrix, with several columns.
 - Figures can be saved as `.gif`, and `exportgraphics(..., 'Append', true)` adds a frame.
 - `fminsearch` calls a function given as `'PlotFcns'` or `'OutputFcn'`.
+- `Properties.VariableUnits` of a table, and `'BinMethod'` for `histogram`.
 - `whos -file`, `[V, D, W] = eig(A)`, `del2` with a spacing per direction,
   `'SampleRate'` for `timetable`, `'DateLocale'` for `readtable`, the `Extent` of a
   text and the `Vertices` and `Faces` of a patch.
 
 ### Fixed
 
+- `griddedInterpolant` with `'nearest'` extrapolation carried the line on outside
+  the grid instead of holding the nearest value.
+- `h = fplot(...)` gave an empty array, `fplot(ax, ...)` failed, and
+  `fplot([sin(x) cos(x)])` draws a curve for each.
+- `legend(h(2:end))`, or any call on a part of a list of handles up to `end`, failed.
+- `if x == y` with symbols that differ is false, as in MATLAB; it was an error.
+- A table loaded with names such as `Q=0` keeps them.
 - `exportgraphics`, `saveas` and `print` failed when a script had drawn two figures.
 - `arrayfun` and `cellfun` make a string array when the function returns strings.
 - A patch of many faces is one object, not one per face.

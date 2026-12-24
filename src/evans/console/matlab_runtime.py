@@ -1489,6 +1489,25 @@ def _own(obj):
     return obj
 
 
+class Package:
+    """A package folder: ``name.f`` is the file ``+name/f.m``."""
+
+    def __init__(self, name: str, folders: list[str]) -> None:
+        self.name, self.folders = name, folders
+
+    def _ml_field(self, rt, name: str):
+        for folder in self.folders:
+            for ending in (".m", ".mlx"):
+                path = os.path.join(folder, name + ending)
+                if os.path.isfile(path):
+                    return rt._file_function(name, path)
+        inner = rt.package_folders(name, self.folders)
+        if inner:
+            return Package(f"{self.name}.{name}", inner)
+        raise MatlabError(f"Unable to resolve the name "
+                          f"'{self.name}.{name}'.")
+
+
 class Table:
     """
     The base of every table (:class:`.tables.ColumnTable` and its
@@ -3012,6 +3031,12 @@ class Runtime:
     def function_handle(self, name: str, glob: dict, loc: dict):
         """``@name`` for a name the library also has: a function of the
         script, then a file, then the library; never a variable."""
+        if "." in name:                       # @package.f, @Class.method
+            first, *rest = name.split(".")
+            value = self.class_ref(first, glob, loc)
+            for part in rest:
+                value = self.field(value, part, False)
+            return value
         key = _ns_key(name)
         for scope in (loc, glob):
             value = scope.get(key)
@@ -3070,8 +3095,17 @@ class Runtime:
         path = self.find_file(name, refresh=True)
         if path is not None:
             return self._file_function(name, path)
+        folders = self.package_folders(name, [self.folder, *self.path])
+        if folders:
+            return Package(name, folders)
         from .matlab_names import missing_message
         raise MatlabError(missing_message(name))
+
+    @staticmethod
+    def package_folders(name: str, parents: list[str]) -> list[str]:
+        """The folders ``+name`` in ``parents``."""
+        found = (os.path.join(p, "+" + name) for p in parents)
+        return [f for f in found if os.path.isdir(f)]
 
     def load_values(self, args: tuple) -> dict:
         """What ``load`` in a function reads, by variable name."""
@@ -3591,7 +3625,8 @@ class Runtime:
         if _is_function(f) or (callable(f) and not _is_lti(f)
                                and not isinstance(f, (np.ndarray, str,
                                                       Mapping, list))):
-            if nested and any(isinstance(a, Deferred) for a in args):
+            if nested and not getattr(f, "ml_class", None) and any(
+                    isinstance(a, Deferred) for a in args):
                 # A function called inside an index with ``end`` in its
                 # arguments: wait until the index knows its length.
                 return _defer(
@@ -4032,6 +4067,10 @@ class Runtime:
                 obj = obj[0]
             else:
                 return tuple(o.get(name) for o in obj)
+        if isinstance(obj, Package):
+            value = obj._ml_field(self, name)
+            return self.value(value) if call and _is_function(value) \
+                else value
         if hasattr(obj, "_ml_field"):
             return obj._ml_field(self, name)
         if isinstance(obj, Mapping):
@@ -11342,7 +11381,8 @@ def _export_figure(spec: FigureSpec, path: str, *, dpi: float | None = None,
     view = figure_view.FigureView(spec)
     view.resize(800, 600)
     try:
-        figure_view.export_figure(view, path, dpi=dpi, append=append)
+        figure_view.export_figure(view, path, dpi=dpi,
+                                  **({"append": True} if append else {}))
     except ValueError as exc:
         raise MatlabError(str(exc)) from None
     finally:

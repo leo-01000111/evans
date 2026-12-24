@@ -401,6 +401,35 @@ def _category_counts(lib, x, norm: str) -> np.ndarray:
     return counts
 
 
+def _method_edges(method: str, data: np.ndarray) -> np.ndarray:
+    """Bin edges by a named rule for their width, on round numbers."""
+    n = max(data.size, 1)
+    lo, hi = (float(data.min()), float(data.max())) if data.size else (0., 1.)
+    if method == "integers":
+        return np.arange(round(lo), round(hi) + 2) - 0.5
+    if method == "scott":
+        width = 3.5 * float(np.std(data, ddof=1)) / n ** (1 / 3) \
+            if n > 1 else 0.0
+    elif method == "fd":
+        q1, q3 = np.percentile(data, [25, 75]) if data.size else (0., 0.)
+        width = 2 * float(q3 - q1) / n ** (1 / 3)
+    elif method in ("sturges", "sqrt"):
+        width = (hi - lo) / (math.ceil(math.log2(n) + 1)
+                             if method == "sturges" else math.ceil(n ** 0.5))
+    else:
+        raise MatlabError(f"histogram: unknown BinMethod '{method}'. Use "
+                          f"'auto', 'scott', 'fd', 'integers', 'sturges' or "
+                          f"'sqrt'.")
+    if not width > 0:
+        return np.array([lo - 0.5, hi + 0.5])
+    power = 10.0 ** math.floor(math.log10(width))
+    ratio = width / power
+    nice = power * (1 if ratio < 1.5 else 2 if ratio < 2.5 else 3 if
+                    ratio < 4 else 5 if ratio < 7.5 else 10)
+    first = math.floor(lo / nice)
+    return nice * np.arange(first, max(math.ceil(hi / nice), first + 1) + 1)
+
+
 class PlotLibrary:
     """Plotting: see the module's docstring."""
 
@@ -872,7 +901,7 @@ class PlotLibrary:
         for key, value in zip(args[::2], args[1::2], strict=False):
             name = key.lower() if isinstance(key, str) else ""
             if name not in ("numbins", "binwidth", "binedges", "binlimits",
-                            "normalization"):
+                            "normalization", "binmethod"):
                 raise MatlabError(f"{fname}: unknown option "
                                   f"'{_mr._as_text(key)}'.")
             opts[name] = value
@@ -899,6 +928,8 @@ class PlotLibrary:
                 lo, hi = lo - 0.5, hi + 0.5
             edges = _mr._bin_edges(data, n) if limits is None else \
                 np.linspace(lo, hi, int(n) + 1)
+        elif str(opts.get("binmethod", "auto")).lower() != "auto":
+            edges = _method_edges(str(opts["binmethod"]).lower(), data)
         elif "binwidth" in opts:
             w = float(_scalar_of(opts["binwidth"]))
             if not w > 0:

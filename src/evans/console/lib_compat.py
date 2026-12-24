@@ -160,6 +160,47 @@ def _distribution(d, params):
         [x, *rest[count:]]
 
 
+# ── cvpartition ───────────────────────────────────────────────────
+
+class Partition:
+    """``cvpartition``: which rows are for training and which for testing."""
+
+    ml_class = "cvpartition"
+
+    def __init__(self, kind: str, fold: np.ndarray, count: int) -> None:
+        self.Type, self.fold, self.NumTestSets = kind, fold, count
+
+    def test(self, k: int) -> np.ndarray:
+        if not 1 <= k <= self.NumTestSets:
+            raise MatlabError(f"The test set number must be from 1 to "
+                              f"{self.NumTestSets}.")
+        return self.fold == k
+
+    def _ml_field(self, rt, name: str):
+        sizes = [float(self.test(k + 1).sum())
+                 for k in range(self.NumTestSets)]
+        n = float(self.fold.size)
+        fields = {"Type": self.Type, "NumObservations": n,
+                  "NumTestSets": float(self.NumTestSets),
+                  "TestSize": _out(np.array([sizes])),
+                  "TrainSize": _out(n - np.array([sizes]))}
+        if name in fields:
+            return fields[name]
+        raise MatlabError(f"Unrecognized method, property, or field '{name}' "
+                          f"for class 'cvpartition'.")
+
+    def __repr__(self) -> str:
+        return (f"  {self.Type} cross validation partition\n"
+                f"    NumObservations: {self.fold.size}\n"
+                f"        NumTestSets: {self.NumTestSets}")
+
+
+def _partition_set(c, k, name: str):
+    if not isinstance(c, Partition):
+        raise MatlabError(f"{name} needs a cvpartition.")
+    return c.test(1 if k is None else int(_scalar_of(k)))
+
+
 # ── pdepe ─────────────────────────────────────────────────────────
 
 def _dae(rhs, y0, times, rtol, atol):
@@ -429,6 +470,66 @@ class CompatLibrary:
         return self._player(p, "isplaying").Running == "on"
 
     # ── probability distributions ───────────────────────────────
+
+    def f_cvpartition(self, group, *args):
+        """
+        ``c = cvpartition(n, 'KFold', k)``, ``'HoldOut', p``, ``'LeaveOut'``. Given the class of each observation in
+        place of ``n``, every set has the classes in the same proportions.
+        """
+        if not args:
+            raise MatlabError("cvpartition needs a type: 'KFold', 'HoldOut' "
+                              "or 'LeaveOut'.")
+        kind = _as_text(args[0]).lower()
+        value = args[1] if len(args) > 1 else None
+        if len(args) > 2:
+            raise MatlabError(f"cvpartition: '{_as_text(args[2])}' is not in "
+                              f"Evans.")
+        if isinstance(group, (int, float, np.ndarray)) and np.size(group) == 1:
+            n, labels = int(_scalar_of(group)), None
+        else:
+            _, _, labels = self.f_unique(group, nargout=3)
+            labels = np.asarray(labels, float).reshape(-1)
+            n = labels.size
+        if kind == "leaveout":
+            return Partition("Leave-one-out", np.arange(1, n + 1).reshape(
+                -1, 1), n)
+        draw = np.random
+        if kind == "kfold":
+            k = 10 if value is None else int(_scalar_of(value))
+            if not 1 < k <= n:
+                raise MatlabError("cvpartition: the number of folds must be "
+                                  "from 2 to the number of observations.")
+            fold = np.zeros(n)
+            order = draw.permutation(n)
+            if labels is not None:
+                order = order[np.argsort(labels[order], kind="stable")]
+            fold[order] = np.arange(n) % k + 1
+            return Partition("K-fold", fold.reshape(-1, 1), k)
+        if kind == "holdout":
+            p = 0.5 if value is None else float(_scalar_of(value))
+            if not (0 < p < 1 or p >= 1 and p == int(p) and p < n):
+                raise MatlabError("cvpartition: HoldOut must be a fraction "
+                                  "between 0 and 1 or a number of "
+                                  "observations.")
+            size = int(np.floor(n * p + 0.5)) if p < 1 else int(p)
+            order = draw.permutation(n)
+            if labels is not None:         # evenly through the sorted classes
+                order = order[np.argsort(labels[order], kind="stable")]
+                order = order[np.floor((np.arange(size) + 0.5) * n / size)
+                              .astype(int)] if size else order[:0]
+            fold = np.zeros(n)
+            fold[order[:size]] = 1
+            return Partition("Hold-out", fold.reshape(-1, 1), 1)
+        raise MatlabError(f"cvpartition: unknown type '{_as_text(args[0])}'. "
+                          f"Use 'KFold', 'HoldOut' or 'LeaveOut'.")
+
+    def f_training(self, c, k=None):
+        """The rows of a :func:`cvpartition` to fit with, as logicals."""
+        return ~_partition_set(c, k, "training")
+
+    def f_test(self, c, k=None):
+        """The rows of a :func:`cvpartition` to check with, as logicals."""
+        return _partition_set(c, k, "test")
 
     def f_makedist(self, name="normal", *args):
         low = _as_text(name).lower()

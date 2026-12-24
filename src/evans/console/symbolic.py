@@ -142,12 +142,15 @@ def _truth(expr) -> bool:
     """
     ``if`` on a symbolic value: decided only when it can be proved.
 
-    MATLAB refuses ``if x == 1`` for a symbol ``x`` rather than guess, and
-    says to use ``isAlways``; so does this.
+    MATLAB takes ``x == y`` for a comparison of the two expressions, false
+    when they differ; it refuses ``if x > 1`` rather than guess, and says to
+    use ``isAlways``. So does this.
     """
     if isinstance(expr, sp.MatrixBase):
         return all(_truth(e) for e in expr)
     decided = _decide(expr)
+    if decided is None and isinstance(expr, (sp.Equality, sp.Unequality)):
+        return isinstance(expr, sp.Unequality)
     if decided is None:
         raise MatlabError(
             f"Unable to prove '{_print(expr)}' literally. Use isAlways to "
@@ -1347,6 +1350,11 @@ def fplot(rt, f, *args):
     if second is not None:
         rt.lib.f_plot(_curve(rt, f, x), _curve(rt, second, x), *rest)
         return
+    if isinstance(f, Sym) and isinstance(f.expr, sp.MatrixBase):
+        # fplot([sin(x) cos(x)]): a curve for each.
+        rt.lib.f_plot(x, np.column_stack([
+            _curve(rt, Sym(e), x) for e in f.expr]), *rest)
+        return
     rt.lib.f_plot(x, _curve(rt, f, x), *rest)
 
 
@@ -1411,7 +1419,7 @@ NEW = {
     "vpa": vpa, "pretty": pretty, "latex": latex, "isAlways": is_always,
     "kroneckerDelta": kronecker_delta,
     "double": double, "heaviside": heaviside, "dirac": dirac,
-    "matlabFunction": matlab_function, "fplot": fplot,
+    "matlabFunction": matlab_function,
 }
 #: The ones that count their outputs.
 COUNTS_OUTPUTS = {"numden", "solve", "syms"}
