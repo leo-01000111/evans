@@ -14,7 +14,7 @@ from __future__ import annotations
 #: group → names, as MATLAB spells them.
 NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     "Arrays and indexing": (
-        "rosser", "gallery", "swapbytes", "celldisp", "cellplot",
+        "rosser", "swapbytes", "celldisp", "cellplot",
         "cplxpair", "createArray", "paddata", "resize", "trimdata",
         "isregular", "dictionary",
     ),
@@ -34,7 +34,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "fseminf", "optimvar", "optimproblem", "fcn2optimexpr",
     ),
     "Differential equations": (
-        "ode15i", "odeget", "dde23", "ddesd", "pdepe",
+        "ode15i", "odeget", "dde23", "ddesd",
     ),
     "Strings": (
         "textwrap", "num2hex", "hex2num", "strread", "textread",
@@ -47,7 +47,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "groupcounts", "inner2outer", "rows2vars", "pivot", "vartype",
     ),
     "Language and functions": (
-        "inputname", "nargchk", "lasterr", "onCleanup", "genvarname",
+        "nargchk", "lasterr", "onCleanup", "genvarname",
         "mlock", "munlock", "rehash", "pcode", "mex", "memoize", "isargout",
         "metaclass", "isjava", "javaObject", "pyrun", "pyenv", "import",
         "functions", "lasterror", "superiorto", "substr", "isenum",
@@ -58,15 +58,15 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "tar", "untar", "matfile", "xmlread", "xmlwrite", "uiwait",
         "uiresume", "menu", "uifigure", "uicontrol", "uimenu", "uitable",
         "uipanel", "serialport", "serialportlist", "tcpclient", "udpport",
-        "bluetooth", "i2c", "spi", "arduino", "audioplayer",
+        "bluetooth", "i2c", "spi", "arduino",
         "audiorecorder", "VideoWriter", "VideoReader", "audiodevinfo",
         "readstruct", "writestruct",
     ),
     "Plotting": (
         "gco", "polarplot", "polaraxes", "compass", "feather", "rose",
         "pareto", "ribbon", "slice", "isosurface", "getframe", "movie",
-        "refresh", "hggroup", "camorbit", "campos", "camtarget", "zoom",
-        "pan", "rotate3d", "datacursormode", "linkprop", "copyobj",
+        "refresh", "camorbit", "campos", "camtarget", "zoom",
+        "pan", "datacursormode", "linkprop", "copyobj",
         "scatterhistogram", "heatmap", "wordcloud", "geoplot", "geobubble",
         "plotmatrix", "plotyy", "ezplot", "bar3", "bar3h", "align",
         "boxchart", "bubblechart", "bubblechart3", "clabel", "colorcube",
@@ -97,9 +97,9 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "anova2", "bootstrp", "boxplot", "clusterdata", "cmdscale",
         "crosstab", "datasample", "dendrogram", "dummyvar", "fitdist",
         "friedman", "glmfit", "glmval", "grpstats", "haltonset", "hist3",
-        "icdf", "jackknife", "jbtest", "kruskalwallis", "kstest2", "lasso",
-        "lhsdesign", "mahal", "makedist", "mle", "nlinfit", "nlparci",
-        "nlpredci", "normplot", "partialcorr", "cdf", "pdf", "random",
+        "jackknife", "jbtest", "kruskalwallis", "kstest2", "lasso",
+        "lhsdesign", "mahal", "mle", "nlinfit", "nlparci",
+        "nlpredci", "normplot", "partialcorr",
         "probplot", "qqplot", "ridge", "robustfit", "signtest",
         "silhouette", "sobolset", "tabulate", "trimmean", "vartest",
         "vartest2", "ztest",
@@ -110,8 +110,8 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "smooth",
     ),
     "Signal processing": (
-        "snr", "sinad", "thd", "bandpass", "lowpass", "highpass",
-        "bandstop", "envelope", "sgolay", "sgolayfilt", "buttord",
+        "snr", "sinad", "thd",
+        "envelope", "sgolay", "sgolayfilt", "buttord",
         "cheb1ord", "ellipord", "besself", "firls", "firpm", "remez",
         "kaiserord", "tf2sos", "sos2tf", "zp2sos", "sos2zp", "freqs",
         "invfreqz", "invfreqs", "lpc", "levinson", "gauspuls", "pulstran",
@@ -144,7 +144,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
     "Symbolic": (
         "dsolve", "ztrans", "iztrans", "digits", "horner", "isolate",
         "potential", "jordan", "eigenvals", "eigenvects", "minpoly",
-        "odeToVectorField", "daeFunction", "kroneckerDelta", "sinint",
+        "odeToVectorField", "daeFunction", "sinint",
         "cosint", "lambertw", "zeta", "hypergeom", "meijerG", "symfun",
         "texlabel", "symunit", "unitConvert", "whittakerW", "argnames",
         "ccode", "eliminate", "factorIntegerPower", "finverse", "formula",

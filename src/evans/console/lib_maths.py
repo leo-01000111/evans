@@ -1179,22 +1179,40 @@ class MathLibrary:
         return bool(np.all(i - j <= _scalar_of(lower))
                     and np.all(j - i <= _scalar_of(upper)))
 
-    def f_del2(self, U, h=1.0):
-        """A quarter of the Laplacian (a half for a vector)."""
+    def f_del2(self, U, *spacing):
+        """
+        A quarter of the Laplacian (a half for a vector). ``del2(U, h)`` or
+        ``del2(U, hx, hy, ...)``, each a spacing or the points' coordinates.
+        """
         A = _float(U, "del2")
-        h = float(_scalar_of(h))
+        vector = A.ndim == 2 and 1 in A.shape
+        if len(spacing) not in (0, 1, 1 if vector else A.ndim):
+            raise MatlabError("del2: give one spacing, or one per dimension.",
+                              "MATLAB:minrhs")
+        gaps = list(spacing) * (A.ndim if len(spacing) == 1 else 1)
+        if len(spacing) > 1:                   # x runs along the columns
+            gaps[:2] = gaps[1::-1]
+        gaps = gaps or [1.0] * A.ndim
         total = np.zeros(A.shape, A.dtype)
         axes = [k for k in range(A.ndim) if A.shape[k] > 1]
         for axis in axes:
             M = np.moveaxis(A, axis, 0)
             D = np.zeros(M.shape, A.dtype)
+            at = _flat(gaps[axis]).astype(float)
+            if at.size == 1:
+                at = at[0] * np.arange(M.shape[0])
+            if at.size != M.shape[0]:
+                raise MatlabError("del2: a vector of coordinates needs one "
+                                  "per point along its dimension.")
             if M.shape[0] >= 3:
-                D[1:-1] = (M[2:] - 2 * M[1:-1] + M[:-2]) / h ** 2
+                w = np.diff(at).reshape(-1, *[1] * (M.ndim - 1))
+                D[1:-1] = 2 * ((M[2:] - M[1:-1]) / w[1:]
+                               - (M[1:-1] - M[:-2]) / w[:-1]) / (
+                                   w[1:] + w[:-1])
                 # The ends are extended in a straight line.
                 D[0] = 2 * D[1] - D[2] if M.shape[0] > 3 else D[1]
                 D[-1] = 2 * D[-2] - D[-3] if M.shape[0] > 3 else D[1]
             total += np.moveaxis(D, 0, axis)
-        vector = A.ndim == 2 and 1 in A.shape
         return _out(total / (4 if vector else 2 * max(len(axes), 1)))
 
     def f_uniquetol(self, a, tol=1e-12):

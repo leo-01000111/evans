@@ -52,7 +52,7 @@ from .matlab_runtime import (
     _normalise,
     _scalar,
 )
-from .tables import ColumnTable  # noqa: E402
+from .tables import ColumnTable, split_columns  # noqa: E402
 
 # ──────────────────────────────────────────────────────────────
 #  Small helpers
@@ -1117,7 +1117,10 @@ class FileLibrary:
             "numheaderlines": "NumHeaderLines", "filetype": "FileType",
             "variablenamingrule": "VariableNamingRule",
             "texttype": "TextType", "sheet": "Sheet",
-            "range": "Range"}, "readtable")
+            "datelocale": "DateLocale", "range": "Range"}, "readtable")
+        if str(opts.get("DateLocale", "en_US")).lower()[:2] != "en":
+            raise MatlabError("readtable: Evans reads month and day names in "
+                              "English only ('DateLocale', 'en_US').")
         path = self.rt.locate(filename)
         _refuse_spreadsheet(path, "readtable")
         if str(opts.get("FileType", "text")).lower() not in (
@@ -1207,13 +1210,14 @@ class FileLibrary:
             filename = f"{name}.txt" if name else "table.txt"
         path = self.rt.resolve(filename)
         _refuse_spreadsheet(path, "writetable")
-        data = [c.texts() if hasattr(c, "texts") else c for c in T._data]
+        columns, data = split_columns(T.columns, T._data)
+        data = [c.texts() if hasattr(c, "texts") else c for c in data]
         if _is_xlsx(path, opts):
             mode = str(opts.get("WriteMode", "inplace"))
             grid = []
             if _truth(opts.get("WriteVariableNames", True)) \
                     and mode.lower() != "append":
-                grid.append(list(T.columns))
+                grid.append(columns)
             for i in range(T.height):
                 grid.append([_xl_value(col[i]) if isinstance(col, np.ndarray)
                              else col[i] if isinstance(col[i], str)
@@ -1238,7 +1242,7 @@ class FileLibrary:
 
         lines = []
         if _truth(opts.get("WriteVariableNames", True)) and mode != "append":
-            lines.append(delim.join(quote(n) for n in T.columns))
+            lines.append(delim.join(quote(n) for n in columns))
         for i in range(T.height):
             fields = []
             for col in data:

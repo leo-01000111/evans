@@ -8,7 +8,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Arrays and indexing
 
-`rosser`, `gallery`, `swapbytes`, `celldisp`, `cellplot`, `cplxpair`, `createArray`, `paddata`, `resize`, `trimdata`, `isregular`, `dictionary`
+`rosser`, `swapbytes`, `celldisp`, `cellplot`, `cplxpair`, `createArray`, `paddata`, `resize`, `trimdata`, `isregular`, `dictionary`
 
 ## Sparse and iterative solvers
 
@@ -24,7 +24,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Differential equations
 
-`ode15i`, `odeget`, `dde23`, `ddesd`, `pdepe`
+`ode15i`, `odeget`, `dde23`, `ddesd`
 
 ## Strings
 
@@ -36,15 +36,15 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Language and functions
 
-`inputname`, `nargchk`, `lasterr`, `onCleanup`, `genvarname`, `mlock`, `munlock`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `metaclass`, `isjava`, `javaObject`, `pyrun`, `pyenv`, `import`, `functions`, `lasterror`, `superiorto`, `substr`, `isenum`
+`nargchk`, `lasterr`, `onCleanup`, `genvarname`, `mlock`, `munlock`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `metaclass`, `isjava`, `javaObject`, `pyrun`, `pyenv`, `import`, `functions`, `lasterror`, `superiorto`, `substr`, `isenum`
 
 ## Files, dialogs and hardware
 
-`imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`, `audioplayer`, `audiorecorder`, `VideoWriter`, `VideoReader`, `audiodevinfo`, `readstruct`, `writestruct`
+`imfinfo`, `importdata`, `readcell`, `writecell`, `readvars`, `websave`, `webread`, `urlread`, `unzip`, `zip`, `gzip`, `gunzip`, `tar`, `untar`, `matfile`, `xmlread`, `xmlwrite`, `uiwait`, `uiresume`, `menu`, `uifigure`, `uicontrol`, `uimenu`, `uitable`, `uipanel`, `serialport`, `serialportlist`, `tcpclient`, `udpport`, `bluetooth`, `i2c`, `spi`, `arduino`, `audiorecorder`, `VideoWriter`, `VideoReader`, `audiodevinfo`, `readstruct`, `writestruct`
 
 ## Plotting
 
-`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `hggroup`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `rotate3d`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`
+`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`
 
 ## Text in plots
 
@@ -60,7 +60,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Statistics and distributions
 
-`histfit`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `factoran`, `mvncdf`, `movmad`, `movfun`, `cvpartition`, `anova2`, `bootstrp`, `boxplot`, `clusterdata`, `cmdscale`, `crosstab`, `datasample`, `dendrogram`, `dummyvar`, `fitdist`, `friedman`, `glmfit`, `glmval`, `grpstats`, `haltonset`, `hist3`, `icdf`, `jackknife`, `jbtest`, `kruskalwallis`, `kstest2`, `lasso`, `lhsdesign`, `mahal`, `makedist`, `mle`, `nlinfit`, `nlparci`, `nlpredci`, `normplot`, `partialcorr`, `cdf`, `pdf`, `random`, `probplot`, `qqplot`, `ridge`, `robustfit`, `signtest`, `silhouette`, `sobolset`, `tabulate`, `trimmean`, `vartest`, `vartest2`, `ztest`
+`histfit`, `ksdensity`, `ecdf`, `anova1`, `anovan`, `kstest`, `lillietest`, `chi2gof`, `ranksum`, `signrank`, `fitglm`, `stepwiselm`, `fitnlm`, `fitctree`, `fitcsvm`, `fitcknn`, `crossval`, `factoran`, `mvncdf`, `movmad`, `movfun`, `cvpartition`, `anova2`, `bootstrp`, `boxplot`, `clusterdata`, `cmdscale`, `crosstab`, `datasample`, `dendrogram`, `dummyvar`, `fitdist`, `friedman`, `glmfit`, `glmval`, `grpstats`, `haltonset`, `hist3`, `jackknife`, `jbtest`, `kruskalwallis`, `kstest2`, `lasso`, `lhsdesign`, `mahal`, `mle`, `nlinfit`, `nlparci`, `nlpredci`, `normplot`, `partialcorr`, `probplot`, `qqplot`, `ridge`, `robustfit`, `signtest`, `silhouette`, `sobolset`, `tabulate`, `trimmean`, `vartest`, `vartest2`, `ztest`
 
 ## Curve fitting
 
@@ -68,7 +68,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Signal processing
 
-`snr`, `sinad`, `thd`, `bandpass`, `lowpass`, `highpass`, `bandstop`, `envelope`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `gauspuls`, `pulstran`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`, `pspectrum`, `bandpower`, `bilinear`, `buffer`, `buttap`, `cceps`, `cheb1ap`, `chirpz`, `convmtx`, `cpsd`, `czt`, `demod`, `diric`, `enbw`, `filtic`, `filtord`, `fvtool`, `fwht`, `gmonopuls`, `goertzel`, `impinvar`, `latc2tf`, `lp2bp`, `lp2bs`, `lp2hp`, `lp2lp`, `meanfreq`, `medfreq`, `modulate`, `mscohere`, `obw`, `overshoot`, `pburg`, `peak2rms`, `phasez`, `polyscale`, `polystab`, `pulsewidth`, `rceps`, `risetime`, `settlingtime`, `sosfilt`, `stepz`, `taylorwin`, `tfestimate`, `upfirdn`, `vco`, `wvtool`, `zplane`
+`snr`, `sinad`, `thd`, `envelope`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `gauspuls`, `pulstran`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`, `pspectrum`, `bandpower`, `bilinear`, `buffer`, `buttap`, `cceps`, `cheb1ap`, `chirpz`, `convmtx`, `cpsd`, `czt`, `demod`, `diric`, `enbw`, `filtic`, `filtord`, `fvtool`, `fwht`, `gmonopuls`, `goertzel`, `impinvar`, `latc2tf`, `lp2bp`, `lp2bs`, `lp2hp`, `lp2lp`, `meanfreq`, `medfreq`, `modulate`, `mscohere`, `obw`, `overshoot`, `pburg`, `peak2rms`, `phasez`, `polyscale`, `polystab`, `pulsewidth`, `rceps`, `risetime`, `settlingtime`, `sosfilt`, `stepz`, `taylorwin`, `tfestimate`, `upfirdn`, `vco`, `wvtool`, `zplane`
 
 ## Control and identification
 
@@ -76,7 +76,7 @@ Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in t
 
 ## Symbolic
 
-`dsolve`, `ztrans`, `iztrans`, `digits`, `horner`, `isolate`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `minpoly`, `odeToVectorField`, `daeFunction`, `kroneckerDelta`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `texlabel`, `symunit`, `unitConvert`, `whittakerW`, `argnames`, `ccode`, `eliminate`, `factorIntegerPower`, `finverse`, `formula`, `fortran`, `funcs`, `massMatrixForm`, `quorem`, `reduceDifferentialOrder`, `resultant`, `simplifyFraction`, `subexpr`, `vectorPotential`
+`dsolve`, `ztrans`, `iztrans`, `digits`, `horner`, `isolate`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `minpoly`, `odeToVectorField`, `daeFunction`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `texlabel`, `symunit`, `unitConvert`, `whittakerW`, `argnames`, `ccode`, `eliminate`, `factorIntegerPower`, `finverse`, `formula`, `fortran`, `funcs`, `massMatrixForm`, `quorem`, `reduceDifferentialOrder`, `resultant`, `simplifyFraction`, `subexpr`, `vectorPotential`
 
 ## Symbolic functions
 

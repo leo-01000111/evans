@@ -380,6 +380,7 @@ class Interpreter:
             return "Error: " if prompt and "\n" not in source \
                 else f"Error in line {line}: "
 
+        runtime.running = (line_maps, source.splitlines())
         try:
             for k, chunk in enumerate(chunks):
                 filename = f"<matlab:{k}>"

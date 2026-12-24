@@ -13,6 +13,25 @@ is on `main` but not released yet goes under Unreleased.
 
 - `load` reads tables, timetables, strings, datetimes, durations, categoricals and
   `containers.Map` from `.mat` files saved by MATLAB, version 5 and 7.3.
+- `pdepe` solves parabolic partial differential equations in one space dimension.
+- `lowpass`, `highpass`, `bandpass` and `bandstop` filter a signal in one call.
+- `makedist` with `pdf`, `cdf`, `icdf` and `random`.
+- `audioplayer` with `play`, `playblocking`, `stop` and `isplaying`.
+- `hggroup`, `gallery` (`'tridiag'` and `'minij'`), `inputname`, `kroneckerDelta`,
+  `dataTipTextRow`, `rotate3d`, `optimplotfval` and `isMATLABReleaseOlderThan`.
+- A table variable can be a matrix, with several columns.
+- Figures can be saved as `.gif`, and `exportgraphics(..., 'Append', true)` adds a frame.
+- `fminsearch` calls a function given as `'PlotFcns'` or `'OutputFcn'`.
+- `whos -file`, `[V, D, W] = eig(A)`, `del2` with a spacing per direction,
+  `'SampleRate'` for `timetable`, `'DateLocale'` for `readtable`, the `Extent` of a
+  text and the `Vertices` and `Faces` of a patch.
+
+### Fixed
+
+- `exportgraphics`, `saveas` and `print` failed when a script had drawn two figures.
+- `arrayfun` and `cellfun` make a string array when the function returns strings.
+- A patch of many faces is one object, not one per face.
+- `text` puts several lines given for one point under each other.
 
 ## 0.38.6 - 2026-12-23
 

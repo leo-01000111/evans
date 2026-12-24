@@ -113,6 +113,10 @@ def _classify(v):
         return nt.num_class(v), np.asarray(v).reshape(-1)[0]
     if _is_number(v):
         return "double", _scalar(v)
+    if isinstance(v, _mr.Str):
+        return "string", v
+    if isinstance(v, _mr.StrArray):
+        return ("string", v[0]) if len(v) == 1 else None
     if isinstance(v, str):
         return ("char", v) if len(v) == 1 else None
     if isinstance(v, Struct):
@@ -535,6 +539,9 @@ class CellLibrary:
             dtype = complex if any(isinstance(v, complex) for v in picked) \
                 else float
             return _shaped_numbers(picked, shape, dtype)
+        if kind == "string":
+            return picked[0] if len(picked) == 1 else _mr._shaped(
+                _mr.StrArray(picked), shape)
         if kind == "char":
             if shape[0] > 1:
                 raise MatlabError("Evans has no multi-row char arrays; set "

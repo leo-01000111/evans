@@ -1077,6 +1077,12 @@ class PlotLibrary:
                 self._polygon(spec, V[idx, 0], V[idx, 1],
                               V[idx, 2] if V.shape[1] > 2 else None,
                               props.get("color"), props, label, who)
+            if len(spec.traces) > 1:              # many faces, one object
+                from .lib_handles import Bundle
+                self.rt.figures.collect(spec, add=add)
+                Bundle(self.rt.figures.handle(), spec.traces, "patch").faces = {
+                    "vertices": V, "faces": F}
+                return
         elif "xdata" in props:
             X = _as2d(props.pop("xdata"))
             Y = _as2d(props.pop("ydata", np.zeros_like(X)))
@@ -1805,6 +1811,8 @@ class PlotLibrary:
         strings = [str(v) for v in args[at]] if isinstance(args[at], Cell) \
             else [args[at]]
         n = coords[0].size
+        if n == 1 and len(strings) > 1:        # one label of several lines
+            strings = ["\n".join(strings)]
         if len(strings) == 1:
             strings = strings * n
         if len(strings) != n or any(c.size != n for c in coords):
@@ -1911,7 +1919,7 @@ class PlotLibrary:
         elif _is_number(handle):
             spec = figs.find(int(handle))
         spec = spec or figs.figure()
-        if spec is None or spec not in figs.drawable():
+        if not any(s is spec for s in figs.drawable()):
             raise MatlabError("There is no figure to save.")
         return spec
 
@@ -1931,8 +1939,9 @@ class PlotLibrary:
         if not os.path.splitext(path)[1]:
             raise MatlabError("exportgraphics needs a file name with an "
                               "extension (.png, .pdf, .eps, .svg, .jpg, "
-                              ".tif).")
+                              ".tif, .gif).")
         _mr._export_figure(self._figure_for(obj), path,
+                           append=bool(_scalar_of(options.get("append", False))),
                            dpi=float(_scalar_of(dpi)) if dpi is not None
                            else None)
 
