@@ -97,7 +97,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 |---|---|---|
 | Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
-| Phase 3, other people's MATLAB code | 18 | 3.19, what the course run left |
+| Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 3 | 5.1, TeX text in labels |
 | Phase 6, platform and distribution | 12 | 6.1, when SignPath answers |
@@ -318,7 +318,7 @@ limits by dragging on the panes.
       Split from v1's "profiler, `publish`, git status" row. **S–M**
       *Decided by Leon 2026-11-30:* keep it (it had been proposed for closing).
 
-## Phase 3 — Running other people's MATLAB code **18 open**
+## Phase 3 — Running other people's MATLAB code **19 open**
 
 Someone else's script should run, or stop with an error that names what is missing.
 First the language gaps the verification kit's own harness hit (it is ordinary MATLAB
@@ -393,8 +393,17 @@ sparse.
 - [ ] **3.18 A persistent session and an MCP server.** `evans serve` keeps one
       `Interpreter` behind a local socket or stdio loop, so numpy, scipy and control load
       once; an MCP server over it offers `eval`, `load_model`, `simulate`,
-      `get_workspace` and `help`, with the help pages as tool docs. Driving the running
-      window is not planned unless someone asks. After 3.17. **L**
+      `get_workspace` and `help`, with the help pages as tool docs. For working in the open window see 3.21. After 3.17. **L**
+- [ ] **3.21 An AI agent in the open window.** People tell their own agent to do something
+      in Evans and watch it happen: the agent works in the same console, workspace, model
+      and plots as the user, over MCP, without the source code. Reuses the tools of 3.18,
+      but runs them in the running app, on the GUI thread. Off by default, turned on in
+      Preferences; reachable from this computer only, with a token; each new agent is
+      approved once; the window shows while one is connected, with a button to stop it.
+      Every change is a normal undo step, and a running script or simulation is never
+      interrupted. First question: whether agents reach it by a small bridge program shipped
+      with the app or directly. After 3.17; can come before 3.18. **L** *Decided by Leon
+      2026-12-25:* in 1.3.
 
 ## Phase 4 — Simulink for daily use, speed first **25 open**
 
@@ -693,7 +702,7 @@ and the site's patch notes.
 - **1.2, Simulink speed and clearer errors.** Items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
   the scope items 4.22 to 4.24.
 - **1.3, other people's code, and Evans without a window.** Items 3.1, 3.2, 3.6, 3.7,
-  3.12 to 3.15, and the command line 3.17.
+  3.12 to 3.15, the command line 3.17, and an AI agent in the open window 3.21.
 - **1.4, the analysis workflow.** Items 2.5 to 2.10, 2.13, 2.14, 2.15.
 - **1.5, models that grow.** Items 4.6, 4.7, 4.11, 4.14, 4.15, 4.21, and 4.16 (buses, decided).
 - **1.6 and later**, one large item per release, in roughly this order: 2.11 and 2.12 (requirements and dragging on the panes), 3.11 (`.mat`
@@ -876,7 +885,7 @@ row 74, was kept as 2.18.
 | 81 | Stateflow, codegen, MPC, H∞/μ, App Designer | Phase 7 | Someday (was 8.6) | decided 2026-11-30 |
 | 82 | Extension mechanism | Phase 7 | 8.7 | decided 2026-11-30: toolboxes, block API, sharing |
 | 83 | R9, hardening, documentation, release | Phase 8 | done at 1.0 | its "left for Leon" parts are the road to the tag |
-| 84 | Command line for scripts and AI tools | Phase 8.4 | 3.17, 3.18 | split: CLI with docs (M), serve and MCP (L); driving the window not planned |
+| 84 | Command line for scripts and AI tools | Phase 8.4 | 3.17, 3.18, 3.21 | split: CLI with docs (M), serve and MCP (L), an agent in the open window (L, added 2026-12-25) |
 | 85 | Visual marker for the active pane | Phase 8.4 | closed (2026-11-30, Leon) | *Decided 2026-11-23: not now*, with no trigger set; reopen if someone asks which pane a command went to |
 | 86 | Drag poles, zeros, gain on the panes | Phase 8.4 | 2.12 | |
 | 87 | Design requirements as shaded regions | Phase 8.4 | 2.11 | |
