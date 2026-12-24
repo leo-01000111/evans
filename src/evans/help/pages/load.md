@@ -16,7 +16,7 @@ Load variables from a file into the workspace.
 
 Without an output, the variables go into the workspace, replacing those with the same name. With `S = load(...)` they come back as the fields of a struct and the workspace is untouched. Names after the file name limit what is read, and may use `*`, `?` and `[...]`.
 
-Version 5 and version 7.3 (HDF5) MAT-files are both read. A variable of a kind Evans cannot read from the file (a table, a timetable, a string array, a datetime, a function handle or another object) is skipped with a "Warning:" line that names it. Inside a struct or a cell of a version 5 file, only that element is left empty.
+Version 5 and version 7.3 (HDF5) MAT-files are both read. Tables, timetables, strings, datetimes, durations, categoricals and `containers.Map` saved by MATLAB are read too; a datetime with a time zone becomes the time its clock showed, since Evans has no time zones. A variable of a kind Evans cannot read (a function handle or an object of another class) is skipped with a "Warning:" line that names it. Inside a struct or a cell of a version 5 file, only that element is left empty.
 
 A file that is not a `.mat` is read as a text file of numbers: with an output you get the matrix; without one the matrix goes into a variable named after the file, so `load data.txt` creates `data`. Characters that are not valid in a name become `_`.
 
