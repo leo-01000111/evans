@@ -7,6 +7,13 @@ versions are not yet [semantic](https://semver.org/) (see the 1.0 section of `do
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Added
+
+- `load` reads tables, timetables, strings, datetimes, durations, categoricals and
+  `containers.Map` from `.mat` files saved by MATLAB, version 5 and 7.3.
+
 ## 0.38.6 - 2026-12-23
 
 Tables and other MATLAB objects in `.mat` files.

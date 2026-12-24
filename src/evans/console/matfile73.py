@@ -19,8 +19,11 @@ How MATLAB lays a value out in HDF5
   struct is a group of its fields (a struct array's fields are reference
   arrays); a sparse matrix is a group with ``data``, ``ir`` and ``jc``.
 
-Values MATLAB stores through its object system (tables, function handles,
-classes) cannot be read; ``load`` skips those variables and says so.
+* A table, string or other object is a ``uint32`` dataset pointing into the
+  ``#subsystem#`` group, which :mod:`.matobjects` reads.
+
+Function handles and classes Evans does not have cannot be read; ``load``
+skips those variables and says so.
 """
 
 from __future__ import annotations
@@ -39,15 +42,12 @@ from .matlab_runtime import (
     StructArray,
     _normalise,
 )
+from .matobjects import Objects, Unsupported
 from .numtypes import INTS
 
 #: What every version 7.3 file begins with.
 SIGNATURE = b"MATLAB 7.3 MAT-file"
 _USERBLOCK = 512
-
-
-class Unsupported(Exception):
-    """A variable of a kind this reader does not handle; names its class."""
 
 
 def is_v73(path: str) -> bool:
@@ -82,8 +82,12 @@ def _attr(obj, name: str, default=None):
     return value
 
 
-def load(path: str) -> tuple[dict[str, Any], list[str]]:
-    """Every variable in the file, and a warning per variable skipped."""
+def load(path: str, objects: bool = True
+         ) -> tuple[dict[str, Any], list[str]]:
+    """
+    Every variable in the file, and a warning per variable skipped. Without
+    ``objects`` tables and the like count as unreadable.
+    """
     h5py = _h5py()
     values: dict[str, Any] = {}
     skipped: list[str] = []
@@ -93,6 +97,8 @@ def load(path: str) -> tuple[dict[str, Any], list[str]]:
                 if name.startswith("#"):
                     continue
                 try:
+                    if not objects and _has_object(f, f[name]):
+                        raise Unsupported(_attr(f[name], "MATLAB_class"))
                     values[name] = _read(f, f[name])
                 except Unsupported as exc:
                     skipped.append(f"Variable '{name}' of class "
@@ -102,6 +108,28 @@ def load(path: str) -> tuple[dict[str, Any], list[str]]:
         raise MatlabError(f"Unable to read the version 7.3 MAT-file "
                           f"'{path}' ({exc}).") from None
     return values, skipped
+
+
+def _has_object(f, obj) -> bool:
+    h5py = _h5py()
+    if "MATLAB_object_decode" in obj.attrs:
+        return True
+    if isinstance(obj, h5py.Group):
+        return any(_has_object(f, v) for v in obj.values())
+    return (obj.dtype.kind == "O"
+            and _attr(obj, "MATLAB_empty") is None
+            and any(_has_object(f, f[ref]) for ref in obj[()].reshape(-1)))
+
+
+def _read_object(f, obj, cls):
+    """A table, string...: ``obj`` holds a reference into the subsystem."""
+    try:
+        cells = f["#subsystem#/MCOS"][()].reshape(-1)
+        index = np.asarray(f[cells[0]][()]).astype(np.uint8).tobytes()
+    except (KeyError, IndexError):
+        raise Unsupported(cls) from None
+    ref = np.asarray(obj[()]).T
+    return Objects(index, lambda k: _read(f, f[cells[k]])).get(ref)
 
 
 def _read(f, obj):
@@ -116,7 +144,7 @@ def _read(f, obj):
             return _read_struct(f, obj)
         raise Unsupported(cls)
     if "MATLAB_object_decode" in obj.attrs:
-        raise Unsupported(cls or "object")
+        return _read_object(f, obj, cls or "object")
     if _attr(obj, "MATLAB_empty") is not None:
         dims = tuple(int(d) for d in obj[()].reshape(-1))
         if cls == "char":
