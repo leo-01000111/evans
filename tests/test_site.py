@@ -61,7 +61,7 @@ def test_hand_written_pages_link_only_to_pages_that_exist(tmp_path):
         text = (tmp_path / file).read_text(encoding="utf-8")
         for target in re.findall(r'href="([a-z-]+\.html)', text):
             assert target in pages, f"{file} links to missing {target}"
-        for asset in re.findall(r'(?:src|href)="(assets/[^"#]+)"', text):
+        for asset in re.findall(r'(?:src|href)="(assets/[^"#?]+)[^"]*"', text):
             assert (tmp_path / asset).is_file(), f"{file} uses missing {asset}"
 
 
@@ -113,3 +113,14 @@ def test_a_phone_gets_one_install_screen_with_a_way_to_the_whole_page(tmp_path):
     screen = install.split('class="phone-screen"')[1].split("</section>")[0]
     assert "data-send" in screen and "data-phone-more" in screen
     assert 'id="windows-col"' in install and 'classList.add("on-phone")' in install
+
+
+def test_styles_and_scripts_change_address_with_their_content(tmp_path):
+    import re
+
+    build = _build_module()
+    build.build(tmp_path)
+    for page in tmp_path.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        assert re.search(r'"assets/site\.css\?v=[0-9a-f]{8}"', text), page.name
+        assert not re.search(r'"assets/[\w.-]+\.(css|js)"', text), page.name

@@ -20,6 +20,7 @@ Needs Evans's own dependencies (``pip install -e .``) and nothing else.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import re
 import shutil
@@ -267,8 +268,24 @@ def build(out: Path) -> dict:
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n",
                                     encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    stamp_assets(out)
     search_index(out)
     return stats
+
+
+_ASSET = re.compile(r'(?<=")(assets/[\w.-]+\.(?:css|js))(?=")')
+
+
+def stamp_assets(out: Path) -> None:
+    """Give each stylesheet and script an address that changes with its content.
+    They are cached for ten minutes, so after an update a visitor could get the
+    new page with the old styles."""
+    def stamped(m: re.Match) -> str:
+        digest = hashlib.sha256((out / m[1]).read_bytes()).hexdigest()[:8]
+        return f"{m[1]}?v={digest}"
+    for page in out.glob("*.html"):
+        page.write_text(_ASSET.sub(stamped, page.read_text(encoding="utf-8")),
+                        encoding="utf-8")
 
 
 _RELEASE = re.compile(r'<section class="proj-section" id="v(\d+)\.(\d+)\.(\d+)">')
