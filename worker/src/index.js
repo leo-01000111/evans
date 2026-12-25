@@ -14,17 +14,17 @@
  * without being counted. The zip counts as a Windows download.
  *
  * The file's address comes from GitHub's API, cached for ten minutes, so a
- * new release is picked up without redeploying. If GitHub does not answer,
- * the visitor goes to the release page instead of an error.
+ * new release is picked up without redeploying. If the API does not
+ * answer there are two fallbacks (see address), and the release page last.
  */
 
 const REPO = "leo-01000111/evans";
 const RELEASES = `https://github.com/${REPO}/releases/latest`;
 
 const FILES = {
-  windows: { asset: /^Evans-Setup-[\d.]+\.exe$/, counter: "windows" },
-  zip: { asset: /^Evans-windows\.zip$/, counter: "windows" },
-  mac: { asset: /^Evans-[\d.]+-macos-arm64\.dmg$/, counter: "mac" },
+  windows: { asset: /^Evans-Setup-[\d.]+\.exe$/, name: (v) => `Evans-Setup-${v}.exe`, counter: "windows" },
+  zip: { asset: /^Evans-windows\.zip$/, name: () => "Evans-windows.zip", counter: "windows" },
+  mac: { asset: /^Evans-[\d.]+-macos-arm64\.dmg$/, name: (v) => `Evans-${v}-macos-arm64.dmg`, counter: "mac" },
 };
 const COUNTERS = ["windows", "mac"];
 
@@ -37,7 +37,7 @@ export default {
     const file = FILES[what];
     if (!file) return new Response("Not found", { status: 404 });
 
-    const target = await latest(file.asset, ctx);
+    const target = await address(what, file, env, ctx);
     if (request.method === "GET" && !BOT.test(request.headers.get("User-Agent") || "")) {
       ctx.waitUntil(record(request, env, file.counter));
     }
@@ -45,28 +45,51 @@ export default {
   },
 };
 
-/* The file's download address in the latest release, or the release page. */
-async function latest(asset, ctx) {
-  const cache = caches.default;
-  const key = new Request(`https://evans-dl.internal/latest`);
-  let release = await cache.match(key);
-  if (!release) {
-    try {
-      const answer = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "evans-downloads" },
-      });
-      if (!answer.ok) return RELEASES;
-      release = new Response(await answer.text(), {
-        headers: { "Cache-Control": "max-age=600", "Content-Type": "application/json" },
-      });
-      ctx.waitUntil(cache.put(key, release.clone()));
-    } catch {
-      return RELEASES;
+/* The file's download address. GitHub's API limits how often it answers, so
+ * there are two more ways to find the file: the page of the latest release,
+ * which has no such limit, and the last address that worked. */
+async function address(what, file, env, ctx) {
+  for (const find of [fromApi, fromPage]) {
+    const found = await find(file, ctx).catch(() => null);
+    if (found) {
+      ctx.waitUntil(remember(what, found, env).catch(() => {}));
+      return found;
     }
   }
+  return (await env.DL.get(`last:${what}`).catch(() => null)) || RELEASES;
+}
+
+async function fromApi(file, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://evans-dl.internal/latest");
+  let release = await cache.match(key);
+  if (!release) {
+    const answer = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "evans-downloads" },
+    });
+    if (!answer.ok) return null;
+    release = new Response(await answer.text(), {
+      headers: { "Cache-Control": "max-age=600", "Content-Type": "application/json" },
+    });
+    ctx.waitUntil(cache.put(key, release.clone()));
+  }
   const assets = (await release.json()).assets || [];
-  const found = assets.find((a) => asset.test(a.name));
-  return found ? found.browser_download_url : RELEASES;
+  const found = assets.find((a) => file.asset.test(a.name));
+  return found ? found.browser_download_url : null;
+}
+
+/* releases/latest redirects to releases/tag/v1.2.3, and the version gives the name. */
+async function fromPage(file) {
+  const page = await fetch(RELEASES, { method: "HEAD", redirect: "manual" });
+  const tag = /\/releases\/tag\/v([\d.]+)$/.exec(page.headers.get("Location") || "");
+  if (!tag) return null;
+  const url = `https://github.com/${REPO}/releases/download/v${tag[1]}/${file.name(tag[1])}`;
+  const there = await fetch(url, { method: "HEAD", redirect: "manual" });
+  return there.status === 302 || there.ok ? url : null;
+}
+
+async function remember(what, url, env) {
+  if ((await env.DL.get(`last:${what}`)) !== url) await env.DL.put(`last:${what}`, url);
 }
 
 async function record(request, env, counter) {
