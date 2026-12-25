@@ -1,3 +1,21 @@
+    <section class="phone-screen" data-pagefind-ignore>
+      <svg class="phone-screen__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 4.5h18v11.5H3z"></path><path d="M9 20h6"></path><path d="M12 16v4"></path></g></svg>
+      <h1>Evans runs on a computer</h1>
+      <p class="lede">You're on a phone, so there is nothing to download here. Open this page on Windows or a Mac.</p>
+      <button type="button" class="hp-btn hp-btn--primary" data-send hidden><span>Send to my computer</span></button>
+      <p class="phone-screen__link data">evans.leongorecki.eu/install</p>
+      <button type="button" class="hp-btn hp-btn--ghost hp-btn--sm phone-screen__more" data-phone-more><span>View the desktop version</span></button>
+    </section>
+    <script>
+/* A phone gets one screen instead of the install guide, unless the link was to
+   a part of the guide. Decided here, before the page is drawn. */
+(function(){var n=navigator,u=n.userAgentData,r=document.documentElement;
+if(location.hash||!((u&&u.mobile)||/Android|iPhone|iPad|iPod/i.test(n.userAgent)||(/Mac/i.test(n.platform)&&n.maxTouchPoints>1)))return;
+r.classList.add("on-phone");
+document.querySelector("[data-phone-more]").addEventListener("click",function(){r.classList.remove("on-phone");scrollTo(0,0);});
+addEventListener("hashchange",function(){var t=document.getElementById(location.hash.slice(1));r.classList.remove("on-phone");if(t)t.scrollIntoView();});})();
+    </script>
+
     <section class="proj-hero proj-hero--center">
       <h1>Install Evans</h1>
       <p class="lede">Windows and Apple Silicon Macs: download the standalone build, which includes Python. Linux, Intel Macs, or to change the code: run it from source.</p>

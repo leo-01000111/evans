@@ -500,3 +500,21 @@ pre { box-shadow: inset 3px 0 0 var(--ink-muted), inset 0 0 0 1px var(--rule); }
 .is-found { outline: 3px solid transparent; outline-offset: 6px; animation: found 2.4s ease-in 0.2s both; }
 
 .hp-btn[data-send][hidden] { display: none; }
+
+/* ——— Install, on a phone: one screen (install.html adds .on-phone) ——— */
+.phone-screen { display: none; }
+.on-phone main > :not(.phone-screen), .on-phone .site-footer, .on-phone .header-actions, .on-phone .pin-bar { display: none; }
+.on-phone body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
+.on-phone .site-header { width: 100%; }
+.on-phone main { flex: 1; display: flex; width: 100%; padding-bottom: var(--space-4); }
+.on-phone .phone-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.phone-screen__icon { width: 72px; height: 72px; color: var(--signal); }
+.phone-screen .hp-btn { margin-top: var(--space-5); }
+.phone-screen .hp-btn[hidden] { display: none; }
+.phone-screen__link { margin: var(--space-3) 0 0; color: var(--ink-muted); font-size: 13px; user-select: all; }
+.phone-screen .phone-screen__more { margin-top: auto; }
+.phone-screen__icon { margin-top: auto; }
+@media (max-height: 640px) {
+  .phone-screen__icon { width: 48px; height: 48px; }
+  .phone-screen .hp-btn { margin-top: var(--space-3); }
+}

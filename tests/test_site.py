@@ -104,3 +104,12 @@ def test_shared_links_have_a_picture_and_the_tour_shows_the_app(tmp_path):
         for mode in ("day", "night"):
             assert (tmp_path / f"assets/shots/{name}-{mode}.png").is_file()
             assert f"assets/shots/{name}-{mode}.png" in tour
+
+
+def test_a_phone_gets_one_install_screen_with_a_way_to_the_whole_page(tmp_path):
+    build = _build_module()
+    build.build(tmp_path)
+    install = (tmp_path / "install.html").read_text(encoding="utf-8")
+    screen = install.split('class="phone-screen"')[1].split("</section>")[0]
+    assert "data-send" in screen and "data-phone-more" in screen
+    assert 'id="windows-col"' in install and 'classList.add("on-phone")' in install
