@@ -6,7 +6,7 @@ in a loop was quadratic. The runtime now writes in place an array that only
 the variable being written holds (see ``matlab_runtime._OWNED``). That is the
 "confident liar" risk of ``docs/HISTORY.md``: if anything else could see the
 array, it would change behind its back. So every way a second reference to an
-array can appear has its own test here, each checked against MATLAB's value
+array can appear has its own test here, each checked against value
 semantics.
 
 Most cases write to the array once first ("warm-up"): that write copies the

@@ -247,9 +247,9 @@ def test_the_spec_excludes_nothing_the_app_imports_at_startup():
         f"loads — the frozen build would fail where the source tree works")
 
 
-def test_the_course_material_is_not_packaged_or_committed():
+def test_local_reading_is_not_committed():
     """
-    The lecture decks are the lecturers' copyright. The repository is public.
+    The repository is public; that folder is not part of Evans.
     """
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "COURSE MATERIAL/" in gitignore

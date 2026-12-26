@@ -1,7 +1,7 @@
 """
 Time-domain response computation and metrics.
 =============================================
-Step, impulse, ramp responses with full ch.3 metric extraction:
+Step, impulse, ramp responses with full metric extraction:
 Mp, tp, ts (±2% and ±5%), tr (10–90% and 0–100%), Mu, y_inf, DC gain.
 Also supports parameter sweeps for multi-curve overlay plots.
 """
@@ -32,7 +32,7 @@ class TimeResponse:
 @dataclass
 class StepMetrics:
     """
-    Standard step-response metrics (ch.3 slide 19–21, ch.7).
+    Standard step-response metrics.
     All times in seconds; undefined values are NaN.
     """
     y_inf:       float    # DC gain / steady-state value
@@ -475,7 +475,7 @@ def _simulate(tf: ctl.TransferFunction,
 
 def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     """
-    Extract ch.3 step-response metrics from a TimeResponse.
+    Extract step-response metrics from a TimeResponse.
 
     A system that does not settle (unstable, or on the stability boundary)
     has none: every value is NaN, as in ``stepinfo``. Anything read off the

@@ -1,4 +1,4 @@
-"""Minimum-phase / all-pass split against analytic values (ch.4, 44/46)."""
+"""Minimum-phase / all-pass split against analytic values."""
 
 import control as ctl
 import numpy as np
@@ -27,7 +27,7 @@ def test_first_order_rhp_zero():
     sp = minimum_phase_split(G)
     assert not sp.is_minimum_phase
     assert np.allclose(sp.rhp_zeros, [1]) and np.allclose(sp.mirrored_zeros, [-1])
-    # The slide's convention: ñ⁺/ñ⁻ with monic factors, so (s−1)/(s+1)…
+    # The convention: ñ⁺/ñ⁻ with monic factors, so (s−1)/(s+1)…
     assert np.allclose(_fr(sp.allpass), _fr(ctl.tf([1, -1], [1, 1])))
     # …and the sign that leaves over sits in G_mp.
     assert np.allclose(_fr(sp.minphase), -1.0)

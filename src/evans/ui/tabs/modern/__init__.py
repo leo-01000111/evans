@@ -1,5 +1,5 @@
 """
-The modern-control (DYBAC) half of the UI.
+The modern-control half of the UI.
 
 Grouped as sub-tabs under one top-level tab rather than five of their own:
 the window already carries seven, and a tab bar you have to read carefully is

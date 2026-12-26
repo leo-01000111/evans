@@ -402,50 +402,45 @@ def test_spline_three_points_is_a_parabola_and_clamped(it):
     assert val(it, "b") == pytest.approx(2.25, abs=1e-12)
 
 
-def _matlab_pchip(x, y, xq):
-    """MATLAB's pchip.m (pchipslopes + Hermite), re-coded by hand."""
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    h = np.diff(x)
-    dl = np.diff(y) / h
-    n = x.size
-    d = np.zeros(n)
-    for k in range(n - 2):
-        if np.sign(dl[k]) * np.sign(dl[k + 1]) > 0:
-            hs = h[k] + h[k + 1]
-            w1 = (h[k] + hs) / (3 * hs)
-            w2 = (hs + h[k + 1]) / (3 * hs)
-            dmax = max(abs(dl[k]), abs(dl[k + 1]))
-            dmin = min(abs(dl[k]), abs(dl[k + 1]))
-            d[k + 1] = dmin / (w1 * (dl[k] / dmax) + w2 * (dl[k + 1] / dmax))
+def _fritsch_butland(x, y, xq):
+    """Shape-preserving cubic Hermite interpolation from the published formulas:
+    Fritsch and Butland (SIAM J. Sci. Stat. Comput. 5, 1984) for the inner slopes,
+    a weighted harmonic mean of the neighbouring secants, zero where they change
+    sign; at the ends the three-point formula, limited to keep the shape."""
+    h, s = np.diff(x), np.diff(y) / np.diff(x)
 
-    def end(h0, h1, d0, d1):
-        s = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
-        if np.sign(s) != np.sign(d0):
+    def inner(h0, h1, s0, s1):
+        if s0 * s1 <= 0:
             return 0.0
-        if np.sign(d0) != np.sign(d1) and abs(s) > abs(3 * d0):
-            return 3 * d0
-        return s
-    d[0] = end(h[0], h[1], dl[0], dl[1])
-    d[-1] = end(h[-1], h[-2], dl[-1], dl[-2])
-    out = []
-    for q in xq:
-        k = min(max(np.searchsorted(x, q, side="right") - 1, 0), n - 2)
-        s = q - x[k]
-        c = (3 * dl[k] - 2 * d[k] - d[k + 1]) / h[k]
-        b = (d[k] - 2 * dl[k] + d[k + 1]) / h[k] ** 2
-        out.append(y[k] + s * (d[k] + s * (c + s * b)))
-    return np.array(out)
+        w0, w1 = 2 * h1 + h0, h1 + 2 * h0
+        return (w0 + w1) / (w0 / s0 + w1 / s1)
+
+    def end(h0, h1, s0, s1):
+        slope = s0 + (s0 - s1) * h0 / (h0 + h1)
+        if slope * s0 <= 0:
+            return 0.0
+        return 3 * s0 if s0 * s1 <= 0 and abs(slope) > 3 * abs(s0) else slope
+
+    d = [end(h[0], h[1], s[0], s[1]),
+         *(inner(h[i], h[i + 1], s[i], s[i + 1]) for i in range(len(h) - 1)),
+         end(h[-1], h[-2], s[-1], s[-2])]
+    # Outside the data the first and last cubics carry on.
+    i = np.clip(np.searchsorted(x, xq, side="right") - 1, 0, len(h) - 1)
+    d, y = np.asarray(d), np.asarray(y, float)
+    u = (xq - np.asarray(x, float)[i]) / h[i]
+    return ((1 + 2 * u) * (1 - u) ** 2 * y[i] + u * (1 - u) ** 2 * h[i] * d[i]
+            + u ** 2 * (3 - 2 * u) * y[i + 1] - u ** 2 * (1 - u) * h[i] * d[i + 1])
 
 
-def test_pchip_matches_matlab_formula(it):
-    """Uneven spacing, a sign change and a flat stretch: compared with
-    MATLAB's pchip.m slope rules coded independently above."""
+def test_pchip_matches_the_published_formula(it):
+    """Uneven spacing, a sign change and a flat stretch: against the
+    published formulas, written out above."""
     x = [0, 1, 2.5, 3, 5, 6]
     y = [0, 2, 1, 1, 4, 3]
     xq = np.linspace(-0.5, 6.5, 29)
     run(it, "x = [0 1 2.5 3 5 6]; y = [0 2 1 1 4 3];"
             "v = pchip(x, y, linspace(-0.5, 6.5, 29));")
-    assert arr(it, "v") == pytest.approx(_matlab_pchip(x, y, xq), abs=1e-12)
+    assert arr(it, "v") == pytest.approx(_fritsch_butland(x, y, xq), abs=1e-12)
 
 
 def test_interp2_linear_spline_and_outside(it):

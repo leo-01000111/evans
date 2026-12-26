@@ -401,7 +401,7 @@ def _text(v) -> str:
             return "NaN"
         if v in (float("inf"), float("-inf")):
             return "Inf" if v > 0 else "-Inf"
-        # R2023a: five significant digits to the first digit, like num2str
+        # Five significant digits to the first digit, like num2str
         # (string(1/3) is "0.33333").
         return _mr._num2str(v, None)
     return _number(v)

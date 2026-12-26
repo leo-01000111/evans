@@ -109,7 +109,7 @@ def text_report(arch: CourseArchitecture,
             out.append(f"  zero: {_cplx(complex(z))}")
 
     # ── Internal stability ──
-    out.append(_head("INTERNAL STABILITY  (ch.6, 1/26)"))
+    out.append(_head("INTERNAL STABILITY"))
     for line in arch.internal_stability().summary().splitlines():
         out.append(f"  {line}")
     chi = arch.characteristic_polynomial()
@@ -118,13 +118,13 @@ def text_report(arch: CourseArchitecture,
     out.append(f"    {np.array2string(chi, precision=6, max_line_width=_WIDTH - 6)}")
 
     # ── Step metrics ──
-    out.append(_head("STEP RESPONSE  r → y  (ch.3, 19–21/34)"))
+    out.append(_head("STEP RESPONSE  r → y"))
     metrics = compute_step_metrics(step_response(ry))
     for key, value in metrics.as_dict().items():
         out.append(f"  {key:<26s} {_fmt(value):>14s}")
 
     # ── Frequency ──
-    out.append(_head("STABILITY MARGINS  (ch.6, 15–24/26)"))
+    out.append(_head("STABILITY MARGINS"))
     bd = bode(L, closed_loop_tf=arch.compl_sensitivity(),
               sensitivity_tf=arch.sensitivity())
     nd = nyquist(L)
@@ -149,7 +149,7 @@ def text_report(arch: CourseArchitecture,
                f"→ {_nyquist_verdict(nd)}")
 
     # ── Performance ──
-    out.append(_head("STEADY-STATE PERFORMANCE  (ch.7)"))
+    out.append(_head("STEADY-STATE PERFORMANCE"))
     rpt = analyse_performance(L, closed_loop_tf=arch.compl_sensitivity(),
                               bw_3dB=bd.bw_3dB, stable=stable)
     for line in rpt.summary.splitlines():
@@ -157,7 +157,7 @@ def text_report(arch: CourseArchitecture,
 
     out.append("")
     wb = waterbed(L, sensitivity_tf=arch.sensitivity())
-    out.append("  Bode–Freudenberg (ch.7, 18/20):")
+    out.append("  Bode–Freudenberg:")
     for line in wb.summary().splitlines():
         out.append(f"    {line}")
 

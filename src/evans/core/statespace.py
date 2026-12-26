@@ -1,7 +1,7 @@
 """
 State-space models: construction, conversion, canonical forms, modes.
 =====================================================================
-The entry point to the modern-control half (DYBAC). Everything here works on
+The entry point to the modern-control half. Everything here works on
 :class:`control.StateSpace`; :mod:`evans.core.structural` adds the
 structural questions (controllability, observability) and
 :mod:`evans.core.statefbk` the design ones.
@@ -513,7 +513,7 @@ class Mode:
 
         A mode with no input coupling is uncontrollable; with no output
         coupling, unobservable. Either way the transfer function does not show
-        it, which is exactly how an unstable mode hides (ch.6, 1/26).
+        it, which is exactly how an unstable mode hides.
         """
         return abs(self.residue) > 1e-9
 

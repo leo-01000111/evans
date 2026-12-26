@@ -40,7 +40,7 @@ def _ev(tf: ctl.TransferFunction, s: complex) -> complex:
 
 def _truth(s: complex, G, K2, K1, H) -> dict[tuple[str, str], complex]:
     """
-    Solve the ch.5 loop by hand at one point in the s-plane.
+    Solve the 2-DOF loop by hand at one point in the s-plane.
 
         e = K₁·r − H·(y + n)
         u = K₂·e + di              (plant input)
@@ -89,8 +89,8 @@ def test_di_to_u_carries_the_plant():
 
     ``u`` is the **plant input**: ``u = K₂·e + di``. The disturbance therefore
     reaches ``u`` twice — directly, and again after travelling through the
-    plant and back around the loop — so the plant factor must appear. This
-    matches the course's own equation (ch.5, slide 19/24), where the
+    plant and back around the loop — so the plant factor must appear. In the
+    textbook equation the
     coefficient of ``di`` in the ``u`` row is ``1/(1 + G·K₂)``.
 
     v1 returned ``−S·K₂``, which is wrong under either convention: the

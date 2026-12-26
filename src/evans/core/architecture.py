@@ -1,6 +1,6 @@
 """
-The course's chosen architecture (ch.5, slide 16/24) — as a Model preset.
-========================================================================
+The two-degree-of-freedom loop, as a Model preset.
+==================================================
 
          di                do
           │                 │
@@ -27,7 +27,7 @@ expressions.  Six of them were wrong, and every one of them silently assumed
 Here the diagram is a :class:`~evans.core.model.Model` and every transfer
 function is derived from it on demand by :mod:`evans.core.algebra`.  The
 drawn topology *is* the mathematics, so the two cannot drift apart.  This class
-is now a thin convenience wrapper with the course's vocabulary (L, S, T, K₁,
+is now a thin convenience wrapper with the usual vocabulary (L, S, T, K₁,
 K₂) over that model.
 """
 
@@ -101,15 +101,15 @@ def build_course_model(
     H:  ctl.TransferFunction | None = None,
 ) -> Model:
     """
-    Build the ch.5 2-DOF architecture as a generic :class:`Model`.
+    Build the 2-DOF architecture as a generic :class:`Model`.
 
     Every sign lives on an edge, matching the drawn diagram exactly:
     the feedback path into ``sum_e`` carries ``gain=-1``; noise is *added*
-    into the measurement, as slide 17/24 draws it.
+    into the measurement.
     """
     for tf in (G, K2, K1, H):
         check_continuous(tf)
-    m = Model("course 2-DOF (ch.5 slide 16/24)")
+    m = Model("2-DOF loop")
 
     for sig in INPUT_SIGNALS:
         m.add_wire(sig, label=sig)
@@ -153,10 +153,10 @@ def build_course_model(
 
 class CourseArchitecture:
     """
-    The ch.5 2-DOF feedback + feedforward architecture.
+    The 2-DOF feedback + feedforward architecture.
 
     A convenience façade over a :class:`Model`: it names the four blocks and
-    the course's derived quantities (L, S, T), but performs no algebra of its
+    the derived quantities (L, S, T), but performs no algebra of its
     own.  Reach for :attr:`model` whenever you want the general object.
     """
 
@@ -256,7 +256,7 @@ class CourseArchitecture:
 
     def internal_stability(self) -> InternalStabilityReport:
         """
-        Ch.6 internal stability: are *all* loop transfer functions stable?
+        Internal stability: are *all* loop transfer functions stable?
 
         See :mod:`evans.core.internal` — this catches unstable pole/zero
         cancellations that every individual step response would hide.

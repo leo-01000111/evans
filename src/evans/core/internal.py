@@ -1,8 +1,8 @@
 """
-Internal (nominal) stability — ch.6, slide 1/26.
-================================================
-    "The closed-loop is internally stable if **all** the transfer functions
-     of the loop are stable."
+Internal (nominal) stability.
+=============================
+A closed loop is internally stable when every transfer function between its
+inputs and its signals is stable, not only the one from reference to output.
 
 Checking one transfer function is not enough, and the gap is not academic.
 Take ``G = 1/(s−1)`` with ``K₂ = (s−1)/(s+2)``.  The unstable plant pole is
@@ -92,8 +92,8 @@ class InternalStabilityReport:
         True when the reference response looks perfectly healthy and the loop
         is nevertheless unstable.
 
-        This is the case worth shouting about, and the reason ch.6 defines
-        stability over *all* the loop transfer functions rather than the
+        This is the case worth shouting about, and the reason internal
+        stability is defined over *all* the loop transfer functions rather than the
         obvious one: the step response settles, the Bode plot looks textbook,
         and a disturbance still makes the hardware run away.
         """
@@ -194,7 +194,7 @@ def internal_stability(model: Model, tol: float = 1e-6,
             "Do not trust the step response here: it is computed from a "
             "transfer function the unstable mode has cancelled out of."
             + cause +
-            " A disturbance excites it and the output diverges (ch.6, 1/26)."
+            " A disturbance excites it and the output diverges."
         )
     return report
 

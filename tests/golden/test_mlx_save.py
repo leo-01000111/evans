@@ -1,8 +1,7 @@
 """
 Saving a live script back to ``.mlx``.
 
-The three SiPro labs were saved by MATLAB R2023a. Opening one and saving it
-again must give a file that reads back as the same document, and the
+Opening a live script and saving it again must give a file that reads back as the same document, and the
 editor's Save must keep a script an ``.mlx`` when that is what it came from.
 (``test_live_ui.py`` covers the editor's buttons and the warning about what
 ``.mlx`` cannot hold; ``test_live_formats.py`` the plain-text format.)
@@ -24,12 +23,12 @@ from evans.console.live import (
     write_mlx,
 )
 
-SIPRO = Path(__file__).parent.parent / "fixtures" / "sipro"
+LABS = Path(__file__).parent.parent / "fixtures" / "labs"
 
 
-@pytest.mark.parametrize("name", ["C1", "C2", "C3"])
-def test_a_matlab_live_script_survives_being_saved_again(name, tmp_path):
-    original = read_mlx(SIPRO / f"{name}.mlx")
+@pytest.mark.parametrize("name", ["spectrum", "codec", "oscillator"])
+def test_a_live_script_survives_being_saved_again(name, tmp_path):
+    original = read_mlx(LABS / f"{name}.mlx")
     out = save(original, tmp_path / f"{name}.mlx")
     again = load(out)
     assert again.same_content(original)

@@ -205,7 +205,7 @@ def gain_for_damping(L: ctl.TransferFunction, zeta: float,
                      locus: RootLocusData | None = None) -> DesignPoint | None:
     """
     The smallest gain putting the *dominant* closed-loop pair at damping
-    ``zeta`` — the ch.8 exercise, "find K for ζ = 0.5".
+    ``zeta`` — the classic exercise, "find K for ζ = 0.5".
 
     Returns ``None`` when no gain on the locus achieves it, which is a real
     answer: an overdamped locus that never leaves the real axis has no ζ < 1

@@ -1,9 +1,7 @@
 """
 Live-script files: MATLAB's .mlx (read and write), its plain-text live .m
-(read and write, the native format), and running the SiPro labs.
-
-The fixtures in tests/fixtures/sipro are real live scripts saved by MATLAB
-R2023a, with the function files they call beside them.
+(read and write, the native format), and running the lab scripts in
+tests/fixtures/labs.
 """
 
 from __future__ import annotations
@@ -34,7 +32,7 @@ from evans.console.live import (
 from evans.console.live.livem import escape_math, unescape_math
 from evans.console.live.mlx import document_xml, parse_document_xml
 
-SIPRO = Path(__file__).parent / "fixtures" / "sipro"
+LABS = Path(__file__).parent / "fixtures" / "labs"
 
 
 def _kinds(doc: LiveDocument) -> str:
@@ -46,56 +44,45 @@ def _kinds(doc: LiveDocument) -> str:
 
 
 # ──────────────────────────────────────────────────────────────
-#  .mlx import — the SiPro labs
+#  .mlx import — the lab scripts
 # ──────────────────────────────────────────────────────────────
 
-def test_c1_imports_title_headings_text_and_code():
-    doc = read_mlx(SIPRO / "C1.mlx")
-    assert len(doc) == 43
-    assert doc.title == "C1 - Fourier Transform"
+def test_title_headings_text_and_code_are_imported():
+    doc = read_mlx(LABS / "spectrum.mlx")
+    assert _kinds(doc) == "T|Htctc|Hctctc|Hctc|Hctctc"
+    assert doc.title == "Spectrum of a sampled tone"
     headings = [c.source for c in doc if c.kind is CellKind.HEADING]
-    assert headings == ["Part a)", "Part b)", "Part c)", "Part d)"]
-    # Every heading starts a section: the <w:sectPr/> breaks before them.
-    assert all(c.section_break for c in doc if c.kind is CellKind.HEADING)
-    assert doc[2].source == "First, we define constants and the n-range"
+    assert headings == ["The signal", "Its transform", "Zero padding",
+                        "A tone between two bins"]
     first = doc.code_cells()[0].source.splitlines()
-    assert first[0] == "Nt = 128;" and first[-1] == "n = 0:Nt-1;"
-    assert len(doc.code_cells()) == 19
-    assert doc.code_cells()[-1].source.splitlines()[-1] == \
-        "plot(fd2, tfxd2)"
+    assert first[0] == "N = 128;" and first[-1] == "k = 0:N-1;"
+    assert doc.code_cells()[-1].source == "plot(f_off, X_off)"
 
 
-def test_c1_consecutive_paragraphs_join_one_text_cell_and_stay_literal():
-    doc = read_mlx(SIPRO / "C1.mlx")
-    cell = next(c for c in doc if "shannon formula" in c.source)
+def test_consecutive_paragraphs_join_one_text_cell_and_stay_literal():
+    doc = read_mlx(LABS / "spectrum.mlx")
+    cell = next(c for c in doc if "alias of the first" in c.source)
     assert cell.kind is CellKind.TEXT
-    paragraphs = cell.source.split("\n\n")
-    assert len(paragraphs) == 2
-    # "k*f_s" is prose, not the start of italics: it was escaped on import.
+    assert len(cell.source.split("\n\n")) == 2
+    # "m*r_s" is prose, not the start of italics: it was escaped on import.
     from evans.console.live.markup import parse_blocks, plain_text
     second = parse_blocks(cell.source)[1]
-    assert plain_text(second.nodes) == "f_observed = min(k) |+/- f_actual + k*f_s|"
+    assert plain_text(second.nodes) == "alias = min over m of |+/- tone + m*r_s|"
 
 
-def test_c2_imports():
-    doc = read_mlx(SIPRO / "C2.mlx")
-    assert len(doc) == 19
-    assert doc.title == "C2 - A basic codec"
-    assert [c.source for c in doc if c.kind is CellKind.HEADING] == \
-        ["C2.1 - Preliminary spectral analysis", "C2.2 Coder-decoder"]
-    code = doc.code_cells()
-    assert len(code) == 9
-    assert code[0].source.splitlines()[0] == \
-        '[y, fs0] = audioread("musique.wav\\musique.wav")'
+def test_the_codec_is_imported():
+    doc = read_mlx(LABS / "codec.mlx")
+    assert doc.title == "A band-limited codec"
+    assert doc.code_cells()[0].source.splitlines()[0] == \
+        '[y, rate] = audioread("tune.wav\\tune.wav");'
 
 
-def test_c3_imports():
-    doc = read_mlx(SIPRO / "C3.mlx")
+def test_a_code_cell_right_after_the_title():
+    doc = read_mlx(LABS / "oscillator.mlx")
     assert _kinds(doc) == "T|c"
-    assert doc.title == "C3 - Space shuttle attitude sim"
     lines = doc[1].source.splitlines()
-    assert lines[0] == "w0 = 2;" and lines[-1] == "Atil, Btil, Ctil, Dtil"
-    assert doc.folder == SIPRO.resolve() or doc.folder == SIPRO
+    assert lines[0] == "wn = 2;" and lines[-1] == "Phi, Gam, Cd, Dd"
+    assert doc.folder in (LABS, LABS.resolve())
 
 
 def test_not_a_live_script_is_a_clear_error(tmp_path):
@@ -106,7 +93,7 @@ def test_not_a_live_script_is_a_clear_error(tmp_path):
 
 
 #: As MATLAB writes equations, nested headings and links (structure taken
-#: from a live script saved by a recent MATLAB, abridged).
+#: from MATLAB's documented package layout).
 _EQUATIONS_XML = (
     '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.'
     'openxmlformats.org/wordprocessingml/2006/main"><w:body>'
@@ -157,19 +144,19 @@ def test_mlx_written_here_reads_back_the_same(tmp_path):
 
 
 def test_document_xml_matches_the_shape_matlab_writes():
-    xml = document_xml(read_mlx(SIPRO / "C3.mlx"))
+    xml = document_xml(read_mlx(LABS / "oscillator.mlx"))
     assert '<w:pStyle w:val="title"/>' in xml
     assert "<w:p><w:pPr><w:sectPr/></w:pPr></w:p>" in xml
-    assert '<w:pStyle w:val="code"/></w:pPr><w:r><w:t><![CDATA[w0 = 2;' in xml
+    assert '<w:pStyle w:val="code"/></w:pPr><w:r><w:t><![CDATA[wn = 2;' in xml
 
 
 # ──────────────────────────────────────────────────────────────
 #  The plain-text live .m (native format)
 # ──────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("name", ["C1", "C2", "C3"])
-def test_sipro_round_trips_through_the_plain_text_format(name):
-    doc = read_mlx(SIPRO / f"{name}.mlx")
+@pytest.mark.parametrize("name", ["spectrum", "codec", "oscillator"])
+def test_labs_round_trips_through_the_plain_text_format(name):
+    doc = read_mlx(LABS / f"{name}.mlx")
     again = LiveDocument(parse_live_m(to_live_m(doc)))
     assert again.same_content(doc)
 
@@ -284,16 +271,16 @@ def test_an_ordinary_m_file_opens_as_cells(tmp_path):
 #  Running
 # ──────────────────────────────────────────────────────────────
 
-def test_c3_runs_end_to_end():
-    doc = load(SIPRO / "C3.mlx")
+def test_the_oscillator_runs_end_to_end():
+    doc = load(LABS / "oscillator.mlx")
     interp = Interpreter()
     assert LiveRunner(interp).run_all(doc)
     output = doc[1].output
     assert output.ok, output.error
-    assert "sysd =" in output.text and "Discrete-time transfer function." \
+    assert "Gd =" in output.text and "Discrete-time transfer function." \
         in output.text
-    assert "Atil =" in output.text and "Dtil = 0" in output.text
-    np.testing.assert_allclose(interp.namespace["Atil"],
+    assert "Phi =" in output.text and "Dd = 0" in output.text
+    np.testing.assert_allclose(interp.namespace["Phi"],
                                [[0.9801, 0.0993], [-0.3973, 0.9801]],
                                atol=1e-4)
 
@@ -346,11 +333,11 @@ def test_run_to_here_stops_at_the_cell():
     assert "b = 2" in doc[2].output.text
 
 
-@pytest.mark.parametrize("name", ["C1", "C2", "C3"])
-def test_sipro_live_scripts_run_end_to_end(name, tmp_path, monkeypatch):
-    # A copy, since C2 writes compressed\musique.wav beside the script.
-    folder = tmp_path / "sipro"
-    shutil.copytree(SIPRO, folder)
+@pytest.mark.parametrize("name", ["spectrum", "codec", "oscillator"])
+def test_lab_scripts_run_end_to_end(name, tmp_path, monkeypatch):
+    # A copy, since the codec writes small\tune.wav beside the script.
+    folder = tmp_path / "labs"
+    shutil.copytree(LABS, folder)
     monkeypatch.setattr(matlab_runtime, "_play", lambda data, rate: None)
     monkeypatch.setattr(matlab_runtime, "_pause_for", lambda seconds: None)
     doc = load(folder / f"{name}.mlx")

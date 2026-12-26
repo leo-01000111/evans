@@ -649,7 +649,7 @@ def test_matlab_case(it, probe, code, cls, size, value):
 
 
 def test_char_matrix_rows_and_codes(it):
-    """Probes 176, 228: ``['ab'; 'cd']`` is a 2×2 char, not a cell."""
+    """``['ab'; 'cd']`` is a 2×2 char, not a cell."""
     run(it, "x = ['ab'; 'cd']; r = x(2, :); k = x(:, 1); d = double(x);")
     assert val(it, "r") == "cd"
     assert str(val(it, "k").rows) == "['a', 'c']"
@@ -660,28 +660,28 @@ def test_char_matrix_rows_and_codes(it):
 
 
 def test_num2str_matrix_rows(it):
-    """Probe 185: two rows, the blank columns they share dropped."""
+    """Two rows, the blank columns they share dropped."""
     run(it, "x = num2str([1.5 2.25; 3 4]);")
     assert val(it, "x").rows == ["1.5        2.25", "  3           4"]
 
 
 def test_regexp_tokens_are_one_level_deep(it):
-    """Probe 221: ``{ {'key', 'val'} }``, the 1×2 cell inside a 1×1."""
+    """``{ {'key', 'val'} }``, the 1×2 cell inside a 1×1."""
     run(it, r"t = regexp('key=val', '(\w+)=(\w+)', 'tokens'); "
             "a = t{1}{1}; b = t{1}{2}; n = numel(t{1});")
     assert (val(it, "a"), val(it, "b"), val(it, "n")) == ("key", "val", 2)
 
 
 def test_strcat_with_a_cell_keeps_trailing_blanks(it):
-    """Probe 175: ``strcat({'a '}, 'b')`` is ``{'a b'}``; chars lose them."""
+    """``strcat({'a '}, 'b')`` is ``{'a b'}``; chars lose them."""
     run(it, "c = strcat({'a '}, 'b'); s = strcat('a ', 'b');")
     assert list(val(it, "c")) == ["a b"]
     assert val(it, "s") == "ab"
 
 
 def test_margin_at_unit_dc_gain(it):
-    """Probe 418: gain exactly 1 at DC gives Pm = -180 at Wcp = 0. (The gain
-    margin is 8 here, MATLAB's 8.0011 is its own approximation: probe 419.)"""
+    """A gain of exactly 1 at DC gives Pm = -180 at Wcp = 0, and the gain
+    margin is exactly 8."""
     run(it, "[Gm, Pm, Wcg, Wcp] = margin(tf(1, [1 3 3 1]));")
     assert val(it, "Pm") == -180
     assert val(it, "Wcp") == 0
@@ -690,7 +690,7 @@ def test_margin_at_unit_dc_gain(it):
 
 
 def test_rlocus_columns_are_real_when_every_root_is(it):
-    """Probe 446: ``r(:, 1)`` is the real column ``[-2; -1]`` at K = 0 and
+    """``r(:, 1)`` is the real column ``[-2; -1]`` at K = 0 and
     the complex pair ``-1.5 ± 1.9365i`` at K = 4."""
     run(it, "[r, k] = rlocus(tf(1, [1 3 2]), [0 1 4]); "
             "a = sort(r(:, 1)); b = sort(r(:, 3)); sa = size(a);")
@@ -702,7 +702,7 @@ def test_rlocus_columns_are_real_when_every_root_is(it):
 
 
 def test_freqresp_is_ny_by_nu_by_n(it):
-    """Probe 435: a SISO response at 3 frequencies is 1×1×3."""
+    """A SISO response at 3 frequencies is 1×1×3."""
     run(it, "H = freqresp(tf(1, [1 1]), [0 1 2]); s = size(H);")
     assert _numbers(val(it, "s")).tolist() == [1, 1, 3]
 

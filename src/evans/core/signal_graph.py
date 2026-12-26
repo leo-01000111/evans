@@ -23,7 +23,7 @@ arbitrary ω by solving a linear system in the frequency domain:
     T(jω) = eₖᵀ (I − H·A)⁻¹ H·b
 
 This works for ANY directed topology — loops included — so the fixed
-"course architecture" is just one instance of this class, and a future
+"2-DOF loop" is just one instance of this class, and a future
 free-form canvas only needs to build a different SignalGraph.
 
 Public API
@@ -75,7 +75,7 @@ class SignalGraph:
     Arbitrary directed signal-flow graph of LTI blocks.
 
     All analysis (time, frequency, stability) should be driven through
-    this class so that swapping the fixed course architecture for a
+    this class so that swapping the fixed 2-DOF loop for a
     free-form user-drawn topology requires no changes to analysis code.
     """
 

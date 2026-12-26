@@ -56,21 +56,8 @@ SIGNAL = "x = sin(0.3*(1:{n})) + 0.5*cos(1.7*(1:{n})) + 0.01*(1:{n});"
 
 
 # ──────────────────────────────────────────────────────────────
-#  A hand-built filtfilt, step by step as MATLAB's filtfilt.m does it
+#  filtfilt written out by hand: extend, filter, reverse, filter
 # ──────────────────────────────────────────────────────────────
-
-def matlab_zi(b, a):
-    """The steady-state initial conditions, MATLAB's sparse system."""
-    n = len(b)
-    M = np.zeros((n - 1, n - 1))
-    M[:, 0] = a[1:]
-    M[0, 0] += 1
-    for i in range(1, n - 1):
-        M[i - 1, i] = -1
-        M[i, i] = 1
-    rhs = b[1:] - b[0] * a[1:]
-    return np.linalg.solve(M, rhs)
-
 
 def hand_filtfilt(b, a, x):
     b = np.asarray(b, float) / a[0]
@@ -79,7 +66,7 @@ def hand_filtfilt(b, a, x):
     b = np.concatenate([b, np.zeros(n - len(b))])
     a = np.concatenate([a, np.zeros(n - len(a))])
     nfact = 3 * (n - 1)
-    zi = matlab_zi(b, a)
+    zi = sps.lfilter_zi(b, a)
     xt = np.concatenate([2 * x[0] - x[nfact:0:-1], x,
                          2 * x[-1] - x[-2:-nfact - 2:-1]])
     y, _ = sps.lfilter(b, a, xt, zi=zi * xt[0])
@@ -95,7 +82,7 @@ def hand_filtfilt(b, a, x):
 def test_filtfilt_matches_hand_construction(it):
     """
     Pad 3·(nfilt−1) samples at each end by odd reflection, filter forwards
-    from ``zi·xt(1)``, reverse, filter again, reverse, trim: filtfilt.m.
+    from ``zi·xt(1)``, reverse, filter again, reverse, trim.
     """
     b, a = sps.butter(3, 0.2)
     run(it, SIGNAL.format(n=60) + "[b, a] = butter(3, 0.2); y = filtfilt(b, a, x);")

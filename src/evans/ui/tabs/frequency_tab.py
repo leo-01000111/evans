@@ -1,5 +1,5 @@
 """
-Frequency tab — Bode, Nyquist, Nichols with annotated margins (ch.4, ch.6).
+Frequency tab — Bode, Nyquist, Nichols with annotated margins.
 
 All frequency data is handed to the plot layer as **raw ω in rad/s**; see the
 module docstring of :mod:`evans.ui.plots` for why that matters.
@@ -109,7 +109,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         nyq_lay.addWidget(self._nyq_mcircles)
         ctrl_lay.addWidget(grp_nyq)
 
-        # Template (gabarit) specification — ch.6 25–26/26, ch.7 17/20.
+        # Template (gabarit) specification.
         grp_tpl, tpl_lay = card_with("Templates (gabarits)", QFormLayout())
         self._tpl_show = QCheckBox("Show forbidden regions")
         self._tpl_show.stateChanged.connect(self._defer_refresh)
@@ -334,8 +334,7 @@ class FrequencyTab(QWidget, GuardedPanel):
     @guard("Templates")
     def _draw_templates(self, pi, bd) -> None:
         """
-        Draw the low- and high-frequency templates on the open-loop magnitude
-        (ch.6, 25–26/26 and ch.7, 17/20).
+        Draw the low- and high-frequency templates on the open-loop magnitude.
 
         The specification is written on ``S`` and ``T`` but drawn on ``|L|``,
         because ``|L|`` is what you shape:
@@ -467,7 +466,7 @@ class FrequencyTab(QWidget, GuardedPanel):
         pi.plot(np.cos(theta), np.sin(theta),
                 pen=pg.mkPen(role_colour("muted"), width=0.8, style=Qt.DotLine))
 
-        # The modulus margin, drawn as the shortest chord to −1 (ch.6, 23/26).
+        # The modulus margin, drawn as the shortest chord to −1.
         if np.isfinite(nd.w_modulus):
             i = int(np.argmin(np.abs(nd.omega - nd.w_modulus)))
             pi.plot([-1.0, nd.H_pos[i].real], [0.0, nd.H_pos[i].imag],
@@ -486,7 +485,7 @@ class FrequencyTab(QWidget, GuardedPanel):
                         "the axis" if nd.on_axis
                    else "closed loop STABLE")
         self._margins_label.setText(
-            f"Nyquist criterion (ch.6, 10/26)\n"
+            "Nyquist criterion\n"
             f"  N (CW encirclements of −1) = {nd.encirclements}\n"
             f"  P (open-loop RHP poles)    = {nd.P}\n"
             f"  Z = N + P                  = {nd.Z}\n"

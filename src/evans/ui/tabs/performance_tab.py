@@ -133,7 +133,7 @@ class PerformanceTab(QWidget, GuardedPanel):
         wb = waterbed(L, sensitivity_tf=S)
         self._summary_text.setPlainText(
             rpt.summary
-            + "\n\n── Bode–Freudenberg (ch.7, 18/20) ──\n"
+            + "\n\n── Bode–Freudenberg ──\n"
             + wb.summary())
 
         # Plots
@@ -159,7 +159,7 @@ class PerformanceTab(QWidget, GuardedPanel):
         add_hline(pi, -3.0, role_colour("highlight"), label="−3 dB", width=0.8)
 
         # Peak sensitivity Ms: its reciprocal is the modulus margin, so this
-        # marker is the single most informative point on the plot (ch.6 23/26).
+        # marker is the single most informative point on the plot.
         peak_idx = int(np.argmax(bd_S.mag_dB))
         Ms_dB = float(bd_S.mag_dB[peak_idx])
         if Ms_dB > 0:

@@ -44,7 +44,7 @@ search rather than read, and which tests cover which area.
 - The model files in `tests/fixtures/models/` are frozen: never edit or delete
   one. A format change adds fixtures for the new format and must keep the old
   ones loading (`tests/golden/test_model_compat.py`).
-- `COURSE MATERIAL/` is third-party copyright and must stay out of git.
+- `COURSE MATERIAL/` is local reading, not part of Evans: it stays out of git.
 
 ## Working with an LLM in this repo
 Evans is a large codebase, so coding in it with an LLM is expensive. Keep few

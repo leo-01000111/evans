@@ -1139,7 +1139,7 @@ class SimTab(QWidget, GuardedPanel):
     # ── default model ───────────────────────────────────────────
 
     def _load_default_model(self) -> None:
-        """Start on the course architecture rather than a blank sheet."""
+        """Start on a working loop rather than a blank sheet."""
         self._canvas.set_model(course_loop())
         self._canvas.fit_all()
         self._settings_from_model()
@@ -2172,7 +2172,7 @@ class CanvasBridge:
 
 def course_loop() -> SimModel:
     """
-    The ch.5 architecture, laid out left to right.
+    The 2-DOF loop, laid out left to right.
 
     Opening on a working loop rather than an empty canvas means the first
     thing anyone does is press Run and see a step response.

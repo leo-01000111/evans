@@ -1,5 +1,5 @@
 """
-Undo for the course loop.
+Undo for the loop.
 
 The Model workspace has always had an undo stack of its own; the loop on
 Analyse (the four blocks G, K1, K2, H) had none, so a plant edit, *Apply

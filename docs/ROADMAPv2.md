@@ -150,7 +150,7 @@ help page or is on the shrinking allowed list.
       step and at each discrete sample hit (as `fire` blocks do). Simulink itself
       updates persistents on minor steps too, so the useful case is a discrete sample
       time, which the block does not have yet (no `SampleTime` parameter). **M**
-- [ ] **1.3 The edge probe's "left" list, checked against MATLAB.** Not crashes: places
+- [ ] **1.3 The edge probe's "left" list, checked against the documentation.** Not crashes: places
       where MATLAB may answer and Evans refuses. Settle each from the
       documentation, then fix or write it on the help page. **S–M**
       Settled and locked by a test (2026-12-12; the documentation gives the answer, and
@@ -202,8 +202,8 @@ help page or is on the shrinking allowed list.
         entries prints the whole ones bare (`1 + 2i   3.5000 - 1.0000i`).
       - Unverifiable from MathWorks' pages (tickets moved off): `tand(45)` exactly 1 (207),
         `isa(tf, 'DynamicSystem')` (227). `mat2str` was already right (208).
-      - `Sample time: 0.1000 seconds` in a discrete model's display: MATLAB prints `0.1`;
-        `tests/golden/test_sipro.py` asserts the four decimals, so it needs a MATLAB check.
+      - `Sample time: 0.1000 seconds` in a discrete model's display: check the
+        documentation; `tests/golden/test_lab_scripts.py` asserts the four decimals.
 - [ ] **1.14 Left over from bug loop round 5 (2026-12-12).** **S each**
       - `linearize('model')` and `linearize('model', 'R')` now say that Evans needs the
         input and output blocks; reading the analysis points from the model is not built

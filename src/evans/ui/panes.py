@@ -108,9 +108,9 @@ PANE_KINDS: tuple[PaneKind, ...] = (
     PaneKind("rlocus", "Root locus", ResponseKind.RLOCUS,
              default_source=Source.OPEN_LOOP),
     PaneKind("metrics", "Step metrics"),
-    # G = G_allpass · G_mp (ch.4, 44/46). It takes a source like a plot does,
+    # G = G_allpass · G_mp. It takes a source like a plot does,
     # and arrives on the plant, because "is the plant minimum phase?" is the
-    # question the slide asks.
+    # question to ask first.
     PaneKind("minphase", "Minimum-phase split", default_source=Source.PLANT),
     PaneKind("system", "System overview", tab="system"),
     PaneKind("time", "Time analysis (signals, sweep)", tab="time"),

@@ -2,7 +2,7 @@
 Example Simulink models, opened from File ▸ Examples.
 
 Each is a ``.evx`` file beside this module, built by
-``tools/build_examples.py`` from the course's own systems, so the files can
+``tools/build_examples.py`` from textbook systems, so the files can
 be rebuilt after a format change rather than edited by hand. Every one runs
 as it opens: no workspace variables to define first.
 """

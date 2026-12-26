@@ -411,8 +411,8 @@ def damping_from_z(z: complex, dt: float) -> tuple[float, float]:
     """
     ``(ζ, ωn)`` of the continuous pole a discrete pole ``z`` corresponds to.
 
-    Inverts ``z = e^{sT}``, which is how a discrete pole is read in the terms
-    the course uses: ``|z|`` sets the decay and ``arg z`` the frequency.
+    Inverts ``z = e^{sT}``, which is how a discrete pole is read in
+    continuous terms: ``|z|`` sets the decay and ``arg z`` the frequency.
     """
     if abs(z) < 1e-300:
         return 1.0, float("inf")            # deadbeat: infinitely fast

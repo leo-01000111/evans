@@ -1165,7 +1165,7 @@ def _int_pair(a, b, name: str):
 
 
 def _egcd(a: int, b: int) -> tuple[int, int, int]:
-    """MATLAB's gcd.m: ``g = a*u + b*v``, by the extended Euclid steps."""
+    """``g = a*u + b*v``, by the extended Euclidean algorithm."""
     u, v = [1, 0, abs(a)], [0, 1, abs(b)]
     while v[2]:
         q = u[2] // v[2]

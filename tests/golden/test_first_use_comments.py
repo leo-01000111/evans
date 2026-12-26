@@ -148,7 +148,7 @@ def test_the_snapshot_bar_is_off_by_default():
 def test_about_has_no_course_and_links_home_and_wikipedia():
     from evans import __version__
     text = about_html()
-    assert "CLACO" not in text and "course" not in text.lower()
+    assert "course" not in text.lower()
     assert __version__ in text
     assert f'href="{HOME_PAGE}"' in text
     assert f'href="{EVANS_WIKIPEDIA}"' in text

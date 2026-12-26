@@ -320,7 +320,7 @@ def _symbolic_stability_range(first_col: list, symbol: sp.Symbol) -> str:
     """
     The range of ``symbol`` for which the system is stable.
 
-    Routh–Hurwitz (ch.6, slide 6/26): with a positive leading coefficient, the
+    Routh–Hurwitz: with a positive leading coefficient, the
     system is stable exactly when **every** first-column entry is positive.
     That is a conjunction of polynomial inequalities in one unknown, which
     sympy can reduce to an interval.
@@ -544,7 +544,7 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
     """
     ``(K_u, ω_u)`` where ``1 + K·L(s)`` first has roots on the imaginary
     axis — the ultimate gain and frequency the Ziegler–Nichols oscillation
-    method needs (ch.8, slide 37/44).
+    method needs.
 
     Substituting ``s = jω`` into ``den(s) + K·num(s) = 0`` and splitting into
     real and imaginary parts gives ``Dr + K·Nr = 0`` and ``Di + K·Ni = 0``.

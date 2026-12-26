@@ -1,9 +1,9 @@
 """
-Minimum-phase / all-pass factorisation (ch.4, slides 44 and 46).
-================================================================
+Minimum-phase / all-pass factorisation.
+=======================================
 A transfer function with zeros in the right half-plane is *non-minimum
 phase*: it lags more than a system with the same magnitude curve and all its
-zeros on the left. The course's trick is to dissolve it into two systems.
+zeros on the left. It can be written as the product of two systems.
 
 Write ``G(s) = n(s)/d(s)`` and split the numerator into the factor ``ñ⁺(s)``
 holding the RHP zeros and ``n⁻(s)`` holding the rest. Let ``ñ⁻(s)`` be the
@@ -20,10 +20,10 @@ LHP). Multiplying and dividing by it gives::
 
 Conventions
 -----------
-* ``G_ap`` is exactly the slide's ``ñ⁺/ñ⁻`` with both factors monic, so a
+* ``G_ap`` is ``ñ⁺/ñ⁻`` with both factors monic, so a
   zero at ``s = 3`` gives ``(s−3)/(s+3)``, not ``(3−s)/(3+s)``. With ``m``
   RHP zeros that makes ``G_ap(0) = (−1)ᵐ``: the all-pass starts at 180° when
-  ``m`` is odd. The course writes it this way, so this does too, and the
+  ``m`` is odd. This is a common convention, and the
   gain of ``G`` stays in ``G_mp`` untouched.
 * Zeros *on* the imaginary axis (including the origin) are not in the open
   RHP, so they stay in ``G_mp``. They are not "non-minimum phase" in the

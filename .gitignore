@@ -28,9 +28,7 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# ── Course material ─────────────────────────────────────────────
-# The CLACO/DYBAC lecture decks are the lecturers' copyright, not ours.
-# The app reads them locally; they must not be redistributed here.
+# ── Local reading, not part of Evans ────────────────────────────
 COURSE MATERIAL/
 
 # ── Promo renders ───────────────────────────────────────────────

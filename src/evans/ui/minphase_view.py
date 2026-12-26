@@ -1,5 +1,5 @@
 """
-The minimum-phase split as a pane (ch.4, slides 44 and 46).
+The minimum-phase split as a pane.
 ===========================================================
 Shows ``G = G_allpass · G_mp`` for one system: the three transfer functions,
 the RHP zeros and the mirror images they are swapped for, and two Bode plots

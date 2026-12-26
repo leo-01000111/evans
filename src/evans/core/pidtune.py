@@ -224,7 +224,7 @@ def tune(G: ctl.TransferFunction, kind: PIDKind | str = PIDKind.PI,
     what was actually achieved, not what was asked for.
 
     ``sensor`` (H) and ``feedforward`` (K₁) place the controller in the
-    course's 2-DOF loop. The margins belong to the loop the controller
+    2-DOF loop. The margins belong to the loop the controller
     actually closes, ``L = C·G·H``, and ``T`` is the true reference-to-output
     map ``K₁·C·G / (1 + C·G·H)`` — not ``L/(1+L)``, which is only the same
     thing when both are 1.
@@ -529,7 +529,7 @@ def reference_to_output(C: ctl.TransferFunction, G: ctl.TransferFunction,
                         K1: ctl.TransferFunction | None = None
                         ) -> ctl.TransferFunction:
     """
-    ``r → y`` of the course loop with controller ``C``:
+    ``r → y`` of the 2-DOF loop with controller ``C``:
     ``K₁·C·G / (1 + C·G·H)``.
 
     The one formula both the tuner's "before" and "after" curves go through,

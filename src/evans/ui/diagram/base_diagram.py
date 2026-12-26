@@ -2,11 +2,11 @@
 Abstract base class for the diagram panel.
 ==========================================
 Defines the interface that the main window and all tabs use to interact
-with the block diagram, regardless of whether it's the fixed course
+with the block diagram, regardless of whether it's the fixed
 architecture or a future free-form canvas.
 
 Concrete subclasses:
-  FixedDiagramView   – the 2-DOF architecture used throughout the course
+  FixedDiagramView   – the fixed 2-DOF loop
   FreeDiagramView    – (future) drag-and-drop free-form canvas
 """
 

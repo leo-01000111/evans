@@ -1,7 +1,7 @@
 """
 Numerical results against closed-form theory.
 
-Each value here has a textbook answer (ch.3, ch.4, ch.6, ch.8), so these tests
+Each value here has a textbook answer, so these tests
 pin behaviour to the mathematics rather than to the current implementation.
 """
 
@@ -25,14 +25,14 @@ from evans.core.timeresp import compute_step_metrics, step_response
 from evans.core.tuning import zn_ultimate
 
 # ──────────────────────────────────────────────────────────────
-#  ch.4 — second-order step-response metrics in closed form
+#  Second-order step-response metrics in closed form
 # ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("zeta,wn", [(0.1, 1.0), (0.3, 2.0), (0.5, 1.0),
                                      (0.7, 5.0), (0.9, 0.5)])
 def test_second_order_metrics_match_closed_form(zeta, wn):
     """
-    For ``G = ωn²/(s² + 2ζωn s + ωn²)`` the course gives
+    For ``G = ωn²/(s² + 2ζωn s + ωn²)`` theory gives
 
         Mp = exp(−πζ/√(1−ζ²))·100 %        tp = π/(ωn√(1−ζ²))
 
@@ -81,7 +81,7 @@ def test_auto_timespan_frames_the_transient():
 
 
 # ──────────────────────────────────────────────────────────────
-#  ch.6 — margins
+#  Margins
 # ──────────────────────────────────────────────────────────────
 
 def test_gain_margin_of_triple_lag():
@@ -177,7 +177,7 @@ def test_nichols_n_contours_have_the_right_phase(phi):
 
 
 # ──────────────────────────────────────────────────────────────
-#  ch.6 — internal stability
+#  Internal stability
 # ──────────────────────────────────────────────────────────────
 
 def test_unstable_cancellation_is_caught():
@@ -249,7 +249,7 @@ def test_characteristic_polynomial_retains_hidden_modes():
 
 
 # ──────────────────────────────────────────────────────────────
-#  ch.8 — root locus and Ziegler–Nichols
+#  Root locus and Ziegler–Nichols
 # ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("den,Ku,wu", [
@@ -285,8 +285,8 @@ def test_root_locus_branches_are_continuous():
     assert rl.omega_marginal == pytest.approx(np.sqrt(3.0), rel=1e-6)
 
 
-def test_zn_ultimate_matches_the_course_rules():
-    """Ch.8 slide 40/44: PID from Ku, Tu is 0.6Ku, Tu/2, Tu/8."""
+def test_zn_ultimate_matches_the_classic_rules():
+    """PID from Ku, Tu is 0.6Ku, Tu/2, Tu/8."""
     r = zn_ultimate(ctl.tf([1], [1, 3, 3, 1]))
     assert r.Ku == pytest.approx(8.0, rel=1e-9)
     assert r.Tu == pytest.approx(2 * np.pi / np.sqrt(3.0), rel=1e-9)

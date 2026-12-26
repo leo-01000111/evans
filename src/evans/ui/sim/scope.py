@@ -513,8 +513,8 @@ def _faded(index: int, age: int):
     return pen
 
 
-#: The course's own names for the reference and the plant output. A loop drawn
-#: the way the lectures draw it has a source ``r`` and a plant ``G``, and the
+#: The usual names for the reference and the plant output. A loop drawn
+#: the usual way has a source ``r`` and a plant ``G``, and the
 #: first thing anyone wants to see is how well ``G`` follows ``r``.
 REFERENCE_SIGNAL = "r.out"
 PLANT_SIGNAL = "G.out"

@@ -27,8 +27,8 @@ from evans.sim.solver import simulate
 # ──────────────────────────────────────────────────────────────
 
 def unity_loop(controller=("2, 1", "1, 0"), plant=("1", "1, 1")) -> SimModel:
-    """The ch.5 architecture with unity feedback."""
-    m = SimModel("ch5")
+    """The 2-DOF loop with unity feedback."""
+    m = SimModel("loop")
     m.add("Step", "r", step_time=0.0)
     m.add("Sum", "e", signs="+-")
     m.add("TransferFcn", "K2", num=controller[0], den=controller[1])
@@ -51,9 +51,9 @@ def at_times(result, name, times):
 #  Linear accuracy
 # ──────────────────────────────────────────────────────────────
 
-def test_ch5_loop_matches_the_analytic_transfer_function():
+def test_the_loop_matches_the_analytic_transfer_function():
     """
-    The plan's acceptance test: the course architecture built on the canvas
+    The plan's acceptance test: the 2-DOF loop built on the canvas
     must reproduce the analytic ``r → y`` step response to 1e-6.
     """
     model = unity_loop()

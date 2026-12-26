@@ -291,9 +291,9 @@ def test_a_broken_evans_entry_is_ignored():
 
 def test_mlx_still_opens_and_saves(tmp_path):
     from pathlib import Path
-    sipro = Path(__file__).parent / "fixtures" / "sipro"
-    doc = load(sipro / "C1.mlx")
+    labs = Path(__file__).parent / "fixtures" / "labs"
+    doc = load(labs / "spectrum.mlx")
     assert doc.cells and doc.template is None
     doc.code_cells()[0].meta(0).caption = "kept in .m only"
-    back = load(save(doc, tmp_path / "c1.mlx"))
+    back = load(save(doc, tmp_path / "lab.mlx"))
     assert back.same_content(doc)

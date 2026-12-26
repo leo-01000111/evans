@@ -22,12 +22,12 @@ numbers in the older parts describe the code as it was then.
 
 ## 1. The v1 spec (September 2026)
 
-The first goal: a native desktop tool for the CLACO "Classical Control" course, built on
+The first goal: a native desktop tool for classical control, built on
 python-control, scipy, numpy and sympy, with PySide6 and pyqtgraph for the window. The v2
 plan (part 2) found it about 90 % implemented and replaced it.
 
 ### Architecture (fixed diagram, not free-form)
-The block diagram is the course's "chosen architecture" (ch5 slide 16/24):
+The block diagram is the two-degree-of-freedom loop:
 
 ```
                                   di            do
@@ -39,7 +39,7 @@ The block diagram is the course's "chosen architecture" (ch5 slide 16/24):
 ```
 Blocks: K1 (feedforward, default 1), K2 (feedback controller), G (plant). Optional sensor H in
 the return path (default 1). Signals: inputs r, di, do, n; outputs y, u, e.
-Notation from the course: L = K2·G (loop), S = 1/(1+L), T = L/(1+L).
+Notation: L = K2·G (loop), S = 1/(1+L), T = L/(1+L).
 All 8 closed-loop TFs (r,di,do,n → y,u) are derived from these; user picks any (input, output)
 pair as the "signal tap" to analyse. Also analyse open-loop G, L, S, T directly.
 
@@ -73,7 +73,7 @@ pure delay approximation (Pade). Always show the factored/normalised form.
 
 Extras: save/load session (JSON), export plot PNG, copy MATLAB-style text report, a menu of
 presets (1st order, 2nd order under/critically/over-damped, integrator + lag, unstable plant,
-non-minimum-phase zero, satellite double integrator from ch2).
+non-minimum-phase zero, satellite double integrator).
 
 ---
 
@@ -83,9 +83,8 @@ From a classical-control workbench to a MATLAB slice. All eight phases were fini
 Part 6's backlog was taken over by the roadmap on 2026-10-27. The simulator phase (Phase 4)
 has no section of its own here: the engine is `sim/`, described in `docs/CODEMAP.md`.
 
-**Goal.** Make this the tool you'd reach for instead of MATLAB for two courses — CLACO
-(classical, `COURSE MATERIAL/…classical_approach…pdf`, 254 slides, ch1–8) and DYBAC (modern /
-state space) — plus a Simulink that actually simulates.
+**Goal.** Make this the tool you'd reach for instead of MATLAB for classical and
+modern (state-space) control, plus a Simulink that actually simulates.
 
 
 ---
@@ -131,7 +130,7 @@ Solved the loop by hand and compared against `CourseArchitecture.get_closed_loop
 | `K₁ ≠ 1, H ≠ 1` | `r→y`, `r→e`, `di→u`, `do→u`, `n→u`, `n→e` |
 
 Root causes, in `architecture.py:160-220`:
-- `di→u` returns `−S·K₂`; the course equation (slide 157, ch5 19/24) and the algebra both give
+- `di→u` returns `−S·K₂`; the textbook equation and the algebra both give
   `−S·K₂·G`. Missing plant factor. — `architecture.py:198`
 - `n→e` returns `+S`; correct is `−S`. Sign flip. — `architecture.py:219`
 - `r→e` returns `S`; correct is `S·K₁`. Feedforward dropped. — `architecture.py:186`
@@ -155,7 +154,7 @@ magnitude curve starts a third of the way across the axis. **The low-frequency h
 plot in the app does not exist.** Margin annotations (`add_vline(np.log10(wc))`) land in the wrong
 place for the same reason.
 
-**(c) Internal stability is never checked.** Ch6 1/26 defines closed-loop stability as *all*
+**(c) Internal stability is never checked.** Closed-loop stability is defined as *all*
 closed-loop TFs being stable. The app verdicts on one TF at a time, so an unstable pole/zero
 cancellation between `K₂` and `G` reports "✓ Stable". This is exactly the trap the chapter exists
 to teach; the tool currently teaches the wrong thing.
@@ -193,7 +192,7 @@ shows 2 rows of 10.
 `signal_graph.py:161` — is **correct**. I checked all 12
 input/output pairs against hand-solved ground truth: 9 exact, and the 3 `n→*` mismatches are a
 pure sign-convention difference (the graph subtracts noise at `architecture.py:287`,
-the course diagram adds it), not an error in the solver.
+the diagram adds it), not an error in the solver.
 
 So the *numerical* path is right and the *hand-derived analytic* path is wrong. That inverts the
 obvious fix and drives decision D1.
@@ -241,7 +240,7 @@ Simulink without multi-rate isn't Simulink. Build a proper engine (Phase 4.2) an
 `interconnect` only as a validation oracle for continuous-only models.
 
 **D3 — Keep the fixed course architecture as a *preset*, not as the architecture.**
-The ch5 2-DOF diagram is the spine of the course and must stay one click away. But it becomes a
+The 2-DOF diagram is the spine of the tool and must stay one click away. But it becomes a
 saved `Model` file that the generic engine loads — not a hard-coded class. Prevents the
 codebase from forking into "fixed" and "free-form" halves.
 
@@ -336,7 +335,7 @@ Each phase ends with a stated acceptance test. Estimates are focused working day
 
 **Acceptance — met.** `tests/golden/` asserts all 12 closed-loop TFs against hand-solved
 algebra for `K₁≠1, H≠1` *and* against the independent numerical solver; 2nd-order
-`Mp`/`tp`/`ts`/`tr` against the ch.4 closed forms; margins against
+`Mp`/`tp`/`ts`/`tr` against the closed forms; margins against
 `control.stability_margins` and analytic values (`1/(s+1)³` → GM 18.06 dB at √3);
 `Ku=8, ωu=√3` exactly; no NaN below ω=1. **210 tests pass** (was 64).
 `debug_runner.py`: **153 pass, 0 errors** (was 148/3).
@@ -350,10 +349,10 @@ algebra for `K₁≠1, H≠1` *and* against the independent numerical solver; 2n
   interval: `0 < K < 6`, `-1 < K < 8`, `K > 1`. Cross-checked against `marginal_gain`.
 - ✅ Padé delay wired into the block editor as two new modes — *Pure delay (Padé)* and
   *FOPDT (delay + lag)* — which is what makes the Z-N reaction-curve button reachable.
-- ✅ Bode templates (gabarits, ch.6 25–26/26 and ch.7 17/20): low-frequency `|S| ≤ s_d`
+- ✅ Bode templates (gabarits): low-frequency `|S| ≤ s_d`
   and high-frequency `|T| ≤ t_n` drawn as forbidden regions on `|L|`, with an
   infeasibility warning when they overlap.
-- ✅ Bode–Freudenberg (ch.7 18/20) computed, not just asserted: `∫ln|S|dω` evaluated on
+- ✅ Bode–Freudenberg computed, not just asserted: `∫ln|S|dω` evaluated on
   a three-segment grid, verified against `π·Σ Re(pₖ)` to 4e-8 for an RHP pole and 4e-5
   for a stable plant. Amplified bands shaded on the trade-off plot. Refuses when the
   closed loop is unstable, since the theorem assumes otherwise.
@@ -385,7 +384,7 @@ model is cleared rather than silently kept at the wrong dimension. Bridges both 
 **← Load plant G(s)** and **Send to analysis →**.
 
 **Acceptance — met.**
-- LQR on the ch.2 satellite reproduces the analytic Riccati solution
+- LQR on a satellite reproduces the analytic Riccati solution
   `K = [1/√R, √((2√R+1)/R)]` to **1e-9** at three weightings, and the returned `P`
   satisfies the ARE to 1e-9.
 - `place` and `acker` agree to 1e-7 and both hit the requested eigenvalues to 1e-9.
@@ -461,7 +460,7 @@ arguments; Python cannot see that. Rather than pick one, the commands return the
 once.
 
 **Acceptance.** 58 tests: every advertised command exists and is callable, `stepinfo`
-reproduces the ch.4 overshoot, `margin` matches the analytic `Gm = 8` at `ω = √3`,
+reproduces the analytic overshoot, `margin` matches the analytic `Gm = 8` at `ω = √3`,
 `errconst` and `lqr` agree with the core modules, every figure kind renders, and the
 console survives an error and keeps its namespace.
 
@@ -522,10 +521,10 @@ K = 6, ω = √2.
   it is right for a PID but gives a PI `Ki ≈ 1e-6` — a P controller wearing a PI's name. Each
   structure now aims at the phase it can actually supply.
 
-#### Phase 7 — Course content ✅ **DONE**
+#### Phase 7 — Lessons ✅ **DONE**
 
-A **Lessons** menu with one worked example per chapter (ch2 satellite, ch3 NMP undershoot, ch4 the
-second-order family, ch5 the 2-DOF architecture, ch6 margins and M-circles, ch7 the waterbed, ch8
+A **Lessons** menu with seven worked examples (a satellite, NMP undershoot, the
+second-order family, the 2-DOF architecture, margins and M-circles, the waterbed,
 Ziegler–Nichols). Each loads a model, opens the right tab, and shows a note.
 
 **The decision that makes this worth having.** A lesson contains no prose about numbers. It
@@ -535,12 +534,12 @@ loaded, and the value the theory predicts. The panel shows predicted beside meas
 instead of quietly misleading a student, and changing the plant turns the ticks into crosses in
 front of you, which is a better demonstration than a paragraph.
 
-Claims carry a `mode` — `equals`, `at_least`, `at_most` — because some of the course's results are
-bounds. Ch.3's undershoot theorem says *Mu > 1/(e^{c·ts} − 1)*; pinning that to a number would be
+Claims carry a `mode` — `equals`, `at_least`, `at_most` — because some results are
+bounds. The undershoot theorem says *Mu > 1/(e^{c·ts} − 1)*; pinning that to a number would be
 asserting the simulation rather than the theorem.
 
 **Acceptance.** 60 tests. 29 claims across 7 lessons, several exact: ωc = √(2^⅔ − 1) and
-PM = 180° − 3·arctan ωc for ch6, Pc = 8 and Tc = 2π/√3 for ch8, Mp = exp(−πζ/√(1−ζ²)) for ch4.
+PM = 180° − 3·arctan ωc, Pc = 8 and Tc = 2π/√3, Mp = exp(−πζ/√(1−ζ²)).
 Plus the arguments the notes make, checked independently — that *no* proportional gain stabilises
 a double integrator (not just the one loaded), and that an unstable pole makes ∫ln|S| = π·Σ Re(pᵢ).
 
@@ -549,7 +548,7 @@ a double integrator (not just the one loaded), and that an unstable pole makes �
 - "Changing K₁ leaves every closed-loop pole where it was" — false. K₁ is in the reference path, so
   its own pole genuinely joins the r→y response. What is true is that K₁ cannot move the roots of
   1 + L, which is what the claim now measures.
-- Ch.6 at K₂ = 1 has |L(0)| = 1 exactly, so the loop *starts* on the 0 dB line and never crosses
+- The margins lesson at K₂ = 1 has |L(0)| = 1 exactly, so the loop *starts* on the 0 dB line and never crosses
   it: no gain crossover, and therefore no phase margin and no delay margin. Not a bug — the
   quantities are defined at a crossing that is not happening. The lesson now uses K₂ = 2 and makes
   the degenerate case an exercise.
@@ -560,7 +559,7 @@ a double integrator (not just the one loaded), and that an unstable pole makes �
 at [github.com/leo-01000111/evans](https://github.com/leo-01000111/evans). Then:
 
 1. ✅ **`--check`**, a headless self-test (`src/evans/selftest.py`). Its payload is not smoke
-   checks: it runs the course lessons' analytic claims, so a pass means the numbers agree with the
+   checks: it runs the lessons' analytic claims, so a pass means the numbers agree with the
    theory rather than merely that nothing raised. Exit code is the failure count, so
    `app.py --check && deploy` does what it looks like it does.
 2. ✅ **CI** — ruff, pytest on Linux *and* Windows, then `app.py --check`. The Linux job installs
@@ -984,7 +983,7 @@ response picker and then the pane's source picker; both now rebuild the member f
 combo's text.
 
 **A non-proper closed loop has no time response.** Closing the unity-feedback loop around the
-course's non-minimum-phase plant `(1−s)/(1+s)` gives `T = (1−s)/2` — more zeros than poles, no
+non-minimum-phase plant `(1−s)/(1+s)` gives `T = (1−s)/2` — more zeros than poles, no
 state-space realisation, no step response. It is reachable from the Presets menu, and it used
 to surface as a raw `ValueError` in an error banner. It is a property of the system, not a
 failure to compute, so `core/viewer.py` now says so and the pane shows an empty state with the
@@ -1184,7 +1183,7 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       work; it predates it. **S** *Done 2026-11-11: `true`/`false` are functions
       now, scalar with no arguments.*
 - [x] Search the rest of the language for more of these, with a probe script of MATLAB
-      lines run against known MATLAB answers. **M** *Done
+      lines. **M** *Done
       2026-11-14: it found 32 silent wrong answers, all fixed 2026-11-18 (see
       Phase 6 below). Its other findings are open in the roadmap, Phase 6.*
 
@@ -1458,7 +1457,7 @@ The engine was ahead of the editor and of its links to the console. Tests:
       **M** *The last five are kept; "Compare with earlier runs" draws up to
       five, dashed and fading. The ticked channels survive a rerun. An XY
       Graph block gets its own view in the scope.*
-- [x] **Sample models:** a few `.fmdl` files from the courses (DC motor, cruise control,
+- [x] **Sample models:** a few `.fmdl` files (DC motor, cruise control,
       inverted pendulum, PID loop with saturation), reachable from File ▸ Examples.
       There are none in the repo now. **S** *`src/evans/examples/`, rebuilt by
       `tools/build_examples.py`. The PID example builds its anti-windup loop
@@ -1844,8 +1843,8 @@ the cheap items are done; the large types are not.
 - [x] Save live scripts back to `.mlx`, not only to plain live `.m`. **M**
       *Found already done:* the editor's Save keeps an `.mlx` an `.mlx`, Save as
       offers both, and it warns before dropping captions and templates (`.mlx`
-      has no place for them). Added a test that the three SiPro labs, saved by
-      MATLAB R2023a, read back the same after Evans writes them again. The writer
+      has no place for them). Added a test that live scripts read
+      back the same after Evans writes them again. The writer
       has still not been opened in MATLAB.
 - [x] `uigetfile`, `uiputfile`, `inputdlg`, `msgbox`, `questdlg`, `waitbar`, `ginput`,
       and `input` at the console prompt. **M**
@@ -2028,8 +2027,8 @@ Professional users need this before Evans can be used for paid work.
               2026-11-18)
             - `double("3.5")` gives the character codes, not 3.5 (252). (fixed
               2026-11-18)
-            - `sum`/`prod` of integers saturate in the integer class; R2023a
-              gave the true value as a `double` (51, 52, 405). (fixed
+            - `sum`/`prod` of integers saturate in the integer class; the
+              right answer is the true value as a `double` (51, 52, 405). (fixed
               2026-11-18. `cumsum`, `max`, `abs` … keep the integer class, and
               `single` stays `single`.)
             - Edge cases: `1/-0` is `+Inf` (34); `rem(5,0)` is not NaN (6);
@@ -3192,8 +3191,8 @@ What is missing is what ties it together:
     elided with an ellipsis and carries the full text as its tooltip; the dropdown
     was already complete.
   - **Duplicate presets.** "Double integrator 1/s^2" and "Satellite (double integrator)"
-    built the same plant, and nothing in the history says they were meant to differ
-    (ch.2's satellite is the double integrator). Kept Double integrator; removed the
+    built the same plant, and nothing in the history says they were meant to differ.
+    Kept Double integrator; removed the
     Satellite menu entry, `_preset_satellite`, its Start page chip and the unused
     `tf_utils.PRESETS["satellite"]`. Six presets now.
   - **Search relevance.** Ctrl+K "step" listed "Unstable plant", "overdamped" and
@@ -3402,7 +3401,7 @@ What is missing is what ties it together:
   and the Start page's Tab order, its pictures redrawn wider, a vanished recent project
   marked and removed, *On launch* reopening a project; the Live toolbar's More menu; the
   vertical Properties tab on a short canvas; the context bar wrapping; undo across a
-  console change and across a snapshot; the run lock on a 200 000 s run of the course loop
+  console change and across a snapshot; the run lock on a 200 000 s run of the start loop
   (a derivative filter pole at 100 rad/s makes it millions of steps; Stop answered at once);
   the amber and the six dash patterns with seven compared curves; the leftover-strings
   sweep. Fourteen findings, fixed in 0.34.1 (`tests/golden/test_r10_hand_check.py`):
@@ -3500,7 +3499,7 @@ What is missing is what ties it together:
     `MATLAB:sizeDimensionsMustMatch`, `MATLAB:UndefinedFunction`, ...) so
     `switch e.identifier` works; `x = zeros(0,3)` shows its size and class.
   - **Won't fix, because:** `class(zpk(...))` is `tf` by Evans's design (see 1.1);
-    `single(1) + int8(1)` is an error in MATLAB R2023a too,
+    `single(1) + int8(1)` is an error in MATLAB too,
     so the hunter's claim was wrong; `mat2str(int8([1 2]))` is `[1 2]` in MATLAB, the
     class name only comes with the `'class'` option.
   - **Left open, in the roadmap:** 1.10 (what needs MATLAB first), 1.11 (model property
@@ -3673,7 +3672,7 @@ What is missing is what ties it together:
     227 (`isa(tf,'DynamicSystem')`): MathWorks' pages do not say it.
   - *Existing behaviour changed:* `single(1) + int8(1)` became `int8` (MathWorks "Integers":
     integer with floating point is an integer). *Reverted before 0.38.1 was published
-    (2026-12-12):* MATLAB R2023a raises `MATLAB:mixedClasses` for it, so it is an error again. `1x0` empties print `row vector`, and the
+    (2026-12-12):* it is `MATLAB:mixedClasses`, an error, again. `1x0` empties print `row vector`, and the
     `x(0)` message lost its "(got 0)". Left open: ROADMAPv2 1.13.
 
 - **Bug loop round 4: tickets 301-345 from the round-3 hunt** (2026-12-12). Tests in

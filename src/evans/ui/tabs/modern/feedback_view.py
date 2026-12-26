@@ -67,7 +67,7 @@ class FeedbackView(QWidget, GuardedPanel):
         place_lay.addLayout(row)
         place_lay.addWidget(wrapped_label(
             "Robust placement conditions the eigenvectors; Ackermann is the "
-            "closed form the course derives. Same poles, different gains."))
+            "closed-form formula. Same poles, different gains."))
         left_lay.addWidget(place_box)
 
         # ── LQR ──

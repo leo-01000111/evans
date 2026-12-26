@@ -28,7 +28,7 @@ them (grep, go-to-definition), don't read them whole.**
 | `evans.ui.apps` | what the apps became: the plot renderer every pane uses (`LTIViewer`), the Design tab's root-locus designer and PID tuner, the snapshot bar | the widget's own module |
 | `evans.ui.tabs` | the classical analysis tabs (System, Time, Frequency, Stability…) | the tab's own module |
 | `evans.ui.tabs.modern` | the state-space views (Modern tab) | `modern_tab.py`, `context.py` |
-| `evans.ui.diagram` | the fixed course-architecture diagram | `fixed_diagram.py` |
+| `evans.ui.diagram` | the fixed 2-DOF loop's diagram | `fixed_diagram.py` |
 | `evans.ui.assistant` | Cedric's panel (the last side-panel tab of every workspace), what he reads (`sources.py`) and the Ask Cedric buttons | `panel.py` |
 
 ## Tools (`tools/`)
@@ -38,6 +38,7 @@ them (grep, go-to-definition), don't read them whole.**
 | `build_notices.py` | writes the third-party licence notices `packaging/evans.spec` puts in every build (texts the wheels lack are in `packaging/licences/`) |
 | `qt_keyboard.py` | keeps Qt Virtual Keyboard (GPL only) out of a build, and stops a build that has it; run by `packaging/evans.spec` |
 | `build_examples.py` | rebuilds the `.evx` examples under File > Examples |
+| `build_lab_fixtures.py` | rebuilds the live scripts in `tests/fixtures/labs` |
 | `probe_edges.py` | calls every console function with awkward inputs (see below) |
 | `capture_screenshots.py` | regenerates the screenshots from real windows, Day and Night, on throwaway INI settings (the user's settings stay as they are): `docs/theme-day.png` and `docs/theme-night.png` (README and the site) plus Start, Model and Console under `docs/screenshots/`. `python tools/capture_screenshots.py [--out DIR] [--only NAME ...]`; run it at every release; tested by `tests/test_capture_tool.py` |
 
@@ -119,7 +120,7 @@ enforces it.
 | the MATLAB language | `python -m pytest tests/golden -q -k "matlab or liars or lang or classdef or nd_arrays or types"` |
 | `sim` or a block | `python -m pytest tests/golden -q -k "sim or canvas or scope"` |
 | `core` analysis | the module's own `tests/test_<module>.py` (Qt-free, fast), then `tests/golden/test_analysis_values.py` |
-| live scripts | `python -m pytest tests -q -k "live or mlx or sipro"` |
+| live scripts | `python -m pytest tests -q -k "live or mlx or lab_scripts"` |
 | a window or widget | the matching `tests/golden/test_*_ui.py` |
 | the command palette or the shortcut sheet | `python -m pytest tests/test_search.py tests/golden/test_search_ui.py -q` |
 | help pages | `python -m pytest tests/test_help.py -q` |

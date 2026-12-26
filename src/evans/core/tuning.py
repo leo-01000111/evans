@@ -1,5 +1,5 @@
 """
-Controller design and tuning (ch.8 of the course).
+Controller design and tuning.
 ===================================================
 Builds PID, PI, PD, lead, lag controllers as python-control TFs.
 Implements Ziegler-Nichols rules (step-response method and
@@ -169,7 +169,7 @@ def leadlag_tf(params: LeadLagParams) -> ctl.TransferFunction:
 
 def lead_tf(params: LeadLagParams) -> ctl.TransferFunction:
     """
-    Lead compensator (ch.8, slide 30/44), a PD approximation.
+    Lead compensator, a PD approximation.
 
     ``C(s) = K·(τs + 1)/(ατs + 1)`` with ``α < 1``: the zero at ``1/τ`` sits
     below the pole at ``1/(ατ)``, so phase is *added* around
@@ -186,7 +186,7 @@ def lead_tf(params: LeadLagParams) -> ctl.TransferFunction:
 
 def lag_tf(params: LeadLagParams) -> ctl.TransferFunction:
     """
-    Lag compensator (ch.8, slide 33/44), a PI approximation.
+    Lag compensator, a PI approximation.
 
     ``C(s) = K·(τs + 1)/(ατs + 1)`` with ``α > 1``: raises low-frequency gain
     (better steady-state accuracy) while leaving the phase near crossover
@@ -245,7 +245,7 @@ def lead_design(
 
 
 # ──────────────────────────────────────────────────────────────
-#  Ziegler–Nichols (ch.8)
+#  Ziegler–Nichols
 # ──────────────────────────────────────────────────────────────
 
 @dataclass
@@ -336,7 +336,7 @@ def zn_ultimate(
     K2: ctl.TransferFunction | None = None,
 ) -> ZNUltimateResult:
     """
-    Ziegler–Nichols oscillation method (ch.8, slide 37/44).
+    Ziegler–Nichols oscillation method.
 
     Raises proportional gain until the loop oscillates steadily: ``K_u`` is
     that ultimate gain and ``T_u`` the oscillation period. Found exactly by

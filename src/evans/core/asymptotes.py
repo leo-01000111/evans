@@ -4,8 +4,8 @@ Classical Bode asymptotes: the straight-line sketch you draw by hand.
 
 Before anyone had a plotter, a Bode diagram was sketched from the poles and
 zeros: a straight line whose slope changes by ±20 dB/decade at every corner
-frequency. The sketch is what the course teaches, and it is what an exam asks
-for, so the viewer draws it over the exact response and lets you compare.
+frequency. The sketch is still taught, and still asked for in exams,
+so the viewer draws it over the exact response and lets you compare.
 
 This module is Qt-free and returns plain segments, so every slope and every
 end-point can be checked against a hand calculation (``tests/test_asymptotes``).

@@ -1,6 +1,6 @@
 """
-Fixed course architecture diagram view (ch.5, slide 16/24).
-==========================================================
+The fixed 2-DOF loop's diagram.
+===============================
 Renders the 2-DOF block diagram with clickable blocks and signal labels.
 Layout (scene units, 1 unit ≈ 1 px at scale 1):
 
@@ -57,7 +57,7 @@ X_N  = X_SM + 70   # free end of the n stub, where its label sits
 
 class FixedDiagramView(BaseDiagramView):
     """
-    Renders the fixed 2-DOF course architecture on a QGraphicsScene.
+    Renders the fixed 2-DOF loop on a QGraphicsScene.
     """
 
     def __init__(self, architecture: CourseArchitecture | None = None,

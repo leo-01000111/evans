@@ -270,7 +270,7 @@ def tune_to_limits(G: ctl.TransferFunction,
 
     ``limits`` maps keys of :data:`LIMIT_KINDS` to numbers; keys left out are
     not constrained. ``sensor`` (H) and ``feedforward`` (K₁) place the
-    controller in the course loop, as for :func:`~evans.core.pidtune.tune`.
+    controller in the 2-DOF loop, as for :func:`~evans.core.pidtune.tune`.
 
     ``settling_band`` is the fraction the settling time is measured to:
     0.02 (the default) or 0.05.

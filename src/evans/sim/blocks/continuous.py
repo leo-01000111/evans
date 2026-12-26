@@ -656,7 +656,7 @@ class TransportDelay(Block):
 class ZeroPole(_StateSpaceBlock):
     type_name = "ZeroPole"
     category = _CAT
-    description = "K·Π(s−zᵢ) / Π(s−pⱼ) — the form the course speaks in."
+    description = "K·Π(s−zᵢ) / Π(s−pⱼ) — poles, zeros and a gain."
     params_spec = (
         ParamSpec("zeros", "Zeros", "", kind="vector", complex=True,
                   help="Comma-separated; leave empty for none."),

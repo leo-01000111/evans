@@ -29,7 +29,7 @@ from .matlab_runtime import (
     _scalar_of,
 )
 
-#: The MATLAB release whose results Evans's are checked against.
+#: The MATLAB release whose documentation Evans follows.
 RELEASE = "R2023a"
 
 #: Files ``open`` and ``edit`` show in the app.

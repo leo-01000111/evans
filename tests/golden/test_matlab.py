@@ -1,8 +1,8 @@
 """
 MATLAB scripts in the Script tab: the translator and the runtime behind it.
 
-The acceptance test is a real course script (``LEON_SCRIPT`` below, pasted
-from the course work): fourteen systems, a seven-curve step plot with a
+The acceptance test is a real script (``LONG_SCRIPT``
+below): fourteen systems, a seven-curve step plot with a
 legend, a struct array filled in a loop and shown with ``struct2table``, and a
 phase-matched Bode plot set through ``bodeoptions``. Everything else pins one
 MATLAB rule each — the ones where Python means something else.
@@ -49,7 +49,7 @@ def val(it, name):
     return it.namespace[name]
 
 
-LEON_SCRIPT = r"""
+LONG_SCRIPT = r"""
 s = tf('s')
 G = 1 / ((s+1)*(0.5*s+1))
 
@@ -98,8 +98,8 @@ NAMES = ["G", "Gc1", "Gc2", "Gc3", "Gc4", "Gc5", "Gc6"]
 #  The acceptance script
 # ──────────────────────────────────────────────────────────────
 
-def test_course_script_runs_end_to_end(it, sink):
-    out = run(it, LEON_SCRIPT)
+def test_long_script_runs_end_to_end(it, sink):
+    out = run(it, LONG_SCRIPT)
     assert "Continuous-time transfer function." in out
     assert "<TransferFunction>" not in out          # no python-control header
     assert "RiseTime" in out and "SettlingTime" in out   # struct2table shown
@@ -116,8 +116,8 @@ def test_course_script_runs_end_to_end(it, sink):
     assert "margins" not in bode_fig.extra
 
 
-def test_course_script_struct_array(it, sink):
-    run(it, LEON_SCRIPT)
+def test_long_script_struct_array(it, sink):
+    run(it, LONG_SCRIPT)
     info = val(it, "info")
     assert isinstance(info, StructArray) and len(info) == 7
     assert info[2]["Overshoot"] > 100            # zero at -0.25: big overshoot
@@ -128,8 +128,8 @@ def test_course_script_struct_array(it, sink):
     assert info[3]["SettlingTime"] > 6.0
 
 
-def test_course_script_phase_matching(it, sink):
-    run(it, LEON_SCRIPT)
+def test_long_script_phase_matching(it, sink):
+    run(it, LONG_SCRIPT)
     phases = sink.figures[-1].extra["phase"]
     for _omega, degrees, label in phases:
         assert abs(degrees[0]) < 5, label           # matched to 0° at low ω
@@ -139,8 +139,8 @@ def test_course_script_phase_matching(it, sink):
     assert by_name["Gc1"][-1] == pytest.approx(-90, abs=5)
 
 
-def test_course_script_is_detected_as_matlab():
-    assert looks_like_matlab(LEON_SCRIPT)
+def test_long_script_is_detected_as_matlab():
+    assert looks_like_matlab(LONG_SCRIPT)
 
 
 # ──────────────────────────────────────────────────────────────

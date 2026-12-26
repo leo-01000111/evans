@@ -33,7 +33,7 @@ from evans.console.live.report import (
     write_tex,
 )
 
-SIPRO = Path(__file__).parent / "fixtures" / "sipro"
+LABS = Path(__file__).parent / "fixtures" / "labs"
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -131,11 +131,11 @@ def test_report_compiles_to_pdf(ran, tmp_path):
     assert result.pdf.read_bytes().startswith(b"%PDF")
 
 
-def test_c3_report(tmp_path):
-    doc = load(SIPRO / "C3.mlx")
+def test_a_lab_report(tmp_path):
+    doc = load(LABS / "oscillator.mlx")
     LiveRunner(Interpreter()).run_all(doc)
-    tex = write_tex(doc, tmp_path / "c3.tex").main.read_text(encoding="utf-8")
-    assert "\\title{C3 - Space shuttle attitude sim}" in tex
+    tex = write_tex(doc, tmp_path / "lab.tex").main.read_text(encoding="utf-8")
+    assert "\\title{Sampling an oscillator}" in tex
     assert "Discrete-time transfer function." in tex
 
 

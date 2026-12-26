@@ -256,7 +256,7 @@ class BlockEditor(QWidget):
         return w
 
     def _build_fopdt_widget(self) -> QWidget:
-        """First order plus dead time — the reaction-curve model of ch.8."""
+        """First order plus dead time — the reaction-curve model."""
         w = QWidget()
         f = QFormLayout(w)
         f.setContentsMargins(0, 0, 0, 0)

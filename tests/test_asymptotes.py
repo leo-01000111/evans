@@ -1,8 +1,8 @@
 """
 Classical Bode asymptotes against hand calculation.
 
-Every expected number below was worked out on paper the way the course does
-it: Bode form ``K·s^−m·Π(1+s/z)/Π(1+s/p)``, a slope change at each corner, and
+Every expected number below was worked out on paper the
+usual way: Bode form ``K·s^−m·Π(1+s/z)/Π(1+s/p)``, a slope change at each corner, and
 a value at each corner read off the previous segment. Nothing here is copied
 from the code under test.
 """
@@ -36,23 +36,23 @@ def _assert_contiguous(segs, lo=W0, hi=W1):
 
 
 # ──────────────────────────────────────────────────────────────
-#  10 / (s (1+2s)(1+5s))  — the course-slides example
+#  10 / (s (1+2s)(1+5s))  — a worked example
 # ──────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def slides():
+def three_poles():
     # (1+2s)(1+5s) = 10 s² + 7 s + 1
     return ctl.tf([10], [10, 7, 1, 0])
 
 
-def test_slides_bode_gain_and_low_slope(slides):
-    a = bode_asymptotes(slides, W0, W1)
+def test_three_poles_bode_gain_and_low_slope(three_poles):
+    a = bode_asymptotes(three_poles, W0, W1)
     assert a.gain_dB == pytest.approx(20.0)              # 20 log10 10
     assert a.low_frequency_slope == -20.0                # one integrator
 
 
-def test_slides_magnitude_segments(slides):
-    seg = bode_asymptotes(slides, W0, W1).magnitude
+def test_three_poles_magnitude_segments(three_poles):
+    seg = bode_asymptotes(three_poles, W0, W1).magnitude
     assert len(seg) == 3
     _assert_contiguous(seg)
     # Low line: 20 − 20 log10 ω. At 0.01 that is 60 dB, at the first corner
@@ -73,15 +73,15 @@ def test_slides_magnitude_segments(slides):
                                              abs=1e-3)
 
 
-def test_slides_breakpoints(slides):
-    breaks = bode_asymptotes(slides, W0, W1).breaks
+def test_three_poles_breakpoints(three_poles):
+    breaks = bode_asymptotes(three_poles, W0, W1).breaks
     assert [b.omega for b in breaks] == pytest.approx([0.2, 0.5])
     assert [b.slope_change for b in breaks] == [-20.0, -20.0]
     assert breaks[0].mag_dB == pytest.approx(33.9794, abs=1e-3)
 
 
-def test_slides_phase_uses_the_decade_rule(slides):
-    seg = bode_asymptotes(slides, W0, W1).phase
+def test_three_poles_phase_uses_the_decade_rule(three_poles):
+    seg = bode_asymptotes(three_poles, W0, W1).phase
     _assert_contiguous(seg)
     # −90° from the integrator; the pole at 0.2 ramps −90° over [0.02, 2],
     # the pole at 0.5 over [0.05, 5]. Kinks at 0.02, 0.05, 2, 5.
@@ -94,9 +94,9 @@ def test_slides_phase_uses_the_decade_rule(slides):
     assert all(s.unit == "°" for s in seg)
 
 
-def test_slides_asymptotes_track_the_exact_response(slides):
-    a = bode_asymptotes(slides, W0, W1)
-    bd = bode(slides, np.logspace(-2, 2, 400))
+def test_three_poles_asymptotes_track_the_exact_response(three_poles):
+    a = bode_asymptotes(three_poles, W0, W1)
+    bd = bode(three_poles, np.logspace(-2, 2, 400))
     for w in (0.01, 0.02, 30.0, 100.0):
         # A decade or more from every corner the sketch is nearly exact.
         m = _value_at(a.magnitude, w)

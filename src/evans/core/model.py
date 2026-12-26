@@ -1,9 +1,8 @@
 """
 The one graph type: a signal-flow model of LTI blocks.
 ======================================================
-Every analysis in Evans is driven from a ``Model``.  The fixed course
-architecture (ch.5 slide 16/24) is one instance of it; a user-drawn Simulink
-topology is another.  Nothing downstream needs to know which.
+Every analysis in Evans is driven from a ``Model``.  The fixed
+2-DOF loop is one instance of it; a user-drawn diagram is another.  Nothing downstream needs to know which.
 
 Semantics (deliberately uniform — there is only one rule)
 ---------------------------------------------------------

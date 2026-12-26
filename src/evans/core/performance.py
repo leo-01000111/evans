@@ -1,5 +1,5 @@
 """
-Steady-state performance analysis (ch.7 of the course).
+Steady-state performance analysis.
 ========================================================
 System type, error constants Kp/Kv/Ka, steady-state errors for
 step/ramp/parabola, disturbance rejection metrics, bandwidth trade-offs.
@@ -213,7 +213,7 @@ def _fmt(v: float) -> str:
 
 
 # ──────────────────────────────────────────────────────────────
-#  Bode–Freudenberg: the waterbed (ch.7, slides 18–19/20)
+#  Bode–Freudenberg: the waterbed
 # ──────────────────────────────────────────────────────────────
 
 @dataclass

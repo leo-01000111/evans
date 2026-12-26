@@ -53,7 +53,7 @@ from evans.core.structural import (
     reduction_error_bound,
 )
 
-# The ch.2 satellite: a double integrator.
+# A satellite: a double integrator.
 SATELLITE = state_space([[0, 1], [0, 0]], [[0], [1]], [[1, 0]])
 # A controllable, observable third-order plant.
 THIRD = state_space([[0, 1, 0], [0, 0, 1], [-6, -11, -6]],

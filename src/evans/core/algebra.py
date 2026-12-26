@@ -32,7 +32,7 @@ The determinant ``det(M')`` is the **closed-loop characteristic polynomial of
 the whole interconnection**, including modes that cancel out of every
 individual I/O transfer function.  That is precisely what
 :mod:`evans.core.internal` needs to catch unstable pole/zero
-cancellations (ch.6, slide 1/26).
+cancellations.
 """
 
 from __future__ import annotations

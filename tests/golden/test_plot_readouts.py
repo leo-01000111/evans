@@ -28,7 +28,7 @@ from evans.ui.plots import (
     phase_tick_step,
 )
 
-SLIDES = ctl.tf([10], [10, 7, 1, 0])          # 10 / (s (1+2s)(1+5s))
+THREE_POLES = ctl.tf([10], [10, 7, 1, 0])          # 10 / (s (1+2s)(1+5s))
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +36,7 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def _viewer(app, kind, system=SLIDES, compact=True):
+def _viewer(app, kind, system=THREE_POLES, compact=True):
     collection = SystemCollection()
     collection.add("L", system)
     viewer = LTIViewer(collection, compact=compact)
@@ -228,7 +228,7 @@ def test_mark_hover_shows_its_full_label():
 def test_segment_hover_reports_slope_and_end_points():
     from evans.core.asymptotes import bode_asymptotes
 
-    seg = bode_asymptotes(SLIDES, 0.01, 100).magnitude[1]
+    seg = bode_asymptotes(THREE_POLES, 0.01, 100).magnitude[1]
     model = HoverModel(log_x=True)
     model.add_segment(seg.omega_start, seg.value_start, seg.omega_end,
                       seg.value_end, seg.describe())

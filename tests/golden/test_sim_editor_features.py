@@ -462,7 +462,7 @@ def test_the_tune_dialog_reads_the_plant_from_the_diagram(app):
     assert dialog._plant is not None and dialog._error.isHidden()
     assert dialog.tuned.feasible and dialog.tuned.stable
 
-    # The course loop's plant is 1/(s(s+1)), and its PID has an integral term,
+    # The start loop's plant is 1/(s(s+1)), and its PID has an integral term,
     # so the dialog opens on PI. Its gains must be what the tuner itself gives.
     G = ctl.tf([1], [1, 1, 0])
     assert dialog.kind.value == "PI"

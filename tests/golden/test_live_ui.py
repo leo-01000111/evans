@@ -23,7 +23,7 @@ from evans.ui.console.live_editor import (
     set_code_highlighter,
 )
 
-SIPRO = Path(__file__).parent.parent / "fixtures" / "sipro"
+LABS = Path(__file__).parent.parent / "fixtures" / "labs"
 
 
 @pytest.fixture(scope="module")
@@ -57,19 +57,19 @@ def test_starts_with_one_code_cell(editor):
     assert editor.path is None and editor.folder is None
 
 
-def test_opens_c3_and_runs_it(app, editor):
-    assert editor.open(SIPRO / "C3.mlx")
+def test_opens_a_lab_and_runs_it(app, editor):
+    assert editor.open(LABS / "oscillator.mlx")
     _settle(app)
-    assert editor.folder == (SIPRO / "C3.mlx").resolve().parent
+    assert editor.folder == (LABS / "oscillator.mlx").resolve().parent
     widgets = editor.cell_widgets
     assert isinstance(widgets[0], TextCellWidget) and not widgets[0].editing
-    assert "Space shuttle" in widgets[0].view.toPlainText()
+    assert "Sampling an oscillator" in widgets[0].view.toPlainText()
     assert editor.run_all()
     _settle(app)
     code = widgets[1]
-    assert "sysd =" in code.output.toPlainText()
+    assert "Gd =" in code.output.toPlainText()
     assert not code.output.isHidden() and code.error.isHidden()
-    assert "Atil" in editor.interpreter.variables()
+    assert "Phi" in editor.interpreter.variables()
 
 
 def test_code_cell_shows_its_figure_inline_not_in_the_console(app, editor):

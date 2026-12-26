@@ -257,7 +257,7 @@ def _no_time_response(tf) -> str:
     state-space realisation and no step response: it would have to
     differentiate its input. That is a real property of the system, not a
     failure to compute, and it is easy to reach by accident. Closing the
-    unity-feedback loop around the course's non-minimum-phase plant
+    unity-feedback loop around the non-minimum-phase plant
     ``(1−s)/(1+s)`` gives ``T = (1−s)/2``, which is exactly this case.
     """
     try:

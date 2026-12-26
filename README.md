@@ -3,9 +3,9 @@
 A control-systems workbench in Python: classical and modern control, a block-diagram
 simulator and a MATLAB-shaped command window in one PySide6 application.
 
-It covers the part of MATLAB, Simulink and the Control System Toolbox that two courses
-use, CLACO (classical, frequency domain) and DYBAC (modern, state space). Every number it
-shows can be traced back to something exact. It is named after Walter R. Evans, who
+It covers the part of MATLAB, Simulink and the Control System Toolbox used in classical
+(frequency domain) and modern (state space) control. Every number it shows can be traced
+back to something exact. It is named after Walter R. Evans, who
 invented the root locus.
 
 ## Install
@@ -130,7 +130,7 @@ one gives its slope and end points.
 | Pole-zero map · Root locus | Step metrics · Minimum-phase split |
 | System overview · Time analysis · Frequency analysis | Stability & Routh · Performance · Design · Modern control |
 
-The minimum-phase split is ch.4's G(s) = G_allpass(s)·G_mp(s). RHP zeros are mirrored into
+The minimum-phase split is G(s) = G_allpass(s)·G_mp(s). RHP zeros are mirrored into
 the left half-plane, G_allpass = ñ⁺/ñ⁻ carries all the extra phase lag at unit gain, and
 |G| = |G_mp| everywhere. At the prompt it is `Gap, Gmp = mpsplit(G)`.
 
@@ -433,10 +433,9 @@ can differ from MATLAB without one. They are fixed in
   conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
 - **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
-- **Three answers differ from MATLAB within a tolerance**, because MATLAB's own
-  value is approximate (0.01 to 1.2 %): `ode45` steps, `margin` and `allmargin`
-  (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and
-  `stepinfo` (read off a sampled response; its peak time is 1.1 % off).
+- **Three answers can differ slightly from MATLAB's**, because they are found
+  numerically: `ode45` steps, `margin` and `allmargin` (Evans solves for the exact
+  crossing), and `stepinfo` (read off a sampled response).
 - **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
   (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
 - **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property
@@ -454,10 +453,6 @@ can differ from MATLAB without one. They are fixed in
   and no `lsqr`, `ilu` or `ichol`.
 
 ## Not included
-
-The CLACO and DYBAC lecture decks the app was built against are the lecturers' copyright
-and are not redistributed here. Point the app at your own copy locally; `COURSE MATERIAL/`
-is gitignored.
 
 There is no dependency on slycot. Four routines that would normally need it (`minreal`,
 `gram`, modal canonical form and `d2c`) are implemented directly with an SVD staircase, a

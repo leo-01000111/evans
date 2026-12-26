@@ -26,7 +26,7 @@ from evans.core.tf_utils import factored_str, first_order, pure_delay_pade
 from evans.core.tuning import zn_step
 
 # ──────────────────────────────────────────────────────────────
-#  Symbolic Routh (ch.6, 6/26)
+#  Symbolic Routh
 # ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("den,expected", [
@@ -91,7 +91,7 @@ def test_fopdt_makes_the_reaction_curve_method_work():
 
 
 # ──────────────────────────────────────────────────────────────
-#  Bode–Freudenberg (ch.7, 18/20)
+#  Bode–Freudenberg
 # ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("num,den", [

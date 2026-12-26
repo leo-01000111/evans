@@ -3,8 +3,7 @@ Frequency-domain analysis: Bode, Nyquist, Nichols, stability margins.
 ======================================================================
 Provides rich annotated data for every plot (gain/phase crossover
 frequencies, gain margin, phase margin, delay margin, −3 dB bandwidth,
-resonant peak Mr, M-circles for Nyquist and Nichols, modulus margin) —
-ch.4 34–46/46 and ch.6 15–26/26.
+resonant peak Mr, M-circles for Nyquist and Nichols, modulus margin).
 
 All frequency vectors are **raw ω in rad/s**. The plotting layer owns the
 log-axis conversion; see :mod:`evans.ui.plots`.
@@ -346,7 +345,7 @@ def nyquist(
     Nyquist data for the loop TF ``L(s)``, with the encirclement count.
 
     The count uses the winding number of the full contour about −1, and the
-    verdict ``Z = N + P`` is the criterion as stated in ch.6, slide 10/26.
+    verdict ``Z = N + P`` is the Nyquist criterion.
     """
     if omega is None:
         omega = _auto_omega(tf, min_pts=2000)
@@ -360,7 +359,7 @@ def nyquist(
 
     pm_deg, gm_dB, wpc, wgc, _dm = _margins(tf, mag, phase_deg, omega)
 
-    # Modulus (shortest-distance) margin — ch.6, slide 23/26. Prefer the exact
+    # Modulus (shortest-distance) margin. Prefer the exact
     # value from the rational function; fall back to the sampled minimum.
     modulus = np.abs(H_pos + 1.0)
     i_min = int(np.argmin(modulus))

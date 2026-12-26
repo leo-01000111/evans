@@ -100,8 +100,8 @@ def check_pair(a, b, opname: str = "+", single: bool = True) -> str | None:
     """The result class of ``a op b``. Two integer classes are an error,
     and so is an integer with a single: an integer only combines with its
     own class or a double. ``single=False`` lets a single through, for
-    the comparisons. (MATLAB R2023a raises MATLAB:mixedClasses for
-    ``single(1) + int8(1)``.)"""
+    the comparisons. (``single(1) + int8(1)`` is the
+    error MATLAB:mixedClasses.)"""
     from .matlab_runtime import MatlabError
     ca, cb = num_class(a), num_class(b)
     other = set(INTS) | {"single"} if single else set(INTS)

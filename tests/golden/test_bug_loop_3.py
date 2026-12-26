@@ -280,8 +280,7 @@ def test_219_matrix_field_keeps_its_shape(it):
 # 206 ---------------------------------------------------------------
 
 def test_206_integer_with_single_is_an_error(it):
-    """Reverted 2026-12-12: MATLAB R2023a raises MATLAB:mixedClasses for an
-    integer with a single, whatever the hunter read."""
+    """An integer combines only with its own class or a double."""
     assert "same class" in error_of(it, "int8(1)+single(1);")
     assert "same class" in error_of(it, "class(single(1)+int8(1));")
     assert "int16" in error_of(it, "int8(1)+int16(1);")

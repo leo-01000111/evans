@@ -102,7 +102,7 @@ def acker(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     """
     Ackermann's formula — the closed-form single-input answer.
 
-    Included because it is what the course derives, and because comparing it
+    Included because it is what textbooks derive, and because comparing it
     with :func:`place` shows the point: both put the eigenvalues in the same
     place, but Ackermann inverts the controllability matrix, so on a
     higher-order system its gains visibly lose accuracy.

@@ -366,7 +366,7 @@ def plant_seen_by(model: SimModel, block_id: str) -> LoopPlant:
     its output used to arrive, and the signal it reads is measured. That is
     the transfer ``u → e`` of the rest of the loop.
 
-    **Sign.** The controller's input is ``e = r − G·H·u`` for the course's
+    **Sign.** The controller's input is ``e = r − G·H·u`` for the usual
     negative-feedback loop, so the linearised ``u → e`` is ``−G·H``. The tuner
     (:mod:`evans.core.pidtune`) wants ``G·H`` with the minus sign supplied
     by the loop, so the result is negated. Reading the sign off the model rather

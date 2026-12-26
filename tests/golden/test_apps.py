@@ -52,7 +52,7 @@ from evans.core.viewer import (
 #: 1/(s+1)³ — one gain crossover, a finite gain margin, and the analytic
 #: answers are known: GM = 8 at ω = √3.
 THIRD_ORDER = ctl.tf([1], [1, 3, 3, 1])
-#: The ch.8 root-locus workhorse, 1/(s(s+1)(s+2)).
+#: The root-locus workhorse, 1/(s(s+1)(s+2)).
 LOCUS_PLANT = ctl.tf([1], [1, 3, 2, 0])
 
 
@@ -155,7 +155,7 @@ def test_the_store_becomes_a_collection_of_closed_loops():
 
 def test_a_snapshot_survives_a_round_trip_through_json():
     arch = CourseArchitecture(G=ctl.tf([2], [1, 0.5]))
-    original = take_snapshot(arch, "saved", note="ch.8 exercise")
+    original = take_snapshot(arch, "saved", note="an exercise")
     restored = Snapshot.from_dict(original.as_dict())
     assert restored == original
 
@@ -220,7 +220,7 @@ def test_step_characteristics_match_the_metrics_module(pair):
 
 
 def test_bode_margins_match_the_analytic_values():
-    """1/(s+1)³ has GM = 8 (18.06 dB) at ω = √3 — the ch.6 worked example."""
+    """1/(s+1)³ has GM = 8 (18.06 dB) at ω = √3 — a classic example."""
     collection = SystemCollection()
     collection.add("L", THIRD_ORDER)
     data = compute(collection, ResponseKind.BODE, {Characteristic.MARGINS})
@@ -282,7 +282,7 @@ def test_a_point_off_the_locus_is_projected_onto_it():
 
 def test_gain_for_damping_hits_the_textbook_answer():
     """
-    The ch.8 exercise, worked by hand.
+    The classic exercise, worked by hand.
 
     For ``1/(s(s+1)(s+2))`` the characteristic polynomial is
     ``s³ + 3s² + 2s + K``. Demanding ζ = 0.5 puts the dominant pair at
@@ -592,7 +592,7 @@ def test_the_apps_group_is_advertised_and_real():
 
 def test_a_non_proper_system_is_explained_not_raised():
     """
-    Closing the unity-feedback loop around the course's non-minimum-phase
+    Closing the unity-feedback loop around the non-minimum-phase
     plant gives ``T = (1 − s)/2``, which has more zeros than poles. That has
     no state-space realisation and no step response — it would have to
     differentiate its input — but it is a property of the system, not a

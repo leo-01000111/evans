@@ -1,7 +1,7 @@
 """
 The MATLAB-shaped namespace.
 ============================
-Every name a course snippet is likely to type, behaving the way MATLAB's
+Every name a control script is likely to type, behaving the way MATLAB's
 version behaves — including the small things that make transcription work:
 ``stepinfo`` returns a struct-like mapping with MATLAB's field names,
 ``margin`` returns ``(Gm, Pm, Wcg, Wcp)`` with ``Gm`` in absolute units,
@@ -353,7 +353,7 @@ class MinPhasePair(tuple):
 
 def mpsplit(sys):
     """
-    Dissolve ``G`` into ``G_allpass * G_mp`` (ch.4, slides 44/46).
+    Dissolve ``G`` into ``G_allpass * G_mp``.
 
     ``Gap, Gmp = mpsplit(G)``: ``|Gap(jw)| = 1`` and ``Gmp`` is minimum phase,
     so ``|G| = |Gmp|`` while ``Gap`` carries the extra phase lag.
@@ -447,7 +447,7 @@ def margin(sys):
     (gm, wpc), (pm, wgc) = found.gm, found.pm
     if not np.isfinite(wgc) and not ctl.isdtime(sys, strict=True):
         # The gain is exactly 1 at DC and falls from there: the crossover
-        # sits at 0 rad/s and MATLAB reports Pm = -180 there (R2023a).
+        # sits at 0 rad/s and Pm is -180 there.
         try:
             dc = complex(sys(0.0))
         except Exception:
@@ -823,7 +823,7 @@ def initial(sys, x0, t=None, plot: bool = True):
 
 
 def ramp(sys, t=None, slope: float = 1.0, plot: bool = True):
-    """Ramp response — not in MATLAB, but the course asks for it constantly."""
+    """Ramp response — not in MATLAB, but control exercises ask for it often."""
     response = _time.even_response(
         lambda g, t: _time.ramp_response(g, slope=slope, t=t), sys, t)
     y = np.asarray(response.y).ravel()
@@ -1338,7 +1338,7 @@ def lead(K=1.0, alpha=0.1, tau=1.0):
     """
     Lead compensator ``K·(τs + 1)/(ατs + 1)`` with ``alpha < 1``.
 
-    Adds phase around ``ω = 1/(τ√α)``, the PD approximation of ch.8.
+    Adds phase around ``ω = 1/(τ√α)``, as a PD does.
     """
     from ..core.tuning import LeadLagParams, lead_tf
     return lead_tf(LeadLagParams(K=K, alpha=alpha, tau=tau, is_lead=True))
@@ -1349,7 +1349,7 @@ def lag(K=1.0, alpha=10.0, tau=1.0):
     Lag compensator ``K·(τs + 1)/(ατs + 1)`` with ``alpha > 1``.
 
     Raises the low-frequency gain while leaving the phase near crossover
-    almost untouched, the PI approximation of ch.8.
+    almost untouched, as a PI does.
     """
     from ..core.tuning import LeadLagParams, lag_tf
     return lag_tf(LeadLagParams(K=K, alpha=alpha, tau=tau, is_lead=False))

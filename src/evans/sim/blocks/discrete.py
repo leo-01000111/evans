@@ -3,7 +3,7 @@ Discrete-time blocks.
 
 These are why the engine is hand-written rather than built on
 ``control.interconnect``: a discrete controller driving a continuous plant is
-the ordinary case in this course, and ``interconnect`` refuses it outright
+the ordinary case, and ``interconnect`` refuses it outright
 with ``ValueError: Systems have incompatible timebases``.
 
 Every block here declares a positive :attr:`~evans.sim.block.Block.sample_time`.

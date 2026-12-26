@@ -8971,8 +8971,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 np.zeros(0)
         else:
             out = full
-        # Shaped like the longer input (b on a tie), as MATLAB's conv.m
-        # filters the longer one; 'same' is shaped like u.
+        # Shaped like the longer input (b on a tie), as in
+        # MATLAB; 'same' is shaped like u.
         like = a if shape == "same" or u.size > v.size else b
         column = _shape(like)[1] == 1 and _numel(like) > 1
         return out.reshape(-1, 1) if column else out
