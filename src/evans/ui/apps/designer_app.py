@@ -23,7 +23,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDoubleSpinBox,
     QFormLayout,
     QLabel,
     QLineEdit,
@@ -47,6 +46,7 @@ from ...core.designer import (
 from .. import theme
 from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..plots import (
     add_hline,
     add_vline,
@@ -158,7 +158,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(TIGHT)
 
-        self._gain_spin = QDoubleSpinBox()
+        self._gain_spin = NumberBox()
         self._gain_spin.setDecimals(5)
         self._gain_spin.setRange(0.0, 1e7)
         self._gain_spin.setValue(self.compensator.gain)
@@ -186,7 +186,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         targets = QFormLayout()
         targets.setRowWrapPolicy(QFormLayout.WrapAllRows)
         targets.setContentsMargins(0, 0, 0, 0)
-        self._zeta_spin = QDoubleSpinBox()
+        self._zeta_spin = NumberBox()
         self._zeta_spin.setRange(0.01, 0.99)
         self._zeta_spin.setSingleStep(0.05)
         self._zeta_spin.setValue(0.5)
@@ -198,7 +198,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         zeta_btn.clicked.connect(self._set_gain_for_damping)
         targets.addRow(self._zeta_spin, zeta_btn)
 
-        self._mp_spin = QDoubleSpinBox()
+        self._mp_spin = NumberBox()
         self._mp_spin.setRange(0.1, 99.0)
         self._mp_spin.setSuffix(" %")
         self._mp_spin.setValue(16.3)
@@ -211,7 +211,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         mp_btn.clicked.connect(self._set_gain_for_overshoot)
         targets.addRow(self._mp_spin, mp_btn)
 
-        self._mr_spin = QDoubleSpinBox()
+        self._mr_spin = NumberBox()
         self._mr_spin.setRange(0.01, 40.0)
         self._mr_spin.setDecimals(2)
         self._mr_spin.setSuffix(" dB")

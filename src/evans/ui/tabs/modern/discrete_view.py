@@ -9,7 +9,6 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
-    QDoubleSpinBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -34,6 +33,7 @@ from ....core.discrete import (
 )
 from ... import theme
 from ...guard import GuardedPanel, guard
+from ...number_box import NumberBox
 from ...plots import (
     add_hline,
     add_vline,
@@ -73,7 +73,7 @@ class DiscreteView(QWidget, GuardedPanel):
         sample_lay = QVBoxLayout(sample_box)
         row = QHBoxLayout()
         row.addWidget(QLabel("Ts:"))
-        self._dt = QDoubleSpinBox()
+        self._dt = NumberBox()
         self._dt.setRange(1e-4, 100.0)
         self._dt.setDecimals(4)
         self._dt.setValue(0.1)

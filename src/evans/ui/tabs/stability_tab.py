@@ -11,7 +11,6 @@ import sympy as sp
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -29,6 +28,7 @@ from ...core.tf_utils import analyse
 from .. import theme
 from ..design import card_with, keep_header_case
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..plots import (
     COLORS,
     add_hline,
@@ -73,7 +73,7 @@ class StabilityTab(QWidget, GuardedPanel):
         ctrl_lay.addWidget(grp_routh)
 
         grp_rl, rl_lay = card_with("Root Locus", QFormLayout())
-        self._rl_kmax = QDoubleSpinBox()
+        self._rl_kmax = NumberBox()
         self._rl_kmax.setRange(0.01, 1e6)
         self._rl_kmax.setValue(20.0)
         self._rl_kmax.setSingleStep(5.0)

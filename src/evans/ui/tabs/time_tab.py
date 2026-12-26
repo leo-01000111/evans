@@ -9,7 +9,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
@@ -32,6 +31,7 @@ from ...core.timeresp import (
 )
 from ..design import card_with, fit_name_column
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..plots import (
     COLORS,
     add_band,
@@ -86,7 +86,7 @@ class TimeTab(QWidget, GuardedPanel):
         grp_resp, resp_lay = card_with("Response", QFormLayout())
         self._resp_combo = QComboBox()
         self._resp_combo.addItems(["Step", "Impulse", "Ramp"])
-        self._amp_spin = QDoubleSpinBox()
+        self._amp_spin = NumberBox()
         self._amp_spin.setRange(-1e6, 1e6)
         self._amp_spin.setValue(1.0)
         self._amp_spin.setSingleStep(0.1)

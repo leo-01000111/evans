@@ -26,7 +26,6 @@ from PySide6.QtCore import (
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -67,6 +66,7 @@ from ...sim.workspace import (
 from .. import collector, iconset, keys, persist, theme
 from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..side_panel import SidePanel
 from ..unsaved import ask_overwrite, ask_to_save, disk_bytes, marked
 from .arrange import (
@@ -497,7 +497,7 @@ class SimTab(QWidget, GuardedPanel):
         bar.addSeparator()
 
         # ── simulation settings ──
-        self._t_end = QDoubleSpinBox()
+        self._t_end = NumberBox()
         self._t_end.setRange(1e-3, 1e6)
         self._t_end.setValue(10.0)
         self._t_end.setDecimals(3)
@@ -526,7 +526,7 @@ class SimTab(QWidget, GuardedPanel):
             "Below the second line are the same methods by their scipy names.")
         bar.addWidget(_labelled("Solver", self._solver))
 
-        self._step = QDoubleSpinBox()
+        self._step = NumberBox()
         self._step.setRange(0.0, 1e3)
         self._step.setDecimals(5)
         self._step.setValue(0.0)
@@ -615,7 +615,7 @@ class SimTab(QWidget, GuardedPanel):
                     Qt.ToolButtonIconOnly if level >= at
                     else Qt.ToolButtonTextBesideIcon)
 
-    def _refit_spin(self, box: QDoubleSpinBox) -> None:
+    def _refit_spin(self, box: NumberBox) -> None:
         """At compact level 1 and over, ``box`` is as wide as its text."""
         if self._compact_level < 1:
             box.setMinimumWidth(0)

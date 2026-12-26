@@ -14,7 +14,6 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -32,6 +31,7 @@ from ...core.freqresp import bode, nichols, nyquist, plottable_dB, response
 from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..plots import (
     COLORS,
     add_hline,
@@ -114,16 +114,16 @@ class FrequencyTab(QWidget, GuardedPanel):
         self._tpl_show = QCheckBox("Show forbidden regions")
         self._tpl_show.stateChanged.connect(self._defer_refresh)
         tpl_lay.addRow(self._tpl_show)
-        self._tpl_wd = QDoubleSpinBox()
+        self._tpl_wd = NumberBox()
         self._tpl_wd.setRange(1e-4, 1e6); self._tpl_wd.setDecimals(4)
         self._tpl_wd.setValue(0.3)
-        self._tpl_sd = QDoubleSpinBox()
+        self._tpl_sd = NumberBox()
         self._tpl_sd.setRange(1e-6, 1.0); self._tpl_sd.setDecimals(4)
         self._tpl_sd.setValue(0.1)
-        self._tpl_wn = QDoubleSpinBox()
+        self._tpl_wn = NumberBox()
         self._tpl_wn.setRange(1e-4, 1e6); self._tpl_wn.setDecimals(4)
         self._tpl_wn.setValue(30.0)
-        self._tpl_tn = QDoubleSpinBox()
+        self._tpl_tn = NumberBox()
         self._tpl_tn.setRange(1e-6, 1.0); self._tpl_tn.setDecimals(4)
         self._tpl_tn.setValue(0.05)
         for w in (self._tpl_wd, self._tpl_sd, self._tpl_wn, self._tpl_tn):

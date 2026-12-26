@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -40,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import theme
+from ..number_box import NumberBox
 from ..plots import add_hline, apply_theme, curve_pen, make_plot, role_colour
 
 #: Above this many samples the display is decimated. The full data is kept for
@@ -472,11 +472,11 @@ class _ImageOptions(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Export image")
         form = QFormLayout(self)
-        self.width_in = QDoubleSpinBox()
+        self.width_in = NumberBox()
         self.width_in.setRange(1.0, 40.0)
         self.width_in.setValue(6.4)
         self.width_in.setSuffix(" in")
-        self.height_in = QDoubleSpinBox()
+        self.height_in = NumberBox()
         self.height_in.setRange(1.0, 40.0)
         self.height_in.setValue(3.6)
         self.height_in.setSuffix(" in")

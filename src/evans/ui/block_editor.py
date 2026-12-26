@@ -19,7 +19,6 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -44,6 +43,7 @@ from ..core.tf_utils import (
     unity,
 )
 from . import theme
+from .number_box import NumberBox
 
 # ──────────────────────────────────────────────────────────────
 
@@ -264,8 +264,8 @@ class BlockEditor(QWidget):
 
     @staticmethod
     def _make_spin(value: float, lo: float, hi: float,
-                   step: float = 0.1) -> QDoubleSpinBox:
-        sp = QDoubleSpinBox()
+                   step: float = 0.1) -> NumberBox:
+        sp = NumberBox()
         sp.setRange(lo, hi)
         sp.setSingleStep(step)
         sp.setDecimals(4)
