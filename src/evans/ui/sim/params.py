@@ -72,6 +72,7 @@ class ParamForm(QWidget):
             self._editors[spec.name] = widget
             form.addRow(spec.label + ":", widget)
         root.addLayout(form)
+        self.mark_applied()
 
         self._error = QLabel("")
         self._error.setWordWrap(True)
@@ -132,6 +133,23 @@ class ParamForm(QWidget):
             return widget.toPlainText()
         return widget.text()
 
+    # ── what was typed ──────────────────────────────────────────
+
+    def mark_applied(self) -> None:
+        """What the fields show now is what the block holds."""
+        self._applied = {n: self._value(n) for n in self._editors}
+
+    @property
+    def edited(self) -> bool:
+        """Whether a field shows something the block does not hold."""
+        return any(self._value(n) != shown
+                   for n, shown in self._applied.items())
+
+    @property
+    def error(self) -> str:
+        """Why the last :meth:`commit` was refused."""
+        return self._error.text()
+
     # ── validation ──────────────────────────────────────────────
 
     def commit(self) -> dict[str, Any] | None:
@@ -159,9 +177,13 @@ class ParamForm(QWidget):
             self._fail(str(exc))
             return None
 
+        self._error.setText("")
         self._error.hide()
+        # A field left alone keeps the block's own value, of which it shows
+        # only twelve digits.
         raw = self.block.raw_params()
-        return {k: v for k, v in values.items() if not _same(v, raw[k])}
+        return {k: v for k, v in values.items()
+                if self._value(k) != self._applied[k] and not _same(v, raw[k])}
 
     def _fail(self, message: str) -> None:
         self._error.setText(message)

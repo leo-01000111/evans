@@ -315,6 +315,20 @@ class BlockEditor(QWidget):
 
     # ── Apply / Reset ─────────────────────────────────────────
 
+    def keyPressEvent(self, event) -> None:       # noqa: N802 (Qt API)
+        """
+        Return applies, from any field: they pass the key on once they have
+        read their text. (A default button only works in a dialog.)
+        """
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if self._reset_btn.hasFocus():
+                self._reset_btn.click()
+            elif self._apply_btn.isEnabled():
+                self._apply()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def _apply(self) -> None:
         if self._block_id is None:
             return

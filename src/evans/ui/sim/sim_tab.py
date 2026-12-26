@@ -1074,6 +1074,17 @@ class SimTab(QWidget, GuardedPanel):
         self._canvas.undo_stack.push(
             cmd.SetParams(self._canvas, block_id, changes))
 
+    def _apply_typed(self) -> None:
+        """
+        Apply the values typed in Properties and not applied yet, so what
+        runs is what the panel shows; one the block refuses stops here.
+        """
+        problem = self._inspector.commit_edits()
+        if problem:
+            self.show_properties()
+            raise SimulationError(
+                f"{problem}. Correct it in Properties, then try again.")
+
     # ── arranging ───────────────────────────────────────────────
 
     def _align(self, axis: str) -> None:
@@ -1099,6 +1110,7 @@ class SimTab(QWidget, GuardedPanel):
     def run_simulation(self) -> None:
         if self._thread is not None:
             return
+        self._apply_typed()
         # Before anything reads the workspace: they define what it reads.
         self.run_model_scripts(self._canvas.root_model(), BEFORE_RUN)
         # After them: a yes to a model's scripts covers its code as well.
@@ -1291,6 +1303,7 @@ class SimTab(QWidget, GuardedPanel):
         Input and output are taken from the selected blocks when two are
         selected, and guessed from the model otherwise.
         """
+        self._apply_typed()
         # As before a run: InitFcn defines what the blocks read.
         self.run_model_scripts(self._canvas.root_model(), BEFORE_RUN)
         self._require_trust("linearised")
