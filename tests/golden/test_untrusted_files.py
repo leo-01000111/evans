@@ -350,7 +350,7 @@ def test_a_shadowing_file_does_not_run(tab, shadowed, marker, monkeypatch):
     assert float(linear.transfer_function().dcgain().real) == pytest.approx(2 / math.pi, rel=1e-6)
     assert held["options"]["t_end"] == 2.0
     result = simulate(held["compiled"], **held["options"])
-    assert float(result.signals["S/k.out"][-1]) == pytest.approx(
+    assert result.signals["S/k.out"][-1].item() == pytest.approx(
         4 / math.pi * (1 - math.exp(-2 * math.pi)), rel=1e-5)
     assert not marker.exists()
 
