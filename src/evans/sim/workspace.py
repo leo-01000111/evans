@@ -167,7 +167,18 @@ def workspace_variables(evaluate: Evaluator) -> dict[str, Any]:
     namespace = getattr(owner, "namespace", None)
     if namespace is None:
         namespace = getattr(owner, "ns", None)
-    return dict(namespace) if isinstance(namespace, dict) else {}
+    if not isinstance(namespace, dict):
+        return {}
+    # The console's own Python commands are in there too. Where MATLAB's
+    # library has the function, a block uses that one, as a script does: the
+    # Python ``step`` draws even in ``[y, t] = step(G)``.
+    stock = getattr(owner, "base", None) or getattr(owner, "_presets", None)
+    if not stock:
+        return dict(namespace)
+    runtime = owner if hasattr(owner, "lib") else owner._matlab_runtime()
+    return {name: value for name, value in namespace.items()
+            if not (name in runtime.lib.names
+                    and value is stock.get(name, namespace))}
 
 
 def bind_code(flat_model, evaluate: Evaluator | None = None) -> None:

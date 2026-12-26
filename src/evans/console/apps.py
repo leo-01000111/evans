@@ -14,6 +14,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .figures import check_windows
+
 #: The apps a request can name.
 APPS = ("ltiview", "sisotool", "pidtuner")
 
@@ -81,6 +83,7 @@ def app_sink() -> Callable[[AppRequest], Any]:
 
 def emit(request: AppRequest) -> AppRequest:
     """Send a request to the installed sink."""
+    check_windows()
     _sink(request)
     return request
 

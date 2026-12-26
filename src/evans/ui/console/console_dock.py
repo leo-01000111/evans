@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop, QSize, Qt, Signal
+from PySide6.QtCore import QEventLoop, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QTextDocument
 from PySide6.QtWidgets import (
     QApplication,
@@ -238,6 +238,9 @@ class FigureArea(QWidget):
         for a figure already open (amended by a ``title`` typed at the
         prompt, say), draw it again where it is.
         """
+        if QThread.currentThread() is not self.thread():
+            raise RuntimeError("a figure can only be opened from the window's "
+                               "own thread, not from a running simulation")
         existing = self.view_of(spec)
         if existing is not None:
             existing.rebuild(spec)

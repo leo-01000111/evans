@@ -100,8 +100,10 @@ class _MatlabCode:
             self.bind({})
         glob = self._glob
         if self.function:
-            result = glob["__ml__"].call(self._fn, tuple(inputs),
-                                         nargout=nargout)
+            from ...console.figures import no_windows
+            with no_windows("a MATLAB Function block"):
+                result = glob["__ml__"].call(self._fn, tuple(inputs),
+                                             nargout=nargout)
             return list(result) if nargout > 1 else [result]
         return [self.run_scope({"u": inputs[0]})]
 
@@ -109,8 +111,10 @@ class _MatlabCode:
         """An expression's value with these names bound (``u``, ``u1``…)."""
         if self._glob is None:
             self.bind({})
+        from ...console.figures import no_windows
         local = dict(scope)
-        exec(self.code, self._glob, local)
+        with no_windows("the expression of a block"):
+            exec(self.code, self._glob, local)
         return local["__evans_value__"]
 
 

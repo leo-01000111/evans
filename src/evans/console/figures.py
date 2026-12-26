@@ -13,7 +13,9 @@ headless with no display at all.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -130,6 +132,33 @@ class _RecordingSink:
 
 _sink: Callable[[FigureSpec], Any] = _RecordingSink()
 
+_refusal = threading.local()
+
+
+@contextmanager
+def no_windows(where: str) -> Iterator[None]:
+    """
+    Refuse plot commands and dialogs on this thread meanwhile. The code of a
+    block runs on the solver's thread, where no window may be made, and once
+    or more per step.
+    """
+    previous = getattr(_refusal, "where", "")
+    _refusal.where = where
+    try:
+        yield
+    finally:
+        _refusal.where = previous
+
+
+def check_windows() -> None:
+    """Raise inside :func:`no_windows`; anything opening a window asks."""
+    where = getattr(_refusal, "where", "")
+    if where:
+        raise RuntimeError(
+            f"plot commands and dialogs do not work in {where}, whose code "
+            "runs at every step; log the signal with a Scope or a "
+            "ToWorkspace block and plot it after the run")
+
 
 def set_figure_sink(sink: Callable[[FigureSpec], Any]) -> Callable:
     """Install the renderer. Returns the previous one, so it can be restored."""
@@ -158,6 +187,7 @@ def figure_sink() -> Callable[[FigureSpec], Any]:
 
 def emit(spec: FigureSpec) -> FigureSpec:
     """Send a figure to the installed sink."""
+    check_windows()
     _sink(spec)
     return spec
 

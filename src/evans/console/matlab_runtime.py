@@ -50,7 +50,7 @@ import numpy as np
 
 from . import api
 from . import numtypes as _nt
-from .figures import FigureSpec
+from .figures import FigureSpec, check_windows
 from .mfile import read_m
 
 # ──────────────────────────────────────────────────────────────
@@ -2389,6 +2389,7 @@ class Figures:
         it under ``hold on`` — or with ``add``, as ``patch``, ``text`` and
         the other primitives always are.
         """
+        check_windows()
         cur = self._current
         self.drawn += spec.traces
         if self.colororder and "colororder" not in spec.extra:
@@ -2447,6 +2448,7 @@ class Figures:
         return self.free_number()
 
     def _add(self, spec: FigureSpec) -> None:
+        check_windows()
         spec.number = self.next_number()
         self.pending = None
         self.specs.append(spec)
