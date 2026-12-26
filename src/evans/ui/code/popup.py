@@ -13,7 +13,8 @@ keeps the keyboard and the popup only listens.
 before the cursor into a :class:`~.completion.Request`. Typing opens the
 popup once the word is long enough (and something starts with it), and
 narrows it; Up/Down/PageUp/PageDown move, Tab or Return accept (a
-function with its brackets, see :func:`call_insertion`), Escape
+function with its brackets, see :func:`call_insertion`; in the words of a
+command such as ``clear all``, Return only what the arrows chose), Escape
 closes; Ctrl+Space opens it on demand. With ``tab_completes`` a Tab with the
 popup closed completes too (one match at once, else the common prefix and
 the popup); otherwise the editor decides what Tab means and calls
@@ -408,6 +409,7 @@ class CompletionController(QObject):
         self._req = request
         self._ranked = ranked
         self._open = True
+        self._chosen = False
         self.popup.set_items([item for _tier, item in ranked])
         window = self._widget.window()
         if self.popup.parent() is not window:
@@ -575,10 +577,12 @@ class CompletionController(QObject):
         if self._open:
             if key in (Qt.Key_Up, Qt.Key_Down) and not ctrl:
                 self.popup.move_by(-1 if key == Qt.Key_Up else 1)
+                self._chosen = True
                 return True
             if key in (Qt.Key_PageUp, Qt.Key_PageDown):
                 self.popup.move_by((-1 if key == Qt.Key_PageUp else 1)
                                    * (VISIBLE_ROWS - 1), wrap=False)
+                self._chosen = True
                 return True
             if key == Qt.Key_Escape:
                 self.close()
@@ -586,7 +590,8 @@ class CompletionController(QObject):
             if key in (Qt.Key_Return, Qt.Key_Enter) and not ctrl:
                 current = self.current()
                 if current is not None and self._req is not None \
-                        and current.insertion == self._req.prefix:
+                        and (current.insertion == self._req.prefix
+                             or self._req.typed_wins and not self._chosen):
                     self.close()      # already typed in full: Return runs
                     return False
             if key in (Qt.Key_Tab, Qt.Key_Return, Qt.Key_Enter) and not ctrl:

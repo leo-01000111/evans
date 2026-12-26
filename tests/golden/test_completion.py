@@ -509,3 +509,75 @@ def test_live_text_cell_refs_name_the_figures(app, live):
     assert completer.is_open()
     _key(text, Qt.Key_Tab)
     assert text.toPlainText() == "\\eqref{fig:1}"
+
+
+# ── the words of a command ──────────────────────────────────────
+
+#: Command lines as people type them. None may be rewritten by Return.
+COMMANDS = [
+    "hold on", "hold off", "hold all", "grid on", "grid minor", "box on",
+    "axis on", "axis equal tight", "axis square", "axis auto", "format long",
+    "format short g", "format compact", "close all", "close force",
+    "clear all", "clear x data", "clear variables", "clear functions",
+    "clc", "warning off all", "warning on", "more on", "diary on",
+    "colormap jet", "shading interp", "legend show", "legend boxoff",
+    "title Step", "xlabel time", "zoom on", "pan on", "rotate3d on",
+    "echo on", "profile on", "beep on", "disp done", "syms s t",
+    "global Kd", "persistent on", "save data", "load res", "cd mod",
+    "help no_such", "figure; hold on", "clf, grid on", "myfun on",
+    "    hold on"]
+
+
+@pytest.mark.parametrize("line", COMMANDS)
+def test_return_runs_a_command_as_typed_at_the_prompt(console, line):
+    console.interpreter.namespace["data"] = 1.0
+    ran = []
+    console._input.submitted.disconnect()
+    console._input.submitted.connect(ran.append)
+    _type(console._input, line)
+    text = console._input.text()
+    _key(console._input, Qt.Key_Return)
+    assert text == line
+    assert [r.strip() for r in ran] == [line.strip()]
+
+
+@pytest.mark.parametrize("which", ["script", "live"])
+def test_return_starts_a_new_line_after_a_command(which, request):
+    if which == "script":
+        editor = request.getfixturevalue("script")
+    else:
+        live = request.getfixturevalue("live")
+        editor = live.widget_for(live.document.cells[0]).editor
+        editor.setPlainText("")
+        editor.setFocus()
+    for line in COMMANDS:
+        editor.setPlainText("")
+        _type(editor, line)
+        _key(editor, Qt.Key_Return)
+        first, _, rest = editor.toPlainText().partition("\n")
+        assert (first, rest.strip()) == (line, "")
+
+
+def test_the_arrows_still_choose_a_name_for_clear(console):
+    console.interpreter.namespace["speed_limit"] = 1.0
+    line = console._input
+    _type(line, "clear speed")
+    assert console._completer.is_open()
+    _key(line, Qt.Key_Down)
+    _key(line, Qt.Key_Up)
+    _key(line, Qt.Key_Return)
+    assert line.text() == "clear speed_limit"              # and no brackets
+
+
+def test_a_row_of_a_matrix_is_not_a_command(app, interp):
+    from evans.console.matlab import command_at_end
+    assert command_at_end("A = [1 2\nhold on") is None
+    assert command_at_end("y = [a ste") is None
+    assert command_at_end("x = a + ste") is None
+    assert command_at_end("if a, hold on") == "hold"
+    assert command_at_end("x = 1;\nhold on") == "hold"
+    assert "step" in _names(code_request("A = [1 2\na ste", "matlab", interp))
+
+
+def test_python_at_the_prompt_still_completes(app, interp):
+    assert "len" in _names(code_request("not le", "console", interp))

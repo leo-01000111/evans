@@ -357,6 +357,28 @@ def _command_syntax(source: str, class_file: bool = False) -> str:
     return "\n".join(out)
 
 
+def command_at_end(source: str) -> str | None:
+    """
+    The command whose words the end of ``source`` is typing, as in
+    ``hold on`` or ``x = 1; format long``; ``None`` where the last word is
+    part of an expression. For the editors: words are text, not names.
+    """
+    head, _, line = source.rpartition("\n")
+    segments, _depth, _more = _segments(line)
+    last = segments[-1]
+    if _SYMS.match(last):
+        name = "syms"
+    elif _command_form(last) != last:
+        name = re.match(r"\s*(\w+)", last).group(1)
+    else:
+        return None
+    # A row of a matrix, or a line that goes on, is not a statement.
+    if len(segments) == 1 and head and not _command_syntax(
+            f"{head}\nhold on").endswith("\nhold('on')"):
+        return None
+    return name
+
+
 #: Names given a value on a line: ``load /2`` then divides.
 _ASSIGNED = re.compile(r"(?:^|[;,])\s*([A-Za-z_]\w*)\s*=(?!=)")
 
