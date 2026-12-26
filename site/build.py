@@ -74,7 +74,12 @@ PAGES = [
     ("issues.html", "Issues", "Known issues",
      "The bugs and gaps already known, and a form to report an issue.",
      "issues.html"),
+    ("privacy.html", "Privacy", "Privacy and legal",
+     "What this website and the app collect, why, and for how long.",
+     "privacy.html"),
 ]
+#: Linked from the footer only.
+NOT_IN_NAV = {"privacy.html"}
 
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
@@ -162,7 +167,7 @@ set(out&&d<0&&!h.classList.contains("nav-open"));}},{{passive:true}});}})();
     <div role="separator"><svg class="hp-marking" width="100%" height="28" aria-hidden="true" focusable="false"><defs><pattern id="hp-mk-evans" width="36" height="28" patternUnits="userSpaceOnUse"><rect class="edge" x="0.5" y="11.5" width="20" height="5" fill="currentColor" stroke-width="1"></rect></pattern></defs><rect x="0" y="0" width="100%" height="28" fill="url(#hp-mk-evans)"></rect></svg></div>
     <div class="site-footer__row">
       <p class="site-footer__copy data">Evans {version} · GPL v3 licence · © Leon Górecki</p>
-      <p class="site-footer__links data"><a href="{repo}">GitHub</a> · <a href="{releases}">Releases</a> · <a href="patch-notes.html">Patch notes</a> · <a href="issues.html">Known issues</a> · <a href="issues.html#report">Report an issue</a> · <a href="{kofi}">Buy me a coffee</a> · <a href="{home}">leongorecki.eu</a></p>
+      <p class="site-footer__links data"><a href="{repo}">GitHub</a> · <a href="{releases}">Releases</a> · <a href="patch-notes.html">Patch notes</a> · <a href="issues.html">Known issues</a> · <a href="issues.html#report">Report an issue</a> · <a href="privacy.html">Privacy and legal</a> · <a href="{kofi}">Buy me a coffee</a> · <a href="{home}">leongorecki.eu</a></p>
     </div>
     <p class="site-footer__note">MATLAB and Simulink are registered trademarks of The MathWorks, Inc. Evans is an independent project, not affiliated with or endorsed by MathWorks.</p>
   </footer>
@@ -180,6 +185,8 @@ try{{fetch(u,{{method:"POST",body:b,keepalive:true,mode:"cors",headers:{{"conten
 def nav(current: str) -> str:
     items = []
     for file, label, *_ in PAGES:
+        if file in NOT_IN_NAV:
+            continue
         if file == current:
             items.append(f'<span class="hp-sign hp-sign--location hp-sign--sm" aria-current="page"><span>{label}</span></span>')
         else:
