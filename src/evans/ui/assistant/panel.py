@@ -226,9 +226,12 @@ class AssistantPanel(QWidget):
             f"<p>Cedric answers with a free model on OpenRouter. Evans never "
             f"stores the key. Each question sends the selected code (or the "
             f"current %% section or cell, or what is typed at the prompt), "
-            f"your variables' names, types and sizes — never their values — "
-            f"and the last error, to OpenRouter and the model's host. Free "
-            f"models allow 50 questions a day.</p>")
+            f"your variables' names, types and sizes, and the last error, to "
+            f"OpenRouter and the model's host. A question about a loop also "
+            f"sends its transfer functions, one about a model sends the "
+            f"diagram with its values, and one about console output sends "
+            f"what you selected. Some free models may train on what they "
+            f"get. Free models allow 50 questions a day.</p>")
         steps.setWordWrap(True)
         steps.setTextFormat(Qt.RichText)
         steps.setOpenExternalLinks(True)

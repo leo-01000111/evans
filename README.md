@@ -476,12 +476,11 @@ bundled typefaces (Archivo, Martian Mono) keep their own SIL Open Font License, 
 beside them in `src/evans/ui/fonts/`.
 
 Cedric, the shrimp on the splash and at the foot of the rail, is not under the GPL: his name,
-drawing and design data (`src/evans/ui/cedric.py`) are all rights reserved, see
-[LICENSE-CEDRIC](LICENSE-CEDRIC). A fork that ships needs its own character.
-
-Every official build shows Cedric, so you may not pass one on. Point people to the
-[official download](https://github.com/leo-01000111/evans/releases/latest) instead. To share
-a copy of your own, take Cedric out first: his name, drawing and palette.
+drawing and design data (`src/evans/ui/cedric.py`) belong to Leon Górecki and have their own
+terms in [LICENSE-CEDRIC](LICENSE-CEDRIC). In short: you may pass on unchanged copies of Evans
+with Cedric in them, the installer included, so a course page or a computer room is fine. You
+may not use or redraw him anywhere else, and a changed version of Evans that you publish needs
+its own character.
 
 MATLAB and Simulink are registered trademarks of The MathWorks, Inc. Evans is an independent project, not affiliated with or endorsed by MathWorks. The project was called FauxMatlab before version 0.9; models and settings saved
 under that name still open.

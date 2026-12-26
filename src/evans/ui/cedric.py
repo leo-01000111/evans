@@ -2,7 +2,8 @@
 Cedric the shrimp, at the foot of the navigation rail: poke him to ask him.
 
 Cedric is not under the GNU GPL: his name, drawing and the design data in
-this file are all rights reserved (Leon Gorecki). See LICENSE-CEDRIC.
+this file belong to Leon Gorecki. He may be passed on inside unchanged copies
+of Evans and used nowhere else. See LICENSE-CEDRIC.
 
 The same Cedric as on leongorecki.eu and in the Cedric app: the shape is the
 site's ``assets/cedric/design.js`` (generated there from cedric-lab's

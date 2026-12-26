@@ -2777,6 +2777,8 @@ def about_html() -> str:
         f'<p>Named after <a href="{EVANS_WIKIPEDIA}">Walter R. Evans</a>, '
         "who invented the root locus.</p>"
         f'<p><a href="{HOME_PAGE}">{HOME_PAGE}</a><br>'
+        f'<a href="{HOME_PAGE.rstrip("/")}/privacy.html">Privacy and legal</a>'
+        "<br>"
         f'<a href="{KOFI}">Buy me a coffee</a> (Ko-fi)</p>'
         "<p><small>MATLAB and Simulink are registered trademarks of The "
         "MathWorks, Inc. Evans is an independent project, not affiliated "
