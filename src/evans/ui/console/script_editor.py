@@ -462,11 +462,16 @@ class ScriptEditor(QWidget):
             if now not in (None, document.on_disk) \
                     and self._ask_overwrite(path) != "overwrite":
                 return False
+        # A live script edited here as text stays trusted; one that changed
+        # elsewhere does not become so.
+        trusted = persist.trust_of(path) == persist.TRUSTED
         try:
             write_text(path, document.text())
         except OSError as exc:
             QMessageBox.critical(self, "Save error", str(exc))
             return False
+        if trusted:
+            persist.trust_model(path)
         renamed = document.path != path.resolve()
         document.path = path.resolve()
         document.code.document().setModified(False)

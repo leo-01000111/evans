@@ -334,6 +334,7 @@ class SimulinkLibrary:
         if len(pairs) % 2:
             raise MatlabError("sim: options come in name-value pairs.")
         saves = {"saveoutput": True, "savetime": True}
+        own_stop = False
         for name, value in zip(pairs[::2], pairs[1::2], strict=False):
             key = _norm(_as_text(name))
             if key == "starttime":
@@ -350,6 +351,8 @@ class SimulinkLibrary:
                 raise MatlabError(f"sim: unknown option '{_as_text(name)}'.")
             setting = _SETTINGS[key]
             settings[setting] = _setting_value(setting, value)
+            # This stop time is the caller's own text, not the model's.
+            own_stop = own_stop or setting == "StopTime"
 
         def tick(_fraction: float) -> None:
             from .lib_system import _stop_requested
@@ -362,16 +365,18 @@ class SimulinkLibrary:
         self._check_trust(target, "sim")
 
         from ..sim.workspace import stop_time
+        evaluate = self._evaluator(target)
         step = float(settings.get("MaxStep") or 0.0)
         try:
             result = simulate(
                 target, t_end=stop_time(settings["StopTime"],
-                                        self.rt.evaluate),
+                                        self.rt.evaluate if own_stop
+                                        else evaluate),
                 solver=str(settings["Solver"]),
                 max_step=step if step > 0 else None,
                 rtol=float(settings["RelTol"]),
                 atol=float(settings["AbsTol"]),
-                progress=tick, evaluate=self.rt.evaluate,
+                progress=tick, evaluate=evaluate,
                 output_times=output_times)
             if output_times is not None:
                 result = _sampled(result, output_times)
@@ -412,12 +417,12 @@ class SimulinkLibrary:
         from ..sim.scripts import BEFORE_RUN
         self._run_model_scripts(target, BEFORE_RUN, "linearize")
         self._check_trust(target, "linearize")
+        evaluate = self._evaluator(target)
         target, args = _analysis_ports(target, args)
         from ..sim.compile import CompileError
         from ..sim.workspace import WorkspaceError
         try:
-            return api.linearize(target, *args, evaluate=self.rt.evaluate,
-                                 **kwargs)
+            return api.linearize(target, *args, evaluate=evaluate, **kwargs)
         except (CompileError, WorkspaceError) as exc:
             raise MatlabError(f"linearize: {exc}") from None
         except LinearizationError as exc:
@@ -865,6 +870,14 @@ class SimulinkLibrary:
         if allowed is not None and not allowed(model):
             raise MatlabError(f"{who}: the model contains MATLAB code and is "
                               "not trusted, so it was not run.")
+
+    def _evaluator(self, model):
+        """What reads ``model``'s expressions: this workspace, or built-in
+        names only for one the app does not trust."""
+        from ..sim.workspace import plain_evaluate
+        trusted = getattr(self._bridge(), "is_trusted", None)
+        return (self.rt.evaluate if trusted is None or trusted(model)
+                else plain_evaluate)
 
     def _run_model_scripts(self, model, when: str, who: str) -> None:
         """

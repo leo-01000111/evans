@@ -41,7 +41,9 @@ _PLAIN_NAMES = frozenset({
     "round", "floor", "ceil", "fix", "mod", "rem", "min", "max", "sum",
     "prod"})
 _NAME = re.compile(r"[A-Za-z_]\w*")
-_PLAIN_TEXT = re.compile(r"^[\w\s+\-*/\\^.,;:()\[\]]*$")
+# ASCII: Python reads the full-width letters of a name as the plain ones, so
+# they would spell a name this list never sees.
+_PLAIN_TEXT = re.compile(r"^[\w\s+\-*/\\^.,;:()\[\]]*$", re.ASCII)
 
 
 def is_plain(text) -> bool:
@@ -66,12 +68,28 @@ _DEFAULT: Evaluator | None = None
 
 
 def default_evaluator() -> Evaluator:
-    """An empty MATLAB workspace: constants and functions, no variables."""
+    """
+    An empty MATLAB workspace: constants and the library's functions, no
+    variables, and no ``name.m`` from any folder.
+    """
     global _DEFAULT
     if _DEFAULT is None:
         from ..console.interpreter import Interpreter
-        _DEFAULT = Interpreter().evaluate
+        interpreter = Interpreter()
+        interpreter._matlab_runtime().builtin_only = True
+        _DEFAULT = interpreter.evaluate
     return _DEFAULT
+
+
+def plain_evaluate(text: str) -> Any:
+    """
+    The evaluator for a model that is not trusted: arithmetic on numbers
+    (:func:`is_plain`), with the built-in functions whatever files or
+    variables share their names. Anything else is refused.
+    """
+    if not is_plain(text):
+        raise WorkspaceError("it is MATLAB code, and the model is not trusted")
+    return default_evaluator()(text)
 
 
 def constant_value(text: str) -> Any:

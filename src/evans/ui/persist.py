@@ -12,6 +12,8 @@ user's real history.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -211,7 +213,6 @@ def _project_key(root: str | Path) -> str:
 
 def project_state(root: str | Path) -> dict:
     """What the project at ``root`` had open last time; ``{}`` if nothing."""
-    import json
     raw = settings().value(f"{PROJECTS_GROUP}/{_project_key(root)}/state")
     try:
         value = json.loads(raw) if isinstance(raw, str) and raw else {}
@@ -221,7 +222,6 @@ def project_state(root: str | Path) -> dict:
 
 
 def set_project_state(root: str | Path, state: dict) -> None:
-    import json
     settings().setValue(f"{PROJECTS_GROUP}/{_project_key(root)}/state",
                         json.dumps(state))
 
@@ -431,18 +431,79 @@ def set_scope_opens_in(choice: str) -> None:
 #: Model files whose scripts run without asking: the ones saved from Evans
 #: and the ones the user chose to trust (see ``sim/scripts.py``).
 TRUSTED_MODELS_KEY = "model/trustedModels"
+#: The SHA-256 each of those files had when it was trusted or last saved from
+#: Evans, as JSON {path: digest}. Beside the list rather than in it, so an
+#: older Evans still reads the list.
+TRUSTED_DIGESTS_KEY = "model/trustedDigests"
+#: What :func:`trust_of` answers.
+TRUSTED, CHANGED, UNKNOWN = "trusted", "changed", "unknown"
 
 
 def trusted_models() -> list[str]:
     return _string_list(settings().value(TRUSTED_MODELS_KEY))
 
 
-def trust_model(path: str | Path) -> None:
-    """Remember ``path`` as trusted; kept once, newest last."""
+def _trusted_digests() -> dict[str, str]:
+    try:
+        held = json.loads(str(settings().value(TRUSTED_DIGESTS_KEY) or "{}"))
+    except ValueError:
+        return {}
+    return {str(k): str(v) for k, v in held.items()} \
+        if isinstance(held, dict) else {}
+
+
+def _set_trusted(items: list[str], digests: dict[str, str]) -> None:
+    items = items[-500:]
+    kept = {os.path.normcase(p) for p in items}
+    settings().setValue(TRUSTED_MODELS_KEY, items)
+    settings().setValue(TRUSTED_DIGESTS_KEY, json.dumps(
+        {k: v for k, v in digests.items() if k in kept}))
+
+
+def file_digest(path: str | Path) -> str | None:
+    """The SHA-256 of the file's content; None when it cannot be read."""
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def trust_model(path: str | Path, digest: str | None = None) -> None:
+    """
+    Remember ``path`` as trusted with the content ``digest`` (by default
+    what the file holds now); kept once, newest last.
+    """
     from ..sim.scripts import path_key
     key = path_key(path)
     items = [p for p in trusted_models() if os.path.normcase(p) != key]
-    settings().setValue(TRUSTED_MODELS_KEY, [*items, key][-500:])
+    digests = _trusted_digests()
+    digests.pop(key, None)
+    digest = digest or file_digest(path)
+    if digest is not None:
+        digests[key] = digest
+    _set_trusted([*items, key], digests)
+
+
+def trust_of(path: str | Path, digest: str | None = None) -> str:
+    """
+    ``TRUSTED``, ``CHANGED`` (trusted once, but its content is no longer what
+    was trusted or saved from Evans) or ``UNKNOWN``. ``digest`` is that of
+    the content in question, by default what the file holds now.
+
+    An entry from before contents were remembered (1.0.0) has none: it stays
+    trusted, and takes the content it is first asked about with.
+    """
+    from ..sim.scripts import path_key
+    key = path_key(path)
+    if key not in {os.path.normcase(p) for p in trusted_models()}:
+        return UNKNOWN
+    digest = digest or file_digest(path)
+    held = _trusted_digests().get(key)
+    if held is None:
+        if digest is not None:
+            trust_model(path, digest)
+        return TRUSTED
+    return TRUSTED if digest == held else CHANGED
 
 
 def move_trust(old: str | Path, new: str | Path) -> None:
@@ -457,7 +518,13 @@ def move_trust(old: str | Path, new: str | Path) -> None:
             if not p.is_relative_to(old) and not p.is_relative_to(new)]
     carried = [path_key(new / p.relative_to(old))
                for p in items if p.is_relative_to(old)]
-    settings().setValue(TRUSTED_MODELS_KEY, [*kept, *carried][-500:])
+    held = _trusted_digests()
+    digests = {k: v for k, v in held.items()
+               if not Path(k).is_relative_to(old)
+               and not Path(k).is_relative_to(new)}
+    digests |= {path_key(new / Path(k).relative_to(old)): v
+                for k, v in held.items() if Path(k).is_relative_to(old)}
+    _set_trusted([*kept, *carried], digests)
 
 
 #: The command palette's recently used entries, newest first (their ids).

@@ -9,6 +9,7 @@ typed ports and need not be linear, so it needs its own container —
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Iterator
@@ -178,6 +179,9 @@ class SimModel:
         #: The file the model was loaded from or last saved to; not saved in
         #: it. Script paths are relative to it.
         self.path: Path | None = None
+        #: SHA-256 of that file as it was read or written here: what "this
+        #: file is trusted" was said about. None while there is no file.
+        self.file_digest: str | None = None
         #: Keys a later version wrote, at the top level and in ``settings``.
         #: Blocks and connections carry their own.
         self.extra: dict[str, Any] = {}
@@ -678,26 +682,31 @@ class SimModel:
         # Saved somewhere else: relative script paths follow the files.
         rebase(self.scripts, self.path, path)
         text = json.dumps(self.to_dict(), indent=2)
+        data = text.replace("\n", os.linesep).encode("utf-8")
         # Written whole beside the target, then swapped in: a failure part
         # way leaves the old file as it was, never a half-written one.
         part = path.with_name(path.name + ".part")
         try:
-            part.write_text(text, encoding="utf-8")
+            part.write_bytes(data)
             os.replace(part, path)
         finally:
             part.unlink(missing_ok=True)
         self.path = path
+        self.file_digest = hashlib.sha256(data).hexdigest()
 
     @classmethod
     def load(cls, path: str | Path) -> SimModel:
-        model = cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+        data = Path(path).read_bytes()
+        model = cls.from_dict(json.loads(data.decode("utf-8")))
         model.name = Path(path).stem
         model.path = Path(path)
+        model.file_digest = hashlib.sha256(data).hexdigest()
         return model
 
     def copy(self) -> SimModel:
         model = SimModel.from_dict(self.to_dict())
         model.path = self.path
+        model.file_digest = self.file_digest
         return model
 
 
