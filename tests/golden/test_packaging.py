@@ -322,3 +322,51 @@ def test_the_roadmap_and_the_history_are_referenced():
     assert "docs/ROADMAP.md" in text and "docs/HISTORY.md" in text
     assert (ROOT / "docs" / "ROADMAP.md").exists()
     assert (ROOT / "docs" / "HISTORY.md").exists()
+
+
+# ── Qt Virtual Keyboard: GPL only, so not in a build ────────────
+
+def _keyboard():
+    import runpy
+    return runpy.run_path(str(ROOT / "tools" / "qt_keyboard.py"))
+
+
+@pytest.mark.parametrize("name", [
+    "PySide6\\plugins\\platforminputcontexts\\qtvirtualkeyboardplugin.dll",
+    "PySide6\\Qt6VirtualKeyboard.dll", "PySide6\\Qt6Quick.dll",
+    "PySide6\\Qt6Qml.dll", "PySide6\\Qt6QmlWorkerScript.dll",
+    "PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.dylib",
+    "PySide6/Qt/lib/QtVirtualKeyboard.framework/Versions/A/QtVirtualKeyboard",
+    "PySide6/Qt/lib/QtQuick.framework/Versions/A/Resources/Info.plist",
+    "PySide6/Qt/lib/QtQmlModels.framework/QtQmlModels"])
+def test_the_keyboards_files_are_left_out(name):
+    assert _keyboard()["without_keyboard"]([(name, "source", "BINARY")]) == []
+
+
+@pytest.mark.parametrize("name", [
+    "PySide6\\Qt6Core.dll", "PySide6\\Qt6PdfWidgets.dll", "PySide6\\QtTest.pyd",
+    "PySide6\\plugins\\platforms\\qwindows.dll",
+    "PySide6/Qt/lib/QtGui.framework/Versions/A/QtGui",
+    "PySide6/Qt/plugins/platforms/libqcocoa.dylib",
+    "evans/help/pages/keyboard.md"])
+def test_everything_else_stays(name):
+    entry = (name, "source", "BINARY")
+    assert _keyboard()["without_keyboard"]([entry]) == [entry]
+
+
+def test_a_build_with_the_keyboard_stops(tmp_path):
+    check = _keyboard()["check"]
+    (tmp_path / "PySide6").mkdir()
+    (tmp_path / "PySide6" / "Qt6Core.dll").write_bytes(b"")
+    check(tmp_path)
+    (tmp_path / "PySide6" / "Qt6VirtualKeyboard.dll").write_bytes(b"")
+    with pytest.raises(SystemExit, match="Virtual Keyboard"):
+        check(tmp_path)
+    with pytest.raises(SystemExit):
+        check(tmp_path / "missing")
+
+
+def test_the_spec_filters_the_keyboard_and_checks_the_result():
+    spec = (ROOT / "packaging" / "evans.spec").read_text(encoding="utf-8")
+    filtered = spec.index('a.binaries = KEYBOARD["without_keyboard"]')
+    assert filtered < spec.index("coll = COLLECT(") < spec.index('KEYBOARD["check"]')

@@ -36,6 +36,7 @@ them (grep, go-to-definition), don't read them whole.**
 | Script | What it does |
 |---|---|
 | `build_notices.py` | writes the third-party licence notices `packaging/evans.spec` puts in every build (texts the wheels lack are in `packaging/licences/`) |
+| `qt_keyboard.py` | keeps Qt Virtual Keyboard (GPL only) out of a build, and stops a build that has it; run by `packaging/evans.spec` |
 | `build_examples.py` | rebuilds the `.evx` examples under File > Examples |
 | `probe_edges.py` | calls every console function with awkward inputs (see below) |
 | `capture_screenshots.py` | regenerates the screenshots from real windows, Day and Night, on throwaway INI settings (the user's settings stay as they are): `docs/theme-day.png` and `docs/theme-night.png` (README and the site) plus Start, Model and Console under `docs/screenshots/`. `python tools/capture_screenshots.py [--out DIR] [--only NAME ...]`; run it at every release; tested by `tests/test_capture_tool.py` |

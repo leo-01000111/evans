@@ -137,6 +137,12 @@ a = Analysis(
     noarchive=False,
 )
 
+# Qt Virtual Keyboard is GPL only, and nothing else here uses the Qt Quick and
+# QML libraries it brings. `datas` too: a Mac framework has files there.
+KEYBOARD = runpy.run_path(str(ROOT / "tools" / "qt_keyboard.py"))
+a.binaries = KEYBOARD["without_keyboard"](a.binaries)
+a.datas = KEYBOARD["without_keyboard"](a.datas)
+
 pyz = PYZ(a.pure)
 
 def _exe(name: str, console: bool):
@@ -185,6 +191,7 @@ coll = COLLECT(
     upx_exclude=[],
     name="Evans",
 )
+KEYBOARD["check"](Path(DISTPATH) / "Evans")     # stops the build if it is back
 
 # ── macOS: the folder becomes Evans.app ──
 #
