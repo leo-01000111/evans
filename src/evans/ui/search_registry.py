@@ -43,7 +43,7 @@ WORKSPACE_PROPERTY = "workspace"
 SYNONYMS: dict[str, tuple[str, ...]] = {
     "file.open": ("open m file", "open script", "open model", "load file"),
     "file.new_script": ("new m file",),
-    "file.export.export_pane_as_png": ("export figure", "save plot",
+    "file.export.active_pane_as_figure": ("export figure", "save plot",
                                        "save figure", "save picture",
                                        "export image", "export graph"),
     "file.export.export_what_is_shown": ("export figure", "save plot",
