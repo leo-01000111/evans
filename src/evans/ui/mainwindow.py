@@ -161,6 +161,8 @@ class MainWindow(QMainWindow):
         #: The command palette and the shortcut sheet, built on first use.
         self._search = None
         self._shortcuts = None
+        #: Help ▸ Report a problem, once it has been opened.
+        self._report = None
         #: Snapshots are shared: the bar above the tabs, the Compare button
         #: and the console all read the same store.
         self.snapshots = SnapshotStore()
@@ -1591,6 +1593,12 @@ class MainWindow(QMainWindow):
             "Check for &updates…", self,
             triggered=lambda: self.updater.check(),
             statusTip="Look for a newer Evans on GitHub"))
+        act_report = QAction("&Report a problem…", self)
+        act_report.setObjectName("help.report_problem")
+        act_report.setStatusTip("The version, the system and the last errors, "
+                                "to read and send yourself")
+        act_report.triggered.connect(self.show_report)
+        help_menu.addAction(act_report)
         help_menu.addSeparator()
         help_menu.addAction(QAction("About", self,
                                      triggered=self._show_about))
@@ -1707,6 +1715,19 @@ class MainWindow(QMainWindow):
         self._shortcuts.raise_()
         self._shortcuts.activateWindow()
         return self._shortcuts
+
+    def show_report(self, *_ignored):
+        """Help ▸ Report a problem: non-modal. One still open is kept, with
+        what was typed in it; otherwise its text is read afresh."""
+        from .report_dialog import ReportDialog
+        if self._report is None or not self._report.isVisible():
+            if self._report is not None:
+                self._report.deleteLater()
+            self._report = ReportDialog(self)
+        self._report.show()
+        self._report.raise_()
+        self._report.activateWindow()
+        return self._report
 
     # ── Preferences ───────────────────────────────────────────
 

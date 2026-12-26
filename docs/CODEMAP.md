@@ -71,7 +71,9 @@ them (grep, go-to-definition), don't read them whole.**
   `has_code` / `is_plain`, the question in `SimTab.code_allowed`, the canvas's
   `may_compile`, the live editor's `_own`; tests `tests/golden/test_untrusted_files.py`.
 - **Writing a user's file**: `evans/files.py` (whole or not at all). Errors nothing caught
-  are shown and logged by `ui/crashlog.py`; tests `tests/golden/test_safe_start_and_save.py`.
+  are shown and logged by `ui/crashlog.py`, which also logs what the panels catch and one
+  line of system details per start; tests `tests/golden/test_safe_start_and_save.py`. Help ▸
+  Report a problem is `ui/report_dialog.py`; tests `tests/golden/test_report.py`.
 - **Projects** (a folder with one `<name>.evproj` and ordinary files): the Qt-free core is
   `evans/project.py` (`create`, `load`, `save`, `find`, `files`, the loop's `loop.json`);
   tests `tests/test_project.py`, the frozen fixture `tests/fixtures/projects/v1/`. The

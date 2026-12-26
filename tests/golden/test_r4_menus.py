@@ -199,7 +199,8 @@ def test_the_view_menu(win):
 def test_the_help_menu(win):
     help_menu = _menu(win, "Help")
     assert _texts(help_menu) == [
-        "Documentation", "Keyboard shortcuts", "Check for updates…", "About"]
+        "Documentation", "Keyboard shortcuts", "Check for updates…",
+        "Report a problem…", "About"]
     assert help_menu.actions()[0].shortcut().toString() == "F1"
 
 

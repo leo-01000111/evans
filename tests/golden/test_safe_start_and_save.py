@@ -4,6 +4,7 @@ a failed save leaves the old file, and an uncaught error is shown."""
 from __future__ import annotations
 
 import json
+import logging
 import sys
 
 import pytest
@@ -175,6 +176,8 @@ def test_an_uncaught_error_is_shown_and_logged(tmp_path, monkeypatch):
     monkeypatch.setattr(crashlog.threading, "excepthook",
                         crashlog.threading.excepthook)
     monkeypatch.setattr(sys, "__excepthook__", lambda *a: None)
+    logger = logging.getLogger("evans")
+    monkeypatch.setattr(logger, "handlers", list(logger.handlers))
     crashlog.install()
     try:
         raise RuntimeError("the plant is on fire")

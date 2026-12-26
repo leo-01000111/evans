@@ -124,6 +124,7 @@ def main() -> None:
     from evans.ui import crashlog, theme, theme_qt
 
     crashlog.install()
+    crashlog.start_session()
     theme.load_fonts()
     theme.set_mode(theme.saved_mode(), persist=False)
     theme_qt.apply(app)
