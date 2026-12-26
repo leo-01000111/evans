@@ -31,6 +31,7 @@ EXTRA_KEYS: tuple[tuple[str, str, str], ...] = (
     ("Model canvas", "Ctrl+drag a wire", "Pull a branch out of the wire"),
     ("Model canvas", "Wheel", "Zoom the diagram"),
     ("Model canvas", "Ctrl+wheel", "Scroll the diagram (with Shift: sideways)"),
+    ("Model canvas", "Touchpad pinch", "Zoom the diagram"),
     ("Command window", "Up / Down", "Walk through the commands typed before"),
     ("Command window", "Tab", "Complete the name being typed"),
     ("Command window", "Ctrl+Space", "Show every completion here"),

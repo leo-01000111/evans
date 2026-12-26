@@ -14,8 +14,25 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QLineF, QPoint, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QPen, QUndoStack
+from PySide6.QtCore import (
+    QEvent,
+    QLineF,
+    QPoint,
+    QPointF,
+    QRectF,
+    Qt,
+    QTimer,
+    Signal,
+)
+from PySide6.QtGui import (
+    QColor,
+    QInputDevice,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QUndoStack,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QGraphicsItem,
@@ -1097,14 +1114,52 @@ class SimCanvas(QGraphicsView):
 
     #: How much one wheel notch zooms.
     WHEEL_ZOOM = 1.15
+    #: One notch of an ordinary mouse wheel, in Qt's angle units.
+    WHEEL_NOTCH = 120
+    #: How far zooming in or out goes, as a scale.
+    MIN_ZOOM, MAX_ZOOM = 0.1, 8.0
+
+    def zoom_by(self, factor: float) -> None:
+        """Zoom around the cursor, within the limits. A diagram fitted
+        smaller than the limit may still zoom in from there."""
+        now = self.transform().m11()
+        if now <= 0 or factor <= 0:
+            return
+        target = min(max(now * factor, min(self.MIN_ZOOM, now)),
+                     max(self.MAX_ZOOM, now))
+        if target != now:
+            self.scale(target / now, target / now)
+
+    @staticmethod
+    def _touchpad_scroll(event) -> bool:
+        """
+        Whether a scroll is known to come from a touchpad: it is given in
+        pixels. X11 gives those for some mouse wheels too, but names the
+        device. Windows never gives them: there a touchpad scroll looks like
+        a fine-stepped wheel, and zooms in proportion.
+        """
+        if event.pixelDelta().isNull():
+            return False
+        return (QApplication.platformName() != "xcb"
+                or event.device().type() == QInputDevice.DeviceType.TouchPad)
 
     def wheelEvent(self, event) -> None:
         """
         The wheel zooms, around the cursor, as in a diagram editor; with
-        Ctrl it scrolls like a page (Shift as well: sideways).
+        Ctrl it scrolls like a page (Shift as well: sideways). A touchpad
+        scrolls, and its pinch zooms.
+
+        Windows sends a pinch as Ctrl+wheel in steps finer than a notch, so
+        those zoom. A mouse with a fine-stepped (free-spinning) wheel sends
+        the same thing, and cannot be told apart.
         """
         delta = event.angleDelta()
-        if event.modifiers() & Qt.ControlModifier:
+        touchpad = self._touchpad_scroll(event)
+        ctrl = bool(event.modifiers() & Qt.ControlModifier)
+        pinch = (ctrl and not touchpad and delta.y() % self.WHEEL_NOTCH != 0)
+        if touchpad or (ctrl and not pinch):
+            if touchpad:
+                delta = event.pixelDelta()
             dx, dy = delta.x(), delta.y()
             if event.modifiers() & Qt.ShiftModifier and not dx:
                 dx, dy = dy, 0
@@ -1112,9 +1167,17 @@ class SimCanvas(QGraphicsView):
             hbar.setValue(hbar.value() - dx)
             vbar.setValue(vbar.value() - dy)
         elif delta.y():
-            factor = self.WHEEL_ZOOM if delta.y() > 0 else 1 / self.WHEEL_ZOOM
-            self.scale(factor, factor)
+            self.zoom_by(self.WHEEL_ZOOM ** (delta.y() / self.WHEEL_NOTCH))
         event.accept()
+
+    def viewportEvent(self, event) -> bool:         # noqa: N802 (Qt API)
+        """A pinch on a Mac's touchpad comes as a gesture, not a wheel."""
+        if (event.type() == QEvent.NativeGesture
+                and event.gestureType() == Qt.ZoomNativeGesture):
+            self.zoom_by(1.0 + event.value())
+            event.accept()
+            return True
+        return super().viewportEvent(event)
 
     def _item_at(self, pos):
         """

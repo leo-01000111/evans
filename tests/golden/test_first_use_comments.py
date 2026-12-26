@@ -167,12 +167,12 @@ def test_the_title_is_in_the_menus_font(app, win):
 
 # ── the Model canvas: the wheel zooms, Ctrl+wheel scrolls ──
 
-def _wheel(view, dy, modifiers=Qt.NoModifier):
+def _wheel(view, dy, modifiers=Qt.NoModifier, pixels=(0, 0)):
     from PySide6.QtCore import QPoint, QPointF
     from PySide6.QtGui import QWheelEvent
     centre = QPointF(view.viewport().rect().center())
     event = QWheelEvent(centre, QPointF(view.mapToGlobal(centre.toPoint())),
-                        QPoint(0, 0), QPoint(0, dy), Qt.NoButton, modifiers,
+                        QPoint(*pixels), QPoint(0, dy), Qt.NoButton, modifiers,
                         Qt.NoScrollPhase, False)
     view.wheelEvent(event)
 
@@ -198,3 +198,69 @@ def test_the_wheel_zooms_the_canvas_and_ctrl_wheel_scrolls(app):
     assert bar.value() > start              # scrolled down, like a page
     assert view.transform().m11() == zoom   # and did not zoom
     tab.deleteLater()
+
+
+# ── a touchpad on the Model canvas ──
+
+@pytest.fixture
+def view(app):
+    from evans.ui.sim.sim_tab import SimTab
+    tab = SimTab()
+    tab.resize(900, 600)
+    tab.show()
+    _settle(app)
+    tab._canvas.resetTransform()
+    yield tab._canvas
+    tab.close()
+    tab.deleteLater()
+
+
+def test_fine_wheel_steps_zoom_as_much_as_one_notch(view):
+    for _ in range(15):
+        _wheel(view, 8)
+    assert view.transform().m11() == pytest.approx(view.WHEEL_ZOOM)
+
+
+def test_the_zoom_stops_at_its_limits(view):
+    for _ in range(60):
+        _wheel(view, 120)
+    assert view.transform().m11() == pytest.approx(view.MAX_ZOOM)
+    for _ in range(80):
+        _wheel(view, -120)
+    assert view.transform().m11() == pytest.approx(view.MIN_ZOOM)
+
+
+def test_a_diagram_fitted_below_the_limit_does_not_jump(view):
+    view.scale(0.05, 0.05)
+    _wheel(view, -120)
+    assert view.transform().m11() == pytest.approx(0.05)
+    _wheel(view, 120)
+    assert view.transform().m11() == pytest.approx(0.05 * view.WHEEL_ZOOM)
+
+
+def test_a_scroll_given_in_pixels_pans(app, view):
+    view.scale(3, 3)
+    _settle(app)
+    across, down = view.horizontalScrollBar(), view.verticalScrollBar()
+    for bar in (across, down):
+        bar.setValue((bar.minimum() + bar.maximum()) // 2)
+    start = across.value(), down.value()
+    _wheel(view, -30, pixels=(-7, -20))
+    assert (across.value(), down.value()) == (start[0] + 7, start[1] + 20)
+    assert view.transform().m11() == pytest.approx(3)
+
+
+def test_a_pinch_sent_as_fine_ctrl_wheel_zooms(view):
+    _wheel(view, 30, Qt.ControlModifier)
+    assert view.transform().m11() == pytest.approx(view.WHEEL_ZOOM ** 0.25)
+
+
+def test_a_native_pinch_zooms(app, view):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QNativeGestureEvent, QPointingDevice
+    at = QPointF(view.viewport().rect().center())
+    event = QNativeGestureEvent(
+        Qt.ZoomNativeGesture, QPointingDevice.primaryPointingDevice(), 2,
+        at, at, at, 0.1, QPointF())
+    app.sendEvent(view.viewport(), event)
+    assert view.transform().m11() == pytest.approx(1.1)

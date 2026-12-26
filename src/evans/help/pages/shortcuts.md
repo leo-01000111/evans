@@ -50,6 +50,7 @@ Every shortcut in the menus, and the few keys that belong to one widget. Press C
 - Ctrl+drag a wire: Pull a branch out of the wire
 - Wheel: Zoom the diagram
 - Ctrl+wheel: Scroll the diagram (with Shift: sideways)
+- Touchpad pinch: Zoom the diagram
 
 ## Command window
 
