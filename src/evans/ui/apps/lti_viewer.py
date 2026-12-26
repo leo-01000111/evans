@@ -12,8 +12,9 @@ from __future__ import annotations
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QImage
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QGraphicsRectItem,
     QHBoxLayout,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...console.figures import FigureSpec
 from ...core.collection import SystemCollection
 from ...core.viewer import (
     CHARACTERISTICS,
@@ -37,7 +39,7 @@ from ...core.viewer import (
     compute,
 )
 from .. import theme
-from ..design import EmptyState
+from ..design import TIGHT, EmptyState
 from ..guard import GuardedPanel, guard
 from ..plots import (
     COLORS,
@@ -61,6 +63,31 @@ from ..plots import (
 )
 from ..tabs.modern.widgets import frame_poles
 
+#: The width of both left axes of a Bode pair: room for "−1080".
+PHASE_AXIS_WIDTH = 58
+#: What the lower plot of the pair has under its frame: the frequency axis.
+_SHARED_AXIS = 38
+
+
+class _SharedAxisSplitter(QSplitter):
+    """Two plots over one axis: the frames get equal heights until the user
+    drags the handle."""
+
+    def __init__(self, orientation) -> None:
+        super().__init__(orientation)
+        self._dragged = False
+        self.splitterMoved.connect(self._on_moved)
+
+    def _on_moved(self, *_ignored) -> None:
+        self._dragged = True
+
+    def resizeEvent(self, event) -> None:                # noqa: N802 (Qt API)
+        super().resizeEvent(event)
+        if not self._dragged and self.count() == 2:
+            room = self.height() - self.handleWidth()
+            upper = max((room - _SHARED_AXIS) // 2, 0)
+            self.setSizes([upper, room - upper])
+
 
 class _LiveCurves:
     """What a drawn viewer holds: each curve's identity, and its plot item."""
@@ -75,6 +102,8 @@ class LTIViewer(QWidget, GuardedPanel):
 
     #: A system was double-clicked: analyse it in the main tabs.
     open_requested = Signal(str, object)
+    #: What was just copied or saved, for the status bar.
+    exported = Signal(str)
 
     def __init__(self, collection: SystemCollection | None = None,
                  compact: bool = False, parent=None) -> None:
@@ -104,6 +133,7 @@ class LTIViewer(QWidget, GuardedPanel):
         #: The curve items on screen, for an in-place update (see
         #: ``set_collection``); None when what is drawn is not that.
         self._live: _LiveCurves | None = None
+        self._data: ViewerData | None = None
         self._live_items: list = []
         self._legends: list = []
         #: Step-response limits to shade (see `core.pidlimits.limit_zones`);
@@ -149,7 +179,9 @@ class LTIViewer(QWidget, GuardedPanel):
         right_lay = QVBoxLayout(right)
         right_lay.setContentsMargins(0, 0, 0, 0)
 
-        top = QHBoxLayout()
+        self._top = QWidget()
+        top = QHBoxLayout(self._top)
+        top.setContentsMargins(0, 0, 0, 0)
         self._kind_label = QLabel("Response:")
         top.addWidget(self._kind_label)
         self._kind_combo = QComboBox()
@@ -168,7 +200,7 @@ class LTIViewer(QWidget, GuardedPanel):
         self._note = QLabel("")
         self._note.setStyleSheet("color: palette(mid);")
         top.addWidget(self._note)
-        right_lay.addLayout(top)
+        right_lay.addWidget(self._top)
 
         self._plot_host = QWidget()
         self._plot_lay = QVBoxLayout(self._plot_host)
@@ -186,6 +218,16 @@ class LTIViewer(QWidget, GuardedPanel):
             self._kind_combo.hide()
             self._kind_label.hide()
             outer.setContentsMargins(0, 0, 0, 0)
+
+    def hide_top_row(self) -> None:
+        """For a pane, whose own header holds the menu and the note: the row
+        of buttons over the plot is height the plot can use."""
+        self._top.hide()
+
+    @property
+    def note(self) -> str:
+        """The remark that goes with what is drawn."""
+        return self._note.text()
 
     # ── collection management ───────────────────────────────────
 
@@ -303,19 +345,69 @@ class LTIViewer(QWidget, GuardedPanel):
 
     def _characteristics_menu(self) -> QMenu:
         menu = QMenu(self)
+        self.fill_menu(menu)
+        return menu
+
+    def fill_menu(self, menu: QMenu) -> None:
+        """The plot's menu: its characteristics, then the figure to export."""
+        menu.addSection("Characteristics")
         available = CHARACTERISTICS[self._kind]
         if not available:
             menu.addAction(QAction(
-                f"{self._kind.value} has no characteristics", self,
+                f"{self._kind.value} has no characteristics", menu,
                 enabled=False))
-            return menu
         for characteristic in available:
-            action = QAction(characteristic.value, self, checkable=True)
+            action = QAction(characteristic.value, menu, checkable=True)
             action.setChecked(characteristic in self._characteristics)
             action.toggled.connect(
                 lambda on, c=characteristic: self.set_characteristic(c, on))
             menu.addAction(action)
-        return menu
+        menu.addSection("Figure")
+        drawn = self._data is not None and bool(self._data.curves)
+        for text, slot in (("Copy figure", self.copy_figure),
+                           ("Save figure…", self.save_figure)):
+            action = menu.addAction(text)
+            action.setEnabled(drawn)
+            action.triggered.connect(lambda _checked=False, s=slot: s())
+
+    # ── the figure, for a report ────────────────────────────────
+
+    def figure_spec(self) -> FigureSpec | None:
+        """The curves on screen as a figure, or None when there are none."""
+        if self._data is None or not self._data.curves:
+            return None
+        from .viewer_figure import figure_spec
+        # Not self._data: a drag moves the curves without redrawing the marks.
+        spec = figure_spec(compute(self.collection, self._kind,
+                                   self._characteristics))
+        plots = self.findChildren(pg.PlotWidget)
+        if len(plots) == 1:             # as far zoomed in as it is on screen
+            (left, right), (low, high) = plots[0].getPlotItem().viewRange()
+            spec.extra.update(xlim=(left, right), ylim=(low, high))
+        return spec
+
+    @guard("copy figure")
+    def copy_figure(self) -> None:
+        """Put the figure on the clipboard, on a white page."""
+        spec = self.figure_spec()
+        if spec is None:
+            return
+        from ...console import figure_mpl
+        image = QImage.fromData(figure_mpl.png(spec, dpi=200))
+        QApplication.clipboard().setImage(image)
+        self.exported.emit(f"{spec.title} copied")
+
+    @guard("save figure")
+    def save_figure(self) -> None:
+        """Ask for a file, then write the figure as PNG, SVG, PDF…"""
+        spec = self.figure_spec()
+        if spec is None:
+            return
+        from ..console.figure_view import save_spec_dialog
+        name = self._kind.value.lower().replace(" ", "-")
+        path = save_spec_dialog(self, spec, name)
+        if path is not None:
+            self.exported.emit(f"Figure written to {path}")
 
     # ── drawing ─────────────────────────────────────────────────
 
@@ -338,6 +430,7 @@ class LTIViewer(QWidget, GuardedPanel):
     def _draw(self) -> None:
         data = compute(self.collection, self._kind, self._characteristics)
         self._note.setText(data.note)
+        self._data = data
         self._clear_plots()
         self._live = None
         self._live_items: list = []
@@ -376,8 +469,10 @@ class LTIViewer(QWidget, GuardedPanel):
 
     def _draw_one_panel(self, data: ViewerData) -> None:
         nichols = data.kind is ResponseKind.NICHOLS
-        widget = (make_freq_plot(data.kind.value, data.ylabel) if data.log_x
-                  else make_plot(data.kind.value, data.xlabel, data.ylabel,
+        # A pane's header says what it shows; a title inside would say it twice.
+        title = "" if self.compact else data.kind.value
+        widget = (make_freq_plot(title, data.ylabel) if data.log_x
+                  else make_plot(title, data.xlabel, data.ylabel,
                                  x_unit="phase" if nichols else None,
                                  y_unit="db" if nichols else None))
         plot = widget.getPlotItem()
@@ -433,12 +528,19 @@ class LTIViewer(QWidget, GuardedPanel):
             plot.plot([0.0, 0.0], [min(reach), max(reach)], pen=None)
 
     def _draw_two_panels(self, data: ViewerData) -> None:
-        splitter = QSplitter(Qt.Vertical)
-        top = make_freq_plot(f"{data.kind.value} — magnitude", data.ylabel,
-                             y_unit="db")
-        bottom = make_freq_plot(f"{data.kind.value} — phase",
-                                data.phase_label, y_unit="phase")
+        # One frequency axis for the two: the upper plot keeps its grid but
+        # not the numbers, and the captions on the left say which is which.
+        splitter = _SharedAxisSplitter(Qt.Vertical)
+        top = make_freq_plot("" if self.compact else data.kind.value,
+                             data.ylabel, xlabel="", y_unit="db")
+        bottom = make_freq_plot("", data.phase_label, y_unit="phase")
         top.setXLink(bottom)
+        hidden = top.getPlotItem().getAxis("bottom")
+        hidden.setStyle(showValues=False, tickLength=0)
+        hidden.setHeight(TIGHT)
+        for widget in (top, bottom):        # the two frames line up
+            widget.getPlotItem().getAxis("left").setWidth(PHASE_AXIS_WIDTH)
+            widget.setMinimumHeight(0)
         splitter.addWidget(top)
         splitter.addWidget(bottom)
 

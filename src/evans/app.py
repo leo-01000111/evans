@@ -160,10 +160,10 @@ def main() -> None:
 
     win = MainWindow(arch)
     # A saved layout comes back; a first launch opens the 2x2 grid (step,
-    # Bode, root locus, metrics) rather than one lonely step response.
+    # Bode, root locus, metrics), or two panes on a screen too low for four.
     restored = win.restore_layout()
     if not restored:
-        win.set_pane_layout(4)
+        win.set_pane_layout(win.first_pane_layout())
     # Start (the default), or what was open last time; a file named on the
     # command line skips it.
     files = _file_arguments(app.arguments()[1:])

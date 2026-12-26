@@ -32,7 +32,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -52,7 +53,7 @@ from PySide6.QtWidgets import (
 from ..core.architecture import CourseArchitecture
 from ..core.collection import SystemCollection
 from ..core.viewer import ResponseKind
-from . import iconset
+from . import iconset, theme
 from .design import TIGHT, ElidedCombo, monospace
 from .guard import GuardedPanel, guard
 
@@ -320,10 +321,39 @@ class _FitCombo(ElidedCombo):
         return hint
 
 
+class _Remark(QLabel):
+    """The plot's note, in what room the header has left; the tooltip has it
+    all."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setAccessibleName("note")
+
+    def setText(self, text: str) -> None:                 # noqa: N802 (Qt API)
+        if text != self.text():
+            super().setText(text)
+            self.setToolTip(text)
+
+    def minimumSizeHint(self) -> QSize:                   # noqa: N802
+        return QSize(0, 0)
+
+    def paintEvent(self, _event) -> None:                 # noqa: N802
+        painter = QPainter(self)
+        painter.setPen(QColor(theme.tokens().ink_muted))
+        room = self.rect().adjusted(TIGHT, 0, -TIGHT, 0)
+        text = self.fontMetrics().elidedText(self.text(), Qt.ElideRight,
+                                             room.width())
+        if len(text) > 8 or text == self.text():      # not a stray "cr…"
+            painter.drawText(room, Qt.AlignRight | Qt.AlignVCenter, text)
+
+
 class AnalysisPane(QFrame):
     """A content picker, a source picker, and whatever they selected."""
 
     changed = Signal()
+    #: What was just copied or saved, for the status bar.
+    exported = Signal(str)
 
     def __init__(self, arch: CourseArchitecture, key: str = "step",
                  tab_factory=None, parent=None,
@@ -400,7 +430,23 @@ class AnalysisPane(QFrame):
         self._compare_btn.setMenu(self._compare_menu)
         self._compare_btn.setVisible(self._kind.is_plot)
         header.addWidget(self._compare_btn)
-        header.addStretch()
+
+        # Plot: what is marked on the curves, and the figure for a report.
+        self._plot_btn = QToolButton(self)
+        self._plot_btn.setText("Plot")
+        self._plot_btn.setAutoRaise(True)
+        self._plot_btn.setPopupMode(QToolButton.InstantPopup)
+        self._plot_btn.setAccessibleName("Plot options")
+        self._plot_btn.setToolTip(
+            "Mark characteristics on the curves; copy or save the figure")
+        self._plot_menu = QMenu(self._plot_btn)
+        self._plot_menu.aboutToShow.connect(self._fill_plot_menu)
+        self._plot_btn.setMenu(self._plot_menu)
+        self._plot_btn.setVisible(self._kind.is_plot)
+        header.addWidget(self._plot_btn)
+
+        self._remark = _Remark()
+        header.addWidget(self._remark, stretch=1)
         self._header = header
         outer.addLayout(header)
 
@@ -420,8 +466,6 @@ class AnalysisPane(QFrame):
         (the minimum-phase view wants 1124 px) takes its row's height from
         the other row. Equal hints leave the equal stretch factors in charge.
         """
-        from PySide6.QtCore import QSize
-
         return QSize(480, 320)
 
     # ── state ───────────────────────────────────────────────────
@@ -474,6 +518,7 @@ class AnalysisPane(QFrame):
         self._kind = kind(self._picker.itemData(index))
         self._source.setEnabled(self._uses_source)
         self._compare_btn.setVisible(self._kind.is_plot)
+        self._plot_btn.setVisible(self._kind.is_plot)
         self._mark_sources()
         self._rebuild()
         self.changed.emit()
@@ -567,6 +612,11 @@ class AnalysisPane(QFrame):
                 action.toggled.connect(
                     lambda on, k=option.key: self.tick_compare(k, on))
 
+    def _fill_plot_menu(self) -> None:
+        self._plot_menu.clear()
+        if self._kind.is_plot and self._content is not None:
+            self._content.fill_menu(self._plot_menu)
+
     def _compared(self) -> list[tuple[str, Any]]:
         """``(name, system)`` of each ticked entry still on offer."""
         source = self.source
@@ -638,11 +688,21 @@ class AnalysisPane(QFrame):
             from .apps.lti_viewer import LTIViewer
 
             viewer = LTIViewer(SystemCollection(), compact=True)
+            viewer.hide_top_row()
+            viewer.exported.connect(self.exported)
             viewer.set_response(self._kind.response)
             return viewer
         return self._tab_factory(self._kind.tab, self._arch)
 
     # ── refresh ─────────────────────────────────────────────────
+
+    def save_figure(self) -> bool:
+        """Save what the pane plots as a figure; False if it plots nothing."""
+        if not self._kind.is_plot or self._content is None or \
+                self._content.figure_spec() is None:
+            return False
+        self._content.save_figure()
+        return True
 
     def refresh(self, arch: CourseArchitecture | None = None, *,
                 live: bool = False) -> None:
@@ -653,6 +713,7 @@ class AnalysisPane(QFrame):
         """
         if arch is not None:
             self._arch = arch
+        self._remark.setText("")
         if self._content is None:
             return
         if live and not self._kind.is_plot and self._kind.key != "metrics":
@@ -677,6 +738,7 @@ class AnalysisPane(QFrame):
             for name, system in self._compared():
                 collection.add(name, system)
             self._content.set_collection(collection, live=live)
+            self._remark.setText(self._content.note)
             return
 
         refresh = getattr(self._content, "refresh", None)
@@ -694,6 +756,9 @@ LAYOUTS = {1: (1, 1), 2: (1, 2), 4: (2, 2)}
 
 class PaneGrid(QWidget):
     """One, two or four panes over the same architecture."""
+
+    #: A pane copied or saved its figure: what to say about it.
+    exported = Signal(str)
 
     def __init__(self, arch: CourseArchitecture, tab_factory=None,
                  parent=None) -> None:
@@ -769,6 +834,7 @@ class PaneGrid(QWidget):
                                 source=chosen[index],
                                 options=self.compare_options,
                                 compare=compared[index])
+            pane.exported.connect(self.exported)
             self.panes.append(pane)
             self._grid.addWidget(pane, index // columns, index % columns)
         self._place_corner()

@@ -590,7 +590,7 @@ class _Axes2D:
             width = max(p["linewidth"] * 1.3, 0.5)
         elif self.cycle is None and "color" not in p and not \
                 self.extra.get("yyaxis"):
-            # The theme's own colours: dashed once the five are used up.
+            # The theme's own colours: dashed once they are used up.
             pen = curve_pen(self.n - 1, width)
             if style != "-":
                 pen.setStyle(_QT_STYLES.get(style, Qt.SolidLine))
@@ -1480,6 +1480,52 @@ def export_figure(fig: FigureView, path: str | Path, *,
         _write_csv(fig.spec, path)
     fig.saved = True
     return path
+
+
+#: What a figure that is not on screen can be saved as.
+_PAGE_FORMATS = ("png", "svg", "pdf", "eps", "jpg", "tif", "csv")
+
+
+def save_spec(spec: FigureSpec, path: str | Path, *,
+              dpi: float = 200) -> Path:
+    """
+    Write a figure that no :class:`FigureView` shows, always drawn by
+    matplotlib on a white page, whatever the theme (CSV: its data).
+    """
+    path = Path(path)
+    fmt = path.suffix.lower().lstrip(".")
+    if _ALIASES.get(fmt, fmt) not in _PAGE_FORMATS:
+        raise ValueError(
+            f"cannot save a figure as '{path.suffix or path.name}': use "
+            + ", ".join(f".{f}" for f in _PAGE_FORMATS))
+    if fmt == "csv":
+        _write_csv(spec, path)
+    else:
+        figure_mpl.save(spec, path, dpi=dpi)
+    return path
+
+
+def save_spec_dialog(parent: QWidget, spec: FigureSpec,
+                     name: str) -> Path | None:
+    """Ask where, then :func:`save_spec`. Returns the file, or None."""
+    from ..project_files import dialog_start
+    filters = [EXPORT_FILTERS[f] for f in _PAGE_FORMATS]
+    path, chosen = QFileDialog.getSaveFileName(
+        parent, f"Save figure: {spec.title}",
+        dialog_start("figures", f"{name}.png"), ";;".join(filters), filters[0])
+    if not path:
+        return None
+    path = Path(path)
+    if _ALIASES.get(path.suffix.lower().lstrip("."),
+                    path.suffix.lower().lstrip(".")) not in _PAGE_FORMATS:
+        picked = next((f for f in _PAGE_FORMATS
+                       if EXPORT_FILTERS[f] == chosen), "png")
+        path = path.with_name(f"{path.name}.{picked}")
+    try:
+        return save_spec(spec, path)
+    except (OSError, ValueError) as exc:
+        QMessageBox.warning(parent, "Save failed", str(exc))
+        return None
 
 
 def _save_gif(picture: QImage, path: Path, append: bool) -> None:
