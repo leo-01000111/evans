@@ -52,16 +52,11 @@ def test_default_model_is_valid(canvas):
     assert canvas.validate() == ""
 
 
-def test_default_model_has_no_scope_block(canvas):
-    """
-    The scope pane already shows any logged signal, so the starter loop does
-    not carry a Scope block — and leaves no wire pointing at one.
-    """
-    types = {b.type_name for b in canvas.model}
-    assert "Scope" not in types
-    ids = set(canvas.model.blocks)
-    assert all(c.src.block in ids and c.dst.block in ids
-               for c in canvas.model.connections)
+def test_the_default_model_ends_in_a_scope_that_opens(canvas):
+    """Without one, the first Run changed nothing on screen."""
+    scope, = (b for b in canvas.model if b.type_name == "Scope")
+    assert scope.params["open_at_start"] is True
+    assert any(c.dst.block == scope.block_id for c in canvas.model.connections)
 
 
 def test_adding_a_block_updates_model_and_scene(canvas):
@@ -317,8 +312,7 @@ def test_scope_shows_the_channels_a_run_logged(app):
 
     assert set(scope._checks) == set(result.signals)
     # The reference and the plant output are what a loop is judged on, so they
-    # are the default. The starter loop has no Scope block: every signal is
-    # logged, so the pane can show any of them without one.
+    # are the default.
     shown = {n for n, c in scope._checks.items() if c.isChecked()}
     assert shown == {"r.out", "G.out"}
     scope.deleteLater()

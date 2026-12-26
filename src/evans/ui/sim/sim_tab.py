@@ -357,6 +357,17 @@ class SimTab(QWidget, GuardedPanel):
         # One line that never widens the window; the full text is the tip.
         self._status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._file_label = QLabel("")
+        # What a run leads to when no scope is open to show it. In a holder
+        # of its own, so the window can hide it with the Model page.
+        self._signals_btn = QToolButton()
+        self._signals_btn.setText("Show signals")
+        self._signals_btn.clicked.connect(
+            lambda: self.set_global_scope_visible(True))
+        self._signals_btn.hide()
+        self._status_action = QWidget()
+        action_row = QHBoxLayout(self._status_action)
+        action_row.setContentsMargins(0, 0, 0, 0)
+        action_row.addWidget(self._signals_btn)
         self._file_label.setStyleSheet("color: palette(mid);")
 
         self._palette.block_chosen.connect(self._canvas.add_block)
@@ -796,6 +807,7 @@ class SimTab(QWidget, GuardedPanel):
             "Hide global scope" if visible else "Show global scope")
         self._scope.setVisible(visible)
         if visible:
+            self._signals_btn.hide()
             total = sum(self._centre.sizes())
             if total > 0:
                 self._centre.setSizes([total * 3 // 5, total - total * 3 // 5])
@@ -803,6 +815,18 @@ class SimTab(QWidget, GuardedPanel):
     def status_widgets(self) -> tuple[QLabel, QLabel]:
         """The status line and the file name, for the window's status bar."""
         return self._status, self._file_label
+
+    @property
+    def status_action(self) -> QWidget:
+        """Beside the status line: the button a run with no scope offers."""
+        return self._status_action
+
+    def _result_in_view(self) -> bool:
+        """Whether some scope, of a block or the global one, is on show."""
+        return (self.global_scope_visible()
+                or any(w.isVisible() and not w.isMinimized()
+                       for w in self._scope_windows.values())
+                or (bool(self._scope_docked) and self.side_panel.is_open))
 
     def scope_windows(self) -> dict[str, ScopeWindow]:
         """The open Scope block windows, by block path."""
@@ -824,6 +848,7 @@ class SimTab(QWidget, GuardedPanel):
             self.open_scope_window(key)
         else:
             self.dock_scope(key)
+        self._signals_btn.hide()
 
     def open_start_scopes(self) -> None:
         """
@@ -948,6 +973,7 @@ class SimTab(QWidget, GuardedPanel):
 
     def close_scope_windows(self) -> None:
         """Close every Scope block window and docked tab: another model."""
+        self._signals_btn.hide()
         windows, self._scope_windows = self._scope_windows, {}
         for window in windows.values():
             window.close()
@@ -1087,7 +1113,8 @@ class SimTab(QWidget, GuardedPanel):
     def _apply_typed(self) -> None:
         """
         Apply the values typed in Properties and not applied yet, so what
-        runs is what the panel shows; one the block refuses stops here.
+        runs, or is saved, is what the panel shows; one the block refuses
+        stops here.
         """
         problem = self._inspector.commit_edits()
         if problem:
@@ -1187,6 +1214,7 @@ class SimTab(QWidget, GuardedPanel):
         self._progress.setVisible(True)
         self._progress.setValue(0)
         self._status.setText("Running…")
+        self._signals_btn.hide()
         self._lock_model(True)
         self.open_start_scopes()
         self._saved_switch = sys.getswitchinterval()
@@ -1207,10 +1235,11 @@ class SimTab(QWidget, GuardedPanel):
             view.show_result(result, model_name)
         self.simulated.emit(result)
         self.open_start_scopes()
-        note = f"Done — {len(result.t)} samples, {result.solver}"
+        note = f"Done: {len(result.t)} samples, {result.solver}"
         if result.warnings:
             note += "   ⚠ " + result.warnings[0].splitlines()[0]
         self._status.setText(note)
+        self._signals_btn.setVisible(not self._result_in_view())
 
     def _on_failed(self, message: str) -> None:
         self._teardown_thread()
@@ -1835,6 +1864,7 @@ class SimTab(QWidget, GuardedPanel):
         writes ``name.evx`` beside it and carries on from there; the old
         file is left exactly as it was. An ``.evx`` is never asked about.
         """
+        self._apply_typed()
         path = self._path
         if path is None:
             self.save_model_as()
@@ -1853,6 +1883,7 @@ class SimTab(QWidget, GuardedPanel):
     def save_model_as(self, start: Path | None = None) -> None:
         """Save to a file the user picks: ``.evx``, or ``.fmdl`` for an
         older Evans."""
+        self._apply_typed()
         if not isinstance(start, Path):            # a toolbar click's bool
             from ..project_files import dialog_folder
             folder = dialog_folder("models", self._path)
@@ -2140,11 +2171,8 @@ def course_loop() -> SimModel:
     Opening on a working loop rather than an empty canvas means the first
     thing anyone does is press Run and see a step response.
 
-    No Scope block. Every signal a run produces is logged and can be picked
-    in the scope pane below the canvas, so a Scope block here only duplicated
-    that pane — and wired to ``K2``, it drew the controller effort that the
-    pane's own default (``r`` and ``G``) deliberately leaves out. The block
-    type stays in the palette for models that want a named view.
+    The Scope opens with the run: without one, Run changed nothing on screen
+    but a line in the status bar.
     """
     m = SimModel("course loop")
     # 220 px between centres: a block is 110 wide, so every wire has 110 px
@@ -2154,8 +2182,11 @@ def course_loop() -> SimModel:
     m.add("PID", "K2", x=110, y=0, Kp=2.0, Ki=1.0)
     m.add("TransferFcn", "G", x=330, y=0, num="1", den="1, 1, 0")
 
+    m.add("Scope", "scope", x=550, y=0, title="Output", open_at_start=True)
+
     m.connect("r", "e.in1")
     m.connect("e", "K2")
     m.connect("K2", "G")
     m.connect("G", "e.in2")
+    m.connect("G", "scope")
     return m

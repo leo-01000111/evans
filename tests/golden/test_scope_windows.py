@@ -479,6 +479,45 @@ def test_a_scope_marked_open_at_start_opens_when_run_is_pressed(app, tab):
     assert tab.scope_windows()["out"].scope.result is tab._result
 
 
+def test_the_first_run_of_the_starter_shows_a_plot(app):
+    from evans.ui.sim.sim_tab import SimTab
+    widget = SimTab()
+    try:
+        _run_for_real(app, widget)
+        window, = widget.scope_windows().values()
+        assert window.isVisible()
+        assert set(window.scope._checks) == {"G.out"}
+        assert widget._signals_btn.isHidden()
+    finally:
+        widget.close_scope_windows()
+        widget.shutdown()
+        widget.deleteLater()
+
+
+def test_a_run_with_no_scope_open_offers_its_signals(app, tab):
+    persist.set_global_scope_open(False)
+    tab._show_global_scope(False)
+    button = tab._signals_btn
+    assert button.isHidden()
+    _run_for_real(app, tab)
+    assert not button.isHidden()
+    try:
+        button.click()
+        assert tab.global_scope_visible() and button.isHidden()
+        _run_for_real(app, tab)              # shown already: nothing to offer
+        assert button.isHidden()
+    finally:
+        tab.set_global_scope_visible(False)
+
+
+def test_the_offer_goes_with_the_model(app, tab):
+    tab._show_global_scope(False)
+    _run_for_real(app, tab)
+    assert not tab._signals_btn.isHidden()
+    tab._canvas.set_model(two_scopes())
+    assert tab._signals_btn.isHidden()
+
+
 def test_open_at_start_follows_the_panel_preference(app, tab):
     tab._canvas.model.block("effort").set_param("open_at_start", True)
     persist.set_scope_opens_in("panel")

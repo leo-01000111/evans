@@ -1795,6 +1795,7 @@ class MainWindow(QMainWindow):
         #  - Model: the status line and the file name, as ever.
         #  - Console: Idle or Running.
         model_status, model_file = self._sim_tab.status_widgets()
+        self._status.addWidget(self._sim_tab.status_action)
         self._status.addWidget(model_status, 1)
         self._status.addPermanentWidget(model_file)
         self._loop_status = self._context.status
@@ -1815,7 +1816,8 @@ class MainWindow(QMainWindow):
     def _sync_status_bar(self) -> None:
         """Show the status widgets of the workspace in view, hide the rest."""
         current = self._stack.current
-        for widget in self._sim_tab.status_widgets():
+        for widget in (*self._sim_tab.status_widgets(),
+                       self._sim_tab.status_action):
             widget.setVisible(current is Workspace.MODEL)
         self._loop_status.setVisible(current is Workspace.ANALYSE)
         self._console_state_label.setVisible(current is Workspace.CONSOLE)
