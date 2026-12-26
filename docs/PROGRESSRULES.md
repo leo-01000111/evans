@@ -6,6 +6,9 @@ own phase order. Read this before choosing what to do when Leon asks "what's nex
 "squash some bugs" or anything similarly open. Agreed with Leon on 2026-11-27; moved to
 the two files on 2026-11-29.
 
+The idea, in one line: **fix what is known, by severity; do not hunt for bugs without
+end; the hunting has fixed places (the edge probe, R9).** No phase waits for the
+code to be bug-free, because that never happens.
 
 ## 1. Before choosing anything
 
@@ -52,6 +55,8 @@ comes up.
 
 ## 3. Sweeps
 
+- No open-ended bug sweep. The planned ones are the edge probe
+  (v2's Phase 1) and R9's hand check, and they run where the order puts them.
 - A bug found in passing (while writing a help page, fixing something else, reading
   code) is written into the right roadmap at once (v2's Phase 1 for a wrong answer or a
   raw error, else its matching phase), with its repro, the

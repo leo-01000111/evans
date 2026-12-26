@@ -574,7 +574,8 @@ def test_an_anonymous_function_keeps_the_values_it_was_made_with(it):
 
 
 # ──────────────────────────────────────────────────────────────
-#  Silent wrong answers where Evans differed from MATLAB
+#  Silent wrong answers where Evans differed from MATLAB.
+#  Each case checks class, size and value.
 # ──────────────────────────────────────────────────────────────
 
 def _numbers(x):
@@ -940,7 +941,7 @@ def test_concatenating_structs_gives_a_struct_array(it):
 
 def test_single_plus_an_integer_is_an_error(it):
     """MATLAB only combines an integer with a double scalar, never a
-    single (MATLAB R2023a: MATLAB:mixedClasses, ; bug
+    single (MATLAB:mixedClasses; bug
     loop 3's ticket 206 had reversed this and was itself reverted)."""
     msg = "Integers can only be combined with integers of the same class"
     assert msg in error_of(it, "single(1) + int8(1)")

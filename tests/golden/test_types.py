@@ -161,7 +161,7 @@ def test_class_of_everything_that_is_not_an_integer_stays_double(it):
 # ── library functions on typed values ──────────────────────────
 
 def test_sum_and_prod_of_integers_are_doubles_without_saturation(it):
-    """: MATLAB R2023a gave a ``double`` 200 for
+    """MATLAB gives a ``double`` 200 for
     ``sum(int8([100 100]))`` and a ``double`` 40000 for ``prod(int16([200
     200]))``. ``single`` keeps its class."""
     assert cls(it, "sum(int8([100 100]))") == "double"
@@ -173,7 +173,7 @@ def test_sum_and_prod_of_integers_are_doubles_without_saturation(it):
     assert cls(it, "cumsum(uint8([200 100]))") == "uint8"
 
 def test_functions_keep_the_class_of_their_input(it):
-    # sum and prod of integers are not here: MATLAB R2023a returns a double
+    # sum and prod of integers are not here: MATLAB returns a double
     # holding the true value; see below.
     assert int(value(it, "abs(int8(-128))")) == 127
     assert cls(it, "max(uint8([3 9 2]))") == "uint8"

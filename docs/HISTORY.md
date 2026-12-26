@@ -1183,6 +1183,10 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       `logical(zeros(...))` works meanwhile. Found 2026-11-11 during the array-writes
       work; it predates it. **S** *Done 2026-11-11: `true`/`false` are functions
       now, scalar with no arguments.*
+- [x] Search the rest of the language for more of these, with a probe script of MATLAB
+      lines run against known MATLAB answers. **M** *Done
+      2026-11-14: it found 32 silent wrong answers, all fixed 2026-11-18 (see
+      Phase 6 below). Its other findings are open in the roadmap, Phase 6.*
 
 - [x] **A struct array's field is a comma-separated list** (found 2026-11-23 while
       checking `who`): `{s.a}` of a 1x2 struct array was a 1x1 cell holding a tuple,
@@ -1253,6 +1257,16 @@ Tests: `tests/golden/test_confident_liars.py`, last section.
       is empty. `[s.a]`, `{s.a}`, `f(s.a)` and `[a, b] = s.a` still expand. Test in
       `tests/golden/test_confident_liars.py`, last section. There is no help page for
       `struct`, so none was revised.
+- [x] **`bode`'s magnitude and phase were 1×N, not 1×1×N** : fixed 2026-11-29. `[mag, ph] = bode(G, w)` is now `ny×nu×N` (`1×1×N` for
+      a SISO model), as `freqresp` is; `nyquist`'s `re` and `im` the same, and
+      `nichols` with outputs, which used to fail with "Too many output arguments",
+      returns `[mag, phase, w]` in the same shape. `sigma` is not in Evans, so it
+      has nothing to fix. A scalar `w` (`bode(G, 2)`) crashed with a Python
+      `TypeError`; it is one frequency now. Pages `bode`, `nyquist` and `nichols` are revised.
+- [x] **`string` of a datetime was a char and ignored its format**: fixed 2026-11-29. `string(d)` is a string and
+      `string(d, fmt)` and `char(d, fmt)` print in `fmt` (`'yyyy-MM-dd'`);
+      durations take the same, in `_Vec` (`lib_dates.py`). Test in
+      `tests/golden/test_confident_liars.py`; pages `string` and `datetime` revised.
 - [x] **`char(d)` of a datetime or duration array was a cell** (found 2026-11-29): fixed
       2026-11-29. It is a char matrix, one row per element padded with blanks, as
       `char` of a cell is (`_Vec.ml_char` in `lib_dates.py`; `cellstr` still gives the
@@ -1745,6 +1759,20 @@ the cheap items are done; the large types are not.
       own; it becomes a closure defined at the top of the parent, and the variables
       both use are `nonlocal`. Files where every function runs to the next
       `function` are unchanged.*
+- [x] Integer and single types: `int8`…`uint64`, `single`, `logical()`, `double()`,
+      with saturation. Images and hardware data depend on them. **M** *Done
+      2026-11-09 (`console/numtypes.py`, `lib_types.py`). Values are numpy
+      integer and float32 scalars and arrays; arithmetic runs in double and is
+      cast back, rounding half away from zero and saturating, so `int64` and
+      `uint64` beyond 2^53 are not exact. An integer meets a double (or single)
+      and stays an integer; two integer classes are an error. Also `cast`,
+      `intmax`/`intmin`/`flintmax`/`realmax`/`realmin`, `isinteger`/`isfloat`,
+      `idivide`, `bitand`/`bitor`/`bitxor`/`bitshift`/`bitcmp`, `zeros(…,'int8')`
+      and `'like'`, and `imshow` of `uint8` spans 0–255. Library functions
+      keep an integer input's class only when MATLAB's do (`max`, `abs`,
+      `sort`, `reshape` …; not `sum` and `prod`, which give a double); the rest hand back doubles. Display is
+      the classic form (`x = 5`, no `int8` banner). Not done: `typecast`,
+      integer-valued `containers.Map` keys (still stored as doubles), N-D.*
 - [x] `containers.Map`. **S–M** *Done 2026-11-09. A handle; text or double keys
       (other key types are stored as doubles until integer types exist);
       `copy` and `Map` arrays are not done. The translator turns
@@ -1985,6 +2013,11 @@ Professional users need this before Evans can be used for paid work.
       release whose Windows build was missing would have hidden the update from Macs
       too. Self-update stays open in the roadmap: with the ad hoc signature CI uses,
       Gatekeeper quarantines a downloaded replacement, so it needs notarisation first.
+- [x] **Differences from MATLAB, fixed in groups.**
+      - [x] **Silent wrong answers (32).** The worst kind; fix these before 1.0. **M**
+            *Fixed 2026-11-18, all 32; each has a case in
+            `tests/golden/test_confident_liars.py` (class, size and value)
+            and `test_types.py`.*
             - Char matrices: `['ab'; 'cd']` and `lower(['A';'B'])` give a cell,
               not a 2×2 / 2×1 char (176, 228). (fixed 2026-11-18: a
               `CharMatrix` value for char arrays of more than one row; it
@@ -1995,6 +2028,10 @@ Professional users need this before Evans can be used for paid work.
               2026-11-18)
             - `double("3.5")` gives the character codes, not 3.5 (252). (fixed
               2026-11-18)
+            - `sum`/`prod` of integers saturate in the integer class; R2023a
+              gave the true value as a `double` (51, 52, 405). (fixed
+              2026-11-18. `cumsum`, `max`, `abs` … keep the integer class, and
+              `single` stays `single`.)
             - Edge cases: `1/-0` is `+Inf` (34); `rem(5,0)` is not NaN (6);
               `size(1:0)` is `[0 0]`, not `[1 0]` (69); `sum`/`mean` of
               `zeros(0,3)` give one value, not 1×3 (110, 114); `sum(x, [1 2])`
@@ -2034,6 +2071,21 @@ Professional users need this before Evans can be used for paid work.
       The stability policy was decided 2026-11-11 (part 5) and stated in the README's
       and the site's "Stability" sections; its text is in the roadmap's 1.0 section.
 - [x] Fix the `pyproject.toml` comment that still says "432 tests". **S**
+- [x] **Error cases and script gaps, 2026-11-28.**
+      Tier 1: `single(1) + int8(1)` gave 2 and is now MATLAB's "Integers can only be
+      combined with integers of the same class" error (`numtypes.check_pair`;
+      comparisons still accept a single with an integer); `[c{:}]` over a cell of
+      structs is a struct array (see Phase 0, found on the way). Tier 2, Python
+      errors replaced by MATLAB's answer: `'abc' + 1`, `fliplr('abc')`,
+      `str2num('[1 2 3]')` (evaluated as MATLAB, `[]` and `false` when it is not a
+      matrix), `str2double('abc')` (`NaN`), `str2double` of a cell (an array of its
+      size), `mean(A, 'all')` (all of `_reduce`'s users), `norm(tf, 2)` and
+      `norm(tf, Inf)` (H2 and H-infinity norms, `Inf` when unstable),
+      `zeros(3,0) * zeros(0,2)`, `char(a, b)`, `toc(t0)` (`t0 = tic` returns a
+      `uint64` timer value), `d.bytes / 1e6` on an empty `dir` result (an operand
+      that is a comma-separated list gives "Not enough/Too many input arguments."),
+      and `save` inside a function (it saves the function's variables, found with
+      `_caller_scope`). Tests at the end of `tests/golden/test_crash_messages.py`.
 - [x] **The edge probe, steps 1 and 2, 2026-11-28** (the open roadmap item "Fix what
       the edge probe finds" keeps step 3). *Step 1:* `friendly()` turns a conversion
       error raised inside a library function (`float()`/`int()`/`complex()` of a
@@ -2306,6 +2358,7 @@ The questions put to Leon, all answered by the decisions:
 3. **A Linux build (AppImage or `.deb`)?** CI already tests on Ubuntu. Is Linux a
    1.0 platform, or "runs from source" until later? The policy above would then
    name the platforms it covers.
+4. **How is the MATLAB-compatibility promise worded?** As "where documented"?
 5. **How long do you guarantee `.fmdl` reading?** The proposal says all of 1.x.
    A shorter promise is cheaper to keep.
 6. **Is the Python-side API (`evans.*`) part of the promise,** or console-only?
@@ -3333,6 +3386,16 @@ What is missing is what ties it together:
   own paint. Many tests show a viewer or plot and never close it. The net only hides
   windows; the app bug is fixed in the app.
 
+- **The suite in parallel (2026-11-30).** `pytest-xdist` joined the `dev` extra and
+  `python -m pytest -n 12` runs the whole suite in about 4 minutes 20 seconds, against
+  22 minutes 35 seconds on one core, with the same totals (6761 passed, 10 skipped).
+  Nothing needed isolating: each worker gets its own basetemp, so the INI `QSettings`
+  folder made by `_scratch_persistence` is per worker, and the tests that write files
+  already use `tmp_path`. The one failure was `test_startup_budget.py`, a 20 s budget on
+  a cold start that took 40 s with every core busy; under xdist (`PYTEST_XDIST_WORKER`)
+  it still runs the subprocess but skips the time check, and the plain run enforces it.
+  Full runs: `-n 12` 4:19; `-n 10`
+  4:40; `-n 16` 4:48. `-n` is not in `addopts`, so the plain run is unchanged.
 
 - **Hand check, fourth pass, and 0.34.1 (2026-11-30).** Overnight, on Leon's laptop
   screen at 125 % scaling with the window at 1280×720, Day and Night. Checked fine: Ctrl+0
@@ -3359,6 +3422,19 @@ What is missing is what ties it together:
 
 - **Phase 1 batch, 2026-12-04** (ROADMAPv2 items 1.1, 1.5 and 1.6; tests next to
   `tests/golden/test_confident_liars.py`, and `test_sim_library.py` for 1.2's refusal).
+  - 1.1 `max(A, 'omitnan')` and `min(A, 'includenan')` compared A with the letters' codes
+    (a 1×7 A answered 111 109 105 ...); the flags exist only after an empty second
+    argument, so the two-argument form is now "Invalid data type. Second argument must be
+    numeric or logical." (the wording is Evans's; MATLAB's own is unchecked).
+    `[c, c]`, `[c; c]` and `cat(1|2, ...)` of N-D cells joined the 2-D view (an N-D
+    `cell(2,2,2)` pair came out 2×8): they now add along dimension 2 or 1 and keep the
+    others, so two `cell(2,0,3)` give 2×0×3. The roadmap said 2×0×6; horzcat adds
+    dimension 2 only (0 + 0), so 2×0×3 is what MATLAB's rule gives and the 6 was taken as a
+    slip. `cell(2,0,3)'` and any N-D cell transpose:
+    "Transpose on ND array is not defined." **Won't fix, because:** `inv` of a `zpk`
+    returning a `tf` is Evans's design, not an `inv` bug: `zpk(...)` itself builds a `tf`
+    (`class` says `tf`; `help/pages/zpk.md` says so, and `inv.md` now repeats it). A
+    separate `zpk` model type would touch every model function; it is not planned.
   - 1.5 `repmat` (also into a third dimension), `circshift`, `sort` (cell of text), `flip`,
     `fliplr`, `flipud` of N-D cells and struct arrays now work (`_remap_cells` moves the
     positions of the elements with the numeric function; `cat(3, ...)` takes struct
@@ -3375,6 +3451,11 @@ What is missing is what ties it together:
     truncates on purpose (the `zip(x, x[1:])` pairs, the console, figures and UI code).
     The rule is on in `pyproject.toml`.
 
+- **Bug-hunt batch, 2026-12-04** (a hunter's report, run against HEAD 4da15df from a
+  copy; every finding was reproduced twice; ROADMAPv2 item 1.10 of the same day included;
+  tests next to `tests/golden/test_confident_liars.py`). Each finding was checked against
+  MATLAB's documented behaviour
+  before it was touched.
   - **Silent wrong answers, fixed.** `x(i) = []` on a cell or struct array (it left
     `{1, [], 3}` and did nothing to structs); `tf` with cell-array numerators and
     denominators built one huge SISO model, now a MIMO one (`tf({1 2;3 4}, {...})`);
@@ -3418,6 +3499,10 @@ What is missing is what ties it together:
     built-in errors carry MATLAB's identifiers (`MATLAB:badsubscript`,
     `MATLAB:sizeDimensionsMustMatch`, `MATLAB:UndefinedFunction`, ...) so
     `switch e.identifier` works; `x = zeros(0,3)` shows its size and class.
+  - **Won't fix, because:** `class(zpk(...))` is `tf` by Evans's design (see 1.1);
+    `single(1) + int8(1)` is an error in MATLAB R2023a too,
+    so the hunter's claim was wrong; `mat2str(int8([1 2]))` is `[1 2]` in MATLAB, the
+    class name only comes with the `'class'` option.
   - **Left open, in the roadmap:** 1.10 (what needs MATLAB first), 1.11 (model property
     writes, `c2d` options, display details), 1.12 (small odd answers).
   - Also: the dead `_is_dim_arg` and two unused names in `console/lib_stats.py` are gone.
@@ -3552,7 +3637,7 @@ What is missing is what ties it together:
     a sample time that is not a scalar, a static-gain `step(tf(2,1),2)`. The mapping is in
     `matlab_runtime.friendly` (`_capability_error`).
   - *Tickets moved off:* 106 (`bandwidth` drops by `dbdrop` dB literally, so 9.9763 is right)
-    and 102 (`margin` of unit DC gain was set from a MATLAB R2023a probe).
+    and 102 (`margin` of unit DC gain follows MATLAB).
   - *Existing behaviour changed:* `kalman` no longer is an alias of `lqe` (its help page said
     so); a `containers.Map` with `ValueType 'double'` refuses text.
 
@@ -3586,6 +3671,10 @@ What is missing is what ties it together:
     `5/[1 2]` (230-232, 234-238).
   - *Tickets moved off:* 207 (`tand(45)`), 208 (`mat2str`: the page agrees with Evans),
     227 (`isa(tf,'DynamicSystem')`): MathWorks' pages do not say it.
+  - *Existing behaviour changed:* `single(1) + int8(1)` became `int8` (MathWorks "Integers":
+    integer with floating point is an integer). *Reverted before 0.38.1 was published
+    (2026-12-12):* MATLAB R2023a raises `MATLAB:mixedClasses` for it, so it is an error again. `1x0` empties print `row vector`, and the
+    `x(0)` message lost its "(got 0)". Left open: ROADMAPv2 1.13.
 
 - **Bug loop round 4: tickets 301-345 from the round-3 hunt** (2026-12-12). Tests in
   `tests/golden/test_bug_loop_4.py`.
