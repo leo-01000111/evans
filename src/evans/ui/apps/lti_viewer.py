@@ -534,6 +534,18 @@ class LTIViewer(QWidget, GuardedPanel):
                           symbolSize=13,
                           symbolPen=curve_pen(curve.colour, 2.2),
                           symbolBrush=None, name=legend_name)
+            elif curve.style.startswith("closed"):
+                # Where the loop is: red only for the poles that make it
+                # unstable.
+                colour = (theme.plot_colour("danger")
+                          if curve.style == "closed-unstable"
+                          else _hex(curve.colour))
+                fill = pg.mkColor(colour)
+                fill.setAlpha(90)
+                item = plot.plot(curve.x, curve.y, pen=None, symbol="s",
+                                 symbolSize=11,
+                                 symbolPen=pg.mkPen(colour, width=2.0),
+                                 symbolBrush=fill, name=legend_name)
             elif data.log_x:
                 item = plot_freq(plot, curve.x, curve.y, pen=pen,
                                  name=legend_name if panel == "main" else None)

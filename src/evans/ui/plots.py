@@ -116,11 +116,11 @@ def role_colour(role: str) -> str:
     return role_colours()[role]
 
 
-#: Series order: ink, highlight, danger, ok, muted ink. Blue is reserved for
-#: reference lines and never colours a data series. Beyond five, the same
+#: Series order: ink, highlight, ok, muted ink. Blue is reserved for reference
+#: lines and red for what is unstable; neither colours a data series. Beyond four, the same
 #: colours come round again with another dash (see :func:`curve_pen`) — the
 #: brand has no sixth hue, and a dash survives greyscale printing.
-_PALETTE_ROLES = ("data", "highlight", "danger", "ok", "muted")
+_PALETTE_ROLES = ("data", "highlight", "ok", "muted")
 
 
 def _palette(t: theme.Tokens | None = None) -> list[str]:
@@ -746,9 +746,9 @@ _listen()
 
 #: One dash pattern per series, so a curve is told apart by more than its
 #: colour (WCAG 1.4.1; decided 2026-11-29, assumptions.md): curve 1 solid,
-#: every later one its own pattern. Six patterns against five colours: the
-#: counts share no factor, so no (colour, pattern) pair repeats before the
-#: thirtieth curve.
+#: every later one its own pattern. Six patterns against four colours would meet
+#: again at the thirteenth curve, so each dozen starts one pattern later
+#: (see :func:`curve_pen`): no pair repeats before the twenty-fifth.
 STYLES = [Qt.SolidLine, Qt.DashLine, Qt.DotLine, Qt.DashDotLine,
           Qt.DashDotDotLine, Qt.CustomDashLine]
 
@@ -759,7 +759,7 @@ CUSTOM_DASH = [8.0, 3.0]
 def curve_pen(idx: int, width: float = 2.0) -> pg.mkPen:
     """Pen for series ``idx``: palette colour ``idx`` and dash pattern ``idx``."""
     color = COLORS[idx % len(COLORS)]
-    style = STYLES[idx % len(STYLES)]
+    style = STYLES[(idx + idx // 12) % len(STYLES)]
     pen = mkPen(color=color, width=width, style=style)
     if style == Qt.CustomDashLine:
         pen.setDashPattern(CUSTOM_DASH)

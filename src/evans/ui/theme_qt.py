@@ -249,6 +249,10 @@ QPushButton[role="secondary"] {{
 }}
 QPushButton[role="secondary"]:hover {{ border-color: {t.on_signal}; }}
 QPushButton[role="secondary"]:pressed {{ background: {mix(t.signal, t.on_signal, .15)}; }}
+QLabel#loopAlarm {{
+    background: {t.hold}; color: {t.on_hold}; padding: 4px 8px;
+    border-radius: 2px;
+}}
 QPushButton[role="danger"] {{
     background: {t.hold}; color: {t.on_hold}; border-color: {t.hold};
 }}

@@ -237,6 +237,10 @@ def poor_fit(key: str, source: Source) -> str | None:
 #  Metrics pane
 # ──────────────────────────────────────────────────────────────
 
+_SPOKEN = {Source.CLOSED_LOOP: "closed loop", Source.OPEN_LOOP: "open loop",
+           Source.PLANT: "plant", Source.SENSITIVITY: "sensitivity"}
+
+
 class MetricsPane(QWidget, GuardedPanel):
     """The step-response numbers, as text rather than a plot."""
 
@@ -256,10 +260,18 @@ class MetricsPane(QWidget, GuardedPanel):
     def refresh(self, arch: CourseArchitecture, source: Source) -> None:
         import numpy as np
 
+        from ..core.tf_utils import stability
         from ..core.timeresp import compute_step_metrics, step_response
 
         system = source.system(arch)
         metrics = compute_step_metrics(step_response(system))
+        verdict = stability(system)
+        if verdict != "stable" and not np.any(
+                np.isfinite(list(metrics.as_dict().values()))):
+            # One line that says why, instead of ten dashes.
+            self._body.setText(f"The {_SPOKEN[source]} is {verdict}, so its "
+                               f"step response has no metrics.")
+            return
         rows = []
         for name, value in metrics.as_dict().items():
             shown = "—" if not np.isfinite(value) else f"{value:.5g}"
