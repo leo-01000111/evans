@@ -817,3 +817,40 @@ def test_the_field_snaps_to_whole_device_pixels():
                 assert abs(rect.x() - x) <= 3
                 assert width - 8 < rect.width() <= width
     assert snap_to_device(QRect(319, 4, 360, 24), 2.0) == QRect(319, 4, 360, 24)
+
+
+# ── everyday words ──────────────────────────────────────────────
+
+@pytest.mark.parametrize("words, first", [
+    ("phase margin", "pane.bode"),
+    ("gain margin", "pane.bode"),
+    ("lead compensator", "design.compensator"),
+    ("steady state error", "pane.performance"),
+    ("export figure", "file.export.export_pane_as_png"),
+    ("save plot", "file.export.export_pane_as_png"),
+    ("dark", "edit.preferences"),
+    ("open m file", "file.open"),
+    ("bug report", "help.report_problem"),
+])
+def test_a_students_words_find_the_thing(win, app, words, first):
+    popup = win.show_search()
+    _type(app, popup, words)
+    assert first in [entry.id for entry in popup.results][:4]
+
+
+def test_every_synonym_belongs_to_an_entry(win):
+    from evans.ui.search_registry import SYNONYMS
+    ids = {entry.id for entry in collect(win, for_sheet=True)}
+    assert set(SYNONYMS) <= ids
+
+
+def test_few_results_bring_the_help_pages_that_say_it(win, app):
+    popup = win.show_search()
+    _type(app, popup, "lead compensator")
+    ids = [entry.id for entry in popup.results]
+    assert ids[0] == "design.compensator" and "help.lead" in ids
+    assert len(ids) == len(set(ids))
+    _type(app, popup, "steady state error")       # the pages write a hyphen
+    assert "help.errconst" in [entry.id for entry in popup.results]
+    _type(app, popup, "xqzvwk")
+    assert popup.results == []

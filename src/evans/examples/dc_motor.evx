@@ -38,9 +38,9 @@
         "Ki": 200.0,
         "Kd": 10.0,
         "Tf": 0.01,
-        "limit": false,
-        "upper": 1.0,
-        "lower": -1.0
+        "limit": true,
+        "upper": 12.0,
+        "lower": -12.0
       },
       "x": 0,
       "y": 0
@@ -106,7 +106,7 @@
   ],
   "annotations": [
     {
-      "text": "PID from the DC motor tutorial; the supply limits the voltage to \u00b112 V.",
+      "text": "The supply limits the voltage to \u00b112 V, and so does the PID block's Limit output. Turn that off to see the integrator wind up.",
       "x": -440,
       "y": -110
     }

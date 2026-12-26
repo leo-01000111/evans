@@ -113,6 +113,8 @@ class AssistantPanel(QWidget):
         self._history = History()
         self._request = 0                  # the id of the request in flight
         self._cancel: threading.Event | None = None
+        #: Each listed model's ``reasoning`` setting, by id.
+        self._reasoning: dict[str, dict | None] = {}
         self._reply_label: QLabel | None = None
         self._reply_text = ""
         #: The question in flight: (question, its context, its source).
@@ -428,11 +430,12 @@ class AssistantPanel(QWidget):
 
         client = self._client()
         bridge = self._bridge
+        reasoning = self._reasoning.get(model)
 
         def work() -> None:
             try:
                 result = client.stream(
-                    model, messages, cancel=cancel,
+                    model, messages, cancel=cancel, reasoning=reasoning,
                     on_text=lambda piece: bridge.text.emit(request, piece))
             except AssistantError as exc:
                 result = exc
@@ -486,6 +489,10 @@ class AssistantPanel(QWidget):
         question, context, source = asked
         for part in protocol.parse(result.text):
             self._append(self._part_widget(part, context, source))
+        if result.cut_off:
+            self._append(_note("The answer was cut off at its length limit. "
+                               "Ask for the rest, or for a shorter answer.",
+                               error=True))
         self._history.add(question, result.text)
         self._load_allowance()
 
@@ -527,6 +534,7 @@ class AssistantPanel(QWidget):
             self._append(_note(str(result), error=True))
             return
         models: list[ModelInfo] = result
+        self._reasoning = {m.id: m.reasoning for m in models}
         wanted = persist.settings().value(MODEL_KEY, orc.DEFAULT_MODEL)
         chosen = orc.pick_model(models, str(wanted) if wanted else None)
         for m in models:

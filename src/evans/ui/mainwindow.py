@@ -161,6 +161,8 @@ class MainWindow(QMainWindow):
         #: The command palette and the shortcut sheet, built on first use.
         self._search = None
         self._shortcuts = None
+        #: Help ▸ Report a problem, once it has been opened.
+        self._report = None
         #: Snapshots are shared: the bar above the tabs, the Compare button
         #: and the console all read the same store.
         self.snapshots = SnapshotStore()
@@ -1591,6 +1593,12 @@ class MainWindow(QMainWindow):
             "Check for &updates…", self,
             triggered=lambda: self.updater.check(),
             statusTip="Look for a newer Evans on GitHub"))
+        act_report = QAction("&Report a problem…", self)
+        act_report.setObjectName("help.report_problem")
+        act_report.setStatusTip("The version, the system and the last errors, "
+                                "to read and send yourself")
+        act_report.triggered.connect(self.show_report)
+        help_menu.addAction(act_report)
         help_menu.addSeparator()
         help_menu.addAction(QAction("About", self,
                                      triggered=self._show_about))
@@ -1646,7 +1654,9 @@ class MainWindow(QMainWindow):
         """The palette, built on first use and not shown."""
         if self._search is None:
             from .search_popup import SearchPopup
+            from .search_registry import help_matches
             self._search = SearchPopup(self)
+            self._search.more = help_matches
             self._search.on_chosen = self._run_search_entry
             self._search.on_open_changed = self._search_field.set_open
             self._search.ignore_clicks_on(self._search_field)
@@ -1707,6 +1717,19 @@ class MainWindow(QMainWindow):
         self._shortcuts.raise_()
         self._shortcuts.activateWindow()
         return self._shortcuts
+
+    def show_report(self, *_ignored):
+        """Help ▸ Report a problem: non-modal. One still open is kept, with
+        what was typed in it; otherwise its text is read afresh."""
+        from .report_dialog import ReportDialog
+        if self._report is None or not self._report.isVisible():
+            if self._report is not None:
+                self._report.deleteLater()
+            self._report = ReportDialog(self)
+        self._report.show()
+        self._report.raise_()
+        self._report.activateWindow()
+        return self._report
 
     # ── Preferences ───────────────────────────────────────────
 
@@ -1795,7 +1818,11 @@ class MainWindow(QMainWindow):
         #  - Model: the status line and the file name, as ever.
         #  - Console: Idle or Running.
         model_status, model_file = self._sim_tab.status_widgets()
+        self._status.addWidget(self._sim_tab.status_action)
         self._status.addWidget(model_status, 1)
+        # A passing message hides both; what a run ended in matters more.
+        self._sim_tab.simulated.connect(
+            lambda _result: self._status.clearMessage())
         self._status.addPermanentWidget(model_file)
         self._loop_status = self._context.status
         self._status.addPermanentWidget(self._loop_status)
@@ -1815,7 +1842,8 @@ class MainWindow(QMainWindow):
     def _sync_status_bar(self) -> None:
         """Show the status widgets of the workspace in view, hide the rest."""
         current = self._stack.current
-        for widget in self._sim_tab.status_widgets():
+        for widget in (*self._sim_tab.status_widgets(),
+                       self._sim_tab.status_action):
             widget.setVisible(current is Workspace.MODEL)
         self._loop_status.setVisible(current is Workspace.ANALYSE)
         self._console_state_label.setVisible(current is Workspace.CONSOLE)

@@ -38,6 +38,54 @@ SKIP_PROPERTY = "searchSkip"
 #: An action's workspace is its `workspace` property (a Workspace's value).
 WORKSPACE_PROPERTY = "workspace"
 
+#: What people call a thing whose title says it otherwise, by entry id. Only
+#: words the entry really answers: it shows that, or does it.
+SYNONYMS: dict[str, tuple[str, ...]] = {
+    "file.open": ("open m file", "open script", "open model", "load file"),
+    "file.new_script": ("new m file",),
+    "file.export.export_pane_as_png": ("export figure", "save plot",
+                                       "save figure", "save picture",
+                                       "export image", "export graph"),
+    "file.export.export_what_is_shown": ("export figure", "save plot",
+                                         "save figure", "save picture",
+                                         "export image", "export graph"),
+    "file.export.model_diagram": ("save block diagram", "export picture"),
+    "file.export.model_scope_data": ("export csv", "save results"),
+    "edit.preferences": ("settings", "options", "dark mode", "dark theme",
+                         "light mode", "night mode", "day mode", "theme",
+                         "colours", "colors", "autosave"),
+    "help.documentation": ("manual", "tutorial"),
+    "help.keyboard_shortcuts": ("hotkeys", "key bindings"),
+    "help.report_problem": ("bug report", "report bug", "feedback", "crash",
+                            "error log"),
+    "view.reset_layout": ("default layout", "restore layout"),
+    "view.block_palette": ("block library", "library browser"),
+    "view.cedric": ("assistant", "ai", "chat"),
+    "view.console": ("command window", "terminal", "script editor"),
+    "view.model": ("block diagram", "simulator"),
+    "pane.step": ("time response", "overshoot"),
+    "pane.bode": ("phase margin", "gain margin", "stability margins",
+                  "crossover frequency", "frequency response", "bandwidth"),
+    "pane.nyquist": ("frequency response", "encirclements"),
+    "pane.nichols": ("phase margin", "gain margin"),
+    "pane.pzmap": ("poles and zeros", "pole zero plot"),
+    "pane.rlocus": ("evans plot", "gain sweep"),
+    "pane.metrics": ("overshoot", "rise time", "settling time", "peak time",
+                     "steady state error"),
+    "pane.frequency": ("phase margin", "gain margin", "delay margin",
+                       "modulus margin", "stability margins"),
+    "pane.stability": ("routh hurwitz", "routh table", "is it stable"),
+    "pane.performance": ("steady state error", "steady-state error",
+                         "sensitivity", "error constants"),
+    "pane.modern": ("state space", "pole placement", "observer", "lqr",
+                    "controllability", "observability"),
+    "design.gain": ("choose gain", "root locus gain"),
+    "design.compensator": ("lead compensator", "lag compensator",
+                           "lead lag", "add pole", "add zero"),
+    "design.pid": ("pid tuner", "tune pid", "autotune"),
+    "model.run": ("simulate model", "play"),
+}
+
 _LAYOUT_TITLES = {1: "One pane", 2: "Two panes", 4: "Four panes"}
 
 
@@ -94,6 +142,11 @@ def menu_actions(window, *, disabled: bool = False):
 _STABLE_TITLES = {"edit.undo": "Undo", "edit.redo": "Redo"}
 
 
+def help_matches(query: str) -> list[str]:
+    """Entry ids of the help pages whose text says ``query``."""
+    return [f"help.{topic}" for topic in pages.matching(query)]
+
+
 def collect(window, *, for_sheet: bool = False) -> list[Entry]:
     """
     Every entry the palette offers right now, in no particular order.
@@ -120,7 +173,9 @@ def collect(window, *, for_sheet: bool = False) -> list[Entry]:
             run()
 
         entries.append(Entry(entry_id, title, section, workspace,
-                             keys.label(shortcut), keywords, go, source))
+                             keys.label(shortcut),
+                             (*keywords, *SYNONYMS.get(entry_id, ())),
+                             go, source))
 
     # ── the menus ──
     for path, action in menu_actions(window, disabled=for_sheet):

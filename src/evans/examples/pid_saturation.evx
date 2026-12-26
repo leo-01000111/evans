@@ -216,7 +216,7 @@
   ],
   "annotations": [
     {
-      "text": "Top: the clip after the PI; its integrator winds up and the output overshoots. Bottom: the integral is limited to the clip's range, so it does not.",
+      "text": "Top: the clip after the PI; its integrator winds up and the output overshoots. Bottom: the integral is limited to the clip's range, so it does not. The PID block's Limit output does the same.",
       "x": -440,
       "y": -120
     }

@@ -23,9 +23,10 @@ SCRIPT = "G = tf(1, [1, 2, 1])\n%% Controller\nK = 3\nL = K*G\n%% Plot\nstep(fee
 
 MODELS = {"data": [
     {"id": "google/gemma-4-31b-it:free", "name": "Gemma 4 31B (free)",
-     "pricing": {"prompt": "0", "completion": "0"}},
+     "pricing": {"prompt": "0", "completion": "0"},
+     "reasoning": {"mandatory": False}},
     {"id": "cohere/north-mini-code:free", "name": "North Mini Code (free)",
-     "pricing": {"prompt": "0", "completion": "0"}, "supported_parameters": ["tools"]},
+     "pricing": {"prompt": "0", "completion": "0"}, "supported_parameters": ["tools", "max_tokens"]},
 ]}
 
 REPLY = ("Lower the gain.\n```evans-edit\nK = 1.5\nL = K*G\n```\n"
@@ -125,7 +126,7 @@ class TestSetup:
         keys[0] = KEY
         assert panel.check_key()
         assert panel._stack.currentIndex() == 1
-        assert panel.model() == "cohere/north-mini-code:free"
+        assert panel.model() == "google/gemma-4-31b-it:free"
         assert "47 of 50" in panel._allowance.text()
 
     def test_the_key_is_not_saved(self, qapp):
@@ -145,7 +146,8 @@ class TestAsking:
         panel.set_source(source)
         assert panel.ask("make it less oscillatory")
         body = fake.sent[0]
-        assert body["model"] == "cohere/north-mini-code:free"
+        assert body["model"] == "google/gemma-4-31b-it:free"
+        assert body["reasoning"] == {"enabled": False}
         user = body["messages"][-1]["content"]
         assert "K = 3\nL = K*G" in user                 # the section
         assert "G = tf(1" not in user and "step(" not in user   # not the script
@@ -169,6 +171,16 @@ class TestAsking:
         assert "-K = 3" in text and "+K = 1.5" in text
         assert any(isinstance(w, CommandCard) for w in panel.cards())
         assert not panel.busy
+
+    def test_a_reply_cut_at_the_limit_says_so(self, qapp):
+        body = sse("Half an answ").replace(b'"stop"', b'"length"')
+        panel = make_panel(qapp, Fake(completions=httpx.Response(
+            200, content=body, headers={"content-type": "text/event-stream"})))
+        panel.ask("explain")
+        assert "cut off" in panel.cards()[-1].text()
+        whole = make_panel(qapp, Fake("Done."))
+        whole.ask("explain")
+        assert "cut off" not in whole.cards()[-1].text()
 
     def test_apply_replaces_the_section_in_one_undo_step(self, qapp):
         from evans.ui.assistant.panel import EditCard

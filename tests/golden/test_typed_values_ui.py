@@ -107,6 +107,35 @@ def test_a_run_with_nothing_typed_changes_nothing(tab, monkeypatch):
     assert tab._canvas.model.block("K").params["gain"] == 1 / 3
 
 
+def test_save_writes_the_value_on_the_panel(tab, tmp_path):
+    path = tmp_path / "m.evx"
+    tab._write_model(path)
+    _retype(_select(tab, "G")["den"], "1, 6, 5")
+    tab.save_model()
+    assert SimModel.load(path).block("G").n_states == 2
+    assert not tab.is_unsaved()
+
+
+def test_save_as_writes_the_value_on_the_panel(tab, tmp_path, monkeypatch):
+    from evans.ui.sim import sim_tab
+    path = tmp_path / "other.evx"
+    monkeypatch.setattr(sim_tab.QFileDialog, "getSaveFileName",
+                        lambda *_a, **_k: (str(path), ""))
+    _retype(_select(tab, "G")["den"], "1, 6, 5")
+    tab.save_model_as()
+    assert SimModel.load(path).block("G").n_states == 2
+
+
+def test_a_refused_value_stops_the_save(tab, tmp_path):
+    path = tmp_path / "m.evx"
+    tab._write_model(path)
+    before = path.read_bytes()
+    _retype(_select(tab, "G")["den"], "0")
+    tab.save_model()
+    assert path.read_bytes() == before
+    assert tab._error_banner.has_error
+
+
 def _click(tab, name):
     canvas = tab._canvas
     canvas.fit_all()
