@@ -25,8 +25,8 @@ import numpy as np
 
 from ..core import discrete as _discrete
 from ..core import freqresp as _freq
-from ..core import minphase as _minphase
 from ..core import margins as _margins
+from ..core import minphase as _minphase
 from ..core import observers as _obs
 from ..core import performance as _perf
 from ..core import stability as _stab
@@ -692,33 +692,39 @@ def offset_response(sys, offset: float):
 
 
 def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
-         offset: float = 0.0):
+         offset: float = 0.0, grid=None):
     """Step response: ``step(G)``, ``step(G, t)`` or ``step(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
+    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Step Response", "Time (s)", "Amplitude")
     out = []
     for i, sys in enumerate(systems):
-        response = _time.step_response(sys, t=t)
-        y = np.asarray(response.y).ravel() * amplitude
-        if offset:
-            y = y + offset_response(sys, offset)[0][0]
-        spec.add(response.t, y, _name(sys, i))
-        out.append((response.t, y))
+        shift = offset_response(sys, offset)[0][0] if offset else 0.0
+        if plot:
+            response = _time.step_response(sys, t=t)
+            spec.add(response.t, np.asarray(response.y).ravel() * amplitude
+                     + shift, _name(sys, i))
+        response = _time.even_response(_time.step_response, sys, t)
+        out.append((response.t,
+                    np.asarray(response.y).ravel() * amplitude + shift))
     if plot:
         emit(spec)
     return _TimeResult(out[0]) if len(out) == 1 else out
 
 
-def impulse(*systems, t=None, plot: bool = True):
+def impulse(*systems, t=None, plot: bool = True, grid=None):
     """Impulse response: ``impulse(G)``, ``impulse(G, t)`` or ``impulse(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
+    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Impulse Response", "Time (s)", "Amplitude")
     out = []
     for i, sys in enumerate(systems):
-        response = _time.impulse_response(sys, t=t)
-        y = np.asarray(response.y).ravel()
-        spec.add(response.t, y, _name(sys, i))
-        out.append((response.t, y))
+        if plot:
+            response = _time.impulse_response(sys, t=t)
+            spec.add(response.t, np.asarray(response.y).ravel(),
+                     _name(sys, i))
+        response = _time.even_response(_time.impulse_response, sys, t)
+        out.append((response.t, np.asarray(response.y).ravel()))
     if plot:
         emit(spec)
     return _TimeResult(out[0]) if len(out) == 1 else out
@@ -808,7 +814,8 @@ def initial(sys, x0, t=None, plot: bool = True):
 
 def ramp(sys, t=None, slope: float = 1.0, plot: bool = True):
     """Ramp response — not in MATLAB, but the course asks for it constantly."""
-    response = _time.ramp_response(sys, slope=slope, t=t)
+    response = _time.even_response(
+        lambda g, t: _time.ramp_response(g, slope=slope, t=t), sys, t)
     y = np.asarray(response.y).ravel()
     if plot:
         spec = FigureSpec("time", "Ramp Response", "Time (s)", "Amplitude")

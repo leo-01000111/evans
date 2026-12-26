@@ -10200,11 +10200,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             # The plotting window is sized to frame the slowest pole; a zero
             # near the origin can make the response settle well after that.
             # MATLAB simulates until it has settled, so widen until it does.
+            from ..core.timeresp import step_response, time_grid
             span = None
+            options = {**options, "between": not getattr(sys, "dt", 0)} \
+                if options else options
             for _ in range(6):
                 info = Struct(api.stepinfo(sys, t=span))
-                t, y = api.step(sys, t=span, plot=False)
-                t, y = np.asarray(t, float), np.asarray(y, float).reshape(-1)
+                response = step_response(sys, t=span)
+                t = np.asarray(response.t, float)
+                y = np.asarray(response.y, float).reshape(-1)
                 if options:
                     _measure_step(info, t.reshape(-1), y,
                                   info["SteadyState"], 0.0, options)
@@ -10216,7 +10220,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 if ts and ts > 0:        # a discrete model: whole samples
                     span = ts * np.arange(int(round(2.0 * t[-1] / ts)) + 1)
                 else:
-                    span = np.linspace(0.0, 2.0 * t[-1], 4000)
+                    span = time_grid([sys], 2.0 * t[-1], 4000)
         info = _matlab_stepinfo(info, t.reshape(-1), y)
         if options:
             _measure_step(info, t.reshape(-1), y, info["SteadyState"], 0.0,
@@ -10314,9 +10318,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         t = rest[0] if rest else None
         if nargout == 0:
             if t is None and len(systems) > 1:
+                from ..core.timeresp import time_grid
                 # One time axis for every curve, long enough for the slowest.
                 end = max(float(fn(g, plot=False)[0][-1]) for g in systems)
-                t = np.linspace(0.0, end, 2000)
+                data["grid"] = time_grid(systems, end)
             fn(*systems, t=t, **data)
             spec = self.rt.figures.current
             if spec is not None:
@@ -10337,8 +10342,18 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """``[y, t, x] = step(sys, ...)`` for a MIMO model (``y`` is
         ``N × ny × nu``, ``y(:, i, j)`` the answer of output i to input j)
         and for the state output ``x`` of a state-space model."""
-        from ..core.timeresp import _auto_tspan
-        if t is None:
+        from ..core.timeresp import (
+            _auto_tspan,
+            even_response,
+            impulse_response,
+            step_response,
+        )
+        if t is None and sys.ninputs * sys.noutputs == 1:
+            t = even_response(step_response if fn is api.step
+                              else impulse_response, sys).t
+            if np.ptp(np.diff(t)) > 1e-6 * t[-1] / len(t):
+                t = np.linspace(0.0, t[-1], len(t))   # python-control's need
+        elif t is None:
             t = _auto_tspan(sys)
         elif _is_number(t) or np.ndim(t) == 0:
             t = np.linspace(0.0, float(t), 101) if not ctl.isdtime(
@@ -11428,9 +11443,15 @@ def _measure_step(info, t, y, final, initial, options) -> None:
     Fill ``info`` from the samples, measured from ``initial`` to ``final``
     with the thresholds asked for.
     """
+    from ..core.timeresp import crossing_time
     low, high = options.get("rise", (0.1, 0.9))
     band = options.get("settle", 0.02)
+    between = options.get("between", False)      # a continuous response
     span = final - initial
+
+    def reached(i: int, level: float) -> float:
+        return crossing_time(t, y, level, i) if between and i else float(t[i])
+
     if not y.size or not np.isfinite(span) or span == 0:
         for name in ("RiseTime", "TransientTime", "SettlingTime",
                      "SettlingMin", "SettlingMax", "Overshoot",
@@ -11440,7 +11461,8 @@ def _measure_step(info, t, y, final, initial, options) -> None:
         done = (y - initial) / span          # 0 at the start, 1 at the end
         first = np.nonzero(done >= low - 1e-12)[0]
         last = np.nonzero(done >= high - 1e-12)[0]
-        info["RiseTime"] = (float(t[last[0]] - t[first[0]])
+        info["RiseTime"] = (reached(last[0], initial + high * span)
+                            - reached(first[0], initial + low * span)
                             if first.size and last.size else float("nan"))
         risen = y[last[0]:] if last.size else y[-1:]
         info["SettlingMin"] = float(np.min(risen))
@@ -11454,7 +11476,9 @@ def _measure_step(info, t, y, final, initial, options) -> None:
             if not outside.size:
                 return float(t[0])
             k = outside[-1] + 1
-            return float(t[k]) if k < t.size else float("nan")
+            if k >= t.size:
+                return float("nan")
+            return reached(k, final + math.copysign(limit, y[k - 1] - final))
 
         info["SettlingTime"] = entered(band * abs(span))
         info["TransientTime"] = entered(band * float(np.max(error)))

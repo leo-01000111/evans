@@ -22,7 +22,7 @@ Step response of a dynamic system: how its output moves after the input jumps fr
 
 `step(sys, opts)` applies plot options made with [timeoptions](timeoptions). Evans uses the `Title`, `XLim` and `YLim` fields; the label and grid fields are accepted and have no effect.
 
-With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column, so `plot(t, y)` draws the same curve. Ask for outputs one system at a time.
+With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column, so `plot(t, y)` draws the same curve. The times are evenly spaced, with as many as it takes to show a fast transient beside a slow one; only when 200 000 would not be enough are they closer together at the start. Ask for outputs one system at a time.
 
 For a model with several inputs or outputs `y` is `N`-by-`ny`-by-`nu`: `y(:, i, j)` is the response of output `i` to a step in input `j`. `[y, t, x] = step(sys)` also returns the states, one column per state, for a state-space model.
 

@@ -33,6 +33,7 @@ from .timeresp import (
     impulse_response,
     ramp_response,
     step_response,
+    time_grid,
 )
 
 
@@ -280,14 +281,14 @@ def _common_tspan(collection: SystemCollection,
     applies, and never grows the window by more than 50× the fastest system's
     own — one marginally stable member should not flatten everything else.
     """
+    systems = [entry.tf for entry in collection.visible
+               if not _no_time_response(entry.tf)]
     if t_final and t_final > 0:
-        return np.linspace(0.0, float(t_final), 2000)
-    spans = [float(_auto_tspan(entry.tf)[-1]) for entry in collection.visible
-             if not _no_time_response(entry.tf)]
+        return time_grid(systems, float(t_final))
+    spans = [float(_auto_tspan(tf)[-1]) for tf in systems]
     if not spans:
         return None
-    end = min(max(spans), 50.0 * min(spans))
-    return np.linspace(0.0, end, 2000)
+    return time_grid(systems, min(max(spans), 50.0 * min(spans)))
 
 
 def _step_marks(data: ViewerData, entry: Entry, resp,
