@@ -1826,6 +1826,7 @@ class MainWindow(QMainWindow):
     def _on_block_selected(self, block_id: str) -> None:
         bd = self._arch.get_block(block_id)
         self._editor.load_block(block_id, bd.tf, bd.label)
+        self._editor.sync(self._arch)
         self._status.showMessage(f"Editing {bd.label}", 3000)
 
     def _on_signal_selected(self, signal_id: str) -> None:

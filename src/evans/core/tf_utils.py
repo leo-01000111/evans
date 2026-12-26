@@ -261,6 +261,34 @@ def parse_coefficients(text: str) -> list[float]:
     return [v.real for v in values]
 
 
+def in_s(text: str) -> bool:
+    """Whether ``text`` is a polynomial typed in s, not a coefficient list."""
+    return re.search(r"(?<![A-Za-z_])s(?![A-Za-z_])", text) is not None
+
+
+def parse_polynomial(text: str) -> list[float]:
+    """
+    One side of a transfer function as a lab sheet writes it: a polynomial in
+    s, such as ``s(s+1)(s+5)``, or the coefficients (:func:`parse_coefficients`).
+    """
+    if not in_s(text):
+        return parse_coefficients(text)
+    refuse_decimal_comma(text)
+    if re.search(r"(?<![A-Za-z_])s\s+[\d.]", text):    # "s 2" is not 2s
+        raise ValueError("an operator is missing after s")
+    s = sp.Symbol("s")
+    powers = text.replace("²", "^2").replace("³", "^3")
+    value = sp.sympify(_evaluate(
+        _tokens(powers), {"s": s, "pi": sp.pi},
+        lambda number: sp.Integer(int(number)) if number.isdigit()
+        else sp.Float(number)))
+    value = sp.expand(value)
+    if not value.is_polynomial(s):
+        raise ValueError("this has to be a polynomial in s: put the "
+                         "denominator in its own field")
+    return _sympy_poly_to_coeffs(value, s)
+
+
 def from_expression(expr: str) -> ctl.TransferFunction:
     """
     Parse a string like '(s+1)/(s**2 + 2*s + 1)' into a TF.
@@ -505,6 +533,45 @@ def analyse(tf: ctl.TransferFunction) -> SystemInfo:
         dc_gain=dc, system_type=sys_type, stable=stable,
         minimum_phase=min_phase, factored_str=factored, order=order,
     )
+
+
+#: A pole counts as on the stability boundary within this share of its size,
+#: and two of them as one double pole within the square root of rounding.
+_ON_AXIS = 1e-7
+_SAME_POLE = 1e-5
+
+
+def stability_of_poles(poles, dt=0) -> str:
+    """
+    "stable", "marginally stable" or "unstable", as a course puts it.
+
+    Marginal is a pole, or a pair, on the imaginary axis that is not repeated:
+    the response neither dies out nor grows. A double one grows, so 1/s² is
+    unstable. A discrete model (``dt``) is judged against the unit circle.
+    """
+    poles = np.atleast_1d(np.asarray(poles, dtype=complex))
+    if dt:
+        outside = np.abs(poles) - 1.0
+        size = np.ones(len(poles))
+    else:
+        outside = poles.real
+        size = np.abs(poles)
+    if np.any(outside > _ON_AXIS * size):
+        return "unstable"
+    edge = poles[outside >= -_ON_AXIS * size]
+    for i, pole in enumerate(edge):
+        near = _SAME_POLE * max(abs(pole), 1e-300)
+        if np.any(np.abs(edge[i + 1:] - pole) <= near):
+            return "unstable"
+    return "marginally stable" if len(edge) else "stable"
+
+
+def stability(tf: ctl.TransferFunction) -> str:
+    """:func:`stability_of_poles` of a model, round-off at s = 0 cleaned."""
+    if tf.dt:
+        return stability_of_poles(ctl.poles(tf), tf.dt)
+    den = np.trim_zeros(np.atleast_1d(np.asarray(tf.den[0][0], float)), "f")
+    return stability_of_poles(np.roots(strip_origin(den)))
 
 
 def _count_zero_poles(tf: ctl.TransferFunction) -> int:
