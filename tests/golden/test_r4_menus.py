@@ -120,12 +120,13 @@ def test_the_file_menu(win):
     assert shortcuts["Quit"] == "Ctrl+Q"
 
 
-def test_export_is_a_file_submenu_with_the_seven_items(win):
+def test_export_is_a_file_submenu_with_the_eight_items(win):
     export = _submenu(_menu(win, "File"), "Export")
     assert _texts(export) == [
         "Export what is shown…",
         "Copy analysis report", "Save analysis report…",
-        "Export pane as PNG…", "Model diagram…", "Print model diagram…",
+        "Active pane as figure…", "All panes as PNG…",
+        "Model diagram…", "Print model diagram…",
         "Model scope data…"]
     assert win._act_export_shown.shortcut().toString() == "Ctrl+Shift+E"
     assert win._act_export_png.shortcut().isEmpty()
@@ -134,7 +135,7 @@ def test_export_is_a_file_submenu_with_the_seven_items(win):
 
 
 @pytest.mark.parametrize("workspace, called", [
-    ("ANALYSE", "_export_plot_png"),
+    ("ANALYSE", "_export_active_pane"),
     ("MODEL", "export_diagram"),
 ])
 def test_export_what_is_shown_follows_the_workspace(win, monkeypatch,

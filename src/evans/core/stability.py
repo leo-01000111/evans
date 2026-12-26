@@ -616,6 +616,19 @@ def _split_on_axis(coeffs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return real, imag
 
 
+def root_locus_through(L: ctl.TransferFunction, K: float) -> RootLocusData:
+    """
+    :func:`root_locus`, carried on to the gain ``K`` when its own range stops
+    short of it, so the closed-loop poles at ``K`` lie on the curve.
+    """
+    locus = root_locus(L)
+    end = float(locus.K_values[-1])
+    if not np.isfinite(K) or K <= end or end <= 0:
+        return locus
+    return root_locus(L, K_values=np.concatenate(
+        [np.linspace(0.0, end, 300), np.geomspace(end, 1.05 * K, 200)[1:]]))
+
+
 def _estimate_max_K(L: ctl.TransferFunction) -> float:
     """
     A gain range wide enough to show the interesting part of the locus.

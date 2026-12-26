@@ -29,9 +29,9 @@ from evans.core.designer import closed_loop_poles
 from evans.core.session import session_dict
 from evans.core.tf_utils import second_order, unity
 from evans.core.viewer import CHARACTERISTICS, ResponseKind
-from evans.ui.apps.designer_app import LOCUS_HEIGHT
+from evans.ui.apps.designer_app import LOCUS_HEIGHT, LOCUS_MAX_HEIGHT
 from evans.ui.apps.lti_viewer import LTIViewer
-from evans.ui.apps.pid_tuner import PLOT_MIN_HEIGHT, PLOT_VIEWS
+from evans.ui.apps.pid_tuner import PLOT_MAX_HEIGHT, PLOT_MIN_HEIGHT, PLOT_VIEWS
 from evans.ui.design_panel import APPLY_INTERVAL_MS
 from evans.ui.guard import ErrorBanner
 from evans.ui.mainwindow import MainWindow
@@ -777,31 +777,22 @@ def _bottom_in(widget, ancestor) -> int:
 
 
 @pytest.mark.parametrize("mode", ["gain", "compensator", "pid"])
-def test_the_design_page_has_no_empty_space_below_its_content(app, win, mode):
+def test_the_design_plot_takes_the_free_height_up_to_its_cap(app, win, mode):
     design = win.show_design(mode)
     _settle(app, 10)
     if mode == "pid":
-        plot, last = design.tuner._viewer, design.tuner._readout
-        page = design.tuner
+        page, cap = design.tuner, PLOT_MAX_HEIGHT
+        plot = page._viewer
     else:
-        plot, last = design.designer._locus_widget, design.designer._readout
-        page = design.designer
-    # The plot took the free height: more than its minimum.
-    assert plot.height() > max(LOCUS_HEIGHT, PLOT_MIN_HEIGHT), mode
-    # The last of the page's content reaches the page's bottom edge.
-    assert _bottom_in(last if mode != "pid" else design.tuner._readout, page)         >= page.height() - 60, mode
+        page, cap = design.designer, LOCUS_MAX_HEIGHT
+        plot = page._locus_widget
+    assert max(LOCUS_HEIGHT, PLOT_MIN_HEIGHT) < plot.height() <= cap, mode
+    # What the plot leaves empty is only what its cap left over.
+    if plot.height() < cap - 5:
+        assert _bottom_in(plot, page) >= page.height() - 60, mode
     # And the Reset row is at the bottom of the whole tab.
     assert _bottom_in(design._reset_btn, design) >= design.height() - 2
     assert page.height() + design._reset_btn.height() <= design.height() + 40
-
-
-def test_the_pid_page_has_no_stretch_below_its_last_button(app, win):
-    design = win.show_design("pid")
-    _settle(app, 10)
-    tuner = design.tuner
-    reset = [b for b in tuner.findChildren(type(design._reset_btn))
-             if b.text() == "Reset sliders"][0]
-    assert _bottom_in(reset, tuner) >= tuner.height() - 1
 
 
 def test_the_plot_keeps_its_minimum_when_the_panel_is_short(app, win):

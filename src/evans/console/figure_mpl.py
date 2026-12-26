@@ -622,6 +622,8 @@ class _Painter:
                 and not chart_grid \
                 and any(t.style not in ("image",) for t in spec.traces):
             ax.grid(True, color=look.grid, linewidth=0.6, alpha=0.8)
+            if not self.three:
+                ax.set_axisbelow(True)      # under bars and fills too
         if extra.get("axis_off"):
             ax.set_axis_off()
         if extra.get("colorbar") and self.mappable is not None:
@@ -783,7 +785,8 @@ class _Painter:
                   entry.get("valign", "middle"), entry.get("valign", "center")),
               "color": self.ink(entry.get("color", self.look.ink)),
               "fontsize": entry.get("fontsize", 9),
-              "rotation": entry.get("rotation", 0)}
+              "rotation": entry.get("rotation", 0),
+              "clip_on": entry.get("clip", False)}
         if entry.get("fontweight") == "bold":
             kw["fontweight"] = "bold"
         if entry.get("background") not in (None, "none"):
@@ -885,18 +888,48 @@ def _bode(figure, slot, spec: FigureSpec, look: Look) -> list:
     cycle = list(spec.extra.get("colororder") or look.cycle)
     for i, t in enumerate(spec.traces):
         mag.semilogx(t.x, t.y, color=cycle[i % len(cycle)],
+                     linestyle=_STYLES.get(t.props.get("linestyle", "-"), "-"),
                      label=t.label or None)
     for i, (omega, degrees, _label) in enumerate(spec.extra.get("phase", [])):
-        phase.semilogx(omega, degrees, color=cycle[i % len(cycle)])
+        style = spec.traces[i].props.get("linestyle", "-") \
+            if i < len(spec.traces) else "-"
+        phase.semilogx(omega, degrees, color=cycle[i % len(cycle)],
+                       linestyle=_STYLES.get(style, "-"))
+    _bode_notes(mag, phase, spec, look)
     mag.set_ylabel("|G| (dB)")
     phase.set_ylabel("Phase (°)")
     phase.set_xlabel(spec.xlabel or "ω (rad/s)")
     mag.set_title(spec.title or "Bode", color=look.ink, fontsize=10)
     for ax in (mag, phase):
         ax.grid(True, color=look.grid, linewidth=0.6, alpha=0.8)
+        ax.set_axisbelow(True)
     if any(t.label for t in spec.traces):
         mag.legend(fontsize=8)
     return [mag, phase]
+
+
+def _bode_notes(mag, phase, spec: FigureSpec, look: Look) -> None:
+    """What an analysis pane adds to its Bode curves: the 0 dB and −180° lines,
+    the asymptotes and the margins."""
+    panels = {"main": mag, "phase": phase}
+    if spec.extra.get("levels"):
+        mag.axhline(0.0, color=look.muted, linewidth=0.7, linestyle="--")
+        phase.axhline(-180.0, color=look.muted, linewidth=0.7, linestyle="--")
+        # Phase is read in quarter turns, not in fifties.
+        from matplotlib.ticker import MaxNLocator
+        phase.yaxis.set_major_locator(MaxNLocator(
+            nbins=6, steps=[1, 1.5, 3, 4.5, 9, 10]))
+        mag.tick_params(labelbottom=False)
+    for sketch in spec.extra.get("asymptotes", []):
+        panels[sketch["panel"]].semilogx(
+            sketch["x"], sketch["y"], "--", color=sketch["color"], alpha=0.5,
+            linewidth=1.0, zorder=1.5)
+    for mark in spec.extra.get("marks", []):
+        ax = panels[mark["panel"]]
+        ax.plot([mark["x"]], [mark["y"]], "o", color=mark["color"],
+                markersize=4)
+        ax.text(mark["x"], mark["y"], mark["string"], color=mark["color"],
+                fontsize=mark["fontsize"], va=mark["valign"])
 
 
 def _pie(ax, spec: FigureSpec, look: Look) -> None:

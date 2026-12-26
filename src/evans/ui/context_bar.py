@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
 from ..core.architecture import CourseArchitecture
 from ..core.freqresp import bode
 from ..core.tf_utils import factored_str
-from . import keys
+from . import keys, theme
 from .design import NORMAL, SECTION, TIGHT, MetricLabel, Status, StatusBadge, monospace
 
 
@@ -105,7 +105,11 @@ class LoopStatus(QWidget):
             self._set_note(f"{type(exc).__name__}: {exc}")
             return
 
-        if not report.stable:
+        if report.word == "marginally stable":
+            self._badge.set_status(Status.WARNING, "marginally stable")
+            self._set_note("The slowest mode is on the edge of stability: "
+                           "it neither dies out nor grows.")
+        elif not report.stable:
             worst = max((m.real for m in report.unstable_modes), default=0.0)
             self._badge.set_status(Status.CRITICAL, "unstable")
             hidden = len(report.unstable_hidden)
@@ -274,6 +278,12 @@ class ContextBar(QFrame):
 
         # ── the verdict and margins live in the status bar ──
         self.status = LoopStatus(arch)
+        # An unstable loop is said here too, beside the loop itself.
+        self._alarm = QLabel("Closed loop unstable")
+        self._alarm.setObjectName("loopAlarm")
+        self._alarm.setFont(theme.label_font(8))
+        self._alarm.hide()
+        outer.addWidget(self._alarm)
 
         outer.addWidget(_divider())
 
@@ -326,8 +336,10 @@ class ContextBar(QFrame):
         except Exception as exc:                                # noqa: BLE001
             self._plant.setText("G(s)  = —")
             self._controller.setText(f"K₂(s) = — ({type(exc).__name__})")
-        self._systems.arrange()
         self.status.refresh(self._arch)
+        self._alarm.setToolTip(self.status.note)
+        self._alarm.setVisible(self.status.verdict is Status.CRITICAL)
+        self._systems.arrange()
 
     # ── for tests and callers ───────────────────────────────────
 

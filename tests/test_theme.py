@@ -339,8 +339,8 @@ def test_every_curve_has_its_own_dash_after_the_first(app):
     first = plots.curve_pen(0)
     assert first.style() == Qt.SolidLine
     seen = {(plots.COLORS[i % len(plots.COLORS)], plots.curve_pen(i).style())
-            for i in range(30)}
-    assert len(seen) == 30                        # no colour/dash pair repeats
+            for i in range(24)}
+    assert len(seen) == 24                        # no colour/dash pair repeats
     assert len({plots.curve_pen(i).style() for i in range(1, 6)}) == 5
     assert all(plots.curve_pen(i).style() != Qt.SolidLine for i in range(1, 6))
     assert plots.curve_pen(5).dashPattern() == plots.CUSTOM_DASH

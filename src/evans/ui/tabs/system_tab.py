@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.architecture import CourseArchitecture
-from ...core.tf_utils import analyse, factored_str
+from ...core.tf_utils import analyse, factored_str, stability
 from .. import theme
 from ..design import card_with, keep_header_case
 from ..guard import GuardedPanel, guard
@@ -125,7 +125,9 @@ class SystemTab(QWidget, GuardedPanel):
         self._tf_label.setToolTip(tf_text)
 
         # Info badges
-        stab  = "✓ Stable"     if info.stable         else "✗ Unstable"
+        stab  = {"stable": "✓ Stable",
+                 "marginally stable": "▲ Marginally stable",
+                 "unstable": "✗ Unstable"}[stability(tf)]
         mp    = "Min-phase"    if info.minimum_phase   else "Non-min-phase"
         dc    = f"{info.dc_gain:.5g}" if not np.isinf(info.dc_gain) else "∞"
         self._info_label.setText(

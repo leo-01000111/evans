@@ -102,7 +102,8 @@ class Curve:
     x: np.ndarray
     y: np.ndarray
     colour: int = 0
-    style: str = "line"        # "line" | "dashed" | "poles" | "zeros"
+    style: str = "line"        # "line" | "dashed" | "poles" | "zeros" | "closed"
+                               # | "closed-unstable"
     panel: str = "main"        # "main" | "phase"
     #: The independent variable a point of this curve was computed at, when
     #: it is not the x axis itself: ω along a Nyquist or Nichols locus, the
@@ -514,11 +515,12 @@ def _rlocus(collection: SystemCollection, kind: ResponseKind,
     each gain re-orders the roots and produces branches that teleport between
     physical poles.
     """
-    from .stability import root_locus
+    from .designer import closed_loop_poles
+    from .stability import root_locus_through
 
     data = ViewerData(kind=kind, xlabel="Re", ylabel="Im")
     for entry in collection.visible:
-        locus = root_locus(entry.tf)
+        locus = root_locus_through(entry.tf, 1.0)
         for branch in range(locus.roots.shape[1]):
             roots = locus.roots[:, branch]
             ok = np.isfinite(roots)
@@ -538,6 +540,18 @@ def _rlocus(collection: SystemCollection, kind: ResponseKind,
             data.curves.append(Curve(f"{entry.name} open-loop zeros",
                                      zeros.real, zeros.imag, entry.colour,
                                      style="zeros", quantity="zero"))
+
+        # Where the loop is now: K = 1 on its own locus.
+        closed = np.atleast_1d(closed_loop_poles(entry.tf, 1.0))
+        edge = np.abs(closed) - 1.0 if entry.tf.dt else closed.real
+        for past, style, name in ((edge <= 1e-7, "closed", ""),
+                                  (edge > 1e-7, "closed-unstable", " unstable")):
+            if past.any():
+                poles = closed[past]
+                data.curves.append(Curve(
+                    f"{entry.name}{name} closed-loop poles", poles.real,
+                    poles.imag, entry.colour, style=style,
+                    param=np.ones(len(poles)), quantity="rlocus"))
 
         if np.isfinite(locus.K_marginal):
             data.note = (f"crosses the imaginary axis at "

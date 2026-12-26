@@ -410,6 +410,8 @@ class MainWindow(QMainWindow):
                 lambda _checked=False, n=count: self.set_pane_layout(n))
             row.addWidget(button)
             self._layout_buttons[count] = button
+        self._grid.exported.connect(
+            lambda text: self._status.showMessage(text, 4000))
         self._grid.set_corner(selector)
         return self._grid
 
@@ -419,6 +421,18 @@ class MainWindow(QMainWindow):
         self._snapshot_bar.setVisible(on)
         self._set_checked(self._act_snapshot_bar, on)
         self._sync_preferences()
+
+    #: Below this window height (logical pixels) four panes are too low to
+    #: read a Bode plot in, so a first launch opens two.
+    FOUR_PANES_HEIGHT = 850
+
+    def first_pane_layout(self) -> int:
+        """How many panes a first launch opens; a saved layout overrides it."""
+        height = self.height()
+        screen = self.screen()
+        if screen is not None:
+            height = min(height, screen.availableGeometry().height())
+        return 4 if height >= self.FOUR_PANES_HEIGHT else 2
 
     def set_pane_layout(self, count: int) -> None:
         """1, 2 or 4 panes. A fresh 2×2 opens on step, Bode, locus, metrics."""
@@ -1621,10 +1635,15 @@ class MainWindow(QMainWindow):
         act_report = QAction("Save analysis &report…", self)
         act_report.triggered.connect(self._save_report)
         # Ctrl+Shift+P was this item's; the search palette (R5) takes it.
-        act_png = QAction("Export pane as &PNG…", self)
+        act_figure = QAction("Active pane as &figure…", self)
+        act_figure.setToolTip("The pane last clicked, on a white page, as "
+                              "PNG, SVG or PDF")
+        act_figure.triggered.connect(self._export_active_pane)
+        self._act_export_figure = act_figure
+        act_png = QAction("All panes as &PNG…", self)
         act_png.triggered.connect(self._export_plot_png)
         self._act_export_png = act_png
-        for a in (act_copy, act_report, act_png):
+        for a in (act_copy, act_report, act_figure, act_png):
             a.setProperty("workspace", Workspace.ANALYSE.value)
             menu.addAction(a)
         menu.addSeparator()
@@ -1854,6 +1873,7 @@ class MainWindow(QMainWindow):
     def _on_block_selected(self, block_id: str) -> None:
         bd = self._arch.get_block(block_id)
         self._editor.load_block(block_id, bd.tf, bd.label)
+        self._editor.sync(self._arch)
         self._status.showMessage(f"Editing {bd.label}", 3000)
 
     def _on_signal_selected(self, signal_id: str) -> None:
@@ -2628,7 +2648,7 @@ class MainWindow(QMainWindow):
         """
         workspace = self.current_workspace
         if workspace is Workspace.ANALYSE:
-            self._export_plot_png()
+            self._export_active_pane()
         elif workspace is Workspace.MODEL:
             self._sim_tab.export_diagram()
         elif workspace is Workspace.CONSOLE:
@@ -2641,9 +2661,17 @@ class MainWindow(QMainWindow):
             self._status.showMessage("Nothing to export on the Start page",
                                      6000)
 
-    def _export_plot_png(self) -> None:
-        """Export the analysis pane grid as a PNG."""
-        widget = self._grid
+    def _export_active_pane(self) -> None:
+        """The pane last clicked, as a figure; one that is not a plot (step
+        metrics, a whole tab) as a picture of itself."""
+        pane = self._grid.active_pane
+        if pane is not None and not pane.save_figure():
+            self._export_plot_png(pane.content or pane)
+
+    def _export_plot_png(self, widget: QWidget | None = None) -> None:
+        """Export the analysis pane grid (or ``widget``) as a PNG."""
+        if not isinstance(widget, QWidget):         # the menu passes a bool
+            widget = self._grid
         path, _ = QFileDialog.getSaveFileName(
             self, "Export analysis as PNG",
             project_files.dialog_start("figures", "evans-analysis.png"),

@@ -9,11 +9,10 @@ rather than quietly returning gains that do something else.
 
 It lives in the side panel's Design tab and says on `changed` when the user
 moved something so the Design tab can write the controller into K₂. The pane
-grid is the main display; the page keeps one small plot of its own, over the
-sliders and filling the height the panel has: the closed-loop step response
-of the tuned loop, with a Step · Bode · Nichols switch (Bode and Nichols
-show the open loop). It is the panes' own renderer (a compact `LTIViewer`)
-and follows the sliders at most every `PLOT_INTERVAL_MS`.
+grid is the main display; the page keeps one small plot of its own, under the
+controls: the closed-loop step response of the tuned loop, with a
+Step · Bode · Nichols switch (Bode and Nichols show the open loop). It is the
+panes' own renderer (a compact `LTIViewer`) and follows the sliders at most every `PLOT_INTERVAL_MS`.
 """
 
 from __future__ import annotations
@@ -54,7 +53,7 @@ from ...core.pidtune import (
 )
 from ...core.viewer import ResponseKind
 from .. import theme
-from ..design import NORMAL, TIGHT
+from ..design import NORMAL, TIGHT, control_grid
 from ..guard import GuardedPanel, guard
 from ..number_box import NumberBox
 
@@ -77,6 +76,8 @@ LIMIT_DEFAULTS: dict[str, tuple[float, float, float, int]] = {
 PLOT_INTERVAL_MS = 50
 #: The plot's least height in the side panel; it takes any height beyond.
 PLOT_MIN_HEIGHT = 220
+#: And its most: the panes beside it already show the response, large.
+PLOT_MAX_HEIGHT = 420
 #: The plot's views, in the order of the switch.
 PLOT_VIEWS = (ResponseKind.STEP, ResponseKind.BODE, ResponseKind.NICHOLS)
 
@@ -125,47 +126,16 @@ class PIDTuner(QWidget, GuardedPanel):
         lay.setSpacing(NORMAL)
         self.install_error_banner(lay)
 
-        # ── the plot, over the sliders, taking the free height ──
-        switch = QHBoxLayout()
-        switch.setContentsMargins(0, 0, 0, 0)
-        switch.setSpacing(0)
-        self._plot_group = QButtonGroup(self)
-        self._plot_group.setExclusive(True)
-        self._plot_buttons: dict[ResponseKind, QPushButton] = {}
-        for view in PLOT_VIEWS:
-            button = QPushButton(view.value)
-            button.setCheckable(True)
-            button.setAccessibleName(f"{view.value} plot")
-            button.setToolTip({
-                ResponseKind.STEP: "Closed-loop step response",
-                ResponseKind.BODE: "Bode plot of the open loop",
-                ResponseKind.NICHOLS: "Nichols chart of the open loop",
-            }[view])
-            button.clicked.connect(
-                lambda _checked=False, v=view: self.set_plot_view(v))
-            self._plot_group.addButton(button)
-            self._plot_buttons[view] = button
-            switch.addWidget(button, stretch=1)
-        self._plot_buttons[ResponseKind.STEP].setChecked(True)
-        lay.addLayout(switch)
-
-        from .lti_viewer import LTIViewer
-        self._viewer = LTIViewer(SystemCollection(), compact=True)
-        self._viewer.setAccessibleName("PID response plot")
-        self._viewer.setMinimumHeight(PLOT_MIN_HEIGHT)
-        self._viewer.setSizePolicy(QSizePolicy.Expanding,
-                                   QSizePolicy.Expanding)
-        lay.addWidget(self._viewer, stretch=1)
-
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
-        form.setContentsMargins(0, 0, 0, 0)
+        # Controls and numbers first: on a laptop the panel is shorter than
+        # its contents, and what falls off the bottom should be the plot.
+        page, grid = control_grid()
         self._kind_combo = QComboBox()
         self._kind_combo.addItems([k.value for k in PANEL_KINDS])
         self._kind_combo.setAccessibleName("Controller type")
         self._kind_combo.currentIndexChanged.connect(
             lambda _i: self._on_user_change(True))
-        form.addRow("Controller:", self._kind_combo)
+        grid.addWidget(QLabel("Controller"), 0, 0)
+        grid.addWidget(self._kind_combo, 0, 1)
 
         self._tf_spin = NumberBox()
         self._tf_spin.setRange(0.0, 10.0)
@@ -177,8 +147,9 @@ class PIDTuner(QWidget, GuardedPanel):
             "solved, so it shifts the achieved margin slightly.")
         self._tf_spin.valueChanged.connect(
             lambda _v: self._on_user_change(True))
-        form.addRow("Tf (D filter):", self._tf_spin)
-        lay.addLayout(form)
+        grid.addWidget(QLabel("Tf (D filter)"), 1, 0)
+        grid.addWidget(self._tf_spin, 1, 1)
+        lay.addWidget(page)
 
         # ── the two sliders ──
         self._speed_label = QLabel()
@@ -209,9 +180,6 @@ class PIDTuner(QWidget, GuardedPanel):
         lay.addWidget(self._transient)
         lay.addWidget(_ends("aggressive", "robust"))
 
-        # Above the readout, which stays the last content before Reset.
-        self._build_limits(lay)
-
         self._readout = QLabel()
         self._readout.setFont(theme.data_font(9))
         self._readout.setWordWrap(True)
@@ -225,6 +193,41 @@ class PIDTuner(QWidget, GuardedPanel):
         reset.setToolTip("Both sliders back to the middle")
         reset.clicked.connect(self.reset)
         lay.addWidget(reset, alignment=Qt.AlignLeft)
+        self._build_limits(lay)
+
+        # ── the plot, under the controls and the numbers ──
+        switch = QHBoxLayout()
+        switch.setContentsMargins(0, 0, 0, 0)
+        switch.setSpacing(0)
+        self._plot_group = QButtonGroup(self)
+        self._plot_group.setExclusive(True)
+        self._plot_buttons: dict[ResponseKind, QPushButton] = {}
+        for view in PLOT_VIEWS:
+            button = QPushButton(view.value)
+            button.setCheckable(True)
+            button.setAccessibleName(f"{view.value} plot")
+            button.setToolTip({
+                ResponseKind.STEP: "Closed-loop step response",
+                ResponseKind.BODE: "Bode plot of the open loop",
+                ResponseKind.NICHOLS: "Nichols chart of the open loop",
+            }[view])
+            button.clicked.connect(
+                lambda _checked=False, v=view: self.set_plot_view(v))
+            self._plot_group.addButton(button)
+            self._plot_buttons[view] = button
+            switch.addWidget(button, stretch=1)
+        self._plot_buttons[ResponseKind.STEP].setChecked(True)
+        lay.addLayout(switch)
+
+        from .lti_viewer import LTIViewer
+        self._viewer = LTIViewer(SystemCollection(), compact=True)
+        self._viewer.setAccessibleName("PID response plot")
+        self._viewer.setMinimumHeight(PLOT_MIN_HEIGHT)
+        self._viewer.setSizePolicy(QSizePolicy.Expanding,
+                                   QSizePolicy.Expanding)
+        self._viewer.setMaximumHeight(PLOT_MAX_HEIGHT)
+        lay.addWidget(self._viewer, stretch=1000)
+        lay.addStretch(1)        # what the capped plot leaves
 
     def _build_limits(self, lay: QVBoxLayout) -> None:
         """The collapsible Limits tuning section."""
@@ -466,10 +469,10 @@ class PIDTuner(QWidget, GuardedPanel):
         pm = phase_margin_for(self.transient)
         wc = crossover_for(self._seen_plant(), self.speed, pm, self.kind)
         self._speed_label.setText(
-            f"Response time — target ωc = {wc:.4g} rad/s "
+            f"Response time: target ωc = {wc:.4g} rad/s "
             f"(≈ {2.0 / wc:.3g} s)")
         self._transient_label.setText(
-            f"Transient behaviour — target phase margin = {pm:.1f}°")
+            f"Transient behaviour: target phase margin = {pm:.1f}°")
 
         result = tune(self._plant, self.kind, wc=wc, pm_deg=pm,
                       Tf=float(self._tf_spin.value()),

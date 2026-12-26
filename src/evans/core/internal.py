@@ -28,6 +28,7 @@ import numpy as np
 
 from . import algebra as _alg
 from .model import Model
+from .tf_utils import stability_of_poles
 
 
 @dataclass
@@ -58,6 +59,16 @@ class InternalStabilityReport:
     io_stability:    dict[tuple[str, str], bool] = field(default_factory=dict)
     reference:       str | None = None     # the input treated as "the reference"
     note:            str = ""
+
+    @property
+    def word(self) -> str:
+        """Stable, marginally stable or unstable, in lower case."""
+        if self.stable:
+            return "stable"
+        # A mode within the tolerance of the axis was counted as on it.
+        return stability_of_poles(
+            [complex(0.0, m.imag) if abs(m.real) <= _abs_tol(m, 1e-6) else m
+             for m in self.unstable_modes])
 
     @property
     def unstable_pairs(self) -> list[tuple[str, str]]:

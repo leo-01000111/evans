@@ -2,7 +2,7 @@
 Block editor panel — shown below the diagram when a block is clicked.
 =====================================================================
 Lets the user enter/modify a TF in several input modes:
-  • Polynomial coefficients (num / den)
+  • Numerator and denominator: coefficients, or polynomials in s
   • Expression string: (s+1)/(s^2+2s+1)
   • Zero-Pole-Gain (ZPK)
   • 1st-order preset (K, τ)
@@ -37,15 +37,22 @@ from ..core.tf_utils import (
     from_expression,
     from_zpk,
     parse_coefficients,
+    parse_polynomial,
     parse_values,
     pure_delay_pade,
     second_order,
+    stability,
     unity,
 )
 from . import theme
 from .number_box import NumberBox
 
 # ──────────────────────────────────────────────────────────────
+
+#: A verdict, marked by more than its word.
+_MARKS = {"stable": "✓ stable", "marginally stable": "▲ marginally stable",
+          "unstable": "✗ unstable"}
+
 
 def _same_tf(a: ctl.TransferFunction, b: ctl.TransferFunction) -> bool:
     return (a.dt == b.dt
@@ -65,6 +72,8 @@ class BlockEditor(QWidget):
         super().__init__(parent)
         self._block_id: str | None = None
         self._current_tf: ctl.TransferFunction = unity()
+        #: The verdict on the whole loop, shown beside the block's own.
+        self._closed_loop = ""
         self._build_ui()
 
     # ── Public API ────────────────────────────────────────────
@@ -87,6 +96,13 @@ class BlockEditor(QWidget):
         """
         if self._block_id is None:
             return
+        try:
+            closed = arch.internal_stability().word
+        except Exception:                           # noqa: BLE001
+            closed = ""                             # an ill-posed loop
+        if closed != self._closed_loop:
+            self._closed_loop = closed
+            self._refresh_info()
         block = arch.get_block(self._block_id)
         if not _same_tf(block.tf, self._current_tf):
             self.load_block(self._block_id, block.tf, block.label)
@@ -167,7 +183,7 @@ class BlockEditor(QWidget):
         self._num_edit = QLineEdit("1")
         self._den_edit = QLineEdit("1, 1")
         self._num_edit.setPlaceholderText("e.g. 1")
-        self._den_edit.setPlaceholderText("e.g. 1, 2, 1")
+        self._den_edit.setPlaceholderText("e.g. 1, 2, 1 or s(s+1)")
         f.addRow("Num:", self._num_edit)
         f.addRow("Den:", self._den_edit)
         return w
@@ -283,8 +299,8 @@ class BlockEditor(QWidget):
     def _parse(self) -> ctl.TransferFunction:
         mode = self._mode_combo.currentIndex()
         if mode == 0:   # Coefficients
-            num = parse_coefficients(self._num_edit.text())
-            den = parse_coefficients(self._den_edit.text())
+            num = parse_polynomial(self._num_edit.text())
+            den = parse_polynomial(self._den_edit.text())
             return from_coefficients(num, den)
         elif mode == 1: # Expression
             return from_expression(self._expr_edit.text().strip())
@@ -362,11 +378,14 @@ class BlockEditor(QWidget):
         try:
             info = analyse(self._current_tf)
             fstr = factored_str(self._current_tf)
-            stab = "✓ Stable" if info.stable else "✗ Unstable"
+            stab = _MARKS[stability(self._current_tf)]
             mp   = "Min-phase" if info.minimum_phase else "Non-min-phase"
             dc   = f"{info.dc_gain:.4g}" if not np.isinf(info.dc_gain) else "∞"
             text = (f"G(s) = {fstr}\n"
-                    f"{stab} | {mp} | DC = {dc} | Type {info.system_type}")
+                    f"This block: {stab}\n"
+                    + (f"Closed loop: {_MARKS[self._closed_loop]}\n"
+                       if self._closed_loop else "")
+                    + f"{mp} | DC = {dc} | Type {info.system_type}")
             self._info_label.setText(text)
         except Exception as exc:
             self._info_label.setText(f"(error: {exc})")

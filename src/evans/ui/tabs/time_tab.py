@@ -229,15 +229,15 @@ class TimeTab(QWidget, GuardedPanel):
 
             # Markers for metrics
             if not np.isnan(m.tp) and not np.isnan(m.y_max):
-                add_marker(pi, m.tp, m.y_max, symbol="t", color=role_colour("danger"))
+                add_marker(pi, m.tp, m.y_max, symbol="t", color=role_colour("data"))
                 add_text_annotation(pi, m.tp, m.y_max,
                                     f"  tp={m.tp:.3g}s\n  Mp={m.Mp_pct:.1f}%",
-                                    color=role_colour("danger"))
+                                    color=role_colour("data"))
                 leave_headroom(pi, m.tp, m.y_max, float(np.nanmin(resp.y)))
                 hover.model.add_mark(
                     m.tp, m.y_max,
                     f"peak {m.y_max:.4g} at t = {m.tp:.3g} s "
-                    f"({m.Mp_pct:.1f}% overshoot)", colour=role_colour("danger"))
+                    f"({m.Mp_pct:.1f}% overshoot)", colour=role_colour("data"))
             if self._band_2.isChecked() and not np.isnan(m.ts_2pct):
                 add_vline(pi, m.ts_2pct, color=role_colour("ok"),
                           label=f"ts2%={m.ts_2pct:.3g}s", label_position=0.06)

@@ -117,11 +117,17 @@ PRESET_CHIPS = {
 def parse_coefficients(text: str, what: str) -> list[float]:
     """
     The numbers in ``text``, separated by spaces or commas, highest power
-    first. Raises ValueError whose message says what is wrong and gives an
+    first; or those of a polynomial in s, such as ``s(s+1)(s+5)``. Raises ValueError whose message says what is wrong and gives an
     example, ready to show under the field.
     """
-    from ..core.tf_utils import refuse_decimal_comma
+    from ..core.tf_utils import in_s, parse_polynomial, refuse_decimal_comma
     example = "Type the coefficients, highest power first, as in 1 or 1 2 4."
+    if in_s(text):
+        try:
+            return parse_polynomial(text)
+        except ValueError as exc:
+            raise ValueError(f"{what}: {exc}. Type it as in "
+                             f"s(s+1)(s+5).") from None
     try:
         refuse_decimal_comma(text)
     except ValueError as exc:
@@ -826,8 +832,9 @@ class StartPage(QScrollArea):
     def _build_begin(self) -> None:
         card = _Card("Begin", self.widget())
         self._begin = card
-        card.add(_muted("Type a transfer function, its coefficients from the "
-                        "highest power down, and analyse it.", card))
+        card.add(_muted("Type a transfer function and analyse it. Each part "
+                        "is a polynomial, s(s+1)(s+5), or its coefficients, "
+                        "1 6 5 0.", card))
 
         fraction = QGridLayout()
         fraction.setContentsMargins(0, TIGHT, 0, 0)
@@ -842,7 +849,8 @@ class StartPage(QScrollArea):
             edit.setPlaceholderText(example)
             edit.setFont(theme.data_font(10))
             edit.setAccessibleName(label)
-            edit.setToolTip(f"{label}: coefficients, highest power first")
+            edit.setToolTip(f"{label}: a polynomial in s, or its coefficients, "
+                            f"highest power first")
             edit.setAlignment(Qt.AlignCenter)
             return edit
 

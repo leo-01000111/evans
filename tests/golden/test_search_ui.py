@@ -358,8 +358,8 @@ def test_the_registry_has_the_four_kinds_of_entry(win):
 def test_workspace_specific_actions_carry_their_workspace(win):
     by_id = {e.id: e for e in collect(win)}
     assert by_id["file.export.model_diagram"].workspace is Workspace.MODEL
-    assert by_id["file.export.export_pane_as_png"].workspace \
-        is Workspace.ANALYSE
+    for item in ("active_pane_as_figure", "all_panes_as_png"):
+        assert by_id[f"file.export.{item}"].workspace is Workspace.ANALYSE
     assert by_id["file.save"].workspace is None
     assert by_id["pane.bode"].workspace is Workspace.ANALYSE
     assert by_id["block.Gain"].workspace is Workspace.MODEL

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -240,6 +241,23 @@ class SectionCard(QFrame):
     def add(self, widget: QWidget) -> QWidget:
         self.body.addWidget(widget)
         return widget
+
+
+#: The widest a panel's controls get: past this a number box is a long way
+#: from its label.
+CONTROLS_WIDTH = 380
+
+
+def control_grid() -> tuple[QWidget, QGridLayout]:
+    """A page of labelled controls: label, box, button, one row each."""
+    page = QWidget()
+    page.setMaximumWidth(CONTROLS_WIDTH)
+    grid = QGridLayout(page)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(NORMAL)
+    grid.setVerticalSpacing(TIGHT)
+    grid.setColumnStretch(1, 1)
+    return page, grid
 
 
 def fit_name_column(table, *, name_col: int = 0) -> None:
