@@ -349,7 +349,10 @@ def test_the_minimum_size_does_not_grow_with_every_panel_open(app, win):
         # The height ceiling was measured with Windows fonts; macOS and
         # Linux fonts are taller (374 and 338 px on CI), so there the
         # requirement is the real one: the window still fits the target.
-        ceiling = MIN_BEFORE_R2[1] if sys.platform == "win32" else TARGET_H
+        # Since 1.0.1 the menu row also holds the search field, which makes
+        # it 13 px taller; the panels still add nothing.
+        ceiling = MIN_BEFORE_R2[1] + 13 if sys.platform == "win32" \
+            else TARGET_H
         assert hint.height() <= ceiling, (workspace, hint)
         win.resize(TARGET_W, TARGET_H)
         _settle(app, 5)
