@@ -97,12 +97,60 @@ def _auto_tspan(tf: ctl.TransferFunction, n_pts: int = 2000) -> np.ndarray:
         return np.arange(steps + 1) * dt
     if len(poles) == 0:
         return np.linspace(0.0, 10.0, n_pts)
-    t_end = _window_end(poles)
-    if t_end > 1000.0:
-        # A long window can hold much faster modes too: sample them.
-        fastest = float(np.max(np.abs(poles)))
-        n_pts = int(np.clip(2.0 * t_end * fastest, n_pts, 20000))
-    return np.linspace(0.0, t_end, n_pts)
+    return time_grid([tf], _window_end(poles), n_pts)
+
+
+#: Samples per period of an oscillating mode and per time constant of a
+#: decaying one, for as long as it lasts, and the most a grid may have.
+_PER_PERIOD, _PER_TAU, _MOST = 40, 10, 40000
+#: The most evenly spaced samples ``[y, t] = step(sys)`` returns.
+_MOST_EVEN = 200_000
+
+
+def time_grid(systems, t_end: float, n_pts: int = 2000) -> np.ndarray:
+    """
+    Times from 0 to ``t_end`` that show every mode of ``systems``.
+
+    ``n_pts`` even samples when those follow the fastest mode. When they
+    would step over one (a PI loop has poles at −50 ± 312j next to one at
+    −0.05, whose window is 110 s), its own settling time gets as many samples
+    as it needs and the even grid takes over after it. Discrete and MIMO
+    models have the even grid.
+    """
+    even = np.linspace(0.0, t_end, n_pts)
+    if n_pts < 2 or any(_sample_time_of(g) or g.ninputs * g.noutputs != 1
+                        for g in systems):
+        return even
+    step = t_end / (n_pts - 1)
+    fast = []                                  # (lasts until, sample time)
+    for g in systems:
+        poles = np.atleast_1d(ctl.poles(g))
+        stable = [p for p in poles if p.real < 0]
+        for p in poles:
+            h = step
+            if p.real:
+                h = min(h, 1.0 / (_PER_TAU * abs(p.real)))
+            if p.imag:
+                h = min(h, 2 * np.pi / (_PER_PERIOD * abs(p.imag)))
+            if h < step:
+                lasts = t_end if p.real >= 0 else min(t_end, (
+                    8.0 + 2 * (_multiplicity(p, stable) - 1)) / abs(p.real))
+                fast.append((lasts, h))
+    if not fast:
+        return even
+
+    ends = sorted({lasts for lasts, _ in fast} | {t_end})
+    pieces = []
+    start = 0.0
+    for end in ends:
+        if end > start:
+            h = min([step, *(h for lasts, h in fast if lasts >= end)])
+            pieces.append((start, end, (end - start) / h))
+            start = end
+    crowd = max(1.0, sum(n for *_, n in pieces) / _MOST)
+    return np.concatenate([[0.0], *(
+        np.linspace(a, b, int(np.ceil(n / crowd)) + 1)[1:]
+        for a, b, n in pieces)])
 
 
 def _sample_time_of(tf) -> float:
@@ -173,8 +221,94 @@ def _final_time_grid(sys, t):
     """A final time (``step(G, 5)``) as a grid: python-control cannot choose
     one for a model with no states."""
     if np.ndim(t) == 0 and not ctl.isdtime(sys, strict=True):
-        return np.linspace(0.0, float(t), 500)
+        return time_grid([sys], float(t), 500)
     return t
+
+
+def _respond(kind: str, sys, t) -> tuple[np.ndarray, np.ndarray]:
+    """``(t, y)`` of the unit ``"step"``, ``"impulse"`` or ``"ramp"``."""
+    simulate = ctl.impulse_response if kind == "impulse" else ctl.step_response
+    if np.ndim(t) == 0 or ctl.isdtime(sys, strict=True) or (
+            _is_even(t) and (len(t) <= 20_000      # it steps through them all
+                             or sys.ninputs * sys.noutputs != 1)):
+        if kind == "ramp":                     # a step through an integrator
+            sys = sys * ctl.TransferFunction([1], [1, 0])
+        out = simulate(sys, T=t)
+        return out[0], out[1]
+    return np.asarray(t, float), _respond_uneven(kind, sys, np.asarray(t, float))
+
+
+def _is_even(t) -> bool:
+    steps = np.diff(np.asarray(t, dtype=float))
+    return steps.size < 2 or bool(np.allclose(steps, steps[0], rtol=1e-6,
+                                              atol=0.0))
+
+
+def _respond_uneven(kind: str, sys, t: np.ndarray) -> np.ndarray:
+    """
+    The response at the times of :func:`time_grid`, which python-control
+    does not take: they are evenly spaced only piece by piece. Exact at the
+    samples, by the matrix exponential of the model with its input as a state.
+    """
+    from scipy.linalg import expm
+
+    from .statespace import _scaled_states
+    model = ctl.ss(sys)
+    A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
+                  for M in (model.A, model.B, model.C, model.D))
+    A, B, C = _scaled_states(A, B, C)
+    n = len(A)
+    M = np.zeros((n + 2, n + 2))               # states, input, its slope
+    M[:n, :n], M[:n, n:n + 1], M[n, n + 1] = A, B, 1.0
+    out = np.hstack([C, D, [[0.0]]])
+    z = np.zeros(n + 2)
+    if kind == "impulse":
+        z[:n] = B[:, 0]
+    else:
+        z[n if kind == "step" else n + 1] = 1.0
+
+    steps = np.diff(t)
+    # Where the spacing changes (rounding aside), a new piece begins.
+    cuts = np.flatnonzero(np.abs(np.diff(steps))
+                          > 1e-6 * np.minimum(steps[1:], steps[:-1])) + 1
+    y = [out @ z]
+    for piece in np.split(np.arange(len(steps)), cuts):
+        span = t[piece[-1] + 1] - t[piece[0]]
+        power = expm(M * (span / len(piece)))
+        block = (power @ z).reshape(-1, 1)
+        while block.shape[1] < len(piece):     # x(k + m) = Φᵐ x(k)
+            block = np.hstack([block, power @ block])
+            power = power @ power
+        block = block[:, :len(piece)]
+        y.extend(out @ block)
+        z = block[:, -1]
+    return np.concatenate([np.atleast_1d(part) for part in y])
+
+
+def even_response(compute, sys, t=None) -> TimeResponse:
+    """
+    ``compute(sys, t=...)`` (:func:`step_response` or another) at evenly
+    spaced times, as ``[y, t] = step(sys)`` returns them and ``lsim`` takes
+    them, with as many samples as it takes to show what the response does.
+
+    A transient so fast beside the window that ``_MOST_EVEN`` samples miss it
+    leaves the times uneven: the curve is right then, and a command that
+    needs even ones says so.
+    """
+    exact = compute(sys, t=t)
+    if _is_even(exact.t):
+        return exact
+    y = np.asarray(exact.y).ravel()
+    size = float(np.ptp(y)) or 1.0
+    n = 500 if t is not None else 2000
+    while True:
+        grid = np.linspace(0.0, float(exact.t[-1]), n)
+        seen = np.interp(exact.t, grid, np.interp(grid, exact.t, y))
+        if np.max(np.abs(seen - y)) <= 5e-3 * size:
+            return compute(sys, t=grid)
+        if n == _MOST_EVEN:
+            return exact
+        n = min(2 * n, _MOST_EVEN)
 
 
 def step_response(
@@ -191,15 +325,22 @@ def step_response(
     :func:`compute_step_metrics` need not estimate it from the tail of the
     simulation — see that function for why the estimate biases every metric.
     One that does not settle is marked ``metadata['no_final_value']``.
+
+    With no ``t`` given the window is extended until the response has
+    settled, and gets more samples where the metrics are read if it bends
+    sharply there.
     """
-    if t is None:
+    chosen = t is None
+    if chosen:
         t = _auto_tspan(tf)
     t = _final_time_grid(tf, t)
-    t_out, y_out = ctl.step_response(tf, T=t)
+    t_out, y_out = _respond("step", tf, t)
 
     meta: dict[str, Any] = {}
     poles = _response_poles(tf)
     discrete = ctl.isdtime(tf, strict=True)
+    # Between two samples a continuous response goes on, a discrete one holds.
+    meta["continuous"] = not discrete
     settles = (all(abs(p) < 1 - 1e-12 for p in poles) if discrete
                else all(p.real < -1e-12 for p in poles))
     if not settles:
@@ -215,12 +356,54 @@ def step_response(
             gain = float(gain) if gain.size == 1 else float("nan")
         if np.isfinite(gain):
             meta["y_inf_exact"] = float(gain) * amplitude
+            if chosen and gain and not discrete \
+                    and tf.ninputs * tf.noutputs == 1:
+                t_out, y_out = _framed(tf, t_out, y_out, float(gain))
 
     return TimeResponse(
         t=t_out, y=y_out * amplitude,
         label=label or "step", input_type="step", amplitude=amplitude,
         metadata=meta,
     )
+
+
+def _framed(tf, t, y, y_inf: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The step response ``y`` with a window and samples that fit it.
+
+    The slowest pole sets the window, but a zero near it can make the
+    response settle well after that: the window doubles until twice as long
+    a one would show it in the ±2 % band and no higher peak. Then
+    the crossings and the peak are looked at. Where a straight line between
+    the samples is off by more than 0.1 % of the final value, 16 take the
+    place of one.
+    """
+    y = np.asarray(y, dtype=float).ravel()
+    for _ in range(6):
+        end = float(t[-1])
+        further = time_grid([tf], 2.0 * end, 500)
+        ahead = _respond_uneven("step", tf, further)[further >= end] / y_inf
+        if (np.all(np.abs(ahead - 1.0) <= 0.02)
+                and np.max(ahead) <= max(1.001, np.max(y / y_inf))) \
+                or len(t) > _MOST // 2:
+            break
+        t, y = _respond("step", tf, time_grid([tf], 2.0 * end))
+        y = np.asarray(y, dtype=float).ravel()
+
+    z = y / y_inf
+    bend = np.zeros(len(t))                 # off the chord, about sample i
+    bend[1:-1] = np.abs(z[1:-1] - z[:-2] - (z[2:] - z[:-2])
+                        * (t[1:-1] - t[:-2]) / (t[2:] - t[:-2]))
+    places = {int(np.argmax(z)), int(np.argmax(z)) + 1}
+    places |= {_first_crossing(z, level) for level in (0.1, 0.9, 1.0)}
+    for band in (0.02, 0.05):
+        outside = np.flatnonzero(np.abs(z - 1.0) > band)
+        places |= {int(outside[-1]) + 1} if outside.size else set()
+    extra = [np.linspace(t[i - 1], t[i], 17)[1:-1] for i in places
+             if i and i < len(t) and max(bend[i - 1], bend[i]) > 4e-3]
+    if extra:
+        t, y = _respond("step", tf, np.unique(np.concatenate([t, *extra])))
+    return t, y
 
 
 def _response_poles(tf) -> np.ndarray:
@@ -246,7 +429,7 @@ def impulse_response(
     if t is None:
         t = _auto_tspan(tf)
     t = _final_time_grid(tf, t)
-    t_out, y_out = ctl.impulse_response(tf, T=t)
+    t_out, y_out = _respond("impulse", tf, t)
     return TimeResponse(
         t=t_out, y=y_out * amplitude,
         label=label or "impulse", input_type="impulse", amplitude=amplitude,
@@ -265,10 +448,8 @@ def ramp_response(
     """
     if t is None:
         t = _auto_tspan(tf)
-    # Integrate: ramp = step passed through integrator
-    tf_int = tf * ctl.TransferFunction([1], [1, 0])
     try:
-        t_out, y_out = ctl.step_response(tf_int, T=t)
+        t_out, y_out = _respond("ramp", tf, t)
     except Exception:
         # Fallback: simulate via scipy
         u = slope * t
@@ -342,9 +523,16 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     Mu_abs = abs(z_min) if z_min < 0 else float('nan')
 
     # --- Rise time tr 0→100% (first crossing of y_inf) ---
+    # A continuous response crosses a level between two samples.
+    between = bool(resp.metadata.get("continuous"))
     if abs(y_inf) > 1e-12 and not np.isnan(y_inf):
         crossings = np.where(np.diff(np.sign(y - y_inf)))[0]
-        tr_0100 = float(t[crossings[0]]) if len(crossings) > 0 else float('nan')
+        if not len(crossings):
+            tr_0100 = float('nan')
+        elif between:
+            tr_0100 = crossing_time(t, y, y_inf, int(crossings[0]) + 1)
+        else:
+            tr_0100 = float(t[crossings[0]])
     else:
         tr_0100 = float('nan')
 
@@ -352,7 +540,10 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     if abs(y_inf) > 1e-12:
         idx10 = _first_crossing(z, 0.10 * z_inf)
         idx90 = _first_crossing(z, 0.90 * z_inf)
-        if idx10 is not None and idx90 is not None and idx90 > idx10:
+        if idx10 is not None and idx90 is not None and between:
+            tr_1090 = (crossing_time(t, z, 0.90 * z_inf, idx90)
+                       - crossing_time(t, z, 0.10 * z_inf, idx10))
+        elif idx10 is not None and idx90 is not None and idx90 > idx10:
             tr_1090 = float(t[idx90] - t[idx10])
         else:
             tr_1090 = float('nan')
@@ -360,8 +551,8 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
         tr_1090 = float('nan')
 
     # --- Settling times ±2% and ±5% ---
-    ts_2pct = _settling_time(t, y, y_inf, 0.02)
-    ts_5pct = _settling_time(t, y, y_inf, 0.05)
+    ts_2pct = _settling_time(t, y, y_inf, 0.02, between)
+    ts_5pct = _settling_time(t, y, y_inf, 0.05, between)
 
     sse = 1.0 * amp - y_inf  # steady-state error for step input = amp
 
@@ -384,8 +575,17 @@ def _first_crossing(y: np.ndarray, level: float) -> int | None:
     return None
 
 
-def _settling_time(t: np.ndarray, y: np.ndarray,
-                   y_inf: float, band: float) -> float:
+def crossing_time(t: np.ndarray, y: np.ndarray, level: float,
+                  i: int) -> float:
+    """When ``y`` goes through ``level`` between samples ``i − 1`` and ``i``,
+    on the straight line that joins them."""
+    rise = float(y[i] - y[i - 1])
+    part = float(level - y[i - 1]) / rise if rise else 1.0
+    return float(t[i - 1] + min(max(part, 0.0), 1.0) * (t[i] - t[i - 1]))
+
+
+def _settling_time(t: np.ndarray, y: np.ndarray, y_inf: float, band: float,
+                   between: bool = False) -> float:
     """
     Time at which y enters ±band·|y_inf| and never leaves.
     Returns t[-1] (last time point) if not settled.
@@ -399,6 +599,9 @@ def _settling_time(t: np.ndarray, y: np.ndarray,
         if not in_band[i]:
             # y left the band at index i; settled at i+1
             idx = i + 1
+            if between and idx < len(t):
+                edge = y_inf + np.copysign(tol, y[i] - y_inf)
+                return crossing_time(t, y, edge, idx)
             return float(t[idx]) if idx < len(t) else float(t[-1])
     # Never left band → already settled at t[0]
     return float(t[0])

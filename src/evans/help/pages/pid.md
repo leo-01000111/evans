@@ -19,7 +19,7 @@ With a sample time `Ts` the controller is discrete, with forward Euler for both 
 
 The result is an ordinary transfer function, which also has the gains as `C.Kp`, `C.Ki`, `C.Kd` and `C.Tf`, as a MATLAB `pid` object does. Arithmetic with it (`C*G`, `-C`) gives a plain model without them. `C.Kp = 5` rebuilds the controller with that gain. An ideal PD or PID has no state-space form, so with a state-space model the result is a transfer function.
 
-Close the loop with [feedback](feedback): `T = feedback(C*G, 1)`. To pick the gains, [zn](zn) gives Ziegler-Nichols values and [pidtune](pidtune) opens an interactive tuner.
+Close the loop with [feedback](feedback): `T = feedback(C*G, 1)`. To pick the gains, [zn](zn) gives Ziegler-Nichols values and [pidtune](pidtune) computes them for a crossover frequency; [pidtuner](pidtuner) opens an interactive tuner.
 
 ## Example
 

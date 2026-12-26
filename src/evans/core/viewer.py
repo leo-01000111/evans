@@ -33,6 +33,7 @@ from .timeresp import (
     impulse_response,
     ramp_response,
     step_response,
+    time_grid,
 )
 
 
@@ -280,14 +281,14 @@ def _common_tspan(collection: SystemCollection,
     applies, and never grows the window by more than 50× the fastest system's
     own — one marginally stable member should not flatten everything else.
     """
+    systems = [entry.tf for entry in collection.visible
+               if not _no_time_response(entry.tf)]
     if t_final and t_final > 0:
-        return np.linspace(0.0, float(t_final), 2000)
-    spans = [float(_auto_tspan(entry.tf)[-1]) for entry in collection.visible
-             if not _no_time_response(entry.tf)]
+        return time_grid(systems, float(t_final))
+    spans = [float(_auto_tspan(tf)[-1]) for tf in systems]
     if not spans:
         return None
-    end = min(max(spans), 50.0 * min(spans))
-    return np.linspace(0.0, end, 2000)
+    return time_grid(systems, min(max(spans), 50.0 * min(spans)))
 
 
 def _step_marks(data: ViewerData, entry: Entry, resp,
@@ -452,7 +453,9 @@ def _nyquist_margin_marks(data: ViewerData, entry: Entry, nd) -> None:
             f"GM = {num(nd.gm_dB, '.2f')} dB at ω180 = {num(nd.w180, '.4g')} rad/s",
             entry.colour, short=f"GM {num(nd.gm_dB, '.1f')} dB"))
     if np.isfinite(nd.modulus_margin):
-        idx = int(np.argmin(np.abs(nd.omega - nd.w_modulus)))
+        # The nearest point can be the high-frequency limit (inf).
+        idx = int(np.argmin(np.abs(
+            nd.omega - min(nd.w_modulus, float(nd.omega[-1])))))
         point = nd.H_pos[idx]
         data.marks.append(Mark(
             entry.name, float(point.real), float(point.imag),

@@ -352,19 +352,26 @@ def zn_ultimate(
     result = marginal_gain(L)
 
     if result is None:
-        order_excess = len(np.atleast_1d(ctl.poles(L))) - \
-                       len(np.atleast_1d(ctl.zeros(L)))
-        hint = ("Loops of relative degree 1 or 2 with no right-half-plane "
-                "poles never cross the imaginary axis — no proportional gain "
-                "destabilises them, so there is no ultimate gain to find."
-                if order_excess <= 2 else
-                "Try the reaction-curve method instead.")
         raise ValueError(
-            f"This loop has no ultimate gain: the root locus never crosses "
-            f"the imaginary axis for K > 0. {hint}"
+            "This loop has no ultimate gain: the root locus never crosses "
+            "the imaginary axis for K > 0, as with 1/(s+1)^2, so no "
+            "proportional gain makes it oscillate steadily. Try the "
+            "reaction-curve method instead."
         )
 
     Ku, wu = result
+    if not (_stable_loop(L, PIDParams(Kp=Ku * (1 - 1e-3)))
+            and not _stable_loop(L, PIDParams(Kp=Ku * (1 + 1e-3)))):
+        raise ValueError(
+            f"The ultimate-gain method does not apply to this loop. It "
+            f"raises the gain of a stable loop until it oscillates, but here "
+            f"the loop is not stable just below K = {Ku:.4g}, where the root "
+            f"locus first meets the imaginary axis."
+            if not _stable_loop(L, PIDParams(Kp=Ku * (1 - 1e-3))) else
+            f"The ultimate-gain method does not apply to this loop: the root "
+            f"locus only touches the imaginary axis at K = {Ku:.4g}, and the "
+            f"loop stays stable above it."
+        )
     Tu = 2 * np.pi / wu if wu > 0 else float("inf")
 
     P_params   = PIDParams(Kp=0.5  * Ku)
@@ -378,3 +385,35 @@ def zn_ultimate(
         Ku=Ku, Tu=Tu, wu=wu,
         P_params=P_params, PI_params=PI_params, PID_params=PID_params,
     )
+
+
+def zn_gains(result: ZNStepResult | ZNUltimateResult, controller: str,
+             L: ctl.TransferFunction) -> PIDParams:
+    """
+    The gains for ``"P"``, ``"PI"`` or ``"PID"`` from a Ziegler–Nichols
+    result, once the loop they close round ``L`` is known to be stable. The
+    rules are fitted to typical plants and promise nothing for the others.
+    """
+    params = getattr(result, f"{controller}_params")
+    if not _stable_loop(L, params):
+        raise ValueError(
+            f"The Ziegler-Nichols {controller} gains (Kp = {params.Kp:.4g}, "
+            f"Ki = {params.Ki:.4g}, Kd = {params.Kd:.4g}) make this loop "
+            f"unstable, so they are not used. The method does not suit this "
+            f"plant.")
+    return params
+
+
+def _stable_loop(L: ctl.TransferFunction, params: PIDParams) -> bool:
+    """Whether ``1 + (Kp + Ki/s + Kd·s)·L = 0`` has only stable roots."""
+    num = np.atleast_1d(np.asarray(L.num[0][0], dtype=float))
+    den = np.atleast_1d(np.asarray(L.den[0][0], dtype=float))
+    if params.Ki or params.Kd:
+        num = np.polymul([params.Kd, params.Kp, params.Ki], num)
+        den = np.polymul([1.0, 0.0], den)
+        if not params.Ki:                       # no integrator after all
+            num, den = num[:-1], den[:-1]
+    else:
+        num = params.Kp * num
+    roots = np.roots(np.trim_zeros(np.polyadd(den, num), "f"))
+    return bool(np.all(roots.real < 0))

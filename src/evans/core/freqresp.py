@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import control as ctl
 import numpy as np
 
+from .margins import loop_margins
 from .tf_utils import ss_to_tf
 
 # ──────────────────────────────────────────────────────────────
@@ -32,9 +33,11 @@ class BodeData:
     # Margins
     gm_dB:   float    # gain margin in dB  (inf → no phase crossover)
     pm_deg:  float    # phase margin in degrees
-    dm_s:    float    # delay margin in s (PM mod 360°, in rad, / ω_c)
+    dm_s:    float    # delay margin in s: the least (PM mod 360°, in rad, / ω)
+    #                   of all the gain crossovers
     wc:      float    # gain crossover frequency (0-dB crossing), rad/s
-    w180:    float    # phase crossover frequency (−180° crossing), rad/s
+    w180:    float    # phase crossover frequency (−180° crossing), rad/s;
+    #                   inf when that is the high-frequency limit
     # Bandwidth / closed-loop peak
     bw_3dB:  float    # −3 dB bandwidth of closed-loop T, rad/s
     bw_0dB:  float    # = wc (gain crossover), kept for clarity
@@ -65,6 +68,7 @@ class NyquistData:
     Z:           int          # closed-loop RHP poles  Z = N + P
     modulus_margin: float     # shortest distance |L(jω) − (−1)|
     w_modulus:   float        # frequency where that shortest distance occurs
+    #                           (inf: the high-frequency limit)
     gm_dB:       float
     pm_deg:      float
     wc:          float
@@ -131,9 +135,7 @@ def bode(
     mag_dB = 20.0 * np.log10(np.maximum(mag, 1e-300))
     phase_deg = _unwrapped_degrees(mag, phase)
 
-    pm_deg, gm_dB, wpc, wgc = _margins(tf, mag, phase_deg, omega)
-
-    dm_s = delay_margin(pm_deg, wgc)
+    pm_deg, gm_dB, wpc, wgc, dm_s = _margins(tf, mag, phase_deg, omega)
 
     bw_3dB, Mr, wr = _closed_loop_shape(closed_loop_tf, omega)
 
@@ -179,60 +181,37 @@ def plottable_dB(mag_dB: np.ndarray) -> np.ndarray:
     return mag_dB
 
 
-def delay_margin(pm_deg: float, wc: float) -> float:
-    """
-    Seconds of pure delay that bring the gain crossover ``wc`` onto −180°.
-
-    A delay only ever *adds* lag, ``ωT`` radians, so it needs ``PM`` of it
-    when the margin is positive and ``PM + 360°`` when it is negative — the
-    next −180° crossing below. Taking ``|PM|`` instead answered a delay that
-    would have had to *lead*. ``inf`` when there is no crossover.
-    """
-    if not (np.isfinite(wc) and wc > 0 and np.isfinite(pm_deg)):
-        return float("inf")
-    return float(np.radians(pm_deg % 360.0) / wc)
-
-
 def stability_margins(tf) -> tuple[float, float, float, float, float, float]:
     """
-    ``(pm_deg, gm_dB, w180, wc, sm, w_sm)`` from ``control.stability_margins``.
+    ``(pm_deg, gm_dB, w180, wc, sm, w_sm)`` of the loop ``tf``, each margin
+    the one nearest to instability; ``inf`` and a NaN frequency without a
+    crossing. See :func:`evans.core.margins.loop_margins` for all of them.
 
-    That function returns **six** values in the order
-    ``(gm, pm, sm, wpc, wgc, wms)`` — note ``sm``, the shortest distance to −1,
-    sits third, between the margins and the crossover frequencies. Slicing the
-    first four therefore yields ``wpc`` where ``wgc`` belongs and silently
-    reports a stability margin as a frequency. This wrapper exists so that
-    unpacking happens in exactly one place.
+    ``w180`` and ``w_sm`` are ``inf`` when it is the limit at high frequency
+    that comes nearest.
     """
-    gm, pm, sm, wpc, wgc, wms = ctl.stability_margins(tf)
-    gm_dB = float("inf") if (gm is None or not np.isfinite(gm) or gm <= 0) \
-        else float(20.0 * np.log10(gm))
-    pm_deg = float("inf") if pm is None or not np.isfinite(pm) else float(pm)
-    return (pm_deg, gm_dB, _f(wpc), _f(wgc), _f(sm), _f(wms))
-
-
-def _f(v) -> float:
-    """Coerce to float, mapping ``None`` and non-finite values to NaN."""
-    if v is None:
-        return float("nan")
-    v = float(v)
-    return v if np.isfinite(v) else float("nan")
+    found = loop_margins(tf)
+    (gm, w180), (pm, wc) = found.gm, found.pm
+    gm_dB = float(20.0 * np.log10(gm)) if np.isfinite(gm) else float("inf")
+    return pm, gm_dB, w180, wc, found.modulus, found.w_modulus
 
 
 def _margins(tf, mag, phase_deg, omega):
     """
-    ``(pm_deg, gm_dB, w_phase_cross, w_gain_cross)``.
+    ``(pm_deg, gm_dB, w_phase_cross, w_gain_cross, delay_margin)``.
 
-    Delegates to :func:`stability_margins`, which searches the exact rational
-    function rather than a sampled grid, so a crossover falling between two
-    samples is still found. Falls back to interpolating the sampled curves if
-    that raises.
+    From :func:`~evans.core.margins.loop_margins`, which searches the exact
+    rational function rather than a sampled grid, so a crossover falling
+    between two samples is still found. Falls back to interpolating the
+    sampled curves if that raises.
     """
     try:
         pm_deg, gm_dB, wpc, wgc, _sm, _wms = stability_margins(tf)
-        return pm_deg, gm_dB, wpc, wgc
+        return pm_deg, gm_dB, wpc, wgc, loop_margins(tf).dm[0]
     except Exception:
-        return _margins_from_samples(mag, phase_deg, omega)
+        pm_deg, gm_dB, wpc, wgc = _margins_from_samples(mag, phase_deg, omega)
+        delay = np.radians(pm_deg % 360.0) / wgc if wgc > 0 else np.inf
+        return pm_deg, gm_dB, wpc, wgc, float(delay)
 
 
 def _margins_from_samples(mag: np.ndarray, phase_deg: np.ndarray,
@@ -379,7 +358,7 @@ def nyquist(
     H_pos = mag * np.exp(1j * phase)
     H_neg = np.conj(H_pos)                 # L(−jω) = conj L(jω) for real coefficients
 
-    pm_deg, gm_dB, wpc, wgc = _margins(tf, mag, phase_deg, omega)
+    pm_deg, gm_dB, wpc, wgc, _dm = _margins(tf, mag, phase_deg, omega)
 
     # Modulus (shortest-distance) margin — ch.6, slide 23/26. Prefer the exact
     # value from the rational function; fall back to the sampled minimum.
@@ -390,8 +369,7 @@ def nyquist(
     try:
         _pm, _gm, _wpc, _wgc, sm, wms = stability_margins(tf)
         if np.isfinite(sm):
-            modulus_margin = float(sm)
-            w_modulus = wms if np.isfinite(wms) else w_modulus
+            modulus_margin, w_modulus = float(sm), float(wms)
     except Exception:
         pass
 

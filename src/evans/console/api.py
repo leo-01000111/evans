@@ -17,6 +17,7 @@ Script tab both run; Python reaches the same names directly.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 import control as ctl
@@ -24,6 +25,7 @@ import numpy as np
 
 from ..core import discrete as _discrete
 from ..core import freqresp as _freq
+from ..core import margins as _margins
 from ..core import minphase as _minphase
 from ..core import observers as _obs
 from ..core import performance as _perf
@@ -225,16 +227,22 @@ def feedback(forward, back=1, sign=-1):
     return ctl.feedback(forward, back, sign=int(np.real(sign)))
 
 
-def minreal(sys, tol=1e-9):
+def minreal(sys, tol=None):
     """
     Minimal realisation.
 
-    Implemented in :mod:`evans.core.statespace` rather than through
+    A transfer function loses its coinciding pole-zero pairs, those within
+    ``tol`` of each other (relative; ``sqrt(eps)`` by default, as in MATLAB).
+    A state-space model loses its uncontrollable and unobservable states.
+    Both are in :mod:`evans.core.statespace` rather than taken from
     ``control.minreal``, which needs slycot.
     """
     if isinstance(sys, ctl.TransferFunction):
-        return _tfu.ss_to_tf(_ss.minimal(ctl.tf2ss(sys), tol))
-    return _ss.minimal(sys, tol)
+        if sys.ninputs == sys.noutputs == 1:
+            return _ss.cancel_common(sys, tol)
+        sys = ctl.tf2ss(sys)
+        return _tfu.ss_to_tf(_ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol))
+    return _ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -248,7 +256,7 @@ def pole(sys):
 
 def zero(sys):
     """Zeros of a system, as an array."""
-    found = np.real_if_close(np.atleast_1d(ctl.zeros(sys)))
+    found = np.real_if_close(_ss.zeros_of(sys))
     return found if found.size else np.zeros((0, 1))     # none: 0×1
 
 
@@ -312,6 +320,9 @@ def damp(sys):
         ts = 1.0 if sys.dt is True else float(sys.dt)   # True: Ts unspecified
         with np.errstate(divide="ignore"):
             s_poles = np.log(poles) / ts
+    # MATLAB lists them by ascending natural frequency.
+    order = np.argsort(np.abs(s_poles), kind="stable")
+    poles, s_poles = poles[order], s_poles[order]
     wn = np.abs(s_poles)
     with np.errstate(invalid="ignore"):
         zeta = np.where((wn > 1e-12) & np.isfinite(wn),
@@ -432,7 +443,8 @@ def margin(sys):
     source of confusion. ``allmargin`` below returns a labelled mapping.
     """
     _need_siso(sys)
-    gm, pm, _sm, wpc, wgc, _wms = ctl.stability_margins(sys)
+    found = _margins.loop_margins(sys)
+    (gm, wpc), (pm, wgc) = found.gm, found.pm
     if not np.isfinite(wgc) and not ctl.isdtime(sys, strict=True):
         # The gain is exactly 1 at DC and falls from there: the crossover
         # sits at 0 rad/s and MATLAB reports Pm = -180 there (R2023a).
@@ -454,7 +466,7 @@ def allmargin(sys) -> dict[str, float]:
     """
     _need_siso(sys)
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
-    delay = _freq.delay_margin(pm, wc) / _samples(sys)
+    delay, w_delay = _margins.loop_margins(sys).dm
     closed = ctl.feedback(sys, 1)
     stable = bool(np.all(_stab.inside_stable_region(closed, closed.poles())))
     return {
@@ -463,8 +475,8 @@ def allmargin(sys) -> dict[str, float]:
         "GMFrequency": w180,
         "PhaseMargin": pm,
         "PMFrequency": wc,
-        "DelayMargin": delay,
-        "DMFrequency": wc,
+        "DelayMargin": delay / _samples(sys),
+        "DMFrequency": w_delay,
         "Stable": stable,
         # ... and Evans's, with the units in their names.
         "GainMargin_dB": gm_dB,
@@ -680,33 +692,39 @@ def offset_response(sys, offset: float):
 
 
 def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
-         offset: float = 0.0):
+         offset: float = 0.0, grid=None):
     """Step response: ``step(G)``, ``step(G, t)`` or ``step(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
+    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Step Response", "Time (s)", "Amplitude")
     out = []
     for i, sys in enumerate(systems):
-        response = _time.step_response(sys, t=t)
-        y = np.asarray(response.y).ravel() * amplitude
-        if offset:
-            y = y + offset_response(sys, offset)[0][0]
-        spec.add(response.t, y, _name(sys, i))
-        out.append((response.t, y))
+        shift = offset_response(sys, offset)[0][0] if offset else 0.0
+        if plot:
+            response = _time.step_response(sys, t=t)
+            spec.add(response.t, np.asarray(response.y).ravel() * amplitude
+                     + shift, _name(sys, i))
+        response = _time.even_response(_time.step_response, sys, t)
+        out.append((response.t,
+                    np.asarray(response.y).ravel() * amplitude + shift))
     if plot:
         emit(spec)
     return _TimeResult(out[0]) if len(out) == 1 else out
 
 
-def impulse(*systems, t=None, plot: bool = True):
+def impulse(*systems, t=None, plot: bool = True, grid=None):
     """Impulse response: ``impulse(G)``, ``impulse(G, t)`` or ``impulse(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
+    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Impulse Response", "Time (s)", "Amplitude")
     out = []
     for i, sys in enumerate(systems):
-        response = _time.impulse_response(sys, t=t)
-        y = np.asarray(response.y).ravel()
-        spec.add(response.t, y, _name(sys, i))
-        out.append((response.t, y))
+        if plot:
+            response = _time.impulse_response(sys, t=t)
+            spec.add(response.t, np.asarray(response.y).ravel(),
+                     _name(sys, i))
+        response = _time.even_response(_time.impulse_response, sys, t)
+        out.append((response.t, np.asarray(response.y).ravel()))
     if plot:
         emit(spec)
     return _TimeResult(out[0]) if len(out) == 1 else out
@@ -796,7 +814,8 @@ def initial(sys, x0, t=None, plot: bool = True):
 
 def ramp(sys, t=None, slope: float = 1.0, plot: bool = True):
     """Ramp response — not in MATLAB, but the course asks for it constantly."""
-    response = _time.ramp_response(sys, slope=slope, t=t)
+    response = _time.even_response(
+        lambda g, t: _time.ramp_response(g, slope=slope, t=t), sys, t)
     y = np.asarray(response.y).ravel()
     if plot:
         spec = FigureSpec("time", "Ramp Response", "Time (s)", "Amplitude")
@@ -873,7 +892,7 @@ def pzmap(*systems, plot: bool = True):
     spec = FigureSpec("pzmap", "Pole-Zero Map", "Re", "Im")
     for i, sys in enumerate(systems):
         poles = np.atleast_1d(ctl.poles(sys))
-        zeros = np.atleast_1d(ctl.zeros(sys))
+        zeros = _ss.zeros_of(sys)
         spec.add(poles.real, poles.imag, f"poles {_name(sys, i)}",
                  style="scatter")
         if len(zeros):
@@ -931,7 +950,7 @@ def gram(sys, which: str = "c"):
 def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
-        sys = _ss.minimal(ctl.ss(sys))
+        sys = _ss.minimal(ctl.ss(minreal(sys)))
     return _struct.hankel_values_any(sys)
 
 
@@ -939,7 +958,7 @@ def balred(sys, order: int):
     """Balanced truncation to ``order`` states. A transfer function gives a
     transfer function; states that do not show in the response go first."""
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.tf(balred(ctl.ss(sys), order))
+        return ctl.tf(balred(ctl.ss(minreal(sys)), order))
     if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
             and 1 <= order <= sys.nstates:
         smallest = _ss.minimal(sys)
@@ -1234,7 +1253,17 @@ def d2c(sys, method: str = "zoh"):
     """
     recovered = _discrete.d2c(sys, method)
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.ss2tf(recovered)
+        G = _tfu.ss_to_tf(recovered)
+        if sys.ninputs * sys.noutputs != 1:
+            return G
+        # A pole at z = 1 is one at s = 0, not at the logarithm's round-off.
+        den = np.array(G.den[0][0], dtype=float)
+        _, integrators = _tfu.strip_root(
+            [Fraction(float(c)) for c in sys.den[0][0][::-1]], 1)
+        if integrators and len(den) > integrators:
+            den[len(den) - integrators:] = 0.0
+            return ctl.tf(G.num[0][0], den)
+        return G
     return recovered
 
 
@@ -1318,9 +1347,9 @@ def pade(T: float, order: int = 2):
 
 def zn(sys, method: str = "ultimate", controller: str = "PID"):
     """Ziegler–Nichols tuning: ``'ultimate'`` or ``'step'``."""
-    from ..core.tuning import zn_step, zn_ultimate
+    from ..core.tuning import zn_gains, zn_step, zn_ultimate
     result = (zn_ultimate(sys) if method == "ultimate" else zn_step(sys))
-    return getattr(result, f"{controller}_params")
+    return zn_gains(result, controller, sys)
 
 
 def errconst(sys) -> dict[str, float]:

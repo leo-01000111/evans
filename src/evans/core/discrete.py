@@ -100,11 +100,13 @@ def d2c(sys, method: str = "zoh"):
     Recover a continuous model from a discrete one.
 
     python-control 0.10 has no ``d2c``, so it is implemented here. For ``zoh``
-    the inverse is the matrix logarithm::
+    the inverse is a matrix logarithm, of the states and the held input
+    together::
 
-        A = log(A_d)/T          B = A·(A_d − I)⁻¹·B_d
+        [A  B; 0  0] = log([A_d  B_d; 0  I])/T
 
-    which is exact when a continuous model exists. It may not: a discrete
+    which is exact when a continuous model exists, an integrator (``z = 1``)
+    included. It may not: a discrete
     system with a negative real eigenvalue has no real logarithm, because no
     continuous system sampled at that rate produces it. That case is reported
     rather than approximated.
@@ -135,14 +137,10 @@ def d2c(sys, method: str = "zoh"):
             "always returns something, at the cost of being approximate."
         )
 
-    A = np.real(logm(Ad)) / dt
-    try:
-        B = A @ np.linalg.solve(Ad - np.eye(Ad.shape[0]), Bd)
-    except np.linalg.LinAlgError as exc:
-        raise DiscreteError(
-            "A_d − I is singular (the system has an integrator), so the ZOH "
-            "inverse is not defined; use the 'tustin' inverse instead."
-        ) from exc
+    n, m = Bd.shape
+    held = np.real(logm(np.block([[Ad, Bd],
+                                  [np.zeros((m, n)), np.eye(m)]]))) / dt
+    A, B = held[:n, :n], held[:n, n:]
     return ctl.ss(A, B, np.asarray(ss.C), np.asarray(ss.D))
 
 

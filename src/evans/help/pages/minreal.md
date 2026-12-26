@@ -9,9 +9,9 @@ Minimal realisation: removes cancelling pole-zero pairs from a transfer function
 
 ## Description
 
-`sysr = minreal(sys)` returns a model with the same input-output behaviour as `sys` and the smallest possible order. For a state-space model it keeps the controllable part, then the observable part of that, so states the input cannot reach or the output cannot see are dropped. For a transfer function it does the same on a state-space realisation and converts back, which cancels every pole-zero pair that coincides.
+`sysr = minreal(sys)` returns a model with the same input-output behaviour as `sys` and the smallest possible order. For a state-space model it keeps the controllable part, then the observable part of that, so states the input cannot reach or the output cannot see are dropped. For a transfer function it cancels every pole-zero pair that coincides.
 
-`sysr = minreal(sys, tol)` sets the tolerance, `1e-9` by default. It is relative to the largest singular value of the controllability matrix: directions with a smaller singular value count as uncontrollable, and the same test is applied for observability. Raise it to cancel a pole and zero that are close but not equal, such as `(s + 1.001)/((s + 1)(s + 2))` with `tol = 0.01`.
+`sysr = minreal(sys, tol)` sets the tolerance. For a transfer function it is how far apart a pole and a zero may be, relative to their size, and for a state-space model how weakly a state may be coupled, relative to the scaled `A`. It is `sqrt(eps)` by default, as in MATLAB. Without a tolerance the frequency response does not change: a state or a pair that shows in it is kept. Raise the tolerance to cancel a pole and zero that are close but not equal, such as `(s + 1.001)/((s + 1)(s + 2))` with `tol = 0.01`.
 
 MATLAB prints how many states were removed; Evans prints nothing extra. Compare the order before and after with [pole](pole), or for a state-space model with [ssdata](ssdata).
 

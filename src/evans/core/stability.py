@@ -496,7 +496,11 @@ def root_locus(
         centroid = (sum(p.real for p in poles_L) -
                     sum(z.real for z in zeros_L)) / n_asym
         asym_centroid = float(centroid)
-        asym_angles = [(180.0 * (2 * k + 1)) / n_asym
+        # sⁿ = −K·(ratio of the leading coefficients): odd multiples of
+        # 180°/n, or even ones when that ratio is negative, as for a plant
+        # written with a (2 − s) zero.
+        first = 1 if num_coeffs[0] * den_coeffs[0] > 0 else 0
+        asym_angles = [(180.0 * (2 * k + first)) / n_asym
                        for k in range(n_asym)]
 
     return RootLocusData(

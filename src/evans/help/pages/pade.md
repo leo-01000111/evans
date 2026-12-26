@@ -10,7 +10,7 @@ Padé approximation of a time delay `e^(-sT)` as a rational transfer function.
 
 ## Description
 
-`D = pade(T, n)` returns an order `n` transfer function whose frequency response approximates a pure delay of `T` seconds. Its gain is 1 at every frequency and its phase follows the delay's `-w*T` up to roughly `w*T = n`; above that the phase stops tracking. The approximation has `n` zeros in the right half-plane, so a step response through it starts by moving the wrong way.
+`D = pade(T, n)` returns an order `n` transfer function whose frequency response approximates a pure delay of `T` seconds. Its gain is 1 at every frequency and its phase follows the delay's `-w*T` up to roughly `w*T = n`; above that the phase stops tracking. The approximation has `n` zeros in the right half-plane, so a step response through it moves the wrong way for a while: right from the start when `n` is odd, a little later when `n` is even.
 
 `D = pade(T)` uses `n = 1`. `pade(0, n)` returns the unit gain `1`.
 

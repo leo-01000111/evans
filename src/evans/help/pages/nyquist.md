@@ -18,7 +18,7 @@ The title states the Nyquist count for closing the loop with unity negative feed
 
 `nyquist(sys, w)` evaluates the response at the frequencies in `w` (rad/s), and `nyquist(sys, {wmin, wmax})` at 500 logarithmically spaced points between the limits. `nyquist(sys1, sys2, ...)` overlays several systems.
 
-`grid on` after the plot replaces the rectangular grid with M-circles, as in MATLAB: the loci of constant closed-loop gain `|L/(1+L)|`, labelled in dB, with 0 dB the vertical line Re = -1/2. The largest circle the curve touches gives the resonant peak of the closed loop.
+`grid on` after the plot replaces the rectangular grid with M-circles, as in MATLAB: the loci of constant closed-loop gain `|L/(1+L)|`, labelled in dB, with 0 dB the vertical line Re = -1/2. The circle with the highest gain that the curve touches gives the resonant peak of the closed loop. Above 0 dB a higher gain is a smaller circle, closer round -1.
 
 With output arguments nothing is drawn. `re` and `im` are the real and imaginary parts of the response for positive frequencies and `w` the frequencies. `re` and `im` are 1-by-1-by-N for a single-input, single-output model, as in MATLAB; `squeeze` them for vectors. Plot options from [nyquistoptions](nyquistoptions) are accepted: `Grid` set to `'on'` draws the M-circles, and the other options are ignored for now. A MIMO model with outputs gives `ny`-by-`nu`-by-N arrays, one per input/output pair; plotting a MIMO model is not supported yet and stops with an error.
 
