@@ -17,6 +17,7 @@ Script tab both run; Python reaches the same names directly.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 import control as ctl
@@ -319,6 +320,9 @@ def damp(sys):
         ts = 1.0 if sys.dt is True else float(sys.dt)   # True: Ts unspecified
         with np.errstate(divide="ignore"):
             s_poles = np.log(poles) / ts
+    # MATLAB lists them by ascending natural frequency.
+    order = np.argsort(np.abs(s_poles), kind="stable")
+    poles, s_poles = poles[order], s_poles[order]
     wn = np.abs(s_poles)
     with np.errstate(invalid="ignore"):
         zeta = np.where((wn > 1e-12) & np.isfinite(wn),
@@ -1242,7 +1246,17 @@ def d2c(sys, method: str = "zoh"):
     """
     recovered = _discrete.d2c(sys, method)
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.ss2tf(recovered)
+        G = _tfu.ss_to_tf(recovered)
+        if sys.ninputs * sys.noutputs != 1:
+            return G
+        # A pole at z = 1 is one at s = 0, not at the logarithm's round-off.
+        den = np.array(G.den[0][0], dtype=float)
+        _, integrators = _tfu.strip_root(
+            [Fraction(float(c)) for c in sys.den[0][0][::-1]], 1)
+        if integrators and len(den) > integrators:
+            den[len(den) - integrators:] = 0.0
+            return ctl.tf(G.num[0][0], den)
+        return G
     return recovered
 
 
