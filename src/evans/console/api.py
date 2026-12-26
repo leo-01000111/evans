@@ -947,11 +947,16 @@ def gram(sys, which: str = "c"):
     return _struct.gramian(sys, which)
 
 
+def _column(values):
+    """Values that MATLAB returns as a column, one on each row."""
+    return np.reshape(values, (-1, 1))
+
+
 def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
         sys = _ss.minimal(ctl.ss(minreal(sys)))
-    return _struct.hankel_values_any(sys)
+    return _column(_struct.hankel_values_any(sys))
 
 
 def balred(sys, order: int):
@@ -1003,7 +1008,7 @@ def lqr(sys, Q=None, R=None, *more):
     elif more:
         N = more[0]
     design = _fbk.lqr(sys, Q, R, N)
-    return design.K, design.riccati, design.eigenvalues
+    return design.K, design.riccati, _column(design.eigenvalues)
 
 
 def lqi(sys, Q=None, R=None):
@@ -1013,7 +1018,7 @@ def lqi(sys, Q=None, R=None):
     ``K`` has one extra column, the gain on the integral state.
     """
     design = _fbk.lqi(sys, Q, R)
-    return design.K, design.riccati, design.eigenvalues
+    return design.K, design.riccati, _column(design.eigenvalues)
 
 
 def lqe(sys, W=None, V=None, *more):
@@ -1044,7 +1049,7 @@ def lqe(sys, W=None, V=None, *more):
         raise _matlab_error("lqe takes a model, lqe(sys, W, V), or matrices, "
                             "lqe(A, G, C, Q, R).")
     design = _obs.kalman(sys, W, V)
-    return design.L, design.riccati, design.eigenvalues
+    return design.L, design.riccati, _column(design.eigenvalues)
 
 
 def _real(value, what: str):

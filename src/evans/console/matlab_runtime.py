@@ -1073,8 +1073,8 @@ class MapObject:
         return self.value_type
 
     @property
-    def Count(self) -> int:                           # noqa: N802
-        return len(self.data)
+    def Count(self) -> np.uint64:                     # noqa: N802
+        return np.uint64(len(self.data))
 
     def key(self, k):
         """``k`` as this map stores it, or an error saying why not."""
@@ -6592,8 +6592,8 @@ def _text_to_double(x):
     if not isinstance(x, str):
         return math.nan
     t = x.strip().replace(",", "")
-    if not t or "_" in t:
-        return math.nan
+    if not t or "_" in t or re.search(r"[\w.]\s+(?![ij]$)[\w.]", t):
+        return math.nan                     # '1 2' is two numbers, not 12
     try:
         return float(t)
     except ValueError:
@@ -12285,6 +12285,10 @@ def _convert(m: re.Match, value, width=None, prec=None,
         elif (_is_number(value) and not isinstance(value, complex)
                 and float(value).is_integer() and 0 <= float(value) < 0x110000):
             text = chr(int(value))           # sprintf('%s', 65) is 'A'
+        elif (_is_number(value) and not isinstance(value, complex)
+                and math.isfinite(value) and not float(value).is_integer()):
+            # A number that is no character is written with %e instead.
+            return (head + (f".{prec}" if prec else "") + "e") % value
         else:
             text = _num2str(value, None)
         return (head + (f".{prec}" if prec else "") + "s") % text
