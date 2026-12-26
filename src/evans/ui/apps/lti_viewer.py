@@ -642,6 +642,12 @@ class LTIViewer(QWidget, GuardedPanel):
                 colour = (theme.plot_colour("danger")
                           if curve.style == "closed-unstable"
                           else _hex(curve.colour))
+                # One legend row for the two: a red square needs no key, and
+                # in a low pane a fourth row would cover the plot.
+                if curve.style == "closed-unstable" and any(
+                        c.style == "closed" and c.colour == curve.colour
+                        for c in data.curves):
+                    legend_name = None
                 fill = pg.mkColor(colour)
                 fill.setAlpha(90)
                 item = plot.plot(curve.x, curve.y, pen=None, symbol="s",

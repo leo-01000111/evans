@@ -101,6 +101,16 @@ def test_an_unstable_loop_says_so_next_to_the_loop(win):
     assert alarm.isVisible() and "unstable" in alarm.text().lower()
 
 
+def test_the_locus_legend_does_not_grow_when_the_loop_is_unstable(win):
+    def rows():
+        _settle()
+        return len(_plots(_pane(win, "rlocus"))[0].getPlotItem().legend.items)
+    win._grid.set_layout_size(4, DEFAULT_LAYOUT, (None,) * 4)
+    before = rows()
+    win.begin_with(UNSTABLE)
+    assert rows() == before == 3
+
+
 def test_unstable_metrics_are_one_line(win):
     win._grid.set_layout_size(4, DEFAULT_LAYOUT, (None,) * 4)
     win.begin_with(UNSTABLE)
