@@ -93,7 +93,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Section | Open | Next |
 |---|---|---|
 | Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
-| Phase 2, teaching and analysis | 18 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
+| Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 3 | 5.1, TeX text in labels |
@@ -221,7 +221,7 @@ new wrong answer found anywhere is written here and taken before anything else.
       200 `add_block`/`add_line` pairs take about 36 s while the model is on the canvas:
       each command redraws and checks the whole diagram. Redraw once per event loop turn.
 
-## Phase 2 — Teaching and the analysis workflow **18 open**
+## Phase 2 — Teaching and the analysis workflow **19 open**
 
 What a student in a control course does: enter a plant, see its responses, design a
 controller against limits, and write it up. The first items remove the known
@@ -280,6 +280,25 @@ limits by dragging on the panes.
 - [ ] **2.18 Git status in the file browser** (a mark on changed and untracked files).
       Split from v1's "profiler, `publish`, git status" row. **S–M**
       *Decided by Leon 2026-11-30:* keep it (it had been proposed for closing).
+- [ ] **2.19 A Learn tab: courses inside Evans** (*Leon's idea, 2026-12-26. Not to be
+      started before the base is fixed: 1.0.1 and 1.0.2 first*). Lessons that teach the
+      subject, not the program, in a live loop: "get the overshoot under 10 %", the
+      student drags a pole, Evans checks it.
+      - **First, one chapter:** 5 or 6 lessons of about 10 minutes, "Why does my loop
+        oscillate?", from feedback to phase margin, tried on classmates. Go on only if
+        they finish it and ask for more. Writing the lessons is the large part (all of
+        classical and modern control is roughly 40 to 60), not the tab.
+      - **Then** classical control, modern control, and perhaps other subjects. Each
+        lesson can also be a web page and a reel.
+      - **Courses download separately**, so they improve without an app update. A
+        course is data: it can never run code by itself.
+      - **A certificate of completion**, made on the student's PC with no account, and
+        not called a university credit. A signed and numbered paper one by post for the
+        first few who finish the whole course (the number depends on the cost); ask only
+        them for an address, and delete it afterwards.
+      - **All material is our own.** Nothing from a professor's slides or exercises, not
+        even reworded.
+      **L**
 
 ## Phase 3 — Running other people's MATLAB code **19 open**
 
@@ -651,6 +670,8 @@ and the site's patch notes.
   for every class), 3.5 and 3.8, 3.9 (`classdef`), 3.10, 4.8,
   4.12, 4.17 to 4.20, 2.16, 3.16, 3.18, then Phase 7 (7.1 and 7.3 first) and Phase 8.
   Phase 6 items ship when what they wait for happens (SignPath's answer, real users).
+  2.19 (the Learn tab) has no release yet: its first chapter is the candidate for the main
+  feature of 1.1, once Leon says the base is ready.
 
 - **2.0, speed and symbolic functions** (*decided by Leon 2026-12-23*). Items 3.20 (console
   loops), 4.3 (the simulator's accelerator) and 7.5 (symbolic functions, `dsolve`). The
