@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from ...core.architecture import CourseArchitecture
 from ...core.collection import SnapshotStore
 from ...core.freqresp import bode as _bode
-from ...core.timeresp import _auto_tspan, step_response
+from ...core.timeresp import _auto_tspan, step_response, time_grid
 from ...core.tuning import (
     LeadLagParams,
     PIDParams,
@@ -373,8 +373,9 @@ class DesignTab(QWidget, GuardedPanel):
         # longest of the horizons each would have chosen for itself.
         tfs = [arch.get_closed_loop_tf("r", "y") for _, arch in curves]
         spans = [_auto_tspan(tf) for tf in tfs]
-        t = np.linspace(0.0, max(float(sp[-1]) for sp in spans),
-                        max(len(sp) for sp in spans))
+        # Its samples are as close as the fastest pole of any of them needs.
+        t = time_grid(tfs, max(float(sp[-1]) for sp in spans),
+                      max(len(sp) for sp in spans))
 
         pi.addLegend(offset=(-10, 10))
         for i, ((name, _arch), tf) in enumerate(zip(curves, tfs, strict=False)):

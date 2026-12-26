@@ -342,3 +342,20 @@ def test_the_design_tab_does_not_load_gains_that_destabilise():
     tab._arch = CourseArchitecture(G=ctl.tf([1], [1, 3, 3, 1]))
     tab._zn_ultimate()
     assert "Ku=8" in tab._zn_result_label.text()
+
+
+def test_the_design_tab_draws_a_fast_transient_beside_a_slow_pole():
+    """Its window is over 100 s and the 60 % overshoot peaks at 10 ms."""
+    pytest.importorskip("PySide6", reason="Qt not available")
+    from PySide6.QtWidgets import QApplication
+
+    from evans.core.architecture import CourseArchitecture
+    from evans.ui.tabs.design_tab import DesignTab
+    app = QApplication.instance() or QApplication([])
+    tab = DesignTab(CourseArchitecture(
+        G=ctl.tf([1e5, 5e3], [1, 100, 0, 0]), K2=ctl.tf([1], [1])))
+    tab._draw_step()
+    curve = tab._step_plot.getPlotItem().listDataItems()[0]
+    assert np.max(curve.yData) == pytest.approx(1.605, abs=0.002)
+    tab.deleteLater()
+    app.processEvents()
