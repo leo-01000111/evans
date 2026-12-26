@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 13 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -876,6 +876,7 @@ row 74, was kept as 2.18.
 | 64 | Docs kept current by tests | Phase 6, bug finding | 1.8 | |
 | 65 | Help-page batches, one a week | Phase 6, bug finding | 1.9 | merged with help coverage (row 73) |
 | 66 | Recovery leftovers | Phase 6, autosave | 6.2 | |
+| 67 | Withdrawn 2026-12-26 | Phase 6 | | |
 | 68 | 3 cases where Evans errors | Phase 6 | 2.2 | `categorical` done 2026-12-23, the delays to 2.2 |
 | 69 | N-D cells and empties | Phase 6 | 1.1, 1.5 | the two wrong sizes to 1.1, the refusals to 1.5 |
 | 70 | `save` writes only some classes | Phase 6 | 3.11 | merged with `.mat` v7.3 reading |
