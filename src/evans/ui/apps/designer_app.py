@@ -586,6 +586,8 @@ def _parse(text: str) -> list[complex]:
     edit's own slot — a typo then shows up in the error banner instead of
     escaping as an unhandled exception from a Qt signal.
     """
+    from ...core.tf_utils import refuse_decimal_comma
+    refuse_decimal_comma(text)
     roots: list[complex] = []
     for part in text.split(","):
         part = part.strip()

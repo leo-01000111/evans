@@ -30,6 +30,8 @@ found by a review of the whole project.
 
 - On a system with a decimal comma, `0.5` typed in a number box became 5. Now `0.5` and
   `0,5` are both a half everywhere.
+- `1 0,5` typed as coefficients was read as 1, 0 and 5. It now asks for a point. Lists
+  such as `1,2,4` still work.
 
 ### Changed results (old → new)
 

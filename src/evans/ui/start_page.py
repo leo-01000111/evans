@@ -120,7 +120,12 @@ def parse_coefficients(text: str, what: str) -> list[float]:
     first. Raises ValueError whose message says what is wrong and gives an
     example, ready to show under the field.
     """
+    from ..core.tf_utils import refuse_decimal_comma
     example = "Type the coefficients, highest power first, as in 1 or 1 2 4."
+    try:
+        refuse_decimal_comma(text)
+    except ValueError as exc:
+        raise ValueError(f"{what}: {exc}") from None
     tokens = [t for t in re.split(r"[,\s]+", text.strip()) if t]
     if not tokens:
         raise ValueError(f"{what} is empty. {example}")

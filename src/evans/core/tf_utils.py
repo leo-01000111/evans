@@ -233,8 +233,26 @@ def parse_values(text: str) -> list[complex]:
     return out
 
 
+_TIGHT_COMMA = re.compile(r"(?<![\d.,])(\d+),(\d+)(?![\d.,])")
+
+
+def refuse_decimal_comma(text: str) -> None:
+    """
+    ``1 0,5`` typed for ``1 0.5`` would be the three values 1, 0 and 5. A
+    comma separates values here, so one that can only be meant as a decimal
+    point is an error: a tight one among spaces, or after a lone 0.
+    """
+    spaced = re.search(r"[\d.)ij]\s+[-+.\d(]", text)
+    for found in _TIGHT_COMMA.finditer(text):
+        if spaced or found[1] == "0":
+            raise ValueError(
+                f"use a point for decimals: {found[1]}.{found[2]}, not "
+                f"{found[0]}. (For two values, put a space after the comma.)")
+
+
 def parse_coefficients(text: str) -> list[float]:
     """:func:`parse_values` for polynomial coefficients, which are real."""
+    refuse_decimal_comma(text)
     values = parse_values(text)
     if not values:
         raise ValueError("no coefficients were given")
