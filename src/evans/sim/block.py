@@ -360,6 +360,32 @@ class Block(ABC):
         """
         return np.zeros(0)
 
+    # ── a source's edges ────────────────────────────────────────
+
+    def edges(self, t_end: float) -> np.ndarray:
+        """
+        The times in ``(0, t_end]`` at which a source's output jumps or
+        bends, for one that knows them in advance. A variable-step solver
+        ends a step on each, as on a sample hit, so none is missed however
+        short; they need no zero crossing. See :meth:`hold`.
+        """
+        return np.zeros(0)
+
+    def hold(self, start: float, end: float) -> None:
+        """
+        A stretch with no edge inside begins: until told otherwise the
+        output at ``start`` is the value after that edge, and at ``end`` the
+        value before the next one.
+        """
+
+    def release(self) -> None:
+        """The run is over: read the time as given again."""
+
+    def shortest_period(self, t_end: float) -> float:
+        """The period of the fastest oscillation a smooth source gives, for
+        the largest step that still sees each crossing it causes."""
+        return np.inf
+
     def n_zero_crossings(self, input_widths: list[int]) -> int | None:
         """
         How many values :meth:`zero_crossings` returns, for these input widths.

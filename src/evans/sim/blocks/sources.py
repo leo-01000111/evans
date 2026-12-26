@@ -9,6 +9,59 @@ from ..block import Block, BlockError, ParamSpec, PerChannel, register
 _CAT = "Sources"
 
 
+class _Edged:
+    """
+    A source whose jumps and bends are known in advance: the solver stops on
+    each (:meth:`edges`). Between two of them the output is read strictly
+    inside the stretch, so rounding in a time cannot put a stage, or the step
+    that ends on the edge, on the wrong side of it. Put it before
+    :class:`Block` in the bases.
+    """
+
+    _span: tuple[float, float] | None = None
+
+    def hold(self, start: float, end: float) -> None:
+        margin = 1024 * np.spacing(max(abs(start), 1e-300))
+        if np.isfinite(end):
+            margin = min(max(1e-9 * (end - start),
+                             1024 * np.spacing(abs(end))), (end - start) / 4)
+        self._span = (start + margin, end - margin)
+
+    def release(self) -> None:
+        self._span = None
+
+    def reset(self) -> None:
+        super().reset()
+        self._span = None
+
+    def _side(self, t: float) -> float:
+        """``t``, moved off the edges of the stretch being integrated."""
+        if self._span is None:
+            return t
+        return min(max(t, self._span[0]), self._span[1])
+
+
+def _within(times, t_end: float) -> np.ndarray:
+    """The distinct times in ``(0, t_end]``, in order."""
+    times = np.unique(np.asarray(times, dtype=float))
+    return times[(times > 0) & (times <= t_end)]
+
+
+def _count(t_end: float, period: float, per_period: int = 1) -> int:
+    """
+    How many periods to list edges for. No more than the solver takes, plus
+    one: it refuses the run then, and needs no longer list to do so.
+    """
+    from ..solver import MAX_EDGES
+    return int(min(max(t_end, 0.0) / period, MAX_EDGES // per_period + 1)) + 1
+
+
+def _line(times, values, k: int, t: float) -> float:
+    """The straight piece from point ``k`` to the next, at ``t``."""
+    span = times[k + 1] - times[k]
+    return values[k] + (t - times[k]) / span * (values[k + 1] - values[k])
+
+
 @register
 class Constant(Block):
     type_name = "Constant"
@@ -36,7 +89,7 @@ class Constant(Block):
 
 
 @register
-class Step(PerChannel, Block):
+class Step(_Edged, PerChannel, Block):
     type_name = "Step"
     category = _CAT
     description = "Step from an initial to a final value at a given time."
@@ -55,18 +108,15 @@ class Step(PerChannel, Block):
 
     def output(self, t, x, xd, u):
         p = self.params
-        value = np.where(np.greater_equal(t, p["step_time"]),
+        value = np.where(np.greater_equal(self._side(t), p["step_time"]),
                          p["final"], p["initial"])
         return [self._spread(value)]
 
-    def zero_crossings(self, t, x, xd, u):
+    def edges(self, t_end):
         # Let the solver land exactly on the step instead of straddling it,
         # which would otherwise smear the discontinuity over one step and
         # make the response depend on the step size.
-        return self._spread(t - np.asarray(self.params["step_time"]))
-
-    def n_zero_crossings(self, input_widths):
-        return self._width
+        return _within(self.params["step_time"], t_end)
 
     def label(self):
         return "Step"
@@ -95,6 +145,9 @@ class Ramp(PerChannel, Block):
         dt = np.maximum(t - np.asarray(p["start_time"]), 0.0)
         return [self._spread(p["initial"] + p["slope"] * dt)]
 
+    def edges(self, t_end):
+        return _within(self.params["start_time"], t_end)
+
 
 @register
 class Sine(PerChannel, Block):
@@ -119,6 +172,10 @@ class Sine(PerChannel, Block):
         p = self.params
         wave = np.sin(np.asarray(p["frequency"]) * t + p["phase"])
         return [self._spread(p["bias"] + p["amplitude"] * wave)]
+
+    def shortest_period(self, t_end):
+        fastest = float(np.max(np.abs(self.params["frequency"])))
+        return 2 * np.pi / fastest if fastest else np.inf
 
 
 @register
@@ -145,9 +202,15 @@ class Chirp(Block):
         phase = p["f_start"] * t + 0.5 * rate * t * t
         return [np.array([p["amplitude"] * np.sin(phase)])]
 
+    def shortest_period(self, t_end):
+        p = self.params
+        rate = (p["f_end"] - p["f_start"]) / max(p["sweep_time"], 1e-12)
+        fastest = max(abs(p["f_start"]), abs(p["f_start"] + rate * t_end))
+        return 2 * np.pi / fastest if fastest else np.inf
+
 
 @register
-class Pulse(PerChannel, Block):
+class Pulse(_Edged, PerChannel, Block):
     type_name = "Pulse"
     category = _CAT
     description = "Periodic rectangular pulse."
@@ -171,21 +234,31 @@ class Pulse(PerChannel, Block):
 
     def output(self, t, x, xd, u):
         p = self.params
+        t = self._side(t)
         on = (np.greater_equal(t, p["delay"])
               & (self._phase(t) < np.multiply(p["duty"], p["period"])))
         return [self._spread(np.where(on, p["amplitude"], 0.0))]
 
-    def zero_crossings(self, t, x, xd, u):
-        p = self.params
-        phase = self._phase(t)
-        return self._spread(phase - np.multiply(p["duty"], p["period"]))
-
-    def n_zero_crossings(self, input_widths):
-        return self._width
+    def edges(self, t_end):
+        found = [np.zeros(0)]
+        for _amplitude, period, duty, delay in np.broadcast(
+                *(self._value(n) for n in self.channel_params)):
+            period = max(period, 1e-12)
+            if duty <= 0:
+                continue                             # never on
+            if duty >= 1:
+                found.append(np.array([delay]))      # on from then
+                continue
+            # From the period t = 0 is in, or the first.
+            first = max(np.floor(-delay / period), 0.0)
+            k = first + np.arange(_count(t_end - max(delay, 0.0), period, 2)
+                                  + 1)
+            found += [delay + k * period, delay + (k + duty) * period]
+        return _within(np.concatenate(found), t_end)
 
 
 @register
-class FromWorkspace(Block):
+class FromWorkspace(_Edged, Block):
     """
     A signal read from the workspace: a matrix ``[t, u1, u2, …]``, a
     structure with ``time`` and ``signals.values``, or a timeseries.
@@ -227,7 +300,8 @@ class FromWorkspace(Block):
 
     def output(self, t, x, xd, u):
         times, values = self._t, self._u
-        if t > times[-1]:
+        side = self._side(t)
+        if side > times[-1]:
             after = self.params["after"]
             if after == "Setting to zero":
                 return [np.zeros(values.shape[1])]
@@ -237,10 +311,36 @@ class FromWorkspace(Block):
                 return [values[-1] + slope * (t - times[-1])]
             return [values[-1].copy()]
         if not self.params["interpolate"]:
-            k = max(int(np.searchsorted(times, t, side="right")) - 1, 0)
+            k = max(int(np.searchsorted(times, side, side="right")) - 1, 0)
             return [values[k].copy()]
-        return [np.array([np.interp(t, times, values[:, i])
-                          for i in range(values.shape[1])])]
+        k = int(np.searchsorted(times, side, side="right")) - 1
+        if k < 0 or k + 1 >= len(times):
+            return [values[max(k, 0)].copy()]
+        return [_line(times, values, k, t)]
+
+    def edges(self, t_end):
+        times, values = self._t, self._u
+        if len(times) < 2:
+            return _within(times, t_end)
+        if self.params["interpolate"]:
+            # The jumps, the end, and the sharp bends: those off the line
+            # through their neighbours by 1 % of the signal's range. The
+            # small ones of a sampled smooth signal need no stop, and data
+            # full of sharp ones keeps the solver's steps short by itself.
+            steps = np.diff(times)
+            jumps = times[1:][steps == 0]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                slopes = np.diff(values, axis=0) / steps[:, None]
+                bend = (np.abs(np.diff(slopes, axis=0))
+                        * np.minimum(steps[1:], steps[:-1])[:, None])
+            sharp = times[1:-1][np.any(
+                bend > 0.01 * np.ptp(values, axis=0), axis=1)]
+            if len(sharp) > 2000:
+                sharp = sharp[:0]
+            return _within(np.concatenate([jumps, sharp, times[-1:]]), t_end)
+        # Held: where the value changes, and the end of the data.
+        change = np.any(np.diff(values, axis=0) != 0, axis=1)
+        return _within(np.append(times[1:][change], times[-1]), t_end)
 
     def label(self):
         data = self.params["data"]
@@ -319,7 +419,7 @@ class Clock(Block):
 
 
 @register
-class BandLimitedNoise(Block):
+class BandLimitedNoise(_Edged, Block):
     type_name = "Noise"
     category = _CAT
     description = "Band-limited white noise, held over a sample period."
@@ -342,6 +442,7 @@ class BandLimitedNoise(Block):
         self.reset()
 
     def reset(self) -> None:
+        super().reset()
         self._rng = np.random.default_rng(int(self.params["seed"]))
         self._cache: dict[int, float] = {}
 
@@ -354,7 +455,7 @@ class BandLimitedNoise(Block):
         # Key on the sample index, not on t: the ODE solver evaluates the same
         # instant repeatedly within a step, and a fresh draw each time would
         # make the "signal" depend on the solver's internal stages.
-        k = int(np.floor(t / ts))
+        k = int(np.floor(self._side(t) / ts))
         if k not in self._cache:
             variance = self.params["variance"]
             if variance == -1:
@@ -363,9 +464,13 @@ class BandLimitedNoise(Block):
                                                     np.sqrt(variance)))
         return [np.array([self._cache[k]])]
 
+    def edges(self, t_end):
+        ts = max(self.params["sample_time"], 1e-12)
+        return _within(np.arange(1, _count(t_end, ts) + 1) * ts, t_end)
+
 
 @register
-class PRBS(Block):
+class PRBS(_Edged, Block):
     type_name = "PRBS"
     category = _CAT
     description = "Pseudo-random binary sequence — the standard identification input."
@@ -382,6 +487,7 @@ class PRBS(Block):
         self.reset()
 
     def reset(self) -> None:
+        super().reset()
         self._rng = np.random.default_rng(int(self.params["seed"]))
         self._cache: dict[int, float] = {}
 
@@ -393,10 +499,14 @@ class PRBS(Block):
         ts = self.params["sample_time"]
         # Keyed on the bit index so every solver stage within one bit sees the
         # same value — a fresh draw per evaluation is noise, not a signal.
-        k = int(np.floor(max(t, 0.0) / ts))
+        k = int(np.floor(max(self._side(t), 0.0) / ts))
         if k not in self._cache:
             self._cache[k] = float(self._rng.choice([-1.0, 1.0]))
         return [np.array([self.params["amplitude"] * self._cache[k]])]
+
+    def edges(self, t_end):
+        ts = self.params["sample_time"]
+        return _within(np.arange(1, _count(t_end, ts) + 1) * ts, t_end)
 
     def label(self):
         return "PRBS"
@@ -414,7 +524,7 @@ def _table(times_text, values_text, who: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 @register
-class RepeatingSequence(Block):
+class RepeatingSequence(_Edged, Block):
     """
     A piecewise-linear wave through (time, value) points, repeated with a
     period equal to the last time: ``[0 2]``, ``[0 2]`` is a sawtooth.
@@ -442,25 +552,30 @@ class RepeatingSequence(Block):
     def direct_feedthrough(self) -> bool:
         return False
 
-    def _phase(self, t: float) -> float:
-        return self._t[0] + (t - self._t[0]) % self._period
-
     def output(self, t, x, xd, u):
-        return [np.array([np.interp(self._phase(t), self._t, self._v)])]
+        side = self._side(t)
+        phase = self._t[0] + (side - self._t[0]) % self._period
+        k = int(np.searchsorted(self._t, phase, side="right")) - 1
+        k = min(max(k, 0), len(self._t) - 2)
+        while self._t[k + 1] <= self._t[k]:          # not a jump's own point
+            k -= 1
+        # The piece is chosen just inside the stretch, the value read at t.
+        return [np.array([_line(self._t, self._v, k, phase + (t - side))])]
 
-    def zero_crossings(self, t, x, xd, u):
-        # The wrap at each period is a jump; this value changes sign there.
-        return np.array([self._phase(t) - self._t[0] - self._period / 2])
-
-    def n_zero_crossings(self, input_widths):
-        return 1
+    def edges(self, t_end):
+        # Every point of the table is a bend or a jump, the wrap included.
+        offsets = np.unique(self._t[:-1] - self._t[0])
+        start = self._t[0] % self._period - self._period
+        k = np.arange(_count(t_end, self._period, len(offsets)) + 2)
+        return _within((start + k[:, None] * self._period + offsets).ravel(),
+                       t_end)
 
     def label(self):
         return "repeat"
 
 
 @register
-class SignalBuilder(Block):
+class SignalBuilder(_Edged, Block):
     """
     A signal drawn as (time, value) points and joined by straight lines;
     the last value is held. Repeat a time to make a step: ``0 1 1 3`` with
@@ -480,32 +595,23 @@ class SignalBuilder(Block):
     def configure(self) -> None:
         self._t, self._v = _table(self.params["times"], self.params["values"],
                                   f"SignalBuilder {self.block_id!r}")
-        # A repeated time is a jump; the solver is told to stop on it.
-        self._jumps = np.unique(self._t[1:][np.diff(self._t) == 0])
 
     @property
     def direct_feedthrough(self) -> bool:
         return False
 
     def output(self, t, x, xd, u):
-        if t >= self._t[-1]:
+        side = self._side(t)
+        if side >= self._t[-1]:
             return [np.array([self._v[-1]])]
-        if t <= self._t[0]:
+        if side < self._t[0]:
             return [np.array([self._v[0]])]
         # On a repeated time, take the value after the jump.
-        hi = int(np.searchsorted(self._t, t, side="right"))
-        lo = hi - 1
-        span = self._t[hi] - self._t[lo]
-        if span <= 0:
-            return [np.array([self._v[hi]])]
-        w = (t - self._t[lo]) / span
-        return [np.array([self._v[lo] + w * (self._v[hi] - self._v[lo])])]
+        k = int(np.searchsorted(self._t, side, side="right")) - 1
+        return [np.array([_line(self._t, self._v, k, t)])]
 
-    def zero_crossings(self, t, x, xd, u):
-        return np.asarray(t - self._jumps, dtype=float)
-
-    def n_zero_crossings(self, input_widths):
-        return len(self._jumps)
+    def edges(self, t_end):
+        return _within(self._t, t_end)
 
     def label(self):
         return "signal\nbuilder"

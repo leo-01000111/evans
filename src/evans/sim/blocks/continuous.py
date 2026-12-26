@@ -381,7 +381,8 @@ class PID(PerChannel, ModeLatch, Block):
     """
     Kp + Ki/s + Kd·s/(Tf·s+1). With "Limit output", the output is clipped
     and the integrator is clamped: it stops while the output sits on a limit
-    and the error would push it further out.
+    and the integral term, ``Ki·e``, would push it further out. With a
+    negative Ki that is the opposite sign of the error.
 
     Both decisions are latched modes, as Saturation's is: ``[clip, run]``,
     with ``clip`` +1 on the upper limit, −1 on the lower, 0 between, and
@@ -426,7 +427,8 @@ class PID(PerChannel, ModeLatch, Block):
         v = self._unclamped(x, uu)
         clip = np.where(v - p["upper"] >= 0, 1.0,
                         np.where(v - p["lower"] < 0, -1.0, 0.0))
-        run = np.where(((clip > 0) & (uu > 0)) | ((clip < 0) & (uu < 0)),
+        rate = p["Ki"] * uu
+        run = np.where(((clip > 0) & (rate > 0)) | ((clip < 0) & (rate < 0)),
                        0.0, 1.0)
         return np.concatenate([clip, run])
 
@@ -461,7 +463,7 @@ class PID(PerChannel, ModeLatch, Block):
             return np.zeros(0)
         uu = self._signal(u)
         v = self._unclamped(x, uu)
-        # The error's sign decides whether a clipped integrator charges, and
+        # The integral term's rate decides by its sign whether a clipped integrator charges, and
         # matters only then. Watched between the limits too, it fires on
         # every rounding error once the loop settles with zero error, which
         # is exactly where an integral action leaves it.
@@ -469,7 +471,8 @@ class PID(PerChannel, ModeLatch, Block):
             else self._mode[:self._width] != 0
         return np.concatenate([v - self.params["upper"],
                                v - self.params["lower"],
-                               np.where(clipped, uu, 1.0)])
+                               np.where(clipped, self.params["Ki"] * uu,
+                                        1.0)])
 
     def n_zero_crossings(self, input_widths):
         return 3 * self._width if self.params["limit"] else 0

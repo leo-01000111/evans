@@ -34,7 +34,7 @@ import numpy as np
 from ..core.tf_utils import ss_to_tf
 from .compile import CompiledModel, compile_model
 from .model import ModelError, PortRef, SimModel
-from .solver import _Evaluator
+from .solver import _Evaluator, first_hit
 
 
 class LinearizationError(RuntimeError):
@@ -96,10 +96,13 @@ def steady_state(model: SimModel | CompiledModel, t_settle: float = 50.0,
     from .solver import simulate
 
     compiled = model if isinstance(model, CompiledModel) else compile_model(model)
-    if compiled.n_states == 0:
-        return OperatingPoint(0.0, np.zeros(0), compiled.initial_state()[1])
+    if compiled.n_states == 0 and compiled.n_dstates == 0:
+        return OperatingPoint(0.0, np.zeros(0), np.zeros(0))
 
     result = simulate(compiled, t_end=t_settle, n_points=400)
+    if compiled.n_states == 0:
+        return OperatingPoint(float(result.t[-1]), np.zeros(0),
+                              result.final_xd)
     if len(result.states) < 2:
         raise LinearizationError("the model produced no state trajectory")
 
@@ -107,7 +110,7 @@ def steady_state(model: SimModel | CompiledModel, t_settle: float = 50.0,
     drift = float(np.max(np.abs(tail[-1] - tail[0])))
     scale = max(float(np.max(np.abs(tail[-1]))), 1.0)
     point = OperatingPoint(t=float(result.t[-1]), x=result.states[-1].copy(),
-                           xd=compiled.initial_state()[1])
+                           xd=result.final_xd)
     if drift / scale > tol * 1e3:
         raise LinearizationError(
             f"the model has not settled after {t_settle:g} s "
@@ -161,8 +164,10 @@ def linearize(model: SimModel | CompiledModel,
         raise LinearizationError(message) from None
 
     if operating_point is None:
+        # As a run starts: the discrete blocks have acted once, at t = 0.
         x0, xd0 = compiled.initial_state()
-        operating_point = OperatingPoint(0.0, x0, xd0)
+        operating_point = OperatingPoint(
+            0.0, x0, first_hit(compiled, _Evaluator(compiled), x0, xd0))
 
     t0 = operating_point.t
     x0 = np.asarray(operating_point.x, dtype=float)
@@ -325,7 +330,7 @@ def _linearize_latched(compiled, ev, in_ref, out_ref, operating_point,
             "the model has no finite slope at this operating point: a block "
             "divides by zero, or takes the log or square root of a value "
             "that is not positive, here")
-    notes = _notes(compiled, A, B, C, D)
+    notes = _notes(compiled, A, B, C, D, in_ref, out_ref)
     names = _state_names(compiled)
     return LinearModel(ss=ctl.ss(A, B, C, D),
                        operating_point=operating_point,
@@ -406,7 +411,8 @@ def plant_seen_by(model: SimModel, block_id: str) -> LoopPlant:
     opened.connect(f"{block_id}.out", str(drive.dst))
 
     lin = linearize(opened, str(drive.dst), str(feeds.src))
-    tf = -lin.transfer_function()
+    ss, dropped = _between(lin.ss)
+    tf = -ss_to_tf(ss)
 
     num = np.atleast_1d(np.squeeze(np.asarray(tf.num[0][0], dtype=float)))
     den = np.atleast_1d(np.squeeze(np.asarray(tf.den[0][0], dtype=float)))
@@ -424,6 +430,10 @@ def plant_seen_by(model: SimModel, block_id: str) -> LoopPlant:
         raise LinearizationError("the linearised plant is degenerate")
 
     notes = list(lin.notes)
+    if any(pole.real > 1e-6 for pole in dropped):
+        notes.append(
+            "part of the model outside this loop is unstable, and no gains "
+            "here can change that")
     odd = sorted({b.type_name for b in opened if b.type_name in NONLINEAR_TYPES})
     if odd:
         notes.append(
@@ -432,6 +442,41 @@ def plant_seen_by(model: SimModel, block_id: str) -> LoopPlant:
             f"only as good as that operating point")
     return LoopPlant(tf=ctl.tf(num, den), input_port=str(drive.dst),
                      output_port=str(feeds.src), notes=notes)
+
+
+def _joined(A, B, C) -> np.ndarray:
+    """
+    The states that lie between the input and the output: those the input
+    reaches, directly or through others, and that reach the output. Judged
+    by which entries are exactly zero, as the difference of two equal
+    evaluations is, so nothing depends on how close two numbers are.
+    """
+    links = np.asarray(A) != 0
+
+    def spread(seen: np.ndarray, into) -> np.ndarray:
+        for _ in range(len(A)):
+            seen = seen | (into[:, seen].any(axis=1))
+        return seen
+    driven = spread((np.asarray(B) != 0).any(axis=1), links)
+    seen = spread((np.asarray(C) != 0).any(axis=0), links.T)
+    return np.flatnonzero(driven & seen)
+
+
+def _between(sys: ctl.StateSpace) -> tuple[ctl.StateSpace, np.ndarray]:
+    """
+    ``sys`` with only the states between its input and output, and the poles
+    of the others. A second loop in the same model shares neither: left in,
+    its poles sit on top of its zeros in the transfer function and, being
+    cancelled only to rounding, read as poles of this one.
+    """
+    keep = _joined(sys.A, sys.B, sys.C)
+    rest = np.setdiff1d(np.arange(sys.nstates), keep)
+    if not len(rest):
+        return sys, np.zeros(0)
+    poles = np.linalg.eigvals(np.asarray(sys.A)[np.ix_(rest, rest)])
+    return ctl.ss(np.asarray(sys.A)[np.ix_(keep, keep)],
+                  np.asarray(sys.B)[keep], np.asarray(sys.C)[:, keep],
+                  sys.D), poles
 
 
 def _sweep_with_override(ev, compiled, t, x, xd, override):
@@ -549,9 +594,38 @@ def _state_names(compiled) -> list[str]:
     return names
 
 
-def _notes(compiled, A, B, C, D) -> list[str]:
+def _discrete_between(compiled, start: str, end: str) -> list[str]:
+    """The discrete blocks on a path from block ``start`` to ``end``."""
+    into = {bid: {c.src.block for c in p.input_conns if c is not None}
+            for bid, p in compiled.plans.items()}
+    out_of: dict[str, set[str]] = {bid: set() for bid in into}
+    for bid, sources in into.items():
+        for source in sources:
+            out_of[source].add(bid)
+
+    def reach(first: str, links) -> set[str]:
+        seen, todo = {first}, [first]
+        while todo:
+            new = links[todo.pop()] - seen
+            seen |= new
+            todo += new
+        return seen
+    between = reach(start, out_of) & reach(end, into)
+    return [bid for bid, p in compiled.plans.items()
+            if bid in between and p.sample_time > 0]
+
+
+def _notes(compiled, A, B, C, D, in_ref, out_ref) -> list[str]:
     notes: list[str] = []
-    if np.allclose(B, 0.0) and np.allclose(D, 0.0):
+    discrete = _discrete_between(compiled, in_ref.block, out_ref.block)
+    if discrete and np.allclose(D, 0.0) and not len(_joined(A, B, C)):
+        names = ", ".join(f"{compiled.plans[bid].block.type_name} {bid!r}"
+                          for bid in discrete)
+        notes.append(
+            f"{names} on the way from the input to the output is discrete, "
+            f"and discrete blocks are held fixed, so the input has no effect "
+            f"through it")
+    elif np.allclose(B, 0.0) and np.allclose(D, 0.0):
         notes.append(
             "the input has no effect at this operating point — it may be "
             "blocked by a saturated block or a dead zone")
