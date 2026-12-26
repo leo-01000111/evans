@@ -804,6 +804,9 @@ Day and Night).
 
 - Preferences ▸ Appearance ▸ *Reduce motion* makes the search field open and
   close without its animation.
+- A "Known limitations" section in the README and on the site's known-issues
+  page: what MATLAB code Evans does not run yet, and the three small numeric
+  differences from MATLAB.
 
 ### Changed
 
@@ -1226,6 +1229,12 @@ plots, and 32 console answers that now match MATLAB.
 - **Legends** move to the emptiest corner of a pane, and a lone legend is
   hidden in a narrow pane.
 - **Bode annotations** (peak, BW, wc) no longer overlap.
+- **32 console results that were silently wrong**: char matrices such as `['ab'; 'cd']`, `x(2) = 7`
+  after `x = 5`, `double("3.5")`, `sum` and `prod` of integers (a double, not
+  saturated), `1/-0`, `rem(5,0)`, `size(1:0)`, reductions of empty matrices and
+  over `[1 2]`, `eps(x)`, an empty for loop's variable, `num2str`, `int2str`,
+  `mat2str`, `sprintf`, `strcmp`, `strcat`, `string`, `interp1` nearest ties,
+  `pole` (a real column), `freqresp` (ny x nu x N) and `margin` at unit DC gain.
 
 ## 0.26.1 - 2026-11-12
 

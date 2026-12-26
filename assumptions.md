@@ -22,6 +22,8 @@ and they are fixed in 1.x.
 - All three agents agree. semver's 1.0 promises a stable public API, not
   parity with MATLAB. The project's own rule ("no silent wrong answers") is
   already met, and a clear error is a loud failure.
+- *Correction, 2026-11-29:* the list was incomplete, not wrong. The three tolerance
+  differences are real (`ode45`, `margin`/`allmargin`, `stepinfo`; 2 %).
 - One agent wants the tolerance differences fixed or listed before the tag. The
   list covers that.
 

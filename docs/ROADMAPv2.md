@@ -84,6 +84,9 @@ in a coding session.
   every holder to refresh. A test is updated to new behaviour, never deleted to get green.
   A changed command updates its help page, and a new package gets a `docs/CODEMAP.md`
   line.
+- **The open compatibility findings do not block 1.0** (*Decided 2026-11-29*, confirmed by
+  Leon). They ship as the README's and the site's *Known limitations* and are fixed in
+  1.x; each minor release in the plan below removes what it fixed from that list.
 
 ## At a glance (2026-11-30)
 
@@ -92,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 14 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 13 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -103,13 +106,19 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **14 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **13 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
 new wrong answer found anywhere is written here and taken before anything else.
 
+The fixed places for finding bugs stay as decided in v1 (*Decided 2026-11-28*): the
+edge probe (`tools/probe_edges.py`, run by `tests/golden/test_edge_probe.py` in the
+normal suite, about 10 s),
+and the help-page batches. No scheduled LLM agents that read code looking for bugs.
 
+**Done when** (for each release): the probe reads 0 raw errors; every callable name has a
+help page or is on the shrinking allowed list.
 
 - [ ] **1.12 MIMO models need Slycot (bug loop round 2, 2026-12-12).** **L**
       python-control without Slycot cannot do MIMO `feedback`, `zero`/`zpkdata`,
@@ -141,6 +150,16 @@ new wrong answer found anywhere is written here and taken before anything else.
       step and at each discrete sample hit (as `fire` blocks do). Simulink itself
       updates persistents on minor steps too, so the useful case is a discrete sample
       time, which the block does not have yet (no `SampleTime` parameter). **M**
+- [ ] **1.3 The edge probe's "left" list, checked against MATLAB.** Not crashes: places
+      where MATLAB may answer and Evans refuses. Settle each from the
+      documentation, then fix or write it on the help page. **S–M**
+      Settled and locked by a test (2026-12-12; the documentation gives the answer, and
+      Evans already agreed): vector `dim`, `'includenan'`, `mode(x, 'all')`,
+      `cumsum(..., 'reverse')`, `nonzeros` of char (stays char), `linspace` with vector end
+      points, `repmat` of a char with a row count. Still open:
+      - Elementwise on char: `sqrt('a')`, `exp`, `sin`, `cos`, `sign`, `log`, `angle`
+        (refused since 0.30.x); `char(NaN)`,
+        `char(65+1i)`; `atan2` and `hypot` of char.
       - The size of `max(zeros(0,3))` and `min` of it (Evans: 0×0; MATLAB probably `1×0`
         or `1×3` empty; the documentation does not say).
       - `[1 0;0 0]\[1;1]`: Evans gives `[NaN; Inf]` from LU with the singular warning;
@@ -161,7 +180,7 @@ new wrong answer found anywhere is written here and taken before anything else.
       this file at once. This is where the 0.30.5 to 0.30.7 bugs came from. **S each**
 
 - [ ] **1.10 Possible wrong answers the 2026-12-04 bug hunt left open.** Each needs a
-      look at MATLAB first (1.7), so none was changed. **S each**
+      look at MATLAB first, so none was changed. **S each**
       - `[n,d] = ss2tf([0 1;-2 -3],[0;1],[1 0],0)` gives `8.9e-16` where MATLAB prints a
         clean `0 0 1`; `place(A,B,[-1 -2])` for the poles A already has gives `4.4e-16 0`,
         MATLAB `0 0`; `norm(tf(1,[1 1]),inf) == 1` is false. Cause: `api.ss2tf` builds the
@@ -242,6 +261,11 @@ limits by dragging on the panes.
       Needs a multi-panel figure, and system indexing (`G(1,2)` is "Indexing into a
       system is not supported" today), so one pair can be plotted too. On the README's
       *Known limitations*. **M**
+- [ ] **2.2 Time delays on a model:** `'InputDelay'`, `'OutputDelay'` and `'IODelay'`
+      on `tf`, `ss` and `zpk`. Today they stop with an
+      error and the `tf` help page points at `pade`. Store the delay exactly, use it
+      where it is exact (frequency response, `margin`, the step response by shifting)
+      and say where a Padé approximation is used. On the *Known limitations*. **M–L**
 - [ ] **2.3 Control and data functions the probe met:** `sigma` and `residue`, each
       with MATLAB's calling forms and a help page. (`lyap`, `care`, `dare` and the rest
       are done, 2026-12-23.) **S**
@@ -302,12 +326,24 @@ limits by dragging on the panes.
 
 ## Phase 3 — Running other people's MATLAB code **19 open**
 
+Someone else's script should run, or stop with an error that names what is missing.
+First the language gaps a large script hit (it is ordinary MATLAB
+and Evans could not run it), then the missing names, then the data types in order of
+how often course and lab code uses them. The last two items run Evans without a window,
+for scripts and AI tools.
 
+**Done when** that script runs inside Evans unchanged, and the
+README's *Known limitations* no longer lists `eval`, `classdef`, `.mat` v7.3, tables or
+sparse.
 
 - [ ] **3.1 Caller frames:** `eval` that assigns inside a function, `evalin` and
       `assignin` with `'caller'`. Today `eval` in a function reads variables but cannot
       set them and `evalin` takes `'base'` only, because Evans has no caller frame it
       can write to. On the *Known limitations*. **M**
+- [ ] **3.2 What large scripts still miss:** `setappdata`/`getappdata`,
+      `onCleanup`, `zip`, `allchild`; `warning('off', id)`;
+      `lastwarn` seeing the library's warnings, not only the script's; `getReport` with
+      a stack (Evans keeps none yet). **M**
 - [ ] **3.5 Tables and dates, the rest:** time zones, `stack`/`unstack`,
       `synchronize`, `fitlm` interactions, a datetime's two-line display, a time or row
       name as the subscript of a variable (`T.x(timerange(...))`). **L**
@@ -347,6 +383,9 @@ limits by dragging on the panes.
 - [ ] **3.13 `cd` lasts until changed,** as in MATLAB. Today it lasts one run; with a
       project open a console line starts in the project folder (R7). Check MATLAB's
       behaviour across scripts, then match it. **S**
+- [ ] **3.14 `rng` gives MATLAB's streams,** so `rand` after `rng(0)` matches MATLAB
+      It changes results, so the changelog lists it
+      under *Changed* with the old and new values. **M**
 - [ ] **3.15 `msgbox` returns at once,** as MATLAB's does; it waits until closed today.
       **S**
 - [ ] **3.16 A profiler:** `profile on`, `profile off`, `profile viewer`. **M**
@@ -639,6 +678,12 @@ the three below stay in v2, and the other four moved to the Someday section.
 
 **Done when** each of the three is built as decided.
 
+- [ ] **8.3 `.slx`/`.mdl` import,** so a colleague's model opens. PreLoadFcn and InitFcn
+      callbacks that only call scripts map onto model scripts. **L**
+      *Decided by Leon 2026-11-30:* in a perfect world, import everything Evans can
+      represent. A block Evans lacks comes in as a clearly marked unsupported placeholder
+      that keeps its position, ports and wires, and a report lists what was not
+      converted.
 - [ ] **8.4 Code-first models,** built in code and round-tripping with the canvas. **M–L**
       *Decided by Leon 2026-11-30:* build on the MATLAB-style `add_block`, `add_line` and
       `set_param` the console already has; no separate Python `Model()` API.
@@ -806,6 +851,7 @@ row 74, was kept as 2.18.
 | 39 | `[az, el] = view` readback | Phase 3 | 5.3 | |
 | 40 | `legend` `'Location'` corners only | Phase 3 | 5.2 | |
 | 41 | TeX text in labels | Phase 3 | 5.1 | the 2026-11-26 hold has lapsed |
+| 42 | `eval`/`evalin` in functions | Phase 4 | 3.1 | merged with the caller-frame part |
 | 43 | Integer types (Map keys, N-D) | Phase 4 | 3.7 | merged with `containers.Map` |
 | 44 | `containers.Map` gaps | Phase 4 | 3.7 | merged with integer types |
 | 45 | Tables and dates | Phase 4 | 3.5 | `categorical` done 2026-12-23 |
@@ -814,6 +860,7 @@ row 74, was kept as 2.18.
 | 48 | `classdef` | Phase 4 | 3.9 | |
 | 49 | Sparse | Phase 4 | 3.10 | |
 | 50 | `.mat` v7.3 reading tables, handles, classes | Phase 4 | 3.11 | merged with `save` writing every class |
+| 51 | Open Evans's `.mat` v7.3 and `.mlx` in MATLAB | Phase 4 | open | |
 | 52 | `msgbox` waits until closed | Phase 4 | 3.15 | |
 | 53 | MIMO `bode`, `nyquist`, `nichols` | Phase 4 | 2.1 | teaching first; adds system indexing |
 | 54 | Control and data functions the probe met (added 2026-11-29) | Phase 4 | 2.3 | |
@@ -829,6 +876,12 @@ row 74, was kept as 2.18.
 | 64 | Docs kept current by tests | Phase 6, bug finding | 1.8 | |
 | 65 | Help-page batches, one a week | Phase 6, bug finding | 1.9 | merged with help coverage (row 73) |
 | 66 | Recovery leftovers | Phase 6, autosave | 6.2 | |
+| 67 | Withdrawn 2026-12-26 | Phase 6 | | |
+| 68 | 3 cases where Evans errors | Phase 6 | 2.2 | `categorical` done 2026-12-23, the delays to 2.2 |
+| 69 | N-D cells and empties | Phase 6 | 1.1, 1.5 | the two wrong sizes to 1.1, the refusals to 1.5 |
+| 70 | `save` writes only some classes | Phase 6 | 3.11 | merged with `.mat` v7.3 reading |
+| 71 | Char matrices, what is left | Phase 6 | 1.4 | `strvcat` kept with it |
+| 72 | Script gaps | Phase 6 | 3.2, 3.1 | caller frames to 3.1, the rest to 3.2 |
 | 73 | Help pages for the remaining names | Phase 6, help | 1.9 | merged with row 65; one list, 191 names |
 | 74 | Profiler, `publish`, git status | Phase 6, tools | 3.16, 2.14, 2.18 | split; git status in the file browser kept as 2.18 (Leon, 2026-11-30) |
 | 75 | `B905` audit | Phase 6, tools | 1.6 | |

@@ -315,7 +315,7 @@ def test_a_cleared_variable_can_be_assigned_again(it):
 
 
 # ──────────────────────────────────────────────────────────────
-#  Found by the MATLAB comparison and script gaps
+#  Error cases and script gaps
 # ──────────────────────────────────────────────────────────────
 
 def test_arithmetic_on_a_char_uses_its_codes(it):

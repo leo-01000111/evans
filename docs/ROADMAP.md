@@ -48,6 +48,11 @@ here.
       0.38.2 and approved by Leon on 2026-12-23, then to 0.38.7 and approved again on 2026-12-24; at the tag they become the 1.0.0 section of
       `CHANGELOG.md` and the site's patch notes, and the draft file goes.*
 
+Already landed: the stability policy, stated in the README's and the site's
+"Stability" sections, with the `.evx` round-trip test
+(`tests/golden/test_model_compat.py`, frozen fixtures in `tests/fixtures/models/`);
+numeric array writes in place (the trust work of 2026-11); the startup-time and size budgets; the Mac
+update path. History: `docs/HISTORY.md`, part 5.
 
 ### Decided 2026-11-11 (do not reopen)
 
@@ -346,3 +351,6 @@ the move is in git, in the commit before "Roadmap trimmed to the road to 1.0".
 None that block 1.0. (ROADMAPv2's own 12 questions are about work after 1.0; they are in
 its last section.)
 
+*Answered 2026-11-29 and moved into the items:* the open compatibility findings do not block
+1.0. They ship as "Known limitations" in the README and on the site's issues page and are
+fixed in 1.x. **Confirmed by Leon 2026-11-29.**
