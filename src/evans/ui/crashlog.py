@@ -134,8 +134,10 @@ _ENTRY = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  Evans .*$", re.M)
 
 
 def last_errors(count: int = 3) -> list[str]:
-    """The newest errors in the log, newest first; starts are not errors."""
+    """The newest errors in the log, newest first and each one once; starts
+    are not errors."""
     found: list[str] = []
+    seen: set[str] = set()
     for path in (log_path(), previous_path()):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -145,8 +147,9 @@ def last_errors(count: int = 3) -> list[str]:
         for begin, end in reversed(list(zip(
                 starts, [*starts[1:], len(text)], strict=True))):
             head, _, body = text[begin:end].strip().partition("\n")
-            if not body.strip():
+            if not body.strip() or body in seen:
                 continue
+            seen.add(body)
             if len(body) > MAX_QUOTED:
                 body = "…" + body[-MAX_QUOTED:]
             found.append(f"{head}\n{body}")

@@ -1820,6 +1820,9 @@ class MainWindow(QMainWindow):
         model_status, model_file = self._sim_tab.status_widgets()
         self._status.addWidget(self._sim_tab.status_action)
         self._status.addWidget(model_status, 1)
+        # A passing message hides both; what a run ended in matters more.
+        self._sim_tab.simulated.connect(
+            lambda _result: self._status.clearMessage())
         self._status.addPermanentWidget(model_file)
         self._loop_status = self._context.status
         self._status.addPermanentWidget(self._loop_status)

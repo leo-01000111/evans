@@ -449,6 +449,33 @@ def test_a_console_command_flips_the_label_while_it_runs(app, win):
     assert win._console_state_label.text() == "Idle"
 
 
+def test_the_offer_to_show_signals_leaves_the_status_bar_its_height(app, win):
+    win.show_workspace(Workspace.MODEL)
+    win.statusBar().clearMessage()
+    win._sim_tab._signals_btn.hide()
+    _settle(app, 5)
+    before = win.statusBar().height()
+    try:
+        win._sim_tab._signals_btn.show()
+        _settle(app, 5)
+        assert win._sim_tab._signals_btn.isVisible()
+        assert win.statusBar().height() == before
+        win.show_workspace(Workspace.ANALYSE)
+        _settle(app, 5)
+        assert not win._sim_tab._signals_btn.isVisible()
+    finally:
+        win._sim_tab._signals_btn.hide()
+
+
+def test_the_end_of_a_run_clears_a_passing_message(app, win):
+    from evans.sim import simulate
+    from evans.ui.sim.sim_tab import course_loop
+    result = simulate(course_loop(), t_end=1.0, n_points=11)
+    win.statusBar().showMessage("The block-diagram editor", 60_000)
+    win._sim_tab.simulated.emit(result)
+    assert win.statusBar().currentMessage() == ""
+
+
 def test_the_model_status_still_shows_on_model(app, win):
     status, file_label = win._sim_tab.status_widgets()
     win.show_workspace(Workspace.MODEL)

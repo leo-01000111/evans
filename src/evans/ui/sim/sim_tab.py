@@ -361,6 +361,12 @@ class SimTab(QWidget, GuardedPanel):
         # of its own, so the window can hide it with the Model page.
         self._signals_btn = QToolButton()
         self._signals_btn.setText("Show signals")
+        # As low as the status line, or the bar would grow when it appears.
+        self._signals_btn.setStyleSheet(
+            "QToolButton { padding: 0 6px; margin: 0; min-height: 0;"
+            " border: 1px solid palette(text); }")
+        self._signals_btn.setFixedHeight(
+            self._status.fontMetrics().height() + 2)
         self._signals_btn.clicked.connect(
             lambda: self.set_global_scope_visible(True))
         self._signals_btn.hide()

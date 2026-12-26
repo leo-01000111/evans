@@ -98,6 +98,16 @@ def test_a_full_log_is_kept_as_the_previous_one(log, monkeypatch):
             "the old one" in crashlog.last_errors()[1]] == [True, True]
 
 
+def test_a_report_quotes_a_repeated_error_once(log, monkeypatch):
+    monkeypatch.setattr(crashlog, "REPEAT_SECONDS", 0.0)
+    panel = Panel()
+    for what in ("a", "b", "b", "b"):
+        panel.draw(what)
+    assert ["ValueError: b" in crashlog.last_errors()[0],
+            "ValueError: a" in crashlog.last_errors()[1]] == [True, True]
+    assert len(crashlog.last_errors()) == 2
+
+
 def test_the_report_names_the_system_and_the_errors_but_not_the_home(log):
     Panel().draw(f"cannot read {Path.home() / 'secret.m'}")
     text = crashlog.report_text()
