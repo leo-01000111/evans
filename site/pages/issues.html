@@ -13,7 +13,6 @@
         <p>Each is on the <a href="@@repo@@/blob/main/docs/ROADMAPv2.md">roadmap</a>, with what fixing it involves.</p>
         <ul>
           <li>Growing an array with <code>a(end+1) = v</code> in a loop is slow, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
-          <li><code>ode45</code> does not support the <code>Events</code>, <code>Mass</code> and <code>Jacobian</code> options. It warns when one is set and solves without it, so an event does not stop the run.</li>
           <li>A <code>cd</code> lasts only for the run it is in; the next run starts in the original folder. Put the <code>cd</code> and the commands that need it in the same script.</li>
           <li>TeX text in labels is printed as typed. <code>ylabel('\alpha (rad)')</code> shows the backslash and the word, not a Greek α, in saved figures and on screen. Until it is fixed, write plain labels.</li>
         </ul>
@@ -39,10 +38,13 @@
     <section class="proj-section" id="limitations">
       <div class="card prose notes">
         <h2>Known limitations</h2>
-        <p>Known and written down. A missing feature stops with an error. <code>randi</code> and <code>lsim</code>, listed first, can differ from MATLAB without one. They are fixed in 1.x releases, unless 2.0 is named.</p>
+        <p>Known and written down. A missing feature stops with an error. The first five can differ from MATLAB without one. They are fixed in 1.x releases, unless 2.0 is named.</p>
         <ul>
           <li><code>randi</code> after <code>rng(0)</code> does not draw MATLAB's numbers. <code>rand</code> does.</li>
           <li><code>lsim</code> without a method always uses a first-order hold. MATLAB picks a zero-order hold for an input that jumps. Pass <code>'zoh'</code> for such an input.</li>
+          <li><code>dcgain</code> of a plant with five or more slow poles sampled very fast (0.1 ms) can be <code>Inf</code>: its coefficients no longer hold the answer. Use a state-space model.</li>
+          <li><code>minreal</code> of a badly scaled state-space model can keep a state too many. The response is right.</li>
+          <li><code>zn</code> treats a sampled plant as a continuous one.</li>
           <li>MIMO transfer functions have no <code>step</code>, <code>impulse</code>, <code>feedback</code>, <code>zero</code> or conversion to <code>ss</code>, among others. <code>margin</code> works on no MIMO model. Each stops with an error.</li>
           <li>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays of a model are not supported.</li>
           <li>Three answers differ from MATLAB within a tolerance, because MATLAB's own value is approximate (0.01 to 1.2 %): <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans gives the exact gain margin, 8, where MATLAB gives 8.0011), and <code>stepinfo</code> (its peak time is 1.1 % off).</li>

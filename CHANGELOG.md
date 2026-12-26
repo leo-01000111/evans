@@ -7,6 +7,65 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.0.1 - 2026-12-26
+
+Wrong answers, three ways a model could run code unasked, and lost work, most of them
+found by a review of the whole project.
+
+### Security
+
+- A model that is not trusted can no longer run a `.m` file that lies beside it: its
+  block values are read with built-in names only.
+- Trust is in a file's content, not its place. Evans asks again when a trusted model or
+  live script was changed outside Evans.
+
+### Fixed: lost work
+
+- A `save` to a `.mat` file that fails part way, on a full disk for example, keeps the
+  old file.
+- A model file that cannot be drawn no longer replaces the open model, where Save wrote
+  it over the open model's file.
+
+### Fixed: number boxes
+
+- On a system with a decimal comma, `0.5` typed in a number box became 5. Now `0.5` and
+  `0,5` are both a half everywhere.
+
+### Changed results (old → new)
+
+- `margin` and `allmargin` find crossings at the Nyquist frequency and on ordinary
+  sampled plants: the gain margin of `tf(1,[1 -0.5],0.1)` is 1.5 (was `Inf`), the phase
+  margin of `1e6/(s(s+100)(s+1000))` sampled at 1 ms is 83.5° (was `Inf`).
+- The delay margin is the least over every crossover: 0.188 s for
+  `1000/(s⁴+2.4s³+100.8s²+200s)` (was 0.648 s).
+- The modulus margin looks at both ends of the curve: 1 for `10/(s+1)` (was `NaN`).
+- `dcgain` of a stable plant at a fast sample rate is finite: 1.000 for a four-pole plant
+  at 1 ms (was `Inf`).
+- `minreal` and `balred` keep small and widely spread dynamics: `minreal(tf(1e-10,[1 1]))`
+  keeps its plant (was 0). The default tolerance is MATLAB's `sqrt(eps)`.
+- `step` and `stepinfo` follow a fast transient beside a slow pole: the overshoot of
+  `tf(1e5*[1 0.05],[1 100 1e5 5e3])` is 60.5 % (was 1.6 %). The Design tab's plot too.
+- `zn` stops with an error when its gains would make the loop unstable (was those gains).
+- Root locus asymptotes are right for a negative loop gain.
+- `damp` lists the poles by ascending frequency, as MATLAB does.
+- `zero` works on state-space models that are not square, and `d2c` on models with an
+  integrator (both were errors).
+- Simulator: no edge of a Pulse, a repeating sequence or a PWM signal is stepped over.
+- Simulator: PID blocks with limits work with negative gains (they locked at a limit).
+- `linearize` uses the settled value of discrete blocks (was their starting value).
+- MATLAB code in a block uses MATLAB's functions: `zeros(3)` is 3×3 (was three values).
+- The PID tuner looks only at its own loop, and no longer calls a stable one unstable.
+
+### Fixed: the window
+
+- Return after `hold on` or `grid on` runs the line as typed (it wrote `hold ones()`).
+- Return applies the values typed for a block, and Run and Linearise use the values shown.
+- The search field no longer covers Run where Evans does not draw its own title bar, as on
+  macOS.
+- Your question to Cedric can be read in both themes.
+- A plot command in a MATLAB Function block stops with a clear error.
+- Five statements of control theory in the help pages are corrected.
+
 ## 1.0.0 - 2026-12-25
 
 First release under the 1.x stability policy.

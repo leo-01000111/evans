@@ -17,6 +17,54 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.1">
+      <div class="card prose notes">
+        <h2>1.0.1 &middot; 26 December 2026</h2>
+        <p>Wrong answers, three ways a model could run code unasked, and lost work, most of them found by a review of the whole project.</p>
+        <h3>Security</h3>
+        <ul>
+          <li>A model that is not trusted can no longer run a <code>.m</code> file that lies beside it: its block values are read with built-in names only.</li>
+          <li>Trust is in a file's content, not its place. Evans asks again when a trusted model or live script was changed outside Evans.</li>
+        </ul>
+        <h3>Fixed: lost work</h3>
+        <ul>
+          <li>A <code>save</code> to a <code>.mat</code> file that fails part way, on a full disk for example, keeps the old file.</li>
+          <li>A model file that cannot be drawn no longer replaces the open model, where Save wrote it over the open model's file.</li>
+        </ul>
+        <h3>Fixed: number boxes</h3>
+        <ul>
+          <li>On a system with a decimal comma, <code>0.5</code> typed in a number box became 5. Now <code>0.5</code> and <code>0,5</code> are both a half everywhere.</li>
+        </ul>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>margin</code> and <code>allmargin</code> find crossings at the Nyquist frequency and on ordinary sampled plants: the gain margin of <code>tf(1,[1 -0.5],0.1)</code> is 1.5 (was <code>Inf</code>), the phase margin of <code>1e6/(s(s+100)(s+1000))</code> sampled at 1 ms is 83.5° (was <code>Inf</code>).</li>
+          <li>The delay margin is the least over every crossover: 0.188 s for <code>1000/(s⁴+2.4s³+100.8s²+200s)</code> (was 0.648 s).</li>
+          <li>The modulus margin looks at both ends of the curve: 1 for <code>10/(s+1)</code> (was <code>NaN</code>).</li>
+          <li><code>dcgain</code> of a stable plant at a fast sample rate is finite: 1.000 for a four-pole plant at 1 ms (was <code>Inf</code>).</li>
+          <li><code>minreal</code> and <code>balred</code> keep small and widely spread dynamics: <code>minreal(tf(1e-10,[1 1]))</code> keeps its plant (was 0). The default tolerance is MATLAB's <code>sqrt(eps)</code>.</li>
+          <li><code>step</code> and <code>stepinfo</code> follow a fast transient beside a slow pole: the overshoot of <code>tf(1e5*[1 0.05],[1 100 1e5 5e3])</code> is 60.5 % (was 1.6 %). The Design tab's plot too.</li>
+          <li><code>zn</code> stops with an error when its gains would make the loop unstable (was those gains).</li>
+          <li>Root locus asymptotes are right for a negative loop gain.</li>
+          <li><code>damp</code> lists the poles by ascending frequency, as MATLAB does.</li>
+          <li><code>zero</code> works on state-space models that are not square, and <code>d2c</code> on models with an integrator (both were errors).</li>
+          <li>Simulator: no edge of a Pulse, a repeating sequence or a PWM signal is stepped over.</li>
+          <li>Simulator: PID blocks with limits work with negative gains (they locked at a limit).</li>
+          <li><code>linearize</code> uses the settled value of discrete blocks (was their starting value).</li>
+          <li>MATLAB code in a block uses MATLAB's functions: <code>zeros(3)</code> is 3×3 (was three values).</li>
+          <li>The PID tuner looks only at its own loop, and no longer calls a stable one unstable.</li>
+        </ul>
+        <h3>Fixed: the window</h3>
+        <ul>
+          <li>Return after <code>hold on</code> or <code>grid on</code> runs the line as typed (it wrote <code>hold ones()</code>).</li>
+          <li>Return applies the values typed for a block, and Run and Linearise use the values shown.</li>
+          <li>The search field no longer covers Run where Evans does not draw its own title bar, as on macOS.</li>
+          <li>Your question to Cedric can be read in both themes.</li>
+          <li>A plot command in a MATLAB Function block stops with a clear error.</li>
+          <li>Five statements of control theory in the help pages are corrected.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.0">
       <div class="card prose notes">
         <h2>1.0.0 &middot; 25 December 2026</h2>

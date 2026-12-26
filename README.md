@@ -321,7 +321,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-8748 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+9200 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -419,13 +419,18 @@ there would set an exit code and print nothing.
 
 ## Known limitations
 
-These are known and written down. A missing feature stops with an error. `randi` and
-`lsim`, listed first, can differ from MATLAB without one. They are fixed in
+These are known and written down. A missing feature stops with an error. The first five
+can differ from MATLAB without one. They are fixed in
 1.x releases, not before 1.0, unless 2.0 is named. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
 
 - **`randi` after `rng(0)`** does not draw MATLAB's numbers. `rand` does.
 - **`lsim` without a method** always uses a first-order hold. MATLAB picks a zero-order
   hold for an input that jumps. Pass `'zoh'` for such an input.
+- **`dcgain` of a plant with five or more slow poles sampled very fast** (0.1 ms) can be
+  `Inf`: its coefficients no longer hold the answer. Use a state-space model.
+- **`minreal` of a badly scaled state-space model** can keep a state too many. The
+  response is right.
+- **`zn`** treats a sampled plant as a continuous one.
 - **MIMO transfer functions** have no `step`, `impulse`, `feedback`, `zero` or
   conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
