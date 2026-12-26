@@ -80,6 +80,7 @@ from ..plots import (
     plot_freq,
     role_colour,
     role_colours,
+    set_plot_background,
     set_title,
 )
 
@@ -725,7 +726,7 @@ class _Axes2D:
         them on the axes."""
         plot, extra, spec = self.plot, self.extra, self.spec
         if extra.get("background"):
-            plot.getViewBox().setBackgroundColor(extra["background"])
+            set_plot_background(plot, extra["background"])
         size = extra.get("fontsize")
         for axis, side, log in (("x", "bottom", self.logx),
                                 ("y", "left", self.logy)):

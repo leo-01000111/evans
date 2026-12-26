@@ -160,7 +160,7 @@ def _style_chrome(plot: PlotItem) -> None:
     """Background, frame, axes, grid, titles: everything but the data."""
     t = theme.tokens()
     vb = plot.getViewBox()
-    vb.setBackgroundColor(t.surface)
+    _lower_grid(plot)
     vb.setBorder(mkPen(t.ink, width=theme.STROKE_BOLD))     # the DataPlate frame
     view = plot.getViewWidget()
     if view is not None:
@@ -185,6 +185,39 @@ def _style_chrome(plot: PlotItem) -> None:
         label.setText(label.text, color=t.ink, justify="left")
         label.item.setFont(theme.title_font(10))
     plot.showGrid(x=True, y=True, alpha=1.0)        # the rule colour does the fading
+
+
+def _lower_grid(plot: PlotItem) -> None:
+    """
+    Draw the grid under the data.
+
+    pyqtgraph draws the grid as long ticks of the axes, and stacks the axes
+    above the view box, so every grid line cut the curves, markers and legends.
+    Below the view box they pass under them; the view box then has no
+    background of its own to hide them with (the widget's shows through, or
+    the one from :func:`set_plot_background`).
+    """
+    vb = plot.getViewBox()
+    vb.setBackgroundColor(None)
+    for name in ("left", "bottom", "right", "top"):
+        plot.getAxis(name).setZValue(vb.zValue() - 1)
+
+
+def set_plot_background(plot: PlotItem, colour) -> None:
+    """A colour behind the grid and the data, inside the axes only."""
+    vb = plot.getViewBox()
+    ground = getattr(plot, "_hp_ground", None)
+    if ground is None:
+        ground = plot._hp_ground = QGraphicsRectItem(plot)
+        ground.setPen(mkPen(None))
+        ground.setZValue(vb.zValue() - 2)
+
+        def follow(*_ignored) -> None:
+            ground.setRect(plot.mapRectFromItem(vb, vb.rect()))
+
+        vb.sigResized.connect(follow)
+        follow()
+    ground.setBrush(mkBrush(colour))
 
 
 def apply_theme(plot: PlotItem, title: str = "",

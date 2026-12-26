@@ -622,6 +622,8 @@ class _Painter:
                 and not chart_grid \
                 and any(t.style not in ("image",) for t in spec.traces):
             ax.grid(True, color=look.grid, linewidth=0.6, alpha=0.8)
+            if not self.three:
+                ax.set_axisbelow(True)      # under bars and fills too
         if extra.get("axis_off"):
             ax.set_axis_off()
         if extra.get("colorbar") and self.mappable is not None:
@@ -894,6 +896,7 @@ def _bode(figure, slot, spec: FigureSpec, look: Look) -> list:
     mag.set_title(spec.title or "Bode", color=look.ink, fontsize=10)
     for ax in (mag, phase):
         ax.grid(True, color=look.grid, linewidth=0.6, alpha=0.8)
+        ax.set_axisbelow(True)
     if any(t.label for t in spec.traces):
         mag.legend(fontsize=8)
     return [mag, phase]
