@@ -107,6 +107,36 @@ def test_a_run_with_nothing_typed_changes_nothing(tab, monkeypatch):
     assert tab._canvas.model.block("K").params["gain"] == 1 / 3
 
 
+def _click(tab, name):
+    canvas = tab._canvas
+    canvas.fit_all()
+    at = canvas.mapFromScene(canvas._blocks[name].sceneBoundingRect().center())
+    QTest.mouseClick(canvas.viewport(), Qt.LeftButton, Qt.NoModifier, at)
+
+
+def test_clicking_another_block_applies_the_value(tab, app):
+    tab.resize(1200, 700)
+    tab.show()
+    app.processEvents()
+    _retype(_select(tab, "G")["den"], "1, 6, 5")
+    _click(tab, "K")
+    assert tab._inspector.block_id == "K"
+    assert tab._canvas.model.block("G").n_states == 2
+    tab._canvas.undo_stack.undo()
+    assert tab._canvas.model.block("G").n_states == 1
+
+
+def test_clicking_another_block_says_a_value_was_refused(tab, app):
+    tab.resize(1200, 700)
+    tab.show()
+    app.processEvents()
+    _retype(_select(tab, "G")["den"], "0")
+    _click(tab, "K")
+    assert tab._inspector.block_id == "K"
+    assert tab._canvas.model.block("G").n_states == 1
+    assert tab._status.text().startswith("Not applied. G: ")
+
+
 # ── Analyse ▸ Edit loop ─────────────────────────────────────────
 
 @pytest.fixture

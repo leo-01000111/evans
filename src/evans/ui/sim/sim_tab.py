@@ -365,6 +365,7 @@ class SimTab(QWidget, GuardedPanel):
         self._canvas.model_replaced.connect(self._settings_from_model)
         self._canvas.path_changed.connect(self._on_path_changed)
         self._canvas.selection_changed.connect(self._on_block_selected)
+        self._canvas.about_to_click.connect(self._keep_typed)
         self._inspector.apply_requested.connect(self._apply_params)
         self._inspector.tune_requested.connect(
             lambda block_id: self._canvas.tune_pid(block_id))
@@ -1073,6 +1074,15 @@ class SimTab(QWidget, GuardedPanel):
 
         self._canvas.undo_stack.push(
             cmd.SetParams(self._canvas, block_id, changes))
+
+    def _keep_typed(self) -> None:
+        """
+        A click on the diagram may pick another block: apply what was typed
+        for this one first, or say that it was not.
+        """
+        problem = self._inspector.commit_edits()
+        if problem:
+            self._status.setText(f"Not applied. {problem}")
 
     def _apply_typed(self) -> None:
         """

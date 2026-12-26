@@ -113,6 +113,9 @@ class SimCanvas(QGraphicsView):
     _own_copy: str | None = None
     selection_changed = Signal(object)      # BlockItem | None
     status = Signal(str)
+    #: A click on the diagram begins; what it hits is looked up after this,
+    #: so a slot may still change the model.
+    about_to_click = Signal()
     path_changed = Signal(list)             # breadcrumb, outermost first
     files_dropped = Signal(list)            # local files dropped on the canvas
     #: A Scope block was double-clicked: its path from the top level
@@ -646,6 +649,8 @@ class SimCanvas(QGraphicsView):
             self.viewport().setCursor(Qt.ClosedHandCursor)
             event.accept()
             return
+        if self._pending_port is None:
+            self.about_to_click.emit()
         item = self._item_at(event.position().toPoint())
         if event.button() != Qt.LeftButton:
             super().mousePressEvent(event)
