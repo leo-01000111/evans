@@ -51,7 +51,7 @@ import numpy as np
 from ..files import replacing
 from . import api
 from . import numtypes as _nt
-from .figures import FigureSpec
+from .figures import FigureSpec, check_windows
 from .mfile import read_m
 
 # ──────────────────────────────────────────────────────────────
@@ -2390,6 +2390,7 @@ class Figures:
         it under ``hold on`` — or with ``add``, as ``patch``, ``text`` and
         the other primitives always are.
         """
+        check_windows()
         cur = self._current
         self.drawn += spec.traces
         if self.colororder and "colororder" not in spec.extra:
@@ -2448,6 +2449,7 @@ class Figures:
         return self.free_number()
 
     def _add(self, spec: FigureSpec) -> None:
+        check_windows()
         spec.number = self.next_number()
         self.pending = None
         self.specs.append(spec)
@@ -2991,6 +2993,10 @@ class Runtime:
         #: The open project's folder (set by the window): ``open_system`` and
         #: ``load_system`` also look in its ``models`` folder.
         self.project_root: str | None = None
+        #: Only the library's own functions: no ``name.m`` or ``+package`` is
+        #: looked for in any folder. For expressions of a file that is not
+        #: trusted, where a ``sqrt.m`` beside it must not stand for ``sqrt``.
+        self.builtin_only = False
         self._listing: dict[str, set[str]] = {}
         self._files: dict[str, tuple[int, Callable, list]] = {}
         #: The interpreter's :class:`~.tracer.Tracer`, so that a function
@@ -3096,7 +3102,8 @@ class Runtime:
         path = self.find_file(name, refresh=True)
         if path is not None:
             return self._file_function(name, path)
-        folders = self.package_folders(name, [self.folder, *self.path])
+        folders = [] if self.builtin_only else self.package_folders(
+            name, [self.folder, *self.path])
         if folders:
             return Package(name, folders)
         from .matlab_names import missing_message
@@ -3237,6 +3244,8 @@ class Runtime:
         Folders are listed once per run (and again on a miss), so a loop
         calling ``zeros`` does not touch the disk every time round.
         """
+        if self.builtin_only:
+            return None
         for folder in [self.folder, *self.path]:
             names = None if refresh else self._listing.get(folder)
             if names is None:

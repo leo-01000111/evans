@@ -622,13 +622,13 @@ def question_style(t: theme.Tokens) -> str:
     """
     from ..theme_qt import mix
     return (f"QLabel#cedricQuestion {{ background: "
-            f"{mix(t.signal, t.surface, 0.14)}; color: {t.ink}; "
+            f"{mix(t.surface, t.signal, 0.14)}; color: {t.ink}; "
             f"border-left: 2px solid {t.signal}; padding: 4px 6px; }}")
 
 
 def _question_html(question: str, context: Context, t: theme.Tokens) -> str:
     return (
-        f"<span style='color: {t.signal}; font-size: small; "
+        f"<span style='color: {t.ink}; font-size: small; "
         f"letter-spacing: 1px'><b>YOU</b></span> "
         f"<span style='color: {t.ink_muted}; font-size: small'>"
         f"· with {html.escape(context.summary())}</span><br>"

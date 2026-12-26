@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import builtins
 import inspect
+import keyword
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -88,6 +90,9 @@ class Request:
     items: Callable[[bool], list[Completion]]
     #: How long the prefix must be before typing opens the popup by itself.
     auto_min: int = 2
+    #: Return keeps the text as typed unless an entry was chosen with the
+    #: arrows: for words that need not be a name (``clear all``).
+    typed_wins: bool = False
 
 
 # ──────────────────────────────────────────────────────────────
@@ -528,6 +533,29 @@ def code_items(profile: str, interpreter=None, folder=None, *,
     return out
 
 
+#: Commands whose words are names, worth completing; those of any other
+#: command (``hold on``, ``format long``, ``title Speed``) are only text.
+NAME_COMMANDS = frozenset({
+    "clear", "clearvars", "doc", "edit", "exist", "help", "load", "lookfor",
+    "open", "run", "save", "type", "which", "who", "whos"})
+_DECLARED = re.compile(r"^\s*(?:global|persistent)\s+\w")
+
+
+def _command_word(before: str, profile: str) -> str | None:
+    """The command the end of ``before`` types a word of, if it does."""
+    line = before.rpartition("\n")[2]
+    if _DECLARED.match(line):
+        return "clear"                           # its words are names too
+    if not re.search(r"\w\s+\S", line):
+        return None
+    from ...console.matlab import command_at_end
+    name = command_at_end(before)
+    # The prompt takes Python as well: ``import num`` is not a command.
+    if name is not None and profile == "console" and keyword.iskeyword(name):
+        return None
+    return name
+
+
 def code_request(before: str, profile: str = "matlab", interpreter=None,
                  folder: str | Path | None = None) -> Request | None:
     """
@@ -539,6 +567,17 @@ def code_request(before: str, profile: str = "matlab", interpreter=None,
     word = word_before(line)
     if word[:1].isdigit() or in_string_or_comment(line, language):
         return None
+    command = _command_word(before, profile) if language == "matlab" else None
+    if command is not None:
+        if command not in NAME_COMMANDS or "." in word:
+            return None
+        return Request(word, ("word", profile, pools_ready()),
+                       lambda wait: [
+                           Completion(c.text, c.kind, c.signature, c.detail,
+                                      insert=c.text, resolve=c.resolve)
+                           for c in code_items(profile, interpreter, folder,
+                                               wait=wait)],
+                       typed_wins=True)
     if "." in word:
         head, _, tail = word.rpartition(".")
         if not head or not all(p.isidentifier() for p in head.split(".")):

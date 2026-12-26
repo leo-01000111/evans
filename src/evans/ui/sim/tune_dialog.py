@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFormLayout,
     QLabel,
     QSlider,
@@ -43,6 +42,7 @@ from ...core.tuning import PIDParams, pid_tf
 from .. import theme
 from ..apps.pid_tuner import SPEED_TICKS, TRANSIENT_TICKS, _ends, _settles
 from ..design import keep_room
+from ..number_box import NumberBox
 from ..plots import add_hline, curve_pen, make_plot
 
 
@@ -79,7 +79,7 @@ class PIDTuneDialog(QDialog):
         self._kind.currentIndexChanged.connect(self.retune)
         form.addRow("Controller:", self._kind)
 
-        self._tf = QDoubleSpinBox()
+        self._tf = NumberBox()
         self._tf.setRange(1e-4, 10.0)
         self._tf.setDecimals(4)
         self._tf.setSingleStep(0.005)

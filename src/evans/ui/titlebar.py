@@ -238,14 +238,15 @@ class TitleBar(QWidget):
         """
         self.layout().activate()
         centre = self.width() // 2
-        left = self.menu_bar.geometry().right() + SEARCH_GAP
+        left = SEARCH_GAP if self.menu_bar.isNativeMenuBar() \
+            else self.menu_bar.geometry().right() + SEARCH_GAP
         if self.minimize_button.isVisibleTo(self):
             right = self.minimize_button.geometry().left() - SEARCH_GAP
         else:
             right = self.width() - SEARCH_GAP
         half = min(SEARCH_MAX_WIDTH // 2, centre - left, right - centre)
         half = max(half, 0)
-        return QRect(centre - half, (BAR_HEIGHT - SEARCH_HEIGHT) // 2,
+        return QRect(centre - half, (self.height() - SEARCH_HEIGHT) // 2,
                      2 * half, SEARCH_HEIGHT)
 
     def _set_title(self, text: str) -> None:
@@ -298,10 +299,9 @@ class TitleBar(QWidget):
 
     def set_chrome_visible(self, on: bool) -> None:
         """
-        On: plate, title and buttons, a full title bar. Off: a menu bar.
-
-        Off on macOS, where the menu bar is the system's own, there is
-        nothing left to show, so the strip goes too.
+        On: plate, title and buttons, a full title bar. Off: a menu bar
+        with the search field in it, or only the field on macOS, where the
+        menu bar is the system's own.
         """
         self._chrome = on
         for widget in (self.plate, self.title, self.minimize_button,
@@ -313,9 +313,9 @@ class TitleBar(QWidget):
         if on:
             self.setFixedHeight(BAR_HEIGHT)
         else:
-            self.setMinimumHeight(0)
+            self.setMinimumHeight(BAR_HEIGHT)
             self.setMaximumHeight(16777215)
-        self.setVisible(on or not self.menu_bar.isNativeMenuBar())
+        self.setVisible(True)
         self._fit_title()
         self.geometry_changed.emit()
 

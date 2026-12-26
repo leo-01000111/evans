@@ -26,7 +26,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -57,6 +56,7 @@ from ...core.viewer import ResponseKind
 from .. import theme
 from ..design import NORMAL, TIGHT
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 
 #: Slider travel. Both run over integers so the widget behaves; the mapping to
 #: physical quantities lives in :mod:`evans.core.pidtune`.
@@ -167,7 +167,7 @@ class PIDTuner(QWidget, GuardedPanel):
             lambda _i: self._on_user_change(True))
         form.addRow("Controller:", self._kind_combo)
 
-        self._tf_spin = QDoubleSpinBox()
+        self._tf_spin = NumberBox()
         self._tf_spin.setRange(0.0, 10.0)
         self._tf_spin.setDecimals(4)
         self._tf_spin.setSingleStep(0.01)
@@ -241,12 +241,12 @@ class PIDTuner(QWidget, GuardedPanel):
         box.setRowWrapPolicy(QFormLayout.WrapAllRows)
         box.setContentsMargins(0, 0, 0, 0)
         self._limit_checks: dict[str, QCheckBox] = {}
-        self._limit_spins: dict[str, QDoubleSpinBox] = {}
+        self._limit_spins: dict[str, NumberBox] = {}
         for key, (label, unit, direction) in LIMIT_KINDS.items():
             default, lo, hi, decimals = LIMIT_DEFAULTS[key]
             check = QCheckBox(label)
             check.setAccessibleName(f"Limit {label}")
-            spin = QDoubleSpinBox()
+            spin = NumberBox()
             spin.setRange(lo, hi)
             spin.setDecimals(decimals)
             spin.setValue(default)

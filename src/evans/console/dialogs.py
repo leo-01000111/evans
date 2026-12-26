@@ -18,6 +18,8 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from typing import Any
 
+from .figures import check_windows
+
 
 class Dialogs:
     """
@@ -167,6 +169,7 @@ def release_dialog_host(host: Dialogs) -> None:
 
 def dialog_host() -> Dialogs:
     """The host currently installed."""
+    check_windows()
     return _host
 
 

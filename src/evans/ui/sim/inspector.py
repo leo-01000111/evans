@@ -14,7 +14,7 @@ is validated on a throwaway instance before the live block is touched.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
@@ -185,6 +185,31 @@ class BlockInspector(QWidget):
 
     # ── applying ────────────────────────────────────────────────
 
+    def keyPressEvent(self, event) -> None:       # noqa: N802 (Qt API)
+        """
+        Return applies, from any one-line field: they pass the key on. In a
+        box of several lines it is a new line.
+        """
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if self._tune.hasFocus():
+                self._tune.click()
+            else:
+                self.commit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def commit_edits(self) -> str:
+        """
+        Apply what was typed and not applied yet, before the model is used.
+        Returns what is wrong with it, or nothing.
+        """
+        if self._form is None or self._read_only or not self._form.edited:
+            return ""
+        self.commit()
+        return f"{self.block_id}: {self._form.error}" \
+            if self._form is not None and self._form.error else ""
+
     def commit(self) -> bool:
         """Validate and hand the changes to the canvas. True if applied."""
         if self._form is None or self.block_id is None or self._read_only:
@@ -201,6 +226,7 @@ class BlockInspector(QWidget):
             self.apply_requested.emit(self.block_id, changes)
         finally:
             self._applying = False
+        self._form.mark_applied()
         self._status.setText(
             f"Applied {', '.join(sorted(changes))}.")
         return True

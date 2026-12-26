@@ -9,20 +9,20 @@ main window to toggle the palette (`MainWindow.toggle_search`); the palette
 (:mod:`search_popup`) then grows out of this very rectangle.
 
 It is a child of the main window rather than of the title bar, so the opened
-palette can reach over the strip and the content below it. With the
-integrated title bar its place is :meth:`TitleBar.search_rect`; without one
-(macOS, Linux, or the preference off) it floats top-centre over the current
-workspace's content instead.
+palette can reach over the strip and the content below it. Its place is
+:meth:`TitleBar.search_rect`, whether that strip is the whole title bar or
+(macOS, Linux, or the preference off) only the row with the menus: never over
+the workspace, whose buttons it would cover.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from . import keys, theme
-from .design import NORMAL, TIGHT
+from .design import NORMAL
 
 #: At most this wide; the strip gives it less when the menus need the room.
 MAX_WIDTH = 360
@@ -129,15 +129,10 @@ class SearchField(QWidget):
         """Its place, in the window's coordinates, at rest."""
         window = self._window
         bar = getattr(window, "title_bar", None)
-        if bar is not None and window.integrated_title_bar:
-            local = bar.search_rect()
-            return QRect(bar.mapTo(window, local.topLeft()), local.size())
-        stack = window.centralWidget()
-        top = stack.mapTo(window, QPoint(0, 0)).y() if stack is not None \
-            else 0
-        width = max(0, min(MAX_WIDTH, window.width() - 2 * NORMAL))
-        return QRect((window.width() - width) // 2, top + TIGHT, width,
-                     HEIGHT)
+        if bar is None:
+            return QRect()
+        local = bar.search_rect()
+        return QRect(bar.mapTo(window, local.topLeft()), local.size())
 
     def anchor_rect(self) -> QRect:
         """What the palette grows out of (never narrower than MIN_WIDTH)."""

@@ -43,6 +43,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import fsolve
 
+from .block import Block
 from .compile import CompiledModel, compile_model, describe_algebraic_loop
 from .model import PortRef, SimModel
 
@@ -155,6 +156,8 @@ class SimResult:
     warnings: list[str] = field(default_factory=list)
     solver:   str = ""
     n_steps:  int = 0
+    #: The discrete states at the end of the run, for an operating point.
+    final_xd: np.ndarray = field(default_factory=lambda: np.zeros(0))
     #: The names given to wires, by signal key: what a scope shows in its
     #: legend in place of ``"Sum1.out"``.
     labels:   dict[str, str] = field(default_factory=dict)
@@ -614,6 +617,13 @@ def simulate(model: SimModel | CompiledModel,
 
     # The sample grid: every instant a discrete block must act.
     hits = _sample_hits(compiled.sample_times, t_end)
+    # And every instant a source jumps or bends. A fixed-step solver acts on
+    # its own steps only.
+    sources = [p.block for p in compiled.plans.values()]
+    edges = _source_edges(sources, t_end, bool(compiled.n_states),
+                          run_warnings) if solver not in FIXED_STEP \
+        else np.zeros(0)
+    hits, edges = _merge_edges(hits, edges, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
     if output_times is not None:
         wanted = np.asarray(output_times, dtype=float).reshape(-1)
@@ -658,24 +668,22 @@ def simulate(model: SimModel | CompiledModel,
     t_now = 0.0
     pulse = _Pulse(progress, t_end)
 
-    # Discrete blocks act at t = 0 as well. Without this first update they
-    # hold their initial output through the whole first sample period, and
-    # every discrete signal comes out one sample late.
-    all_discrete = {bid for bid, p in compiled.plans.items()
-                    if p.sample_time > 0 and p.block.n_dstates}
-    if all_discrete:
-        xd = ev.update_discrete(0.0, x, xd, ev.evaluate(0.0, x, xd),
-                                all_discrete)
+    xd = first_hit(compiled, ev, x, xd)
     ev.init_modes(0.0, x, xd)
     ev.fire_events(0.0, x, xd)
     record(t_now, x, xd)
     _check_widths(compiled, logged)
 
+    held = [b for b in sources if type(b).hold is not Block.hold] \
+        if solver not in FIXED_STEP else []
+
     # A StopSimulation block ends the run at the first sample where its input
     # goes non-zero. The check lives in record(), so it sees every logged
     # instant; the loops below stop as soon as it fires.
     spans = _spans(hits, t_end) if t_end > 0 else []     # t_end 0: one sample
-    for span_start, span_end in spans:
+    for block in held:
+        block.hold(0.0, spans[0][1] if spans else np.inf)
+    for index, (span_start, span_end) in enumerate(spans):
         if compiled.n_states:
             x, steps = _integrate(ev, compiled, x, xd, span_start, span_end,
                                   solver, max_step, rtol, atol,
@@ -695,14 +703,27 @@ def simulate(model: SimModel | CompiledModel,
 
         t_now = span_end
         due = _blocks_due(compiled, t_now)
+        following = spans[index + 1][1] if index + 1 < len(spans) else np.inf
         if due:
             # Log the held value one last time *before* updating, then again
             # after. The two samples at the same instant draw the vertical
             # riser of the staircase; without the first one a zero-order hold
             # is plotted as a ramp between samples.
             record(t_now, x, xd)
+            for block in held:              # from here on, after any edge
+                block.hold(t_now, following)
             values = ev.evaluate(t_now, x, xd)
             xd = ev.update_discrete(t_now, x, xd, values, due)
+            ev.update_modes(t_now, x, xd)
+            ev.fire_events(t_now, x, xd)
+            record(t_now, x, xd)
+        elif t_now in edges:
+            # A source's edge: the signals just before it (which the end of
+            # the run, or a model with no states, has logged), then after.
+            if compiled.n_states and t_now < t_end:
+                record(t_now, x, xd)
+            for block in held:
+                block.hold(t_now, following)
             ev.update_modes(t_now, x, xd)
             ev.fire_events(t_now, x, xd)
             record(t_now, x, xd)
@@ -710,12 +731,29 @@ def simulate(model: SimModel | CompiledModel,
 
     run_warnings.extend(ev.warnings)
     ev.release_modes()
+    for block in held:
+        block.release()
     result = _assemble(compiled, times, states, logged, run_warnings,
                        solver_label, n_steps)
+    result.final_xd = xd.copy()
     warning = _not_finite_warning(result)
     if warning:
         result.warnings.append(warning)
     return result
+
+
+def first_hit(compiled: CompiledModel, ev: _Evaluator, x: np.ndarray,
+              xd: np.ndarray) -> np.ndarray:
+    """
+    The discrete states once the blocks have acted at t = 0. Without this
+    first update they hold their initial output through the whole first
+    sample period, and every discrete signal comes out one sample late.
+    """
+    due = {bid for bid, p in compiled.plans.items()
+           if p.sample_time > 0 and p.block.n_dstates}
+    if not due:
+        return xd
+    return ev.update_discrete(0.0, x, xd, ev.evaluate(0.0, x, xd), due)
 
 
 #: With no states, more crossings than this between two output points are not
@@ -828,6 +866,52 @@ def _sample_hits(sample_times: list[float], t_end: float) -> np.ndarray:
     return np.array(merged)
 
 
+#: A run with more source edges than this is refused.
+MAX_EDGES = 200_000
+
+
+def _source_edges(sources, t_end: float, stateful: bool,
+                  run_warnings: list[str]) -> np.ndarray:
+    """Every instant at which a source jumps or bends, in order."""
+    found = [np.zeros(0)]
+    for block in sources:
+        times = block.edges(t_end)
+        if len(times) > MAX_EDGES:
+            said = (f"{block.type_name} {block.block_id!r} changes more than "
+                    f"{MAX_EDGES:,} times in {t_end:g} s")
+            if stateful:
+                raise SimulationError(
+                    f"{said}, and the solver stops on each change. Shorten "
+                    f"the run, slow the source, or use a fixed-step solver.")
+            run_warnings.append(f"{said}, so not every change is logged")
+            continue
+        found.append(times)
+    return np.unique(np.concatenate(found))
+
+
+def _merge_edges(hits: np.ndarray, edges: np.ndarray, t_end: float
+                 ) -> tuple[np.ndarray, set[float]]:
+    """
+    The sample hits and the source edges as one list of instants to stop on,
+    and which of them are edges. Times that differ only by rounding are one
+    instant: the sample hit's, or the end of the run.
+    """
+    if not len(edges):
+        return hits, set()
+    fixed = np.append(hits, t_end)
+    merged: list[float] = []
+    for t in edges:
+        t = float(t)
+        same = 512 * np.spacing(t)
+        near = fixed[min(int(np.searchsorted(fixed, t - same)),
+                         len(fixed) - 1)]
+        if abs(near - t) <= same:
+            t = float(near)
+        if not merged or t - merged[-1] > same:
+            merged.append(t)
+    return np.unique(np.concatenate([hits, merged])), set(merged)
+
+
 def _same_instant(t: float) -> float:
     """How far apart two times may be and still be one sample hit."""
     return 1e-9 * max(1.0, abs(t))
@@ -879,6 +963,8 @@ _CHATTER_WINDOW = 1e-6
 #: With zero crossings and no max_step, no step is longer than this fraction
 #: of the run (see :func:`_integrate`).
 _MIN_STEPS_PER_RUN = 50
+#: Nor longer than this fraction of the fastest sine source's period.
+_MIN_STEPS_PER_PERIOD = 20
 #: Stand-in for an exact zero, which counts as positive (see
 #: :meth:`~evans.sim.block.Block.zero_crossings`).
 _TINY = 1e-300
@@ -1053,8 +1139,16 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     # the limits and out again. Without a user max_step, cap the step at a
     # fiftieth of the run, as Simulink does, whenever there is anything to
     # cross.
-    step_cap = max_step if max_step else (
-        (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN if layout else np.inf)
+    # A sine crosses a threshold twice a period: both crossings inside one
+    # step would go unseen, so its period caps the step as well.
+    step_cap = np.inf
+    if max_step:
+        step_cap = max_step
+    elif layout:
+        step_cap = min(
+            (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN,
+            min(p.block.shortest_period(float(t_grid[-1]))
+                for p in compiled.plans.values()) / _MIN_STEPS_PER_PERIOD)
     sides = _sides(ev.zero_crossings(t0, x, xd, ev.evaluate(t0, x, xd),
                                      layout))
 
@@ -1156,12 +1250,14 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
             recent.pop(0)
             if t_e - recent[0][0] <= window:
                 blocks = sorted({owners[i] for _, f in recent for i in f})
-                ev.warnings.append(
-                    f"zero crossings of {', '.join(blocks)} chattered near "
-                    f"t = {t_e:.6g} ({_CHATTER_EVENTS} events within "
-                    f"{window:.3g} s); their modes were recomputed every "
-                    f"solver step instead of latched until t = {t1:.6g}, so "
-                    f"the result there depends on the step size")
+                who = f"zero crossings of {', '.join(blocks)} chattered near "
+                # Once: a source's edges cut a run into many spans.
+                if not any(w.startswith(who) for w in ev.warnings):
+                    ev.warnings.append(
+                        f"{who}t = {t_e:.6g} ({_CHATTER_EVENTS} events within "
+                        f"{window:.3g} s); their modes were recomputed every "
+                        f"solver step instead of latched until t = {t1:.6g}, "
+                        f"so the result there depends on the step size")
                 x_end, steps = _step_unlatched(
                     ev, rhs, t_s, x_s, t1, xd, solver, max_step, rtol, atol,
                     t_grid, inner if use_grid else None, log_end, record,

@@ -25,6 +25,7 @@ highlighter can be attached to every one of them — present and future — with
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import weakref
 from collections.abc import Callable
@@ -86,7 +87,6 @@ from ...console.live.report import (
     write_tex,
 )
 from ...console.live.template import ReportTemplate, resolve_template
-from ...sim.scripts import path_key
 from .. import iconset, keys, persist, theme
 from ..code.completion import code_request
 from ..code.latex import labels_in, latex_request
@@ -1065,8 +1065,12 @@ class LiveScriptEditor(QWidget):
     def _own(self) -> bool:
         """Whether this script's placeholders may run code: one written here
         or saved from Evans, or one the user has run a cell of."""
-        return (self.path is None or self._ran_here
-                or path_key(self.path) in set(persist.trusted_models()))
+        if self.path is None or self._ran_here:
+            return True
+        # Judged on the content that was read, not on what the file holds now.
+        digest = (hashlib.sha256(self._on_disk).hexdigest()
+                  if self._on_disk is not None else None)
+        return persist.trust_of(self.path, digest) == persist.TRUSTED
 
     def _evaluator(self):
         """

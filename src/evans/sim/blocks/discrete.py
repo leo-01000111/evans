@@ -242,12 +242,13 @@ class DiscretePID(PerChannel, _DiscreteBase):
             upper, lower = self._value("upper"), self._value("lower")
             saturated = ~((lower <= v) & (v <= upper))
             v = np.minimum(np.maximum(v, lower), upper)
-            high = saturated & (v >= upper) & (e > 0)
-            low = saturated & (v <= lower) & (e < 0)
+            rate = self._value("Ki") * e
+            high = saturated & (v >= upper) & (rate > 0)
+            low = saturated & (v <= lower) & (rate < 0)
 
         # Conditional integration: stop accumulating while the output is held
-        # at a limit and the error would push it further out, so the
-        # integrator has no charge to unwind when the error reverses.
+        # at a limit and Ki*e would push it further out, so the integrator
+        # has no charge to unwind when the error reverses.
         integral = np.where(high | low, summed, summed + e * ts)
         return np.concatenate([integral, e, v])
 

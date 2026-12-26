@@ -19,7 +19,6 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -44,6 +43,7 @@ from ..core.tf_utils import (
     unity,
 )
 from . import theme
+from .number_box import NumberBox
 
 # ──────────────────────────────────────────────────────────────
 
@@ -264,8 +264,8 @@ class BlockEditor(QWidget):
 
     @staticmethod
     def _make_spin(value: float, lo: float, hi: float,
-                   step: float = 0.1) -> QDoubleSpinBox:
-        sp = QDoubleSpinBox()
+                   step: float = 0.1) -> NumberBox:
+        sp = NumberBox()
         sp.setRange(lo, hi)
         sp.setSingleStep(step)
         sp.setDecimals(4)
@@ -314,6 +314,20 @@ class BlockEditor(QWidget):
         raise ValueError(f"unknown editor mode {mode}")
 
     # ── Apply / Reset ─────────────────────────────────────────
+
+    def keyPressEvent(self, event) -> None:       # noqa: N802 (Qt API)
+        """
+        Return applies, from any field: they pass the key on once they have
+        read their text. (A default button only works in a dialog.)
+        """
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if self._reset_btn.hasFocus():
+                self._reset_btn.click()
+            elif self._apply_btn.isEnabled():
+                self._apply()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _apply(self) -> None:
         if self._block_id is None:

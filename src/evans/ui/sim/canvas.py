@@ -29,7 +29,7 @@ from ...sim.compile import CompileError, compile_model
 from ...sim.linearize import LinearizationError, plant_seen_by
 from ...sim.model import ModelError, PortRef, SimModel
 from ...sim.scripts import ScriptError
-from ...sim.workspace import has_code
+from ...sim.workspace import has_code, plain_evaluate
 from .. import theme
 from . import commands as cmd
 from .items import (
@@ -113,6 +113,9 @@ class SimCanvas(QGraphicsView):
     _own_copy: str | None = None
     selection_changed = Signal(object)      # BlockItem | None
     status = Signal(str)
+    #: A click on the diagram begins; what it hits is looked up after this,
+    #: so a slot may still change the model.
+    about_to_click = Signal()
     path_changed = Signal(list)             # breadcrumb, outermost first
     files_dropped = Signal(list)            # local files dropped on the canvas
     #: A Scope block was double-clicked: its path from the top level
@@ -132,6 +135,10 @@ class SimCanvas(QGraphicsView):
         #: Whether the model may be compiled, which runs the code it carries;
         #: ``ask`` lets it put the question. The Model tab sets it.
         self.may_compile = None
+        #: Whether the model's expressions may use the workspace and the
+        #: user's own functions (None: always). One that is not trusted gets
+        #: the built-in names only.
+        self.trusts_model = None
         #: Run what a model runs before it is compiled (InitFcn).
         self.before_compile = None
         #: False for a model recovered from a file that was not trusted.
@@ -235,6 +242,13 @@ class SimCanvas(QGraphicsView):
         self.model_changed.emit()
         self.model_replaced.emit()
 
+    def evaluator(self):
+        """What reads this model's expressions: the console's workspace, or
+        built-in names only while the model is not trusted."""
+        if self.trusts_model is None or self.trusts_model():
+            return self.evaluate
+        return plain_evaluate
+
     def restore_model(self, data: dict) -> None:
         """
         Replace the model wholesale — used by undo/redo.
@@ -248,7 +262,9 @@ class SimCanvas(QGraphicsView):
         self.model.settings = old.settings
         self.model.scripts = old.scripts
         self.model.name = old.name
-        self.model.path = old.path      # its file, which says if it is trusted
+        # Its file and what that held, which say if it is trusted.
+        self.model.path = old.path
+        self.model.file_digest = old.file_digest
         self.rebuild()
         self.model_changed.emit()
 
@@ -314,7 +330,7 @@ class SimCanvas(QGraphicsView):
 
         prefix = self._flat_prefix()
         try:
-            compiled = compile_model(self.root_model(), self.evaluate)
+            compiled = compile_model(self.root_model(), self.evaluator())
         except CompileError as exc:
             message = str(exc)
             self._mark(message, message, prefix)
@@ -646,6 +662,8 @@ class SimCanvas(QGraphicsView):
             self.viewport().setCursor(Qt.ClosedHandCursor)
             event.accept()
             return
+        if self._pending_port is None:
+            self.about_to_click.emit()
         item = self._item_at(event.position().toPoint())
         if event.button() != Qt.LeftButton:
             super().mousePressEvent(event)
@@ -932,7 +950,7 @@ class SimCanvas(QGraphicsView):
                 if self.before_compile is not None:
                     self.before_compile()
                 found = plant_seen_by(
-                    resolve_model(self.model, self.evaluate), block_id)
+                    resolve_model(self.model, self.evaluator()), block_id)
                 plant, notes = found.tf, found.notes
             except (LinearizationError, CompileError, ModelError,
                     ScriptError, ValueError) as exc:

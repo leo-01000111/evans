@@ -10,7 +10,6 @@ import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -37,6 +36,7 @@ from ...core.tuning import (
 from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
+from ..number_box import NumberBox
 from ..plots import (
     add_hline,
     apply_theme,
@@ -172,8 +172,8 @@ class DesignTab(QWidget, GuardedPanel):
     # ── Helpers ───────────────────────────────────────────────
 
     @staticmethod
-    def _spin(val, lo, hi, step) -> QDoubleSpinBox:
-        sp = QDoubleSpinBox()
+    def _spin(val, lo, hi, step) -> NumberBox:
+        sp = NumberBox()
         sp.setRange(lo, hi)
         sp.setSingleStep(step)
         sp.setDecimals(4)

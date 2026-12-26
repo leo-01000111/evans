@@ -690,24 +690,65 @@ def test_the_field_hides_when_the_strip_has_no_room(win, app, strip,
 
 
 @pytest.mark.parametrize("workspace", ALL_WORKSPACES)
-def test_without_an_integrated_title_bar_the_field_floats_top_centre(
-        win, app, workspace):
+@pytest.mark.parametrize("size", [(1400, 850), (1280, 800)])
+def test_without_an_integrated_title_bar_the_field_is_in_the_menu_row(
+        win, app, workspace, size):
     assert not win.integrated_title_bar
+    win.resize(*size)
     win.show_workspace(workspace)
     _settle(app)
     field = win.search_field
     assert field.isVisible()
-    content = win.centralWidget()
-    top = content.mapTo(win, QPoint(0, 0)).y()
-    assert top <= field.y() <= top + 12
+    top = win.centralWidget().mapTo(win, QPoint(0, 0)).y()
+    assert 0 <= field.y() and field.geometry().bottom() < top
     assert abs(_centre_x(field) - win.width() / 2) <= 1
     assert field.parentWidget() is win
-    # Over the content, so the palette grows from there.
     popup = win.show_search()
     popup.finish_animation()
     assert popup.y() == field.y()
     assert popup.plate.width() == WIDTH
     popup.close_popup(restore_focus=False)
+
+
+@pytest.mark.parametrize("size", [(1400, 850), (1280, 800)])
+def test_the_field_leaves_run_and_the_other_controls_clickable(
+        win, app, size):
+    from PySide6.QtWidgets import QAbstractButton, QAbstractSpinBox, QComboBox
+    assert not win.integrated_title_bar
+    win.resize(*size)
+    seen = 0
+    for workspace in ALL_WORKSPACES:
+        win.show_workspace(workspace)
+        _settle(app)
+        for kind in (QAbstractButton, QAbstractSpinBox, QComboBox):
+            for control in win.centralWidget().findChildren(kind):
+                if control.visibleRegion().isEmpty():
+                    continue
+                seen += 1
+                at = control.mapTo(win, control.visibleRegion()
+                                   .boundingRect().center())
+                assert win.childAt(at) is not win.search_field
+    assert seen > 20
+    win.show_workspace(Workspace.MODEL)
+    _settle(app)
+    run = win._sim_tab._run_btn
+    under = win.childAt(run.mapTo(win, run.rect().center()))
+    assert under is run
+
+
+def test_the_field_keeps_its_row_when_the_menus_are_the_systems(
+        win, app, strip, monkeypatch):
+    """As on macOS, where nothing else is left in the strip."""
+    from PySide6.QtCore import QSize
+    strip.set_chrome_visible(False)
+    monkeypatch.setattr(strip.menu_bar, "isNativeMenuBar", lambda: True)
+    monkeypatch.setattr(strip.menu_bar, "sizeHint", lambda: QSize(0, 0))
+    strip.set_chrome_visible(False)
+    _settle(app)
+    field = win.search_field
+    top = win.centralWidget().mapTo(win, QPoint(0, 0)).y()
+    assert strip.isVisible() and field.isVisible()
+    assert field.geometry().bottom() < top
 
 
 @pytest.mark.parametrize("workspace", ALL_WORKSPACES)
