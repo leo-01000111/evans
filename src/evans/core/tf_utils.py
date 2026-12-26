@@ -11,6 +11,7 @@ import cmath
 import math
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 
 import control as ctl
 import numpy as np
@@ -352,37 +353,91 @@ def dc_gain(tf: ctl.TransferFunction) -> float:
     than raising, so every integrator produced a warning and an unguarded
     value.
 
-    A discrete model is at rest where ``z = 1``, not ``z = 0``. A factor
+    A discrete model is at rest where ``z = 1``, not ``z = 0``. Factors
     common to numerator and denominator at that point (``s·1/(s(s+1))``,
-    which ``*`` does not cancel) is divided out first: the gain is the
+    which ``*`` does not cancel) are divided out first: the gain is the
     limit, 1 there, not ``0/0``.
+
+    At a fast sample rate ``den(1)`` is ``Tsⁿ`` small without being zero:
+    2.4e-11 for four poles near 1 rad/s sampled at 1 ms. It is summed without
+    rounding, and is a pole at ``z = 1`` only when it is as small as the
+    rounding of the coefficients themselves.
     """
-    at = 1.0 if tf.dt else 0.0
-    num = np.atleast_1d(np.asarray(tf.num[0][0], float))
-    den = np.atleast_1d(np.asarray(tf.den[0][0], float))
-    if not np.any(num):
+    num = np.trim_zeros(np.atleast_1d(np.asarray(tf.num[0][0], float)), "f")
+    den = np.trim_zeros(np.atleast_1d(np.asarray(tf.den[0][0], float)), "f")
+    if not num.size:
         return 0.0
-    while (len(num) > 1 and len(den) > 1
-           and _has_root(num, at) and _has_root(den, at)):
-        num, den = _deflate(num, at), _deflate(den, at)
-    if _has_root(den, at):
-        if _has_root(num, at):
-            return float("nan")          # 0/0 left after cancelling
-        return float("inf") * np.sign(np.polyval(num, at))
-    return float(np.polyval(num, at) / np.polyval(den, at))
+    if not (np.all(np.isfinite(num)) and np.all(np.isfinite(den))):
+        return float("nan")
+    if tf.dt:
+        top, zeros = strip_root([Fraction(c) for c in num[::-1].tolist()], 1)
+        bottom, poles = strip_root([Fraction(c) for c in den[::-1].tolist()],
+                                   1)
+        top, bottom = sum(top), sum(bottom)
+    else:
+        num, den = strip_origin(num), strip_origin(den)
+        zeros, poles = (len(p) - len(np.trim_zeros(p, "b"))
+                        for p in (num, den))
+        top, bottom = num[len(num) - zeros - 1], den[len(den) - poles - 1]
+    if poles > zeros:
+        return math.inf if top > 0 else -math.inf
+    if zeros > poles:
+        return 0.0
+    return float(top / bottom)
 
 
-def _has_root(p: np.ndarray, at: float) -> bool:
-    """Whether ``at`` is a root of ``p``, to round-off in its coefficients."""
-    return abs(np.polyval(p, at)) <= 1e-10 * max(np.sum(np.abs(p)), 1e-300)
+#: What rounding leaves of a coefficient that should be zero, beside the
+#: terms it is the sum of. ``c2d`` of 3000 random plants with integrators
+#: left at most half an eps; products and loops of models add a few more.
+ROUND_OFF = 8 * float(np.finfo(float).eps)
 
 
-def _deflate(p: np.ndarray, at: float) -> np.ndarray:
-    """``p / (x − at)`` by synthetic division, dropping the remainder."""
-    out = [p[0]]
-    for c in p[1:-1]:
-        out.append(c + at * out[-1])
-    return np.asarray(out, float)
+def strip_origin(p: np.ndarray) -> np.ndarray:
+    """
+    ``p`` with exact zeros for the trailing coefficients that are round-off.
+
+    An integrator that went through a state-space model comes back as a pole
+    at about eps times the fastest one. The test is relative to that pole, so
+    it does not depend on the unit of time, and a merely slow pole passes.
+    """
+    p = np.array(p, dtype=float)
+    size = np.abs(p[::-1])                            # lowest power first
+    n = len(size) - 1
+    if n < 1 or not size[n]:
+        return p
+    with np.errstate(over="ignore", under="ignore"):
+        fastest = max(float(size[m] / size[n]) ** (1.0 / (n - m))
+                      for m in range(n))
+        for k in range(n, 0, -1):
+            if size[k] and all(
+                    size[j] <= ROUND_OFF * size[k] * fastest ** (k - j)
+                    for j in range(k)):
+                p[len(p) - k:] = 0.0
+                break
+    return p
+
+
+def strip_root(p: list, at: int) -> tuple[list, int]:
+    """
+    ``p`` without its roots at ``at`` (1 or −1), and how many there were.
+
+    ``p`` holds integers or fractions, lowest power first, so the division is
+    exact; what counts as a root is judged by the rounding ``p`` came with.
+    """
+    weights = [abs(c) for c in p]
+    count = 0
+    while len(p) > 1:
+        quotient, carry = [], 0
+        for c in reversed(p):
+            carry = c + at * carry
+            quotient.append(carry)
+        rest = quotient.pop()
+        # The round-off in the count-th derivative at ``at``.
+        if abs(rest) > ROUND_OFF * float(sum(
+                w * math.comb(k, count) for k, w in enumerate(weights))):
+            break
+        p, count = quotient[::-1], count + 1
+    return p, count
 
 
 def pole_info(p: complex) -> PoleInfo:

@@ -452,7 +452,9 @@ def _nyquist_margin_marks(data: ViewerData, entry: Entry, nd) -> None:
             f"GM = {num(nd.gm_dB, '.2f')} dB at ω180 = {num(nd.w180, '.4g')} rad/s",
             entry.colour, short=f"GM {num(nd.gm_dB, '.1f')} dB"))
     if np.isfinite(nd.modulus_margin):
-        idx = int(np.argmin(np.abs(nd.omega - nd.w_modulus)))
+        # The nearest point can be the high-frequency limit (inf).
+        idx = int(np.argmin(np.abs(
+            nd.omega - min(nd.w_modulus, float(nd.omega[-1])))))
         point = nd.H_pos[idx]
         data.marks.append(Mark(
             entry.name, float(point.real), float(point.imag),

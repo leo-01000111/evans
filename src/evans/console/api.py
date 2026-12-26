@@ -25,6 +25,7 @@ import numpy as np
 from ..core import discrete as _discrete
 from ..core import freqresp as _freq
 from ..core import minphase as _minphase
+from ..core import margins as _margins
 from ..core import observers as _obs
 from ..core import performance as _perf
 from ..core import stability as _stab
@@ -432,7 +433,8 @@ def margin(sys):
     source of confusion. ``allmargin`` below returns a labelled mapping.
     """
     _need_siso(sys)
-    gm, pm, _sm, wpc, wgc, _wms = ctl.stability_margins(sys)
+    found = _margins.loop_margins(sys)
+    (gm, wpc), (pm, wgc) = found.gm, found.pm
     if not np.isfinite(wgc) and not ctl.isdtime(sys, strict=True):
         # The gain is exactly 1 at DC and falls from there: the crossover
         # sits at 0 rad/s and MATLAB reports Pm = -180 there (R2023a).
@@ -454,7 +456,7 @@ def allmargin(sys) -> dict[str, float]:
     """
     _need_siso(sys)
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
-    delay = _freq.delay_margin(pm, wc) / _samples(sys)
+    delay, w_delay = _margins.loop_margins(sys).dm
     closed = ctl.feedback(sys, 1)
     stable = bool(np.all(_stab.inside_stable_region(closed, closed.poles())))
     return {
@@ -463,8 +465,8 @@ def allmargin(sys) -> dict[str, float]:
         "GMFrequency": w180,
         "PhaseMargin": pm,
         "PMFrequency": wc,
-        "DelayMargin": delay,
-        "DMFrequency": wc,
+        "DelayMargin": delay / _samples(sys),
+        "DMFrequency": w_delay,
         "Stable": stable,
         # ... and Evans's, with the units in their names.
         "GainMargin_dB": gm_dB,
