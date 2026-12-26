@@ -34,6 +34,7 @@ from typing import Any
 
 import numpy as np
 
+from ..files import replacing
 from .matlab_runtime import (
     Cell,
     CharMatrix,
@@ -264,19 +265,22 @@ def _read_sparse(group, cls):
 def save(path: str, variables: dict[str, Any]) -> None:
     """Write ``variables`` as a version 7.3 MAT-file."""
     h5py = _h5py()
-    try:
-        with h5py.File(path, "w", userblock_size=_USERBLOCK) as f:
-            writer = _Writer(f)
-            for name, value in variables.items():
-                writer.put(f, name, value)
-    except OSError as exc:
-        raise MatlabError(f"Unable to write '{path}' ({exc}).") from None
     stamp = time.strftime("%a %b %d %H:%M:%S %Y")
     text = (f"MATLAB 7.3 MAT-file, Platform: Evans, Created on: {stamp} "
             f"HDF5 schema 1.00 .").encode("ascii")
     header = text.ljust(124, b" ")[:124] + b"\x00\x02IM"
-    with open(path, "r+b") as fh:
-        fh.write(header)
+    try:
+        # Beside the old file, then in its place, so a failure part way
+        # leaves the old one whole.
+        with replacing(path) as part:
+            with h5py.File(part, "w", userblock_size=_USERBLOCK) as f:
+                writer = _Writer(f)
+                for name, value in variables.items():
+                    writer.put(f, name, value)
+            with open(part, "r+b") as fh:
+                fh.write(header)
+    except OSError as exc:
+        raise MatlabError(f"Unable to write '{path}' ({exc}).") from None
 
 
 class _Writer:

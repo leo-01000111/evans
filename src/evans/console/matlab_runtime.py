@@ -48,6 +48,7 @@ from typing import Any
 import control as ctl
 import numpy as np
 
+from ..files import replacing
 from . import api
 from . import numtypes as _nt
 from .figures import FigureSpec
@@ -9895,8 +9896,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if ascii_:
             rows = [np.atleast_2d(np.asarray(v, float)) for v in
                     chosen.values()]
-            np.savetxt(path, np.vstack(rows) if rows else np.zeros((0, 0)),
-                       fmt="%.7e", delimiter="   ")
+            with replacing(path) as part, open(part, "wb") as out:
+                np.savetxt(out, np.vstack(rows) if rows else np.zeros((0, 0)),
+                           fmt="%.7e", delimiter="   ")
             return None
         from . import matfile73
         if "-v7.3" in flags or ("-append" in flags
@@ -11337,10 +11339,11 @@ def _old_mat_file(path: str) -> bool:
 
 def _write_mat5(path: str, data: dict) -> None:
     import scipy.io
-    scipy.io.savemat(path, data, oned_as="row", long_field_names=True)
-    if not path.lower().endswith(".mat"):
-        path = path if os.path.isfile(path) else path + ".mat"
-    with open(path, "r+b") as fh:
+    # Beside the old file, then in its place: a full disk part way must not
+    # cost the data already there.
+    with replacing(path) as part, open(part, "w+b") as fh:
+        scipy.io.savemat(fh, data, oned_as="row", long_field_names=True)
+        fh.seek(0)
         fh.write(f"MATLAB 5.0 MAT-file, Platform: Evans, Created on: "
                  f"{time.ctime()}".encode("ascii").ljust(116)[:116])
 

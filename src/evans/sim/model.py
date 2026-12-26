@@ -10,6 +10,7 @@ typed ports and need not be linear, so it needs its own container —
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -142,6 +143,16 @@ class BlockPlacement:
 
 class ModelError(Exception):
     """The model is structurally invalid."""
+
+
+def _place(entry: dict, key: str) -> float:
+    """A saved block's ``x`` or ``y``, which must be a number to draw it at."""
+    value = entry.get(key, 0.0)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value):
+        raise ModelError(f"block {entry.get('id', '?')!r} has {key} = "
+                         f"{value!r}, which is not a position")
+    return value
 
 
 class SimModel:
@@ -593,7 +604,7 @@ class SimModel:
         for entry in data.get("blocks", []):
             try:
                 model.add(entry["type"], entry["id"],
-                          x=entry.get("x", 0.0), y=entry.get("y", 0.0),
+                          x=_place(entry, "x"), y=_place(entry, "y"),
                           **entry.get("params", {}))
                 model.block(entry["id"]).file_extra.update(
                     unknown_block_keys(entry))

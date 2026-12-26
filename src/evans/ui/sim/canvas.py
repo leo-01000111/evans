@@ -212,13 +212,26 @@ class SimCanvas(QGraphicsView):
     # ── model ↔ scene ───────────────────────────────────────────
 
     def set_model(self, model: SimModel, vouched: bool = True) -> None:
+        """
+        Show ``model`` as a new document. One that cannot be drawn raises and
+        leaves the open one as it was: its file is still the one Save writes.
+        """
+        held = (self.model, self.vouched)
+        places = [(box, box.copy()) for box in
+                  (self._stack, self._wiring, self._opened)]
         self.vouched = vouched
         self.model = model
-        self._stack.clear()
-        self._wiring.clear()
-        self._opened.clear()
+        for box, _ in places:
+            box.clear()
+        try:
+            self.rebuild()
+        except Exception:
+            self.model, self.vouched = held
+            for box, before in places:
+                (box.extend if isinstance(box, list) else box.update)(before)
+            self.rebuild()
+            raise
         self.undo_stack.clear()
-        self.rebuild()
         self.model_changed.emit()
         self.model_replaced.emit()
 
