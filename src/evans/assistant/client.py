@@ -31,15 +31,16 @@ import httpx
 API_BASE = "https://openrouter.ai/api/v1"
 ENV_KEY = "OPENROUTER_API_KEY"
 
-#: Cohere's coding model: small and quick, and its host says it does not
-#: train on prompts. Free models come and go (some carry an expiry date), so
-#: :func:`pick_model` falls back when this one is gone.
-DEFAULT_MODEL = "cohere/north-mini-code:free"
+#: Takes instructions about format, and answers without reasoning first
+#: unless asked to (OpenRouter's list, 2026-12-26). Free models come and go,
+#: so :func:`pick_model` falls back when this one is gone.
+DEFAULT_MODEL = "google/gemma-4-31b-it:free"
 
 #: A cap on each reply. The answers wanted here are short — a rewritten
 #: section, a command or two — and a free model left unbounded can ramble
-#: through thousands of tokens of reasoning.
-MAX_REPLY_TOKENS = 1500
+#: through thousands of tokens. Reasoning counts against it on most hosts,
+#: which is why :attr:`ModelInfo.reasoning` asks for as little as it can.
+MAX_REPLY_TOKENS = 4000
 
 #: Seconds. Connecting is quick or broken; a free model can sit in a queue
 #: for a while before its first token, and OpenRouter's keep-alive comments
@@ -81,6 +82,11 @@ class ModelInfo:
     #: The model takes ``tools``; a hint that it follows instructions about
     #: output format, which the reply protocol relies on.
     tools: bool = False
+    #: The model cannot answer without reasoning first.
+    must_reason: bool = False
+    #: The request's ``reasoning`` setting for the least of it; None: send
+    #: none, because the model has no such setting.
+    reasoning: dict[str, Any] | None = None
 
 
 @dataclass
@@ -93,6 +99,11 @@ class Reply:
     #: The model that actually answered (a router may pick another).
     model: str = ""
     cancelled: bool = False
+
+    @property
+    def cut_off(self) -> bool:
+        """The reply stopped at the length limit, not where it was done."""
+        return self.finish_reason == "length"
 
 
 @dataclass(frozen=True)
@@ -142,7 +153,8 @@ class Client:
         The list needs no key. Image and audio models are left out, and so is
         the ``openrouter/free`` router: it sends each request to a random
         model, so neither quality nor the host's privacy terms would hold
-        from one question to the next.
+        from one question to the next. A model whose reply cannot be capped
+        is left out too: those return tool calls, not text.
         """
         try:
             with self._http() as http:
@@ -179,12 +191,14 @@ class Client:
     # ── a reply ───────────────────────────────────────────────
 
     def stream(self, model: str, messages: list[dict[str, str]], *,
+               reasoning: dict[str, Any] | None = None,
                on_text: Callable[[str], None] | None = None,
                cancel: threading.Event | None = None) -> Reply:
         """
         Ask ``model`` and stream the answer, calling ``on_text`` per piece.
 
         Runs on the caller's thread (the panel calls it from a worker).
+        ``reasoning`` is the model's :attr:`ModelInfo.reasoning`.
         Setting ``cancel`` stops at the next piece and closes the
         connection, which on most hosts stops the model too.
         """
@@ -195,6 +209,8 @@ class Client:
             "max_tokens": MAX_REPLY_TOKENS,
             "temperature": 0.2,
         }
+        if reasoning:
+            body["reasoning"] = reasoning
         reply = Reply(model=model)
         pieces: list[str] = []
         try:
@@ -227,6 +243,10 @@ class Client:
         if reply.finish_reason == "error":
             raise AssistantError("The model stopped with an error part-way "
                                  "through its reply.")
+        if not reply.text and not reply.cancelled and reply.cut_off:
+            raise AssistantError("The model used up its whole answer thinking "
+                                 "and sent no text. Pick another model.",
+                                 "model")
         if not reply.text and not reply.cancelled:
             raise AssistantError("The model sent an empty reply. Try again, "
                                  "or pick another model.", "model")
@@ -237,19 +257,22 @@ def pick_model(models: list[ModelInfo], wanted: str | None) -> str | None:
     """
     The model to use: ``wanted`` if it is still offered, else a fallback.
 
-    The fallback prefers a coding model, then one that takes tools (it is
-    more likely to keep to the reply format), then whatever is first.
+    The fallback prefers a model that can answer without reasoning first
+    (reasoning eats the reply's length limit); among those a coding model,
+    then one that takes tools (it is more likely to keep to the reply
+    format), then whatever is first.
     """
     ids = [m.id for m in models]
     for choice in (wanted, DEFAULT_MODEL):
         if choice and choice in ids:
             return choice
-    for test in (lambda m: "code" in m.id or "coder" in m.id,
-                 lambda m: m.tools,
-                 lambda m: True):
-        for m in models:
-            if test(m):
-                return m.id
+    for pool in ([m for m in models if not m.must_reason], models):
+        for test in (lambda m: "code" in m.id or "coder" in m.id,
+                     lambda m: m.tools,
+                     lambda m: True):
+            for m in pool:
+                if test(m):
+                    return m.id
     return None
 
 
@@ -269,12 +292,40 @@ def _model_info(entry: dict[str, Any]) -> ModelInfo | None:
         return None
     if not free or not text_io or model_id == "openrouter/free":
         return None
+    parameters = entry.get("supported_parameters") or ()
+    if parameters and "max_tokens" not in parameters:
+        return None
+    must_reason, reasoning = _least_reasoning(entry.get("reasoning"))
     return ModelInfo(
         id=model_id,
         name=str(entry.get("name") or model_id),
         context_length=int(entry.get("context_length") or 0),
-        tools="tools" in (entry.get("supported_parameters") or ()),
+        tools="tools" in parameters,
+        must_reason=must_reason,
+        reasoning=reasoning,
     )
+
+
+def _least_reasoning(field: Any) -> tuple[bool, dict[str, Any] | None]:
+    """
+    ``(mandatory, setting)`` from a model's ``reasoning`` entry: off where it
+    can be turned off, else the lowest effort it takes. A model without the
+    entry does not reason; one without ``supported_efforts`` has no efforts
+    to choose from, and ``null`` there means every effort.
+    """
+    if not isinstance(field, dict):
+        return False, None
+    mandatory = bool(field.get("mandatory"))
+    efforts = field.get("supported_efforts", ())
+    if efforts is None:
+        efforts = ("low", "none")
+    if not mandatory:
+        return False, ({"effort": "none"} if "none" in efforts
+                       else {"enabled": False})
+    for effort in ("minimal", "low", "medium"):
+        if effort in efforts:
+            return True, {"effort": effort}
+    return True, None
 
 
 def _zero(price: Any) -> bool:

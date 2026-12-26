@@ -35,7 +35,11 @@ MODELS = {"data": [
     {"id": "google/gemma-4-31b-it:free", "name": "Google: Gemma 4 31B (free)",
      "pricing": {"prompt": "0", "completion": "0"}, "context_length": 262144,
      "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
-     "supported_parameters": ["tools"]},
+     "supported_parameters": ["tools", "max_tokens"],
+     "reasoning": {"mandatory": False, "default_enabled": False}},
+    {"id": "scaledown/toolcall:free", "name": "Tool calls only",
+     "pricing": {"prompt": "0", "completion": "0"},
+     "supported_parameters": ["tools", "tool_choice"]},
     {"id": "openrouter/free", "name": "Free Models Router",
      "pricing": {"prompt": "0", "completion": "0"}},
     {"id": "google/lyria-3-pro-preview", "name": "Lyria",
@@ -153,6 +157,30 @@ class TestModels:
         assert orc.pick_model(models[:1], None) == "a/chat:free"
         assert orc.pick_model([], None) is None
 
+    def test_a_model_that_must_reason_is_the_last_choice(self):
+        models = [orc.ModelInfo("a/coder:free", "A", tools=True, must_reason=True),
+                  orc.ModelInfo("b/chat:free", "B")]
+        assert orc.pick_model(models, None) == "b/chat:free"
+        assert orc.pick_model(models[:1], None) == "a/coder:free"
+        assert orc.pick_model(models, "a/coder:free") == "a/coder:free"
+
+    # The entries are OpenRouter's own, 2026-12-26.
+    @pytest.mark.parametrize("field, must, setting", [
+        (None, False, None),
+        ({"mandatory": False, "default_enabled": False}, False, {"enabled": False}),
+        ({"mandatory": False, "default_enabled": True, "supported_efforts":
+          ["max", "high", "low", "none"]}, False, {"effort": "none"}),
+        ({"mandatory": True, "supported_efforts": ["max", "high", "low"],
+          "default_effort": "max"}, True, {"effort": "low"}),
+        ({"mandatory": True, "supported_efforts": None}, True, {"effort": "low"}),
+        ({"mandatory": True}, True, None),
+    ])
+    def test_the_least_reasoning_a_model_allows(self, field, must, setting):
+        entry = {**MODELS["data"][0], "reasoning": field}
+        model, = Fake(models=httpx.Response(200, json={"data": [entry]})
+                      ).client().free_models()
+        assert (model.must_reason, model.reasoning) == (must, setting)
+
     def test_unreadable_list(self):
         fake = Fake(models=httpx.Response(200, text="<html>"))
         with pytest.raises(AssistantError):
@@ -182,6 +210,19 @@ class TestStream:
         assert body["stream"] is True
         assert body["max_tokens"] == orc.MAX_REPLY_TOKENS
         assert body["model"] == "cohere/north-mini-code:free"
+        assert "reasoning" not in body
+
+    def test_the_reasoning_setting_goes_out(self):
+        fake = Fake(completions=streamed(sse(chunk("ok"))))
+        fake.client().stream("m", [], reasoning={"effort": "low"})
+        assert json.loads(fake.requests[0].content)["reasoning"] == {"effort": "low"}
+
+    def test_a_reply_cut_at_the_limit_says_so(self):
+        body = sse(chunk("half"), chunk(finish="length"))
+        assert Fake(completions=streamed(body)).client().stream("m", []).cut_off
+        with pytest.raises(AssistantError, match="thinking"):
+            Fake(completions=streamed(sse(chunk(finish="length")))
+                 ).client().stream("m", [])
 
     def test_keepalive_comments_and_blank_lines_are_skipped(self):
         body = (b": OPENROUTER PROCESSING\n\n: OPENROUTER PROCESSING\n\n"
