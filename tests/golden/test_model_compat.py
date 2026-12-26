@@ -70,6 +70,8 @@ def test_an_old_example_simulates_like_the_current_one(stem):
     old = SimModel.load(FIXTURES / f"{stem}_v0.12.fmdl")
     new = SimModel.load(next(e.path for e in EXAMPLES
                              if Path(e.file).stem == stem))
+    if stem == "dc_motor":        # its PID limits its own output since 1.0.2
+        new.block("C").set_param("limit", False)
     a, b = _run(old), _run(new)
     assert set(a.signals) == set(b.signals)
     np.testing.assert_allclose(a.t, b.t, rtol=1e-12, atol=1e-12)

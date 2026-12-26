@@ -602,3 +602,16 @@ def test_a_docked_scope_follows_the_panel_width(app, tab):
         app.processEvents()
     page = panel._pages["scope:out"]
     assert view.width() >= page.viewport().width() - 16
+
+
+def test_the_dc_motor_example_settles_within_its_run():
+    """Its integrator used to wind up against the voltage limit: 19 %
+    overshoot, and still off target when the run stopped."""
+    import numpy as np
+
+    from evans.examples import FOLDER
+    model = SimModel.load(FOLDER / "dc_motor.evx")
+    result = simulate(model, t_end=float(model.settings["StopTime"]))
+    speed = np.ravel(result.signals["G.out"])
+    assert speed.max() < 1.02
+    assert np.abs(speed[result.t > 1.5] - 1).max() < 0.02
