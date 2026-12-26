@@ -23,7 +23,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
-    QFormLayout,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -44,13 +43,12 @@ from ...core.designer import (
     point_to_gain,
 )
 from .. import theme
-from ..design import NORMAL, TIGHT
+from ..design import NORMAL, control_grid
 from ..guard import GuardedPanel, guard
 from ..number_box import NumberBox
 from ..plots import (
     add_hline,
     add_vline,
-    curve_pen,
     make_plot,
     widen_degenerate_range,
 )
@@ -60,8 +58,11 @@ from ..plots import (
 DRAG_INTERVAL_MS = 50
 
 #: The locus's least height in the side panel. It is the drag surface, so it
-#: takes whatever height the panel has beyond what the controls need.
+#: takes the height the panel has beyond what the controls need, up to a cap.
 LOCUS_HEIGHT = 220
+
+#: And its most: the panes beside it already show the response, large.
+LOCUS_MAX_HEIGHT = 420
 
 #: The two views of the designer, as the Design tab names them.
 VIEWS = ("gain", "compensator")
@@ -98,6 +99,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
 
         self._build_ui()
         self.set_compensator(self.compensator)
+        theme.notifier().changed.connect(self._on_theme)
 
     # ── UI ──────────────────────────────────────────────────────
 
@@ -107,21 +109,10 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         outer.setSpacing(NORMAL)
         self.install_error_banner(outer)
 
-        self._locus_widget = make_plot("Root locus", "Re", "Im")
-        self._locus_widget.setMinimumHeight(LOCUS_HEIGHT)
-        self._locus_widget.setSizePolicy(QSizePolicy.Expanding,
-                                         QSizePolicy.Expanding)
-        self._locus_widget.setAccessibleName("Root locus")
-        outer.addWidget(self._locus_widget, stretch=1)
-
-        self._rays_check = QCheckBox("Constant-ζ rays")
-        self._rays_check.setChecked(True)
-        self._rays_check.setAccessibleName("Show constant damping rays")
-        self._rays_check.toggled.connect(self.rebuild)
-        outer.addWidget(self._rays_check)
-
-        # Gain and Compensator are two views of this one designer: the
-        # locus above is shared, the controls below switch.
+        # Controls and numbers first: on a laptop the panel is shorter than
+        # its contents, and what falls off the bottom should be the plot.
+        # Gain and Compensator are two views of this one designer: these
+        # controls switch, the locus under them is shared.
         self._views = QStackedWidget()
         self._views.addWidget(self._build_gain_controls())
         self._views.addWidget(self._build_compensator_controls())
@@ -136,6 +127,21 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._readout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self._readout.setAccessibleName("Design readout")
         outer.addWidget(self._readout)
+
+        self._locus_widget = make_plot("", "Re", "Im")
+        self._locus_widget.setMinimumHeight(LOCUS_HEIGHT)
+        self._locus_widget.setMaximumHeight(LOCUS_MAX_HEIGHT)
+        self._locus_widget.setSizePolicy(QSizePolicy.Expanding,
+                                         QSizePolicy.Expanding)
+        self._locus_widget.setAccessibleName("Root locus")
+        outer.addWidget(self._locus_widget, stretch=1000)
+
+        self._rays_check = QCheckBox("Constant-ζ rays")
+        self._rays_check.setChecked(True)
+        self._rays_check.setAccessibleName("Show constant damping rays")
+        self._rays_check.toggled.connect(self.rebuild)
+        outer.addWidget(self._rays_check)
+        outer.addStretch(1)      # what the capped plot leaves
 
     def _size_to_current_view(self, *_ignored) -> None:
         """
@@ -153,10 +159,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._views.updateGeometry()
 
     def _build_gain_controls(self) -> QWidget:
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(TIGHT)
+        page, grid = control_grid()
 
         self._gain_spin = NumberBox()
         self._gain_spin.setDecimals(5)
@@ -164,11 +167,9 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._gain_spin.setValue(self.compensator.gain)
         self._gain_spin.setAccessibleName("Gain K")
         self._gain_spin.valueChanged.connect(self._on_gain_typed)
-        form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
-        form.setContentsMargins(0, 0, 0, 0)
-        form.addRow("Gain K:", self._gain_spin)
-        lay.addLayout(form)
+        self._gain_spin.setMinimumWidth(80)
+        grid.addWidget(QLabel("Gain K"), 0, 0)
+        grid.addWidget(self._gain_spin, 0, 1, 1, 2)
 
         # A log slider: gains that matter span decades, and a linear slider
         # would spend nine tenths of its travel above the interesting range.
@@ -181,85 +182,76 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         self._gain_slider.valueChanged.connect(self._on_gain_slid)
         self._gain_slider.sliderReleased.connect(
             lambda: self._emit("gain", True))
-        lay.addWidget(self._gain_slider)
+        grid.addWidget(self._gain_slider, 1, 0, 1, 3)
 
-        targets = QFormLayout()
-        targets.setRowWrapPolicy(QFormLayout.WrapAllRows)
-        targets.setContentsMargins(0, 0, 0, 0)
         self._zeta_spin = NumberBox()
         self._zeta_spin.setRange(0.01, 0.99)
         self._zeta_spin.setSingleStep(0.05)
         self._zeta_spin.setValue(0.5)
         self._zeta_spin.setAccessibleName("Damping target")
-        zeta_btn = QPushButton("K for ζ")
-        zeta_btn.setAccessibleName("Set K for damping")
-        zeta_btn.setToolTip(
-            "The gain that puts the dominant poles on this damping ratio")
-        zeta_btn.clicked.connect(self._set_gain_for_damping)
-        targets.addRow(self._zeta_spin, zeta_btn)
-
         self._mp_spin = NumberBox()
         self._mp_spin.setRange(0.1, 99.0)
         self._mp_spin.setSuffix(" %")
         self._mp_spin.setValue(16.3)
         self._mp_spin.setAccessibleName("Overshoot target")
-        mp_btn = QPushButton("K for overshoot")
-        mp_btn.setAccessibleName("Set K for overshoot")
-        mp_btn.setToolTip(
-            "The gain that gives this percent overshoot, read as a damping "
-            "ratio")
-        mp_btn.clicked.connect(self._set_gain_for_overshoot)
-        targets.addRow(self._mp_spin, mp_btn)
-
         self._mr_spin = NumberBox()
         self._mr_spin.setRange(0.01, 40.0)
         self._mr_spin.setDecimals(2)
         self._mr_spin.setSuffix(" dB")
         self._mr_spin.setValue(2.3)
         self._mr_spin.setAccessibleName("Peak of T target")
-        mr_btn = QPushButton("K for peak of T")
-        mr_btn.setAccessibleName("Set K for peak of T")
-        mr_btn.setToolTip(
-            "The gain at which the Nichols curve is tangent to this "
-            "closed-loop M-contour: the peak of |T| is exactly this")
-        mr_btn.clicked.connect(self._set_gain_for_peak)
-        targets.addRow(self._mr_spin, mr_btn)
-        lay.addLayout(targets)
+        for row, (label, spin, name, tip, slot) in enumerate((
+                ("Damping ζ", self._zeta_spin, "Set K for damping",
+                 "Set the gain that puts the dominant poles on this damping "
+                 "ratio", self._set_gain_for_damping),
+                ("Overshoot", self._mp_spin, "Set K for overshoot",
+                 "Set the gain that gives this percent overshoot, read as a "
+                 "damping ratio", self._set_gain_for_overshoot),
+                ("Peak of T", self._mr_spin, "Set K for peak of T",
+                 "Set the gain at which the Nichols curve is tangent to this "
+                 "closed-loop M-contour: the peak of |T| is exactly this",
+                 self._set_gain_for_peak)), start=2):
+            button = QPushButton("Set")
+            button.setAccessibleName(name)
+            button.setToolTip(tip)
+            button.clicked.connect(slot)
+            # Narrower than Qt asks for, which is the longest value there
+            # could be: the row has to fit the panel at its minimum.
+            button.setMinimumWidth(40)
+            spin.setMinimumWidth(80)
+            grid.addWidget(QLabel(label), row, 0)
+            grid.addWidget(spin, row, 1)
+            grid.addWidget(button, row, 2)
         return page
 
     def _build_compensator_controls(self) -> QWidget:
-        page = QWidget()
-        form = QFormLayout(page)
-        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
-        form.setContentsMargins(0, 0, 0, 0)
+        page, grid = control_grid()
         self._zeros_edit = QLineEdit()
         self._zeros_edit.setPlaceholderText("-1, -2+3j")
         self._zeros_edit.setAccessibleName("Compensator zeros")
         self._poles_edit = QLineEdit()
         self._poles_edit.setPlaceholderText("-10, 0")
         self._poles_edit.setAccessibleName("Compensator poles")
-        for edit in (self._zeros_edit, self._poles_edit):
+        for row, (label, edit) in enumerate((("Zeros", self._zeros_edit),
+                                             ("Poles", self._poles_edit))):
             edit.editingFinished.connect(self._on_roots_edited)
-        form.addRow("Zeros:", self._zeros_edit)
-        form.addRow("Poles:", self._poles_edit)
+            grid.addWidget(QLabel(label), row, 0)
+            grid.addWidget(edit, row, 1, 1, 2)
 
         # One above the other: side by side they are wider than the
         # side panel's 240 px minimum.
-        quick = QVBoxLayout()
-        quick.setSpacing(TIGHT)
-        for label, name, slot, tip in (
+        for row, (label, name, slot, tip) in enumerate((
                 ("+ integrator", "Add integrator", self._add_integrator,
                  "Add a pole at the origin: no steady-state error to a "
                  "step"),
                 ("+ lead", "Add lead", self._add_lead,
                  "Add a zero at -1 and a pole at -10, a lead section to "
-                 "start from")):
+                 "start from")), start=2):
             button = QPushButton(label)
             button.setAccessibleName(name)
             button.setToolTip(tip)
             button.clicked.connect(slot)
-            quick.addWidget(button)
-        form.addRow(quick)
+            grid.addWidget(button, row, 1, 1, 2)
         return page
 
     # ── views ───────────────────────────────────────────────────
@@ -269,7 +261,7 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         return VIEWS[self._views.currentIndex()]
 
     def set_view(self, view: str) -> None:
-        """Show the gain controls or the compensator's, under the locus."""
+        """Show the gain controls or the compensator's, over the locus."""
         self._views.setCurrentIndex(VIEWS.index(view))
 
     def _emit(self, what: str, final: bool) -> None:
@@ -479,21 +471,30 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         if self._locus_note:
             lines.append(self._locus_note)
         self._readout.setText("\n".join(lines))
+        self._readout.setStyleSheet(
+            "" if summary.stable else f"color: {theme.tokens().hold_ink};")
+
+    def _on_theme(self, _tokens) -> None:
+        if self._summary is not None:
+            self._draw_locus(self._summary)
+            self._draw_linked(self._summary)
 
     def _draw_locus(self, summary: DesignSummary) -> None:
         plot = self._locus_widget.getPlotItem()
         plot.clear()
         locus = summary.locus
 
+        # One locus, one colour: the branches are not separate series.
+        pen = pg.mkPen(theme.plot_colour("data"), width=1.6)
         for branch in range(locus.roots.shape[1]):
             roots = locus.roots[:, branch]
             ok = np.isfinite(roots)
             plot.plot(roots[ok].real, roots[ok].imag,
-                      pen=curve_pen(branch, 1.6))
+                      pen=pen)
 
         L_unit = _unit_loop(self._plant, self.compensator, self._sensor)
         for root, symbol, colour in (
-                (np.atleast_1d(ctl.poles(L_unit)), "x", theme.plot_colour("danger")),
+                (np.atleast_1d(ctl.poles(L_unit)), "x", theme.plot_colour("data")),
                 (np.atleast_1d(ctl.zeros(L_unit)), "o", theme.plot_colour("data"))):
             if len(root):
                 plot.plot(root.real, root.imag, pen=None, symbol=symbol,
@@ -539,7 +540,10 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
             size=14, symbol="s", movable=True,
             pen=pg.mkPen(theme.plot_line_highlight(), width=2.5),
             hoverPen=pg.mkPen(theme.plot_colour("reference"), width=3.0),
+            # On the left, where a dominant pole has the most room.
             label="drag me",
+            labelOpts={"offset": (-14, 0), "anchor": (1.0, 0.5),
+                       "color": theme.tokens().ink_muted},
         )
         self._target.sigPositionChanged.connect(self._on_target_moved)
         self._target.sigPositionChangeFinished.connect(self._on_target_released)
@@ -553,11 +557,18 @@ class ControlSystemDesigner(QWidget, GuardedPanel):
         poles = summary.closed_loop_poles
         if not len(poles):
             return
+        # Red only for the poles that make the loop unstable.
+        colours = [theme.plot_colour("danger") if pole.real > 1e-7
+                   else theme.plot_line_highlight() for pole in poles]
         self._pole_markers = pg.ScatterPlotItem(
             x=poles.real, y=poles.imag, symbol="s", size=11,
-            pen=pg.mkPen(theme.plot_line_highlight(), width=2.0),
-            brush=pg.mkBrush(_translucent(theme.plot_line_highlight())))
+            pen=[pg.mkPen(c, width=2.0) for c in colours],
+            brush=[pg.mkBrush(_translucent(c)) for c in colours])
         plot.addItem(self._pole_markers)
+        if self._target is not None:
+            self._target.setPen(pg.mkPen(
+                theme.plot_colour("danger") if max(poles.real) > 1e-7
+                else theme.plot_line_highlight(), width=2.5))
 
 
 # ──────────────────────────────────────────────────────────────
