@@ -60,6 +60,8 @@ TOP = 48
 SHADOW = 4
 FRAME = 2
 VISIBLE_ROWS = 10
+#: Under this many results, the text of the help pages is searched as well.
+FEW = 5
 #: How long the field takes to become the palette, and back.
 ANIMATION_MS = 120
 PLACEHOLDER = "Search actions, blocks, commands, help"
@@ -181,6 +183,8 @@ class SearchPopup(QFrame):
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self._anim.valueChanged.connect(self._on_animated)
         self._anim.finished.connect(self._animation_done)
+        #: More entry ids for a query that found little, best first.
+        self.more: Callable[[str], Sequence[str]] = lambda _query: ()
         #: Told True when it opens and False when it has closed.
         self.on_open_changed: Callable[[bool], None] = lambda _open: None
         #: Called with the chosen entry, after the popup has closed.
@@ -431,8 +435,13 @@ class SearchPopup(QFrame):
     # ── matching ──
 
     def _refresh(self, *_ignored) -> None:
-        shown = search.rank(self._entries, self._field.text(), self._current,
-                            self._recent)
+        query = self._field.text()
+        shown = search.rank(self._entries, query, self._current, self._recent)
+        if len(shown) < FEW and len(query.strip()) >= 3:
+            have = {entry.id for entry in shown}
+            by_id = {entry.id: entry for entry in self._entries}
+            shown += [by_id[i] for i in self.more(query)
+                      if i in by_id and i not in have][:VISIBLE_ROWS]
         self._model.set_entries(shown)
         if shown:
             self._list.setCurrentIndex(self._model.index(0))

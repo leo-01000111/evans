@@ -43,6 +43,7 @@ no ``:`` is another page's topic.
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -303,6 +304,26 @@ def load(topic: str) -> Page | None:
     if not file.is_file():
         return None
     return parse(file.read_text(encoding="utf-8"), topic)
+
+
+def _plain(text: str) -> str:
+    """Lower case, a hyphen as a space: "steady state" finds "steady-state"."""
+    return " ".join(text.lower().replace("-", " ").split())
+
+
+@functools.lru_cache(maxsize=1)
+def _texts() -> dict[str, str]:
+    pages = ((topic, load(topic)) for topic in topics())
+    return {topic: _plain(page.text()) for topic, page in pages if page}
+
+
+def matching(query: str) -> list[str]:
+    """The topics whose page says ``query``; a title that does comes first."""
+    query = _plain(query)
+    if not query:
+        return []
+    found = [t for t, text in _texts().items() if query in text]
+    return sorted(found, key=lambda t: query not in t.lower())
 
 
 def parse(source: str, topic: str) -> Page:

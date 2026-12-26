@@ -1654,7 +1654,9 @@ class MainWindow(QMainWindow):
         """The palette, built on first use and not shown."""
         if self._search is None:
             from .search_popup import SearchPopup
+            from .search_registry import help_matches
             self._search = SearchPopup(self)
+            self._search.more = help_matches
             self._search.on_chosen = self._run_search_entry
             self._search.on_open_changed = self._search_field.set_open
             self._search.ignore_clicks_on(self._search_field)
