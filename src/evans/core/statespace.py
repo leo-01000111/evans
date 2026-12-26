@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
-from .tf_utils import PoleInfo, pole_info, ss_to_tf
+from .tf_utils import PoleInfo, pole_info, ss_to_tf, strip_origin
 
 
 class StateSpaceError(ValueError):
@@ -173,7 +173,11 @@ def _canonical(sys: ctl.StateSpace, form: str) -> ctl.StateSpace:
     return result[0] if isinstance(result, tuple) else result
 
 
-def minimal(sys: ctl.StateSpace, tol: float = 1e-9) -> ctl.StateSpace:
+#: MATLAB's default for ``minreal``.
+SQRT_EPS = float(np.sqrt(np.finfo(float).eps))
+
+
+def minimal(sys: ctl.StateSpace, tol: float = SQRT_EPS) -> ctl.StateSpace:
     """
     Smallest realisation with the same transfer function.
 
@@ -182,44 +186,309 @@ def minimal(sys: ctl.StateSpace, tol: float = 1e-9) -> ctl.StateSpace:
     is the quickest test of whether a realisation is minimal.
 
     Implemented here rather than via ``control.minreal``, which needs slycot
-    (``tb01pd``) and therefore a Fortran toolchain. The method is the standard
-    two-stage staircase: project onto the controllable subspace, then dualise
-    and repeat for observability. Both stages use an **orthonormal** basis
-    from an SVD, so the transformation is perfectly conditioned — unlike the
-    obvious alternative of inverting a controllability matrix.
+    (``tb01pd``) and therefore a Fortran toolchain. The states are scaled
+    first, then the staircase algorithm keeps the controllable part and, on
+    the dual model, the observable part. It works by orthogonal steps from
+    ``B``, one power of ``A`` at a time, with a rank test on each block: the
+    controllability matrix ``[B AB A²B …]`` spans many decades as soon as the
+    poles do, and its small singular values are not uncontrollable states.
+
+    A block counts as zero below ``tol`` times the norm of the scaled ``A``.
+    Whatever is removed, the frequency response is compared before and after;
+    if it moved, a smaller tolerance is tried, down to round-off, and failing
+    that the model comes back as it was.
     """
     A = np.atleast_2d(np.asarray(sys.A, dtype=float))
-    B = np.atleast_2d(np.asarray(sys.B, dtype=float))
-    C = np.atleast_2d(np.asarray(sys.C, dtype=float))
-    D = np.atleast_2d(np.asarray(sys.D, dtype=float))
     if A.size == 0:
         return sys
+    A, B, C = _scaled_states(
+        A, np.atleast_2d(np.asarray(sys.B, dtype=float)),
+        np.atleast_2d(np.asarray(sys.C, dtype=float)))
+    D = np.atleast_2d(np.asarray(sys.D, dtype=float))
+    omega = _probe_frequencies(A, bool(sys.dt))
+    before = _response(A, B, C, D, omega)
 
-    A, B, C = _keep_controllable(A, B, C, tol)
-    # Observability of (A, C) is controllability of (Aᵀ, Cᵀ), so the same
-    # routine does both.
-    if A.size:
-        At, Ct, Bt = _keep_controllable(A.T, C.T, B.T, tol)
-        A, B, C = At.T, Bt.T, Ct.T
-    return ctl.ss(A, B, C, D, sys.dt)
+    level = float(tol)
+    while level >= 1e-15:
+        small = _keep_controllable(A, B, C, level)
+        # Observability of (A, C) is controllability of (Aᵀ, Cᵀ), so the
+        # same routine does both.
+        At, Ct, Bt = _keep_controllable(small[0].T, small[2].T, small[1].T,
+                                        level)
+        small = At.T, Bt.T, Ct.T
+        if len(small[0]) == len(A):
+            return sys
+        after = _response(*small, D, omega)
+        size = np.linalg.norm(before, axis=(1, 2))
+        moved = np.linalg.norm(after - before, axis=(1, 2))
+        # What is asked for with a larger tolerance may move that much.
+        if np.all(moved <= max(1e-6, 10 * tol) * size
+                  + 1e-12 * np.max(size, initial=0.0)):
+            return ctl.ss(*small, D, sys.dt)
+        level /= 10
+    return sys
+
+
+def _scaled_states(A, B, C):
+    """
+    The model with each state in units that make its row of ``[A B]`` and its
+    column of ``[A; C]`` alike, by powers of two (so without rounding).
+
+    ``B`` and ``C`` are brought to the size of ``A`` for the comparison only.
+    """
+    size = np.linalg.norm(A) or 1.0
+    b = B * size / (np.linalg.norm(B) or 1.0)
+    c = C * size / (np.linalg.norm(C) or 1.0)
+    d = np.ones(len(A))
+    off = np.abs(A - np.diag(np.diag(A)))
+    for _ in range(100):
+        changed = False
+        for i in range(len(A)):
+            row = (off[i] @ (d / d[i])) + np.abs(b[i]).sum() / d[i]
+            col = (off[:, i] @ (d[i] / d)) + np.abs(c[:, i]).sum() * d[i]
+            if not (row and col):
+                continue
+            step = 2.0 ** round(0.5 * np.log2(row / col))
+            if step != 1.0:
+                d[i] *= step
+                changed = True
+        if not changed:
+            break
+    return A / d[:, None] * d, B / d[:, None], C * d
+
+
+def _probe_frequencies(A, discrete: bool) -> np.ndarray:
+    """Points ``s`` (or ``z``) spread over the frequencies of the modes."""
+    poles = np.linalg.eigvals(A)
+    if discrete:
+        away = np.abs(poles - 1)
+        low = min(np.min(away[away > 1e-12], initial=1.0), 1.0) / 10
+        points = np.exp(1j * np.append(np.geomspace(low, 3.0, 40), np.pi))
+    else:
+        size = np.abs(poles)
+        size = size[size > 1e-12 * np.max(size, initial=0.0)]
+        low, high = (size.min(), size.max()) if size.size else (1.0, 1.0)
+        points = 1j * np.geomspace(low / 10, high * 10, 60)
+    # Off any pole that sits on the axis.
+    return np.array([p for p in points
+                     if np.min(np.abs(poles - p)) > 1e-6 * abs(p)])
+
+
+def _response(A, B, C, D, points) -> np.ndarray:
+    eye = np.eye(len(A))
+    return np.array([C @ np.linalg.solve(p * eye - A, B) + D if len(A) else D
+                     for p in points], dtype=complex)
 
 
 def _keep_controllable(A, B, C, tol: float):
-    """Project a realisation onto its controllable subspace."""
-    n = A.shape[0]
-    Wc = ctl.ctrb(A, B)
-    U, s, _ = np.linalg.svd(Wc)
-    rank = int(np.sum(s > tol * max(s[0], 1.0))) if len(s) else 0
-    if rank == n:
+    """
+    The controllable part of a realisation, by the staircase algorithm.
+
+    Each pass rotates what the last block reaches in one more step of ``A``
+    to the front of the remaining states, until it reaches nothing new.
+    """
+    n = len(A)
+    size = np.linalg.norm(A, 2) if n else 0.0
+    Q = np.eye(n)
+    F = Q.T @ A @ Q
+    block = B
+    limit = tol * (np.linalg.norm(B, 2) if B.size else 0.0)
+    kept = 0
+    while kept < n:
+        U, s, _ = np.linalg.svd(block)
+        rank = int(np.sum(s > limit))
+        if rank == 0:
+            break
+        Q[:, kept:] = Q[:, kept:] @ U
+        F = Q.T @ A @ Q
+        last, kept = kept, kept + rank
+        block = F[kept:, last:kept]
+        limit = tol * size
+    if kept == n:
         return A, B, C
-    if rank == 0:
-        return np.zeros((0, 0)), np.zeros((0, B.shape[1])), \
-            np.zeros((C.shape[0], 0))
-    # range(U[:, :rank]) is A-invariant and contains range(B), so in this
-    # basis A is block upper triangular and the leading block is the
-    # controllable part.
-    T = U[:, :rank]
+    T = Q[:, :kept]
     return T.T @ A @ T, T.T @ B, C @ T
+
+
+# ──────────────────────────────────────────────────────────────
+#  Pole-zero cancellation
+# ──────────────────────────────────────────────────────────────
+
+def cancel_common(tf: ctl.TransferFunction,
+                  tol: float | None = None) -> ctl.TransferFunction:
+    """
+    ``tf`` without the pole-zero pairs that coincide, its denominator monic.
+
+    A pair goes when the two are within ``tol`` of each other relative to
+    their size (MATLAB's default, ``sqrt(eps)``). Without a ``tol`` it must
+    also be out of reach of the response: two roots 1e-8 apart are no pair
+    when the stability boundary is 1e-8 away as well, which happens near
+    ``z = 1`` at a fast sample rate.
+    """
+    num = np.trim_zeros(np.asarray(tf.num[0][0], dtype=float), "f")
+    den = np.trim_zeros(np.asarray(tf.den[0][0], dtype=float), "f")
+    if not num.size:
+        return ctl.tf([0.0], [1.0], tf.dt)
+    gain = num[0] / den[0]
+    zeros, poles = _exact_roots(num), _exact_roots(den)
+    near = SQRT_EPS if tol is None else float(tol)
+
+    pairs = sorted(
+        ((abs(z - p), i, j) for i, z in enumerate(zeros)
+         for j, p in enumerate(poles)
+         if abs(z - p) <= near * max(abs(z), abs(p))
+         and (tol is not None or _harmless(z, p, bool(tf.dt)))),
+        key=lambda pair: pair[0])
+    gone_z: set[int] = set()
+    gone_p: set[int] = set()
+    for _, i, j in pairs:
+        if i in gone_z or j in gone_p:
+            continue
+        # A complex pair goes as a whole, or the model would not be real.
+        mates = [(i, j)]
+        if zeros[i].imag and poles[j].imag:
+            mates.append((_conjugate(zeros, i, gone_z),
+                          _conjugate(poles, j, gone_p)))
+        elif zeros[i].imag or poles[j].imag:
+            continue
+        if any(a is None or b is None for a, b in mates):
+            continue
+        gone_z.update(a for a, _ in mates)
+        gone_p.update(b for _, b in mates)
+    if not gone_z:
+        return ctl.tf(num / den[0], den / den[0], tf.dt)
+    rest_z = [z for i, z in enumerate(zeros) if i not in gone_z]
+    rest_p = [p for j, p in enumerate(poles) if j not in gone_p]
+    return ctl.tf(gain * np.real(np.atleast_1d(np.poly(rest_z))),
+                  np.real(np.atleast_1d(np.poly(rest_p))), tf.dt)
+
+
+def _harmless(z: complex, p: complex, discrete: bool) -> bool:
+    """Whether ``(s − z)/(s − p)`` is 1 all along the stability boundary."""
+    gap = abs(z - p)
+    margin = abs(abs(p) - 1) if discrete else abs(p.real)
+    return gap <= 1e-4 * margin or gap <= 1e-12 * abs(p)
+
+
+def _conjugate(roots, i: int, gone: set[int]) -> int | None:
+    want = np.conj(roots[i])
+    return min((k for k in range(len(roots)) if k != i and k not in gone
+                and roots[k].imag * want.imag > 0
+                and abs(roots[k] - want) <= 1e-8 * abs(want)),
+               key=lambda k: abs(roots[k] - want), default=None)
+
+
+def _exact_roots(p: np.ndarray) -> np.ndarray:
+    """
+    The roots of ``p``, a repeated one as itself.
+
+    The root finder scatters an m-fold root by about ``eps**(1/m)``, 1e-5 for
+    a triple one, though the mean of the group stays exact. Groups are
+    replaced by their mean at the widest spacing for which the product still
+    gives ``p`` back to round-off: then both are the same polynomial.
+    """
+    p = strip_origin(p)
+    at_origin = len(p) - len(np.trim_zeros(p, "b"))
+    p = p[:len(p) - at_origin] / p[0]
+    roots = np.roots(p).astype(complex)
+    for radius in (0.1, 0.03, 0.01, 3e-3, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7):
+        grouped = _grouped(roots, radius)
+        if grouped is None:
+            continue
+        slack = np.real(np.poly(-np.abs(grouped)))
+        if np.all(np.abs(np.real(np.poly(grouped)) - p) <= 1e-13 * slack):
+            roots = grouped
+            break
+    return np.concatenate([roots, np.zeros(at_origin, dtype=complex)])
+
+
+def _grouped(roots: np.ndarray, radius: float) -> np.ndarray | None:
+    """Every group of roots within ``radius`` of a neighbour (relative) at
+    its mean; None when there is no group."""
+    label = np.arange(len(roots))
+    for i in range(len(roots)):
+        for j in range(i):
+            if abs(roots[i] - roots[j]) <= radius * max(abs(roots[i]),
+                                                        abs(roots[j])):
+                label[label == label[i]] = label[j]
+    if len(set(label)) == len(roots):
+        return None
+    out = roots.copy()
+    for k in set(label):
+        mean = roots[label == k].mean()
+        if abs(mean.imag) <= 1e-12 * abs(mean):
+            mean = mean.real
+        out[label == k] = mean
+    return out
+
+
+# ──────────────────────────────────────────────────────────────
+#  Zeros
+# ──────────────────────────────────────────────────────────────
+
+def zeros_of(sys) -> np.ndarray:
+    """
+    The zeros of a model; for state space the invariant zeros, where the
+    system matrix ``[A − sI, B; C, D]`` loses rank.
+
+    ``control.zeros`` finds them as a generalised eigenvalue problem, which
+    needs as many inputs as outputs, and refuses the rest.
+    """
+    if isinstance(sys, ctl.StateSpace) and sys.ninputs != sys.noutputs:
+        return _invariant_zeros(sys)
+    return np.atleast_1d(ctl.zeros(sys))
+
+
+def _invariant_zeros(sys: ctl.StateSpace) -> np.ndarray:
+    """
+    The reduction of Emami-Naeini and Van Dooren (Automatica 18, 1982): cut
+    the model down, by orthogonal steps, to one with the same zeros and an
+    invertible ``D``, whose zeros are the eigenvalues of ``A − B·D⁻¹·C``.
+    """
+    A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
+                  for M in (sys.A, sys.B, sys.C, sys.D))
+    if not A.size:
+        return np.zeros(0, dtype=complex)
+    A, B, C = _scaled_states(A, B, C)
+    # The zeros do not change with the units of the inputs and outputs: give
+    # every column of B and every row of C the size of A.
+    size = np.linalg.norm(A) or 1.0
+    b, c = np.linalg.norm(B, axis=0), np.linalg.norm(C, axis=1)
+    b, c = np.where(b, b, size) / size, np.where(c, c, size) / size
+    B, C, D = B / b, C / c[:, None], D / b / c[:, None]
+    tol = 1e-10 * np.linalg.norm(np.block([[A, B], [C, D]]), 2)
+    A, B, C, D = _full_row_rank(A, B, C, D, tol)
+    At, Ct, Bt, Dt = _full_row_rank(A.T, C.T, B.T, D.T, tol)
+    A, B, C, D = At.T, Bt.T, Ct.T, Dt.T
+    if not A.size:
+        return np.zeros(0, dtype=complex)
+    if D.size:
+        A = A - B @ np.linalg.solve(D, C)
+    return np.linalg.eigvals(A).astype(complex)
+
+
+def _full_row_rank(A, B, C, D, tol: float):
+    """A model with the same zeros whose ``D`` has full row rank."""
+    while len(A) and len(D):
+        U, s, _ = np.linalg.svd(D)
+        rank = int(np.sum(s > tol))
+        C, D = U.T @ C, U.T @ D
+        free, C, D = C[rank:], C[:rank], D[:rank]
+        if not len(free):
+            break
+        # Outputs with no direct term hold the states they see at zero;
+        # what drives those states becomes the new output.
+        _, s, Vt = np.linalg.svd(free)
+        seen = int(np.sum(s > tol))
+        if not seen:
+            break
+        V = np.vstack([Vt[seen:], Vt[:seen]]).T
+        left = len(A) - seen
+        A, B, C = V.T @ A @ V, V.T @ B, C @ V
+        C = np.vstack([C[:, :left], A[left:, :left]])
+        D = np.vstack([D, B[left:]])
+        A, B = A[:left, :left], B[:left]
+    return A, B, C, D
 
 
 # ──────────────────────────────────────────────────────────────
@@ -287,10 +556,12 @@ def analyse(sys: ctl.StateSpace) -> StateSpaceInfo:
                                                           np.zeros((0, 0)))
     modes = _modes(A, B, C, eigenvalues, right)
 
+    notes: list[str] = []
     try:
-        zeros = np.atleast_1d(ctl.zeros(sys))
-    except Exception:
+        zeros = zeros_of(sys)
+    except Exception as exc:
         zeros = np.zeros(0, dtype=complex)
+        notes.append(f"the zeros could not be computed: {exc}")
 
     try:
         dc = float(np.atleast_2d(ctl.dcgain(sys))[0, 0])
@@ -298,7 +569,6 @@ def analyse(sys: ctl.StateSpace) -> StateSpaceInfo:
         dc = float("nan")
 
     n_min = sys.nstates
-    notes: list[str] = []
     try:
         n_min = minimal(sys).nstates
     except StateSpaceError as exc:

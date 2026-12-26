@@ -226,16 +226,22 @@ def feedback(forward, back=1, sign=-1):
     return ctl.feedback(forward, back, sign=int(np.real(sign)))
 
 
-def minreal(sys, tol=1e-9):
+def minreal(sys, tol=None):
     """
     Minimal realisation.
 
-    Implemented in :mod:`evans.core.statespace` rather than through
+    A transfer function loses its coinciding pole-zero pairs, those within
+    ``tol`` of each other (relative; ``sqrt(eps)`` by default, as in MATLAB).
+    A state-space model loses its uncontrollable and unobservable states.
+    Both are in :mod:`evans.core.statespace` rather than taken from
     ``control.minreal``, which needs slycot.
     """
     if isinstance(sys, ctl.TransferFunction):
-        return _tfu.ss_to_tf(_ss.minimal(ctl.tf2ss(sys), tol))
-    return _ss.minimal(sys, tol)
+        if sys.ninputs == sys.noutputs == 1:
+            return _ss.cancel_common(sys, tol)
+        sys = ctl.tf2ss(sys)
+        return _tfu.ss_to_tf(_ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol))
+    return _ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -249,7 +255,7 @@ def pole(sys):
 
 def zero(sys):
     """Zeros of a system, as an array."""
-    found = np.real_if_close(np.atleast_1d(ctl.zeros(sys)))
+    found = np.real_if_close(_ss.zeros_of(sys))
     return found if found.size else np.zeros((0, 1))     # none: 0×1
 
 
@@ -875,7 +881,7 @@ def pzmap(*systems, plot: bool = True):
     spec = FigureSpec("pzmap", "Pole-Zero Map", "Re", "Im")
     for i, sys in enumerate(systems):
         poles = np.atleast_1d(ctl.poles(sys))
-        zeros = np.atleast_1d(ctl.zeros(sys))
+        zeros = _ss.zeros_of(sys)
         spec.add(poles.real, poles.imag, f"poles {_name(sys, i)}",
                  style="scatter")
         if len(zeros):
@@ -933,7 +939,7 @@ def gram(sys, which: str = "c"):
 def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
-        sys = _ss.minimal(ctl.ss(sys))
+        sys = _ss.minimal(ctl.ss(minreal(sys)))
     return _struct.hankel_values_any(sys)
 
 
@@ -941,7 +947,7 @@ def balred(sys, order: int):
     """Balanced truncation to ``order`` states. A transfer function gives a
     transfer function; states that do not show in the response go first."""
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.tf(balred(ctl.ss(sys), order))
+        return ctl.tf(balred(ctl.ss(minreal(sys)), order))
     if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
             and 1 <= order <= sys.nstates:
         smallest = _ss.minimal(sys)
