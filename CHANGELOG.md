@@ -7,6 +7,73 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.0.2 - 2026-12-26
+
+Clearer plots and controls, help when something goes wrong, a safer Cedric, and wrong
+answers that a comparison with GNU Octave and a review of the project found.
+
+### Changed results (old → new)
+
+- `lsim` without a method holds an input that jumps: `lsim(tf(1,[1 1]),[0 0 1 1 1],0:4)`
+  is 0, 0, 0, 0.632, 0.865 (was 0, 0, 0.368, 0.767, 0.914). Give `'foh'` for the old
+  answer. Smooth inputs are unchanged.
+- Simulator: very fast transfer functions are as accurate as slow ones. A 1 ns lag run
+  for 5 ns is right to 2e-7 (was wrong by up to 0.34).
+- `diff` of a row of dates or durations is a row (was a column).
+- `strcmp` and `strcmpi` of two equal char matrices are true (were false).
+- The poles from `lqr`, `lqi` and `lqe`, and the values from `hsvd`, are columns (were
+  rows).
+- `str2double('1 2')` is `NaN` (was 12), and `sprintf('%s',3.5)` is `3.500000e+00` (was
+  `3.5`).
+- The `Count` of a `containers.Map` is a `uint64` (was a double).
+- The DC motor example settles without overshoot.
+
+### Security
+
+- A link in a live script or in one of Cedric's answers opens only when it is a web or
+  mail address. One to a file or a program did open. Pictures in his answers are not
+  loaded.
+
+### Analyse
+
+- The loop is still there the next time Evans opens, with no project needed. After a crash
+  Evans offers it back.
+- An unstable closed loop is announced in the loop bar and in the step metrics, and its
+  poles are marked in red on the root locus.
+- Bode magnitude and phase share one frequency axis and are taller. The grid is drawn
+  under curves, markers and legends.
+- Each plot pane can copy or save its figure on a white page (PNG, SVG, PDF). Export has
+  *Active pane as figure…* and *All panes as PNG…*.
+- Design shows the controls and the numbers first and the plot below. The gain panel has
+  one labelled row for each target.
+- Numerators and denominators can be typed as polynomials, such as `s(s+1)(s+5)`.
+- *Edit loop* says whether the block and the closed loop are stable, marginally stable or
+  unstable.
+- A first launch in a low window opens two panes.
+
+### Model
+
+- The first Run shows a plot, and a run with no scope open offers its signals.
+- A touchpad no longer makes the canvas zoom wildly, and a pinch zooms.
+- Saving a model includes values typed but not applied.
+
+### Cedric
+
+- The card of a command shows what Evans answered, or its error, and says when the console
+  was busy. *Ask about this* sends the answer with your next question.
+- He is told never to work out numbers himself, but to propose the command that does.
+- He uses a model that is still offered, and says when an answer was cut off.
+- The setup card says what is sent.
+
+### Help and files
+
+- *Help > Report a problem* shows a report to edit and copy. More errors reach the log.
+- Search understands everyday words and looks inside help pages.
+- The installers of past updates are deleted (124 MB each), also by the uninstaller.
+- Qt Virtual Keyboard is no longer shipped.
+- Cedric may be passed on inside unchanged copies of Evans. *About* links to the privacy
+  page.
+
 ## 1.0.1 - 2026-12-26
 
 Wrong answers, three ways a model could run code unasked, and lost work, most of them

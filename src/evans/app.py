@@ -169,6 +169,8 @@ def main() -> None:
     # command line skips it.
     files = _file_arguments(app.arguments()[1:])
     win.apply_startup(files_given=bool(files), restored=restored)
+    # The loop Evans closed with, unless a project opened with its own.
+    win.reopen_loop()
     win.show()
     win.raise_()
     splash.finish(win)

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import QApplication
 
 from evans import project as projects
 from evans.core.architecture import CourseArchitecture
+from evans.core.session import load_session_dict
 from evans.sim.model import SimModel
 from evans.ui import project_files, recovery, search_registry
 from evans.ui.mainwindow import MainWindow
@@ -267,15 +268,76 @@ def test_save_as_on_analyse_still_exports_a_copy(app, win, tmp_path,
     assert win.loop_unsaved()                   # loop.json is not the copy
 
 
-def test_without_a_project_the_loop_is_scratch(app, win):
+def test_without_a_project_the_loop_is_never_asked_about(app, win):
     assert win.project is None
     win._preset_nmp()
     assert not win.loop_unsaved()
     assert win.windowTitle() == MainWindow.APP_TITLE
     win._ask_save_loop = lambda: pytest.fail("asked about a scratch loop")
     assert win._settle_loop()
-    assert not win._loop_recovery_items()
     del win._ask_save_loop
+
+
+def test_the_loop_outside_a_project_comes_back(app, win):
+    from evans.ui import persist
+    persist.set_scratch_loop({})
+    win._preset_nmp()
+    [item] = win._loop_recovery_items()         # a crash would lose it
+    assert item.kind == recovery.LOOP and item.path is None
+    kept = win._loop_data()
+    win._keep_scratch_loop()                    # what closing Evans does
+    assert not win._loop_recovery_items()       # the next start has it anyway
+
+    second = MainWindow(CourseArchitecture())
+    assert second.reopen_loop()
+    assert second._loop_data() == kept
+    assert not second._loop_undo.canUndo()
+    # The untouched loop leaves nothing behind.
+    second.change_loop("back", lambda: load_session_dict(
+        second._arch, second._start_loop))
+    second._load_snapshots({})
+    second._keep_scratch_loop()
+    assert persist.scratch_loop() == {}
+    assert not second.reopen_loop()
+
+
+def test_a_damaged_kept_loop_leaves_the_default(app):
+    from evans.ui import persist
+    persist.set_scratch_loop({"blocks": {"G": {"num": "x"}}})
+    window = MainWindow(CourseArchitecture())
+    before = window._loop_data()
+    assert not window.reopen_loop()
+    assert window._loop_data() == before
+    persist.set_scratch_loop({})
+
+
+def test_opening_a_project_at_startup_keeps_the_remembered_loop(
+        app, tmp_path):
+    from evans.ui import persist
+    kept = projects.default_loop()
+    kept["blocks"]["G"]["num"] = [7.0]
+    persist.set_scratch_loop(kept)
+    window = MainWindow(CourseArchitecture())
+    made = projects.create(tmp_path / "First")
+    assert window.open_project(made.file, settled=True)
+    assert not window.reopen_loop()
+    assert persist.scratch_loop() == kept
+    persist.set_scratch_loop({})
+
+
+def test_a_loop_left_by_a_crash_stays_out_of_an_open_project(app, win,
+                                                             tmp_path):
+    from evans.ui import persist
+    persist.set_scratch_loop({})
+    win._preset_nmp()
+    [item] = win._loop_recovery_items()
+    win._loop_undo.clear()
+    made = projects.create(tmp_path / "Other")
+    assert win.open_project(made.file, settled=True)
+    win._restore_loop(item)
+    assert not win.loop_unsaved()
+    assert persist.scratch_loop() == json.loads(item.text)
+    persist.set_scratch_loop({})
 
 
 # ── unsaved work is settled first ────────────────────────────────────

@@ -674,6 +674,12 @@ def simulate(model: SimModel | CompiledModel,
     record(t_now, x, xd)
     _check_widths(compiled, logged)
 
+    # The absolute tolerance of each state, smaller for one that stays small.
+    atols = np.full(compiled.n_states, float(atol))
+    for plan in compiled.plans.values():
+        if plan.block.n_states:
+            atols[plan.x_slice] *= plan.block.state_tolerance()
+
     held = [b for b in sources if type(b).hold is not Block.hold] \
         if solver not in FIXED_STEP else []
 
@@ -686,7 +692,7 @@ def simulate(model: SimModel | CompiledModel,
     for index, (span_start, span_end) in enumerate(spans):
         if compiled.n_states:
             x, steps = _integrate(ev, compiled, x, xd, span_start, span_end,
-                                  solver, max_step, rtol, atol,
+                                  solver, max_step, rtol, atols,
                                   t_grid, record, stop_flag=stopped,
                                   pulse=pulse, delays=delays)
             n_steps += steps

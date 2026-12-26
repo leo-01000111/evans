@@ -32,6 +32,33 @@ def _parse_vector(value) -> np.ndarray:
     return arr
 
 
+def _state_sizes(A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """
+    How large each state gets for a sinusoidal input of size 1, at most 1.
+
+    In the canonical form of a fast transfer function the states are tiny
+    while the output is not, so an absolute tolerance meant for the output
+    would accept any error in them. An estimate is enough: the frequencies
+    are a coarse grid around the poles, and a state never reached counts 1.
+    """
+    n = A.shape[0]
+    if not (np.isfinite(A).all() and np.isfinite(B).all()):
+        return np.ones(n)
+    speeds = np.abs(np.linalg.eigvals(A))
+    speeds = speeds[speeds > 0]
+    if not speeds.size:
+        return np.ones(n)
+    w = np.geomspace(speeds.min() / 100, speeds.max() * 10, 101)
+    try:
+        states = np.linalg.solve(
+            1j * w[:, None, None] * np.eye(n) - A,
+            np.broadcast_to(B.astype(complex), (w.size, *B.shape)))
+    except np.linalg.LinAlgError:
+        return np.ones(n)
+    sizes = np.abs(states).sum(axis=2).max(axis=0)
+    return np.where((sizes > 0) & (sizes < 1), sizes, 1.0)
+
+
 class _StateSpaceBlock(Block):
     """
     Shared machinery for blocks defined by ``(A, B, C, D)``.
@@ -67,6 +94,10 @@ class _StateSpaceBlock(Block):
     def initial_continuous_state(self) -> np.ndarray:
         x0 = self.params.get("x0", 0.0)
         return as_array(x0, self.n_states) if self.n_states else np.zeros(0)
+
+    def state_tolerance(self) -> np.ndarray:
+        return _state_sizes(self._A, self._B) if self.n_states \
+            else np.ones(0)
 
     def output(self, t, x, xd, u):
         uu = u[0] if u else np.zeros(self._B.shape[1])

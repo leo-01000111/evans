@@ -325,6 +325,11 @@ class Block(ABC):
     def initial_continuous_state(self) -> np.ndarray:
         return np.zeros(self.n_states)
 
+    def state_tolerance(self) -> np.ndarray:
+        """What the absolute tolerance is multiplied by, for each state: below
+        1 for a state that stays small although the output does not."""
+        return np.ones(self.n_states)
+
     def initial_discrete_state(self) -> np.ndarray:
         return np.zeros(self.n_dstates)
 

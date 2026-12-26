@@ -39,6 +39,9 @@ from .matlab import _py_name
 from .matlab_runtime import user_name
 from .tracer import Interrupted, Tracer, write_back
 
+#: The error of a command refused because something else was running.
+BUSY = "Busy: something is already running."
+
 
 @dataclass
 class Result:

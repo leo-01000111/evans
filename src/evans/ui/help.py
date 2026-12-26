@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QByteArray, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence
+from PySide6.QtGui import QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from .. import help as pages
 from ..help.render import Colours, to_html
 from . import persist, theme
+from .links import open_link
 from .theme_qt import mix
 
 _window: HelpWindow | None = None
@@ -238,7 +239,7 @@ class HelpWindow(QWidget):
             else:
                 self._run(examples[n])
         elif scheme:
-            QDesktopServices.openUrl(url)
+            open_link(url)
         else:
             self.show_topic(url.toString())
 

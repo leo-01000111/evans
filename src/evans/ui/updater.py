@@ -39,6 +39,8 @@ from . import persist, theme
 #: How long after start-up the automatic check waits, so it never competes
 #: with the window opening.
 STARTUP_DELAY_MS = 5000
+#: How long after start-up the installers of past updates are deleted.
+CLEAN_DELAY_MS = 30_000
 #: The automatic check runs at most this often.
 CHECK_INTERVAL_S = 24 * 3600
 
@@ -62,6 +64,12 @@ class Updater(QObject):
         self._busy = False
         #: The installer to run when the window closes, once downloaded.
         self._pending: Path | None = None
+        self._cleaner = QTimer(self, singleShot=True)
+        self._cleaner.timeout.connect(self._clean)
+
+    def _clean(self) -> None:
+        if not self._busy:          # a download is writing there: next time
+            update.clear_old_downloads()
 
     # ── Checking ──────────────────────────────────────────────
 
@@ -69,6 +77,10 @@ class Updater(QObject):
         """The automatic check, if it is on and due. Call once at launch."""
         if not (update.can_install() or update.is_packaged()):
             return                  # a checkout: the user runs git pull
+        if update.can_install():
+            # Not at once: the installer that opened Evans may still be
+            # closing, and its file cannot be deleted until it has.
+            self._cleaner.start(CLEAN_DELAY_MS)
         if not persist.update_auto_check():
             return
         if time.time() - persist.update_last_check() < CHECK_INTERVAL_S:

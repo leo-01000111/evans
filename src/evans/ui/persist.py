@@ -376,6 +376,23 @@ def set_last_project(path: str | Path | None) -> None:
     settings().setValue(LAST_PROJECT_KEY, str(path) if path else "")
 
 
+SCRATCH_LOOP_KEY = "startup/loop"
+
+
+def scratch_loop() -> dict:
+    """The Analyse loop Evans closed with, outside any project; {} if none."""
+    raw = settings().value(SCRATCH_LOOP_KEY)
+    try:
+        value = json.loads(raw) if isinstance(raw, str) and raw else {}
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def set_scratch_loop(data: dict) -> None:
+    settings().setValue(SCRATCH_LOOP_KEY, json.dumps(data) if data else "")
+
+
 def set_startup_show(choice: str) -> None:
     if choice not in STARTUP_CHOICES:
         raise ValueError(f"startup choice must be one of {STARTUP_CHOICES}")

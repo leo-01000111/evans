@@ -730,13 +730,14 @@ def impulse(*systems, t=None, plot: bool = True, grid=None):
     return _TimeResult(out[0]) if len(out) == 1 else out
 
 
-def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "foh"):
+def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "auto"):
     """
     Response to an arbitrary input. ``u`` is ``N`` rows, one column per
     input, and ``t`` the ``N`` sample times, evenly spaced; both may be a
     row or a column for a single input. ``method`` is how the input is
     taken between samples: ``'zoh'`` holds it, ``'foh'`` joins the samples
-    with straight lines. Returns ``(t, y)``, ``y`` with one column per output.
+    with straight lines, and ``'auto'`` holds an input that jumps and joins
+    any other. Returns ``(t, y)``, ``y`` with one column per output.
     """
     t, u, x0 = (_real(v, "lsim") for v in (t, u, x0))
     t = np.asarray(t, dtype=float).reshape(-1)
@@ -757,6 +758,8 @@ def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "foh"):
     if rows.shape[0] != n or rows.shape[1] != nu:
         raise ValueError("The input U must have one row per sample of T "
                          "and one column per input of the model.")
+    if method == "auto":
+        method = "zoh" if _jumps(rows) else "foh"
     state = None if x0 is None or np.size(x0) == 0 else np.asarray(
         x0, dtype=float).reshape(-1)
     if method == "zoh" and not ctl.isdtime(sys, strict=True):
@@ -777,6 +780,13 @@ def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "foh"):
                      style="dashed")
         emit(spec)
     return _TimeResult((t_out, y[:, 0] if y.shape[1] == 1 else y))
+
+
+def _jumps(u) -> bool:
+    """Whether an input reads as a step, a pulse or a square wave: between
+    two samples it crosses more than three quarters of its whole range."""
+    span = np.ptp(u, axis=0)
+    return bool(np.any(np.abs(np.diff(u, axis=0)) > 0.75 * span))
 
 
 def _lsim_zoh(sys, t, u, x0):

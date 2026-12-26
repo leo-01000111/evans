@@ -25,6 +25,7 @@ import html
 import sys
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QFontMetrics
@@ -43,6 +44,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from ...assistant import client as orc
 from ...assistant import context as ctx
@@ -50,9 +52,11 @@ from ...assistant import protocol
 from ...assistant.client import AssistantError, Client, ModelInfo
 from ...assistant.context import Context
 from ...assistant.protocol import Command, Edit, History, StaleEdit, Text
+from ...console.interpreter import BUSY, Result
 from .. import persist, theme
 from ..cedric import CedricMark
 from ..design import ElidedCombo
+from ..links import markdown_html, open_link
 from .ask_float import ASK, QUESTIONS
 from .sources import Source
 
@@ -97,8 +101,8 @@ class _Bridge(QObject):
 class AssistantPanel(QWidget):
     """Cedric: header, conversation, question box."""
 
-    #: The user pressed Run on a proposed command.
-    run_command = Signal(str)
+    #: The user pressed See console on a command that ran.
+    show_console = Signal()
     #: The user pressed Copy to console: put it in the console's input.
     paste_command = Signal(str)
 
@@ -106,6 +110,9 @@ class AssistantPanel(QWidget):
                  client_factory: Callable[[str | None], Client] = Client,
                  key_reader: Callable[[], str | None] = orc.api_key) -> None:
         super().__init__(parent)
+        #: Runs a proposed command and returns its ``Result``; the window
+        #: sets it to the console's.
+        self.runner: Callable[[str], Result] | None = None
         self._client_factory = client_factory
         self._key_reader = key_reader
         self._key: str | None = None
@@ -165,6 +172,12 @@ class AssistantPanel(QWidget):
         self._stack.addWidget(self._setup)
         self._stack.addWidget(self._build_conversation())
         layout.addWidget(self._stack, stretch=1)
+
+        self._doubt = QLabel("Numbers: trust Evans, not Cedric.")
+        self._doubt.setWordWrap(True)
+        self._doubt.setFont(theme.label_font(8))
+        self._doubt.setStyleSheet("color: palette(mid);")
+        layout.addWidget(self._doubt)
 
         self._sends = QLabel("")
         self._sends.setWordWrap(True)
@@ -257,7 +270,8 @@ class AssistantPanel(QWidget):
         self._input.setEnabled(have)
         self._send_button.setEnabled(have)
         self._model_box.setEnabled(have)
-        for widget in (self._header, self._allowance, self._sends, self._ask_row):
+        for widget in (self._header, self._allowance, self._doubt,
+                       self._sends, self._ask_row):
             widget.setVisible(have)
         self._chip.setVisible(have and self._pinned is not None)
         if have:
@@ -324,6 +338,16 @@ class AssistantPanel(QWidget):
         self._pinned = (context, source)
         self._chip_label.setText(f"About: {context.summary()}")
         self._chip.setVisible(bool(self._key))
+
+    def pin_result(self, command: str, output: str) -> None:
+        """Attach what a command printed to the next question, beside what
+        the workspace in view sends anyway."""
+        source = self._source.resolve() if self._source is not None else None
+        context = source.context() if source is not None \
+            else ctx.build("console")
+        shown = ctx.build("console", attachment=f"{command}\n{output}")
+        self.pin(replace(context, attachment=shown.attachment), source)
+        self._input.setFocus()
 
     def unpin(self) -> None:
         self._pinned = None
@@ -603,11 +627,13 @@ def _restyle(widget: QWidget) -> None:
 
 
 def _prose(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setTextFormat(Qt.MarkdownText)
+    """A reply's text. A model wrote it, so it shows no pictures, which
+    could be fetched from anywhere, and opens web links only."""
+    label = QLabel(markdown_html(text))
+    label.setTextFormat(Qt.RichText)
     label.setWordWrap(True)
     label.setTextInteractionFlags(Qt.TextBrowserInteraction)
-    label.setOpenExternalLinks(True)
+    label.linkActivated.connect(open_link)
     return label
 
 
@@ -667,6 +693,7 @@ def _question(question: str, context: Context) -> QLabel:
 
 def _note(text: str, *, error: bool = False) -> QLabel:
     label = QLabel(text)
+    label.setTextFormat(Qt.PlainText)
     label.setWordWrap(True)
     if error:
         label.setStyleSheet(f"color: {theme.tokens().hold_ink};")
@@ -837,12 +864,60 @@ class CommandCard(QFrame):
         row.addStretch()
         box.addLayout(row)
         self.status = QLabel("")
+        self.status.setTextFormat(Qt.PlainText)
+        self.status.setWordWrap(True)
         self.status.hide()
         box.addWidget(self.status)
+        #: What the command printed, or its error.
+        self.output = QLabel("")
+        self.output.setTextFormat(Qt.PlainText)
+        self.output.setFont(theme.data_font(9))
+        self.output.setWordWrap(True)
+        self.output.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.output.hide()
+        box.addWidget(self.output)
+        after = QHBoxLayout()
+        self.ask_button = QPushButton("Ask about this")
+        self.ask_button.setToolTip("Send what it printed with your next "
+                                   "question")
+        self.ask_button.clicked.connect(self.ask_about)
+        self.show_button = QPushButton("See console")
+        self.show_button.clicked.connect(panel.show_console)
+        for b in (self.ask_button, self.show_button):
+            b.hide()
+            after.addWidget(b)
+        after.addStretch()
+        box.addLayout(after)
+        self._printed = ""
 
     def run(self) -> None:
-        self._panel.run_command.emit(self.command.code)
-        self._settle("Ran in the console.")
+        runner = self._panel.runner
+        if runner is None:
+            return
+        self._settle("Running…")
+        result = runner(self.command.code)
+        if not isValid(self):               # Clear, while it was running
+            return
+        if result.error == BUSY:
+            for b in (self.run_button, self.paste_button, self.dismiss_button):
+                b.setEnabled(True)
+            self.status.setText("Not run: the console is busy with something "
+                                "else. Try again when it is done.")
+            return
+        self._printed = result.display()
+        self.status.setText("Evans stopped with an error:" if result.error
+                            else "Evans answered:" if self._printed
+                            else "Ran in the console.")
+        if result.error:
+            self.output.setStyleSheet(f"color: {theme.tokens().hold_ink};")
+        if self._printed:
+            self.output.setText(_clip(self._printed))
+            self.output.show()
+            self.ask_button.show()
+        self.show_button.show()
+
+    def ask_about(self) -> None:
+        self._panel.pin_result(self.command.code, self._printed)
 
     def paste(self) -> None:
         self._panel.paste_command.emit(self.command.code)
@@ -856,3 +931,16 @@ class CommandCard(QFrame):
             b.setEnabled(False)
         self.status.show()
         self.status.setText(message)
+
+
+#: How many lines of a command's output its card shows; the console has all.
+SHOWN_LINES = 20
+
+
+def _clip(text: str) -> str:
+    lines = text.split("\n")
+    more = len(lines) - SHOWN_LINES
+    if more <= 1:
+        return text
+    return "\n".join([*lines[:SHOWN_LINES],
+                      f"… {more} more lines in the console"])

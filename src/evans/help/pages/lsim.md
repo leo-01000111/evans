@@ -18,7 +18,7 @@ With an `ss` model a third output `x` is the state at each time, one column per 
 
 `lsim(sys, u, t, x0)` starts from the initial state `x0` instead of from rest. The state is the one of a state-space model, so give `x0` with an `ss` model, one entry per state. A scalar `0` or `[]` is accepted as zero initial state.
 
-`lsim(sys, u, t, x0, method)` and `lsim(sys, u, t, method)` choose how the input is read between the samples: `'zoh'` holds each sample until the next one, `'foh'` joins the samples with straight lines. Without a method Evans uses `'foh'`; MATLAB's `'auto'` picks `'zoh'` for an input that jumps, so give `'zoh'` for a stepped input such as `[0 1 1]`. Another word is an error.
+`lsim(sys, u, t, x0, method)` and `lsim(sys, u, t, method)` choose how the input is read between the samples: `'zoh'` holds each sample until the next one, `'foh'` joins the samples with straight lines. Without a method (or with `'auto'`) Evans looks at the input: one that jumps, such as `[0 0 1 1]`, is held, and any other is joined with straight lines. An input jumps when it crosses more than three quarters of its whole range between two samples. Give the method yourself when `u` has only a few samples. Another word is an error.
 
 With output arguments nothing is drawn. `y` is the response with one row per sample and one column per output (a column for one output) and `t` the matching time column.
 

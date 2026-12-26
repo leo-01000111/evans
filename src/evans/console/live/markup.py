@@ -27,6 +27,16 @@ from typing import Any
 PUNCTUATION = set("\\`*_{}[]()#+-.!$|<>~^&%\"'")
 
 
+def is_web_link(url: str) -> bool:
+    """
+    Whether a script's link stays a link: a web or mail address, or a place
+    in the same page. ``file:`` and network paths could start a program on
+    one click, and scripts are passed around, so those show as plain text.
+    """
+    return re.match(r"(https?://|mailto:|#)", url.strip(),
+                    re.IGNORECASE) is not None
+
+
 @dataclass
 class Node:
     """
@@ -348,6 +358,8 @@ def _inline_html(nodes: list[Node], evaluate, math_image) -> str:
             out.append(f"<code>{html.escape(n.text)}</code>")
         elif n.kind == "math":
             out.append(_math_html(n.text, n.display, math_image))
+        elif n.kind == "link" and not is_web_link(n.url):
+            out.append(_inline_html(n.children, evaluate, math_image))
         elif n.kind == "link":
             out.append(f'<a href="{html.escape(n.url, quote=True)}">'
                        f"{_inline_html(n.children, evaluate, math_image)}</a>")
@@ -404,6 +416,8 @@ def _inline_tex(nodes: list[Node], evaluate) -> str:
             out.append(f"\\texttt{{{escape_tex(n.text)}}}")
         elif n.kind == "math":
             out.append(f"\\[{n.text}\\]" if n.display else f"${n.text}$")
+        elif n.kind == "link" and not is_web_link(n.url):
+            out.append(_inline_tex(n.children, evaluate))
         elif n.kind == "link":
             url = n.url.replace("%", r"\%").replace("#", r"\#")
             out.append(f"\\href{{{url}}}{{{_inline_tex(n.children, evaluate)}}}")

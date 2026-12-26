@@ -92,6 +92,7 @@ from ..code.completion import code_request
 from ..code.latex import labels_in, latex_request
 from ..code.popup import CompletionController
 from ..design import NORMAL, TIGHT
+from ..links import open_link
 from ..project_files import moved
 from ..sim.arrange import (
     attach_overflow_menu,
@@ -204,7 +205,10 @@ class MathTextView(QTextBrowser):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setOpenExternalLinks(True)
+        # The script may be a stranger's: web links only, and no pictures
+        # but the equations added below.
+        self.setOpenLinks(False)
+        self.anchorClicked.connect(open_link)
         self.setFrameShape(QFrame.NoFrame)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -233,6 +237,9 @@ class MathTextView(QTextBrowser):
         return (f'<img src="{name}" width="{round(width / ratio)}" '
                 f'height="{round(height / ratio)}" '
                 f'style="vertical-align: middle">')
+
+    def loadResource(self, kind, name):                # noqa: N802 (Qt API)
+        return None
 
     def set_markup_html(self, html: str) -> None:
         self.setHtml(html)

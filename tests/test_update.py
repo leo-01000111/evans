@@ -423,3 +423,21 @@ def test_background_work_reports_back_on_the_gui_thread():
     worker = next(r for r in results if r[1] is not None)
     assert worker == ("evans-update", threading.main_thread())
     assert any(isinstance(r, UpdateError) for r, _ in results)
+
+
+def test_installers_of_past_updates_are_deleted(tmp_path, monkeypatch):
+    monkeypatch.setattr(update, "__version__", "1.0.2")
+    folder = tmp_path / "Evans-update"
+    folder.mkdir()
+    for name in ("Evans-Setup-1.0.1.exe", "Evans-Setup-1.0.2.exe",
+                 "Evans-Setup-1.0.3.exe", "Evans-Setup-1.0.3.exe.part",
+                 "notes.txt"):
+        (folder / name).write_bytes(b"x")
+    assert update.clear_old_downloads(folder) == 3
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "Evans-Setup-1.0.3.exe", "notes.txt"]
+    for path in folder.iterdir():
+        path.unlink()
+    assert update.clear_old_downloads(folder) == 0
+    assert not folder.exists()
+    assert update.clear_old_downloads(folder) == 0

@@ -317,6 +317,13 @@ class _Vec:
 _AUTO = None
 
 
+def _diff_axis(a, dim) -> int:
+    """The way ``diff`` runs: along a row, down the columns of anything else."""
+    if dim is not None and np.size(dim):
+        return int(np.asarray(dim).reshape(-1)[0]) - 1
+    return 1 if a.shape[0] == 1 else 0
+
+
 class Datetime(_Vec):
     ml_class = "datetime"
 
@@ -509,14 +516,13 @@ class Datetime(_Vec):
 
     ml_median = ml_mean
 
-    def ml_diff(self, lib, n=1):
-        f = self
-        for _ in range(int(n)):
-            v = f.flat()
-            f = Duration(((v[1:] - v[:-1]).astype("timedelta64[us]")
-                          .astype(float) / 1e6).reshape(-1, 1)) \
-                if f is self else Duration(np.diff(f.flat()).reshape(-1, 1))
-        return f
+    def ml_diff(self, lib, n=1, dim=None):
+        if int(n) == 0:
+            return self
+        axis = _diff_axis(self.a, dim)
+        steps = np.diff(self.a, axis=axis).astype("timedelta64[us]")
+        secs = np.where(np.isnat(steps), np.nan, steps.astype(float) / 1e6)
+        return Duration(np.diff(secs, n=int(n) - 1, axis=axis))
 
     def ml_isequal(self, lib, *others):
         return all(isinstance(o, Datetime) and o.a.shape == self.a.shape
@@ -790,8 +796,9 @@ class Duration(_Vec):
     def ml_abs(self, lib):
         return abs(self)
 
-    def ml_diff(self, lib, n=1):
-        return self._new(np.diff(self.flat(), n=int(n)).reshape(-1, 1))
+    def ml_diff(self, lib, n=1, dim=None):
+        return self._new(np.diff(self.a, n=int(n),
+                                 axis=_diff_axis(self.a, dim)))
 
     def ml_isequal(self, lib, *others):
         return all(isinstance(o, Duration) and o.a.shape == self.a.shape

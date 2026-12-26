@@ -17,6 +17,60 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.2">
+      <div class="card prose notes">
+        <h2>1.0.2 &middot; 26 December 2026</h2>
+        <p>Clearer plots and controls, help when something goes wrong, a safer Cedric, and wrong answers that a comparison with GNU Octave and a review of the project found.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>lsim</code> without a method holds an input that jumps: <code>lsim(tf(1,[1 1]),[0 0 1 1 1],0:4)</code> is 0, 0, 0, 0.632, 0.865 (was 0, 0, 0.368, 0.767, 0.914). Give <code>'foh'</code> for the old answer. Smooth inputs are unchanged.</li>
+          <li>Simulator: very fast transfer functions are as accurate as slow ones. A 1 ns lag run for 5 ns is right to 2e-7 (was wrong by up to 0.34).</li>
+          <li><code>diff</code> of a row of dates or durations is a row (was a column).</li>
+          <li><code>strcmp</code> and <code>strcmpi</code> of two equal char matrices are true (were false).</li>
+          <li>The poles from <code>lqr</code>, <code>lqi</code> and <code>lqe</code>, and the values from <code>hsvd</code>, are columns (were rows).</li>
+          <li><code>str2double('1 2')</code> is <code>NaN</code> (was 12), and <code>sprintf('%s',3.5)</code> is <code>3.500000e+00</code> (was <code>3.5</code>).</li>
+          <li>The <code>Count</code> of a <code>containers.Map</code> is a <code>uint64</code> (was a double).</li>
+          <li>The DC motor example settles without overshoot.</li>
+        </ul>
+        <h3>Security</h3>
+        <ul>
+          <li>A link in a live script or in one of Cedric's answers opens only when it is a web or mail address. One to a file or a program did open. Pictures in his answers are not loaded.</li>
+        </ul>
+        <h3>Analyse</h3>
+        <ul>
+          <li>The loop is still there the next time Evans opens, with no project needed. After a crash Evans offers it back.</li>
+          <li>An unstable closed loop is announced in the loop bar and in the step metrics, and its poles are marked in red on the root locus.</li>
+          <li>Bode magnitude and phase share one frequency axis and are taller. The grid is drawn under curves, markers and legends.</li>
+          <li>Each plot pane can copy or save its figure on a white page (PNG, SVG, PDF). Export has <em>Active pane as figure…</em> and <em>All panes as PNG…</em>.</li>
+          <li>Design shows the controls and the numbers first and the plot below. The gain panel has one labelled row for each target.</li>
+          <li>Numerators and denominators can be typed as polynomials, such as <code>s(s+1)(s+5)</code>.</li>
+          <li><em>Edit loop</em> says whether the block and the closed loop are stable, marginally stable or unstable.</li>
+          <li>A first launch in a low window opens two panes.</li>
+        </ul>
+        <h3>Model</h3>
+        <ul>
+          <li>The first Run shows a plot, and a run with no scope open offers its signals.</li>
+          <li>A touchpad no longer makes the canvas zoom wildly, and a pinch zooms.</li>
+          <li>Saving a model includes values typed but not applied.</li>
+        </ul>
+        <h3>Cedric</h3>
+        <ul>
+          <li>The card of a command shows what Evans answered, or its error, and says when the console was busy. <em>Ask about this</em> sends the answer with your next question.</li>
+          <li>He is told never to work out numbers himself, but to propose the command that does.</li>
+          <li>He uses a model that is still offered, and says when an answer was cut off.</li>
+          <li>The setup card says what is sent.</li>
+        </ul>
+        <h3>Help and files</h3>
+        <ul>
+          <li><em>Help &gt; Report a problem</em> shows a report to edit and copy. More errors reach the log.</li>
+          <li>Search understands everyday words and looks inside help pages.</li>
+          <li>The installers of past updates are deleted (124 MB each), also by the uninstaller.</li>
+          <li>Qt Virtual Keyboard is no longer shipped.</li>
+          <li>Cedric may be passed on inside unchanged copies of Evans. <em>About</em> links to the privacy page.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.1">
       <div class="card prose notes">
         <h2>1.0.1 &middot; 26 December 2026</h2>

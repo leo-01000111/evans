@@ -29,6 +29,7 @@ from .markup import (
     _find,
     _math_end,
     escape_tex,
+    is_web_link,
     resolve,
 )
 
@@ -110,7 +111,8 @@ def inline_latex_text(s: str, *, evaluate: Evaluator | None = None,
             if m:
                 url = m.group(2).replace("%", r"\%").replace("#", r"\#")
                 inner = inline_latex_text(m.group(1), evaluate=evaluate)
-                out.append(f"\\href{{{url}}}{{{inner}}}")
+                out.append(f"\\href{{{url}}}{{{inner}}}"
+                           if is_web_link(m.group(2)) else inner)
                 i = m.end()
                 continue
         if c == "%":

@@ -7430,9 +7430,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def _compare_text(self, a, b, same):
         """``strcmp`` and friends: a logical per element when either side
         is a cell, one value otherwise."""
+        def alike(x, y):
+            if isinstance(x, CharMatrix) and isinstance(y, CharMatrix):
+                return len(x.rows) == len(y.rows) and all(
+                    same(p, q) for p, q in zip(x.rows, y.rows, strict=True))
+            return isinstance(x, str) and isinstance(y, str) and same(x, y)
+
         ca, cb = isinstance(a, Cell), isinstance(b, Cell)
         if not ca and not cb:
-            return isinstance(a, str) and isinstance(b, str) and same(a, b)
+            return bool(alike(a, b))
         shape = a if ca else b
         if (ca and not a) or (cb and not b):
             # An empty cell compares to nothing: an empty logical of its size.
@@ -7451,9 +7457,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return c
 
         n = max(len(a) if ca else 1, len(b) if cb else 1)
-        values = [bool(isinstance(pick(a, k), str)
-                       and isinstance(pick(b, k), str)
-                       and same(pick(a, k), pick(b, k))) for k in range(n)]
+        values = [bool(alike(pick(a, k), pick(b, k))) for k in range(n)]
         r, c = shape.dims
         if values:
             out = np.array(values, dtype=bool).reshape((c, r)).T
@@ -10444,7 +10448,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             t = np.arange(n) * dt
         try:
             out = api.lsim(sys, u, t, x0=x0, plot=(nargout == 0),
-                           method="foh" if method == "auto" else method)
+                           method=method)
         except ValueError as exc:
             raise MatlabError(f"lsim: {exc}") from None
         if nargout == 0:
@@ -10457,8 +10461,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             x = y[:, :0]
             if states.nstates:
                 x = np.asarray(api.lsim(
-                    states, u, t, x0=x0, plot=False,
-                    method="foh" if method == "auto" else method)[1])
+                    states, u, t, x0=x0, plot=False, method=method)[1])
                 x = x.reshape(len(y), states.nstates)
             return y, np.asarray(t_out).reshape(-1, 1), x
         return (y, np.asarray(t_out).reshape(-1, 1))[:nargout] \

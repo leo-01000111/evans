@@ -145,10 +145,13 @@ class MainWindow(QMainWindow):
         self._loop_undo = QUndoStack(self)
         self._loop_undo.setUndoLimit(200)
         self._loop_baseline = session_dict(self._arch)
+        #: The loop Evans opens with when nothing better is known.
+        self._start_loop = self._loop_baseline
         self._undo_seen: dict = {}
         #: The open project (`open_project`), and the loop as written to its
         #: loop.json at the last save or load: the loop is unsaved while it
-        #: differs. Without a project the loop is scratch, as it always was.
+        #: differs. Without a project it is never asked about, but kept for
+        #: the next start (`reopen_loop`).
         self._project: projects.Project | None = None
         self._loop_saved: dict | None = None
         #: loop.json's bytes as last read or written here (None: unknown).
@@ -629,7 +632,9 @@ class MainWindow(QMainWindow):
             side.tab_changed.connect(
                 lambda _key, w=workspace: self._on_side_changed(w))
         panel = self._cedric_panel
-        panel.run_command.connect(self._console.execute)
+        panel.runner = self._console.execute
+        panel.show_console.connect(
+            lambda: self._stack.set_current(Workspace.CONSOLE))
         panel.paste_command.connect(self._console.recall)
         self._console.cedric_requested.connect(self._ask_cedric)
         self._place_cedric(self._stack.current)
@@ -990,7 +995,7 @@ class MainWindow(QMainWindow):
 
     def _settle_loop(self) -> bool:
         """A project's loop with changes not in loop.json. Without a
-        project the loop is scratch and is never asked about."""
+        project it is never asked about: it comes back at the next start."""
         if not self.loop_unsaved():
             return True
         self._stack.set_current(Workspace.ANALYSE)
@@ -1038,7 +1043,15 @@ class MainWindow(QMainWindow):
                 *self._loop_recovery_items()]
 
     def _loop_recovery_items(self) -> list:
-        """A project's loop, when it differs from its loop.json."""
+        """The loop, when a crash would lose it: a project's that differs
+        from its loop.json, or one outside a project that differs from what
+        the next start would show anyway."""
+        if self._project is None:
+            data = self._loop_data()
+            if data in (self._start_loop, persist.scratch_loop()):
+                return []
+            return [recovery.Item(recovery.LOOP, "loop", "Analyse loop",
+                                  json.dumps(data, indent=2))]
         if not self.loop_unsaved():
             return []
         return [recovery.Item(
@@ -1169,6 +1182,7 @@ class MainWindow(QMainWindow):
             self._recovery.stop()
         self._console.editor.remember_open()
         self._save_project_state()
+        self._keep_scratch_loop()
         persist.set_last_project(
             self._project.file if self._project is not None else None)
         self.save_layout()
@@ -2474,6 +2488,10 @@ class MainWindow(QMainWindow):
         if not settled and not self._settle_all():
             return False
         self._leave_documents()
+        if self._loop_data() != self._start_loop:
+            # Untouched, it says nothing: at startup a project opens before
+            # the loop kept from last time is back.
+            self._keep_scratch_loop()
 
         self._project = opened
         project_files.set_project(opened)
@@ -2598,12 +2616,40 @@ class MainWindow(QMainWindow):
         if workspace is not Workspace.START:      # a project is not Start
             self._stack.set_current(workspace)
 
+    def _keep_scratch_loop(self) -> None:
+        """Remember the loop outside any project for the next start; nothing
+        when it is still the one Evans opens with."""
+        if self._project is None:
+            data = self._loop_data()
+            persist.set_scratch_loop(
+                {} if data == self._start_loop else data)
+
+    def reopen_loop(self) -> bool:
+        """At startup: the Analyse loop Evans last closed with, unless a
+        project brought its own. Returns whether one came back."""
+        data = persist.scratch_loop()
+        if self._project is not None or not data:
+            return False
+        try:
+            self.change_loop("Open loop",
+                             lambda: load_session_dict(self._arch, data))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False                        # damaged: the default stays
+        self._loop_undo.clear()
+        if "snapshots" in data:
+            self._load_snapshots(data)
+        return True
+
     def _restore_loop(self, item) -> None:
-        """A project's loop left by a crash: its project opened, the loop
-        loaded over it and left unsaved."""
+        """A loop left by a crash. A project's: its project opened, the loop
+        loaded over it and left unsaved. One outside a project never lands
+        in an open one: it waits for the next start without a project."""
         try:
             data = json.loads(item.text)
         except ValueError:
+            return
+        if not item.path and self._project is not None:
+            persist.set_scratch_loop(data)
             return
         project_file = item.extra.get("project")
         if project_file and Path(project_file).is_file() and (

@@ -182,6 +182,35 @@ def download(release: Release, dest: Path | None = None, *,
     return target
 
 
+def clear_old_downloads(folder: Path | None = None) -> int:
+    """
+    Delete the installers of this version and older ones, and downloads that
+    never finished. Returns how many went. One for a newer version stays: it
+    may be waiting for another window to close. A file in use is left for
+    the next launch.
+    """
+    folder = folder or download_dir()
+    gone = 0
+    for path in folder.glob("Evans-Setup-*.exe*"):
+        name, unfinished = path.name, path.name.endswith(".part")
+        version = parse_version(
+            name.removesuffix(".part").removeprefix("Evans-Setup-")
+            .removesuffix(".exe"))
+        if version is None or (version > current_version()
+                               and not unfinished):
+            continue
+        try:
+            path.unlink()
+            gone += 1
+        except OSError:
+            pass
+    try:
+        folder.rmdir()                      # only when nothing is left in it
+    except OSError:
+        pass
+    return gone
+
+
 def can_install() -> bool:
     """
     Only an installed Evans.exe on Windows replaces itself. The installer

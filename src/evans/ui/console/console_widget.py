@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...console.interpreter import Interpreter, Result
+from ...console.interpreter import BUSY, Interpreter, Result
 from ...console.matlab import incomplete
 from ...console.mfile import read_m
 from .. import keys, theme
@@ -340,7 +340,7 @@ class ConsoleWidget(QWidget):
         """
         if self.busy:
             self._busy_note()
-            return Result(source, error="Busy: something is already running.")
+            return Result(source, error=BUSY)
         paused = self.interpreter.tracer.paused is not None
         if not echoed:
             first = DEBUG_PROMPT if paused else PROMPT

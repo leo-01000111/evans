@@ -104,6 +104,10 @@ Name: modelassoc; Description: "Open Evans models and projects (.evx, .fmdl, .ev
 ; settings live in the registry under Software\Evans and are never touched.
 Type: filesandordirs; Name: "{app}\_internal"
 
+[UninstallDelete]
+; What Evans' updater downloaded and did not get to delete.
+Type: filesandordirs; Name: "{%TEMP}\Evans-update"
+
 [Files]
 Source: "dist\Evans\*"; DestDir: "{app}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs

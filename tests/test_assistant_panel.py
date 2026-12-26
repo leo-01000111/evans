@@ -232,10 +232,11 @@ class TestAsking:
         assert editor.toPlainText() == text.replace("K = 3", "K = 2")
 
     def test_commands_run_only_when_asked(self, qapp):
+        from evans.console.interpreter import Result
         from evans.ui.assistant.panel import CommandCard
         panel = make_panel(qapp, Fake())
         ran, pasted = [], []
-        panel.run_command.connect(ran.append)
+        panel.runner = lambda code: ran.append(code) or Result(code)
         panel.paste_command.connect(pasted.append)
         panel.ask("plot it")
         assert ran == [] and pasted == []
@@ -248,6 +249,50 @@ class TestAsking:
         card = [w for w in panel.cards() if isinstance(w, CommandCard)][-1]
         card.run()
         assert ran == ["step(feedback(L, 1))"]
+
+    def _ran(self, qapp, result):
+        from evans.ui.assistant.panel import CommandCard
+        panel = make_panel(qapp, Fake())
+        panel.runner = lambda code: result
+        panel.ask("run it")
+        card = next(w for w in panel.cards() if isinstance(w, CommandCard))
+        card.run()
+        return panel, card
+
+    def test_the_card_shows_what_the_command_printed(self, qapp):
+        from evans.console.interpreter import Result
+        panel, card = self._ran(qapp, Result("x", output="Gm = 8.0"))
+        assert card.output.text() == "Gm = 8.0"
+        # It goes out with the next question only when asked to.
+        assert panel.pinned is None
+        card.ask_about()
+        assert "Gm = 8.0" in panel.pinned.attachment
+        assert "console output" in panel._chip_label.text()
+
+    def test_a_long_result_is_cut_on_the_card(self, qapp):
+        from evans.console.interpreter import Result
+        _, card = self._ran(qapp, Result(
+            "x", output="\n".join(str(i) for i in range(100))))
+        assert card.output.text().endswith("80 more lines in the console")
+
+    def test_a_failed_command_says_so(self, qapp):
+        from evans.console.interpreter import Result
+        _, card = self._ran(qapp, Result("x", error="Undefined: L"))
+        assert "error" in card.status.text()
+        assert "Undefined: L" in card.output.text()
+
+    def test_a_busy_console_leaves_the_command_to_run_later(self, qapp):
+        from evans.console.interpreter import BUSY, Result
+        _, card = self._ran(qapp, Result("x", error=BUSY))
+        assert "Not run" in card.status.text()
+        assert card.run_button.isEnabled()
+
+    def test_a_reply_fetches_no_pictures(self, qapp):
+        from evans.ui.assistant.panel import _prose
+        text = _prose("See ![x](file:///C:/a.png) <img src='file://h/b.png'> "
+                      "**now** [here](https://evans.leongorecki.eu)").text()
+        assert "<img" not in text and "a.png" not in text
+        assert "evans.leongorecki.eu" in text and "now" in text
 
     def test_edits_from_the_console_are_read_only(self, qapp):
         from evans.ui.assistant.panel import EditCard

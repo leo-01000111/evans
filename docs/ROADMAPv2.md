@@ -187,9 +187,8 @@ help page or is on the shrinking allowed list.
         numerator with `poly(A - b*C)` and does not round. A relative clean-up
         (entries below 1e-13 of the largest coefficient) would hide real tiny coefficients,
         so the rule needs MATLAB's own behaviour first.
-      - `lsim` without a method always reads the input as a first-order hold; MATLAB's
-        `'auto'` picks zero-order hold for an input that jumps. Evans needs MATLAB's test
-        for "jumps" (the documentation does not give it).
+      - `lsim` without a method holds an input that crosses more than three quarters of
+        its range in one sample (1.0.2). MATLAB's own test for "jumps" is not documented.
       - `/`, `mod`, `idivide`, `bitshift` and comparisons of 64-bit integers beyond 2^53
         still go through double.
       - `mat2str('abc')` returns `'abc'` with single quotes (the 2026-11 tests assert it);
