@@ -1326,9 +1326,9 @@ def pade(T: float, order: int = 2):
 
 def zn(sys, method: str = "ultimate", controller: str = "PID"):
     """Ziegler–Nichols tuning: ``'ultimate'`` or ``'step'``."""
-    from ..core.tuning import zn_step, zn_ultimate
+    from ..core.tuning import zn_gains, zn_step, zn_ultimate
     result = (zn_ultimate(sys) if method == "ultimate" else zn_step(sys))
-    return getattr(result, f"{controller}_params")
+    return zn_gains(result, controller, sys)
 
 
 def errconst(sys) -> dict[str, float]:

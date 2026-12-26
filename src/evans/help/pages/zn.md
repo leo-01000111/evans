@@ -13,9 +13,11 @@ Ziegler-Nichols tuning of a P, PI or PID controller, from the ultimate gain or f
 
 ## Description
 
-`p = zn(G)` applies the ultimate-gain (closed-loop oscillation) method to the plant `G` and returns PID gains. Evans finds the ultimate gain `Ku`, where the loop with proportional control sits on the stability boundary, and the period `Tu` of that oscillation, then applies the classic table: P uses `Kp = 0.5*Ku`; PI uses `Kp = 0.45*Ku` and `Ti = 0.833*Tu`; PID uses `Kp = 0.6*Ku`, `Ti = 0.5*Tu` and `Td = 0.125*Tu`. The loop must reach the boundary: a plant of relative degree 1 or 2 with no right-half-plane poles never does, and `zn` stops with an error.
+`p = zn(G)` applies the ultimate-gain (closed-loop oscillation) method to the plant `G` and returns PID gains. Evans finds the ultimate gain `Ku`, where the loop with proportional control sits on the stability boundary, and the period `Tu` of that oscillation, then applies the classic table: P uses `Kp = 0.5*Ku`; PI uses `Kp = 0.45*Ku` and `Ti = 0.833*Tu`; PID uses `Kp = 0.6*Ku`, `Ti = 0.5*Tu` and `Td = 0.125*Tu`. The loop has to be stable at low gain and lose stability at `Ku`. A loop whose root locus never crosses the imaginary axis, such as `1/(s+1)^2`, has no ultimate gain, and one that is unstable below the crossing does not suit the method; `zn` stops with an error for both.
 
 `p = zn(G, 'step')` uses the reaction-curve method instead. The tangent at the inflection point of the open-loop step response gives the apparent dead time `L` and time constant `T`, and with the DC gain `K` the rules are: P uses `Kp = T/(K*L)`; PI uses `Kp = 0.9*T/(K*L)` and `Ti = 3.33*L`; PID uses `Kp = 1.2*T/(K*L)`, `Ti = 2*L` and `Td = 0.5*L`. The method needs a response with an S shape; a first-order lag has no dead time and gives an error.
+
+Neither rule promises a stable loop. `zn` checks the closed loop with the gains it found, and stops with an error instead of returning gains that make it unstable.
 
 The third argument picks the controller: `'P'`, `'PI'` or `'PID'` (the default), in capitals. Any method other than `'ultimate'` is treated as `'step'`.
 

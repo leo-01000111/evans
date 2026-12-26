@@ -30,6 +30,7 @@ from ...core.tuning import (
     lag_tf,
     lead_tf,
     pid_tf,
+    zn_gains,
     zn_step,
     zn_ultimate,
 )
@@ -286,8 +287,10 @@ class DesignTab(QWidget, GuardedPanel):
 
     def _zn_step(self) -> None:
         G = self._arch.block_tf("G")
+        ctrl_type = self._zn_type.currentText()
         try:
             result = zn_step(G)
+            params = zn_gains(result, ctrl_type, G)
         except ValueError as exc:
             # The method does not apply to this plant. That is a real answer,
             # not a crash — show the reason, which says what to do instead.
@@ -295,8 +298,6 @@ class DesignTab(QWidget, GuardedPanel):
                 f"⚠ Reaction-curve method does not apply here:\n\n{exc}")
             return
 
-        ctrl_type = self._zn_type.currentText()
-        params = getattr(result, f"{ctrl_type}_params")
         self._load_pid_params(params)
         self._zn_result_label.setText(
             f"ZN step method:\n"
@@ -308,8 +309,10 @@ class DesignTab(QWidget, GuardedPanel):
 
     def _zn_ultimate(self) -> None:
         G = self._arch.block_tf("G")
+        ctrl_type = self._zn_type.currentText()
         try:
             result = zn_ultimate(G)
+            params = zn_gains(result, ctrl_type, G)
         except ValueError as exc:
             # The method does not apply to this plant. That is a real answer,
             # not a crash — show the reason, which says what to do instead.
@@ -317,8 +320,6 @@ class DesignTab(QWidget, GuardedPanel):
                 f"⚠ Ultimate-gain method does not apply here:\n\n{exc}")
             return
 
-        ctrl_type = self._zn_type.currentText()
-        params = getattr(result, f"{ctrl_type}_params")
         self._load_pid_params(params)
         self._zn_result_label.setText(
             f"ZN ultimate gain:\n"
