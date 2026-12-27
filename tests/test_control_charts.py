@@ -160,3 +160,20 @@ def test_analyse_shows_the_critical_point_too():
     (plot,) = viewer.findChildren(pg.PlotWidget)
     x, y = plot.getPlotItem().getViewBox().viewRange()
     assert -10 < x[0] < -1 and max(map(abs, y)) < 10
+
+
+def test_a_real_pole_crossing_the_axis_is_named():
+    import control as ctl
+
+    from evans.core.stability import marginal_gain, root_locus
+    unstable = ctl.tf([2.0], [1.0, -1.0])
+    data = root_locus(unstable)
+    assert (data.K_marginal, data.omega_marginal) == (0.5, 0.0)
+    assert data.K_values[-1] > 0.5
+    assert marginal_gain(unstable) is None          # nothing oscillates there
+    sampled = root_locus(ctl.tf([1.0], [1.0, -1.5], 0.1))
+    assert sampled.omega_marginal > 0               # z = -1, at K = 2.5
+    away = root_locus(ctl.tf([-1.0], [1.0, 1.0, 4.0]))
+    assert (away.K_marginal, away.omega_marginal) == (4.0, 0.0)
+    assert np.isnan(root_locus(ctl.tf([1.0], [1.0, 1.0])).K_marginal)
+    assert np.isnan(root_locus(ctl.tf([1.0], [1.0, 1.0, 0.0])).K_marginal)

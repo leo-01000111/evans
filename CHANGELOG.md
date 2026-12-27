@@ -24,6 +24,8 @@ is on `main` but not released yet goes under Unreleased.
 - `mat2str(zeros(2, 0))` is `zeros(2,0)` (was `[;]`).
 - `round` keeps odd whole numbers past 2^52 (they moved by one), and
   `round(0.49999999999999994)` is 0 (was 1).
+- The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
+  crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).
 - The Quantizer block rounds a value exactly half way away from zero, as `round` does
   (rounded it to the even step).

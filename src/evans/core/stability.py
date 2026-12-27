@@ -475,6 +475,8 @@ def root_locus(
     exact = marginal_gain(L)
     if exact is not None:
         K_marginal, w_marginal = exact
+    elif (still := _real_crossing_gain(L)) is not None:
+        K_marginal, w_marginal = still, 0.0
 
     # Asymptotes
     poles_L = ctl.poles(L)
@@ -645,6 +647,21 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
     return best
 
 
+def _real_crossing_gain(L: ctl.TransferFunction) -> float | None:
+    """
+    The ``K > 0`` at which a real pole of the closed loop crosses at zero
+    frequency (``s = 0``, or ``z = 1`` for a sampled loop): the least gain
+    that stabilises ``1/(s − 1)``. Nothing oscillates there, so
+    :func:`marginal_gain` leaves it out.
+    """
+    at = 1.0 if L.dt else 0.0
+    above = float(np.polyval(np.atleast_1d(L.num[0][0]).astype(float), at))
+    below = float(np.polyval(np.atleast_1d(L.den[0][0]).astype(float), at))
+    if abs(above) < 1e-12 * max(1.0, abs(below)) or -below / above <= 1e-9:
+        return None
+    return -below / above
+
+
 def _gain_at_unit_circle(L: ctl.TransferFunction) -> tuple[float, float] | None:
     """
     ``(K_u, ω_u)`` of a sampled loop: the smallest positive gain with a
@@ -724,7 +741,8 @@ def _estimate_max_K(L: ctl.TransferFunction) -> float:
         zeros = np.atleast_1d(ctl.zeros(L))
         spread = max([abs(p) for p in poles] + [abs(z) for z in zeros] + [1.0])
         order_excess = max(len(poles) - len(zeros), 1)
-        return float(max(10.0 * spread ** order_excess, 10.0))
+        return float(max(10.0 * spread ** order_excess, 10.0,
+                         2.5 * (_real_crossing_gain(L) or 0.0)))
     except Exception:  # noqa: BLE001
         return 50.0
 

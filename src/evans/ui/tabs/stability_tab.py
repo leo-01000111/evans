@@ -225,7 +225,7 @@ class StabilityTab(QWidget, GuardedPanel):
         else:
             stable = np.all(rl.roots.real < 0, axis=1)
             self._status_label.setText(
-                "No oscillating crossing of the imaginary axis found\n"
+                "The locus does not cross the imaginary axis\n"
                 + (f"(stable for every K up to {K_max:g})" if stable[1:].all()
                    else f"(unstable for every K up to {K_max:g})"
                    if not stable.any() else
