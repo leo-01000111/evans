@@ -297,3 +297,15 @@ def test_pole_placement_at_any_speed(pace):
         usual = design(ctl.ss(A, B, np.eye(3), 0), want).K
         other = design(ctl.ss(A * pace, B * pace, np.eye(3), 0), want * pace).K
         np.testing.assert_allclose(other, usual, rtol=1e-6)
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1e-3, 1e3, 1e7])
+def test_pole_placement_for_a_transfer_function_in_state_space(pace):
+    """Its companion form has entries from 1 to pace cubed."""
+    plant = ctl.tf2ss([pace ** 3], np.poly(np.array([-1, -2, -3.0]) * pace))
+    A, B = np.asarray(plant.A), np.asarray(plant.B)
+    want = np.array([-6, -5, -4.0]) * pace
+    for design in (statefbk.place, statefbk.acker):
+        K = design(plant, want).K
+        closed = np.poly(want)[1:]
+        np.testing.assert_allclose(-(A - B @ K)[0], closed, rtol=1e-6)

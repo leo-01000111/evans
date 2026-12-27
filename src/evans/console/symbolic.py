@@ -989,8 +989,8 @@ def _items(x) -> list:
 def _on_the_line(e, rule, var, *more):
     """
     ``rule(e, var, *more)`` with the variables taken as real numbers where
-    ``abs``, ``sign`` or ``heaviside`` acts on ``var``, as MATLAB's calculus
-    does: ``diff(abs(x))`` is ``sign(x)``. In the complex plane it has no
+    ``abs``, ``sign`` or ``heaviside`` acts on ``var``, as in real calculus:
+    ``diff(abs(x))`` is ``sign(x)``. In the complex plane it has no
     derivative, and sympy answers with ``real(x)`` and ``imag(x)``.
     """
     bends = [f for f in e.atoms(sp.Abs, sp.sign, sp.Heaviside) if f.has(var)]
@@ -1013,8 +1013,8 @@ def derivative(e, *args):
 def _antiderivative(e, var):
     """
     ``sympy.integrate``, with a term that holds one ``abs``, ``sign`` or
-    ``heaviside`` of a straight line written as MATLAB writes it instead of
-    case by case: ``g(x)*sign(x - c)`` gives ``(G(x) - G(c))*sign(x - c)``.
+    ``heaviside`` of a straight line written in closed form instead of case
+    by case: ``g(x)*sign(x - c)`` gives ``(G(x) - G(c))*sign(x - c)``.
     """
     kinds = (sp.Abs, sp.sign, sp.Heaviside)
     total = sp.S.Zero

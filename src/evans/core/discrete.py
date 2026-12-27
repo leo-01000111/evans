@@ -331,8 +331,8 @@ def deadbeat(sys) -> np.ndarray:
         raise DiscreteError(
             f"deadbeat design here is single-input; this system has "
             f"{B.shape[1]} inputs")
-    return np.atleast_2d(
-        np.asarray(ctl.acker(np.asarray(sys.A), B, [0.0] * n), dtype=float))
+    from .statefbk import ackermann_gain
+    return ackermann_gain(sys, [0.0] * n)
 
 
 def settling_samples(sys, K: np.ndarray, tol: float = 1e-9,

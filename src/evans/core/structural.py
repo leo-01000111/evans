@@ -35,7 +35,7 @@ from scipy.linalg import (
     solve_sylvester,
 )
 
-from ..numerics import own_units
+from ..numerics import own_units, power_of_two
 from .statespace import StateSpaceError
 
 
@@ -139,8 +139,10 @@ def analyse_structure(sys: ctl.StateSpace,
     Wc = controllability_matrix(A, B)
     Wo = observability_matrix(A, C)
     if tol is None:         # no verdict depends on a unit, so none is seen
-        unit = 2.0 ** np.round(np.log2(float(np.linalg.norm(A)) or 1.0))
-        A, B, C = A / unit, _unit_rows(B.T).T, _unit_rows(C)
+        small, pace, *_ = own_units(sys)
+        size = power_of_two(np.linalg.norm(small.A))
+        A, unit = np.asarray(small.A) / size, pace * size
+        B, C = _unit_rows(np.asarray(small.B).T).T, _unit_rows(np.asarray(small.C))
     ctrb_rank = int(np.linalg.matrix_rank(
         controllability_matrix(A, B) if tol is None else Wc, tol=tol))
     obsv_rank = int(np.linalg.matrix_rank(

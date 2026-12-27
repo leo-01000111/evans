@@ -28,7 +28,7 @@ import numpy as np
 from scipy.linalg import solve_continuous_are, solve_discrete_are
 from scipy.signal import place_poles as _scipy_place
 
-from ..numerics import power_of_two
+from ..numerics import own_units, power_of_two
 from .statespace import StateSpaceError, state_space
 from .structural import analyse_structure
 
@@ -88,8 +88,8 @@ def place(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     _check_request(sys, desired)
 
     try:
-        pace, push = power_of_two(np.linalg.norm(A)), power_of_two(np.linalg.norm(B))
-        result = _scipy_place(A / pace, B / push, desired / pace)
+        A, B, pace, units = _scaled(sys)
+        result = _scipy_place(A, B, desired / pace)
     except ValueError as exc:
         raise DesignError(
             f"pole placement failed: {exc}. Repeated poles cannot exceed the "
@@ -97,7 +97,7 @@ def place(sys: ctl.StateSpace, desired) -> FeedbackDesign:
             f"all."
         ) from exc
 
-    K = np.atleast_2d(result.gain_matrix) * (pace / push)
+    K = np.atleast_2d(result.gain_matrix) * units
     return _assemble(sys, K, "pole placement", requested=desired)
 
 
@@ -118,10 +118,26 @@ def acker(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     desired = np.asarray(desired, dtype=complex).ravel()
     _check_request(sys, desired)
 
-    pace, push = power_of_two(np.linalg.norm(A)), power_of_two(np.linalg.norm(B))
-    K = np.atleast_2d(np.asarray(ctl.acker(
-        A / pace, B / push, desired / pace), dtype=float)) * (pace / push)
-    return _assemble(sys, K, "Ackermann", requested=desired)
+    return _assemble(sys, ackermann_gain(sys, desired), "Ackermann",
+                     requested=desired)
+
+
+def ackermann_gain(sys: ctl.StateSpace, desired) -> np.ndarray:
+    """``K`` from Ackermann's formula, worked out in the model's own units."""
+    A, B, pace, units = _scaled(sys)
+    return np.atleast_2d(np.asarray(
+        ctl.acker(A, B, np.asarray(desired) / pace), dtype=float)) * units
+
+
+def _scaled(sys: ctl.StateSpace):
+    """``(A, B, pace, units)``: matrices of ordinary size, on which a gain
+    ``K`` for the poles ``p/pace`` stands for ``K*units`` and ``p``."""
+    A, B = _matrices(sys)
+    if B.shape[1] == 1:         # one gain only does it, in any coordinates
+        small, pace, _, size = own_units(sys)
+        return np.asarray(small.A), np.asarray(small.B), pace, 1 / size
+    pace, push = (power_of_two(np.linalg.norm(M)) for M in (A, B))
+    return A / pace, B / push, pace, pace / push
 
 
 def _check_request(sys, desired) -> None:
@@ -130,9 +146,10 @@ def _check_request(sys, desired) -> None:
         raise DesignError(
             f"give one desired eigenvalue per state: {n} needed, "
             f"{len(desired)} given")
-    imag = desired[np.abs(desired.imag) > 1e-12]
+    size = np.abs(desired).max(initial=0.0)
+    imag = desired[np.abs(desired.imag) > 1e-12 * size]
     for lam in imag:
-        if not np.any(np.abs(desired - np.conj(lam)) < 1e-9):
+        if not np.any(np.abs(desired - np.conj(lam)) < 1e-9 * size):
             raise DesignError(
                 f"complex eigenvalue {lam} has no conjugate partner. A real "
                 f"gain matrix can only produce conjugate pairs.")

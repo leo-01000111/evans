@@ -16,11 +16,12 @@ nanoseconds or for days.
 
 - `norm`, `getPeakGain`, `hsvd` and `balred` are right for very fast and very slow plants: at
   1e7 rad/s, `norm(G, Inf)` could come out a thousand times too small.
-- `c2d` of a transfer function with a very large or very small gain keeps its digits (a gain
-  of 1e10 moved the DC gain by several percent).
+- `c2d` of a transfer function with a very large or very small gain keeps its digits: with
+  0.1 s samples, `1e-14/(s^2 + 3s + 2)` came out with a DC gain 29 % too large.
 - `zero` of a state-space model no longer lists a zero near infinity (about 1e15) that the
   model does not have.
-- `place` and `acker` work on plants at 1e7 rad/s and beyond (stopped with "not reachable").
+- `place`, `acker` and `estim` work on very fast plants. A third-order transfer function at
+  1e7 rad/s, turned into state space, stopped them with "not controllable" or "not observable".
 - `estim(sys, L)` takes any column as the gain, as in MATLAB. One whose numbers were all
   negative was read as pole locations, with a warning. Poles go in a row.
 - `int` of a symbolic step over a range counts both sides of the step:
