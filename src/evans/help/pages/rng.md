@@ -19,7 +19,7 @@ Seed 0 is MATLAB's default generator state, so `rng(0)` and `rng('default')` fol
 
 `s = rng` returns the current settings as a struct with fields `Type`, `Seed` and `State`, and `rng(s)` restores them, so the stream continues from where `s` was taken. `sprev = rng(seed)` returns the settings before the change.
 
-`rand` uses the generator that is MATLAB's default, the Mersenne Twister. `randn`, `randi` and `randperm` repeat with a seed too, but their numbers are not MATLAB's. Only the `'twister'` generator is supported.
+`rand` uses the generator that is MATLAB's default, the Mersenne Twister. `randi` and `randperm(n)` give MATLAB's numbers for a seed too. `randn` and `randperm(n, k)` repeat with a seed, but their numbers are not MATLAB's. Only the `'twister'` generator is supported.
 
 ## Example
 

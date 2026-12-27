@@ -3958,12 +3958,21 @@ class Runtime:
                     out.empty_dims = (0, 1)           # c(:) is a column
                 return out
             idx = np.atleast_1d(self._indices(args[0], len(c))).tolist()
-            column = n == 1 and r > 1
-            out = kind((c[i] for i in idx), rows=len(idx) if column else 1)
+            given = np.asarray(_resolve(args[0], len(c)))
+            shape = given.shape if given.ndim > 1 else (1, given.size)
+            if given.dtype == bool:
+                shape = (1, len(idx)) if shape[0] == 1 else (len(idx), 1)
+            if len(shape) == 2 and 1 in shape and (r == 1) != (n == 1):
+                # A vector picked from a vector keeps the vector's direction;
+                # anything else has the shape of the index.
+                shape = (1, len(idx)) if r == 1 else (len(idx), 1)
+            column = shape[1] == 1 and shape[0] != 1
+            out = kind((c[i] for i in idx), rows=shape[0] if idx else 1)
+            if idx and len(shape) > 2:
+                out.nd = shape
             if not idx:
                 # Nothing picked: a vector keeps its orientation (1×0, 0×1);
                 # an index of [] (0×0) gives 0×0.
-                given = np.asarray(_resolve(args[0], len(c)))
                 if given.dtype == bool or given.shape != (0, 0):
                     out.empty_dims = (0, 1) if column else (1, 0)
                 if kind is StructArray:

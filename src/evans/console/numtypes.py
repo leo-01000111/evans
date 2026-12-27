@@ -67,7 +67,7 @@ round fix
 
 #: Functions that make typed values out of untyped inputs.
 BUILD = frozenset(list(INT_NAMES) + """
-single double logical cast zeros ones eye intmax intmin realmax realmin
+single double logical cast zeros ones eye randi intmax intmin realmax realmin
 flintmax eps typecast audioread fread nan NaN inf Inf tic rand randn
 cellfun arrayfun imread
 """.split())

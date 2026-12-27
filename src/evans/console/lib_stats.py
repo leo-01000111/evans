@@ -1364,14 +1364,15 @@ class StatsLibrary:
         if lo != int(lo) or hi != int(hi) or hi < lo or (lim.size == 1
                                                          and hi < 1):
             raise MatlabError(bad)
-        for d in dims:
-            if isinstance(d, str) and d.lower() != "double":
-                raise MatlabError(f"randi: Evans returns doubles only; "
-                                  f"'{d}' is not supported.")
-        r, c = self._dims(tuple(d for d in dims if not isinstance(d, str)))
-        out = np.random.randint(int(lo), int(hi) + 1, size=(r, c)).astype(
-            float)
-        return _out(out)
+        dims, cls = self._class_argument(dims)
+        # One uniform number for each integer, as MATLAB: randi repeats its
+        # numbers for a seed.
+        u = np.asarray(self.f_rand(*dims))
+        out = np.floor(u * (hi - lo + 1)) + lo
+        out = float(out) if out.size == 1 else out
+        if cls in (None, "double"):
+            return out
+        return out != 0 if cls == "logical" else _mr._nt.cast(out, cls)
 
     def f_randsample(self, pop, k, replace=False, w=None):
         """``randsample(n, k)``, ``randsample(values, k, replace, weights)``:
@@ -1413,7 +1414,8 @@ class StatsLibrary:
             raise MatlabError("K must be a nonnegative integer.")
         if k > n:
             raise MatlabError("K must be less than or equal to N.")
-        out = np.random.permutation(n)[:int(k)] + 1.0
+        # The order of n uniform numbers: MATLAB's randperm(n) for a seed.
+        out = np.argsort(np.random.rand(n))[:int(k)] + 1.0
         return _out(out.reshape(1, -1)) if out.size else np.zeros((1, 0))
 
     _rng_seed = 0

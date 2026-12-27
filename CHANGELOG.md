@@ -7,6 +7,19 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- `randi` and `randperm(n)` give MATLAB's numbers for a seed, as `rand` does: after
+  `rng(0)`, `randi(10, 1, 5)` is `9 10 2 10 7` (repeated, but with other numbers).
+- A piece of a cell or struct array has the shape of its index: `c([1 2; 3 4])` is 2-by-2
+  (was a row).
+
+### Fixed
+
+- `randi` makes arrays of the integer classes, `single` and `logical`.
+
 ## 1.0.6 - 2026-12-27
 
 Large 64-bit integers are exact, arrays with three dimensions work page by page, and

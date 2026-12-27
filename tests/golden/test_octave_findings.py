@@ -128,3 +128,20 @@ def test_nearest_goes_up_half_way():
 def test_zeros_are_a_column():
     assert value("q = isequal(size(zero(tf([1 2 3], [1 1 1 1]))), [2 1]);")
     assert value("[z, q] = zero(tf([2 4], [1 1 1]));") == pytest.approx(2)
+
+
+def test_randi_and_randperm_give_the_documented_numbers():
+    assert value("rng default; q = randi([-10 10], 1, 10);").tolist() \
+        == [7, 9, -8, 9, 3, -8, -5, 1, 10, 10]
+    assert value("rng(0); q = randi(100, 1, 4, 'int16');").tolist() == [82, 91, 13, 92]
+    assert value("rng(0); q = randperm(8);").tolist() == [6, 3, 7, 8, 5, 1, 2, 4]
+    assert value("rng(0); q = class(randi([0 1], 5, 'logical'));") == "logical"
+    assert value("q = isequal(size(randi(5, 0, 3)), [0 3]) && randi(1) == 1;") is True
+
+
+def test_a_cell_takes_the_shape_of_its_index():
+    assert value("c = {1, 2, 3, 4}; q = size(c([1 2; 3 4]));").tolist() == [2, 2]
+    assert value("c = {1 2; 3 4}; q = size(c([1; 2; 3]));").tolist() == [3, 1]
+    assert value("c = {1; 2; 3; 4}; q = size(c([1 2 3]));").tolist() == [3, 1]
+    assert value("c = {1 2; 3 4}; q = size(c(logical([1 0; 1 1])));").tolist() == [3, 1]
+    assert value("s = struct('a', {1, 2, 3}); q = size(s([1; 2]));").tolist() == [1, 2]

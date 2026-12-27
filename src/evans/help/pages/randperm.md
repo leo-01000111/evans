@@ -11,7 +11,7 @@ Random permutation of the integers 1 to n.
 
 `randperm(n)` returns a row vector with the integers 1 to `n` in random order. `randperm(n, k)` returns `k` of them, all different; `k` must not exceed `n`.
 
-[rng](rng) seeds the generator. The permutation for a given seed differs from MATLAB's.
+[rng](rng) seeds the generator. `randperm(n)` gives MATLAB's permutation for a seed; `randperm(n, k)` with `k` below `n` does not.
 
 ## Example
 
