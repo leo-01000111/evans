@@ -87,9 +87,9 @@ def test_a_built_in_shows_every_form_on_its_help_page():
 
 
 def test_no_page_falls_back_to_the_signature_table():
-    target = resolve("atan2")
+    target = resolve("angle")
     assert target.kind == SIGNATURE and not target.followable
-    assert target.syntax == ["atan2(y, x)"]
+    assert target.syntax == ["angle(z)"]
 
 
 def test_matlab_order_variable_then_local_then_file_then_built_in(tmp_path):
@@ -110,7 +110,7 @@ def test_the_popup_text():
     assert "r = helper(x)" in shown and "Adds one" in shown
     assert "Ctrl+click to go to it" in shown
     assert "help page" in popup_html(resolve("step"))
-    assert "Ctrl+click" not in popup_html(resolve("atan2"))
+    assert "Ctrl+click" not in popup_html(resolve("angle"))
 
 
 # ── in the panel ────────────────────────────────────────────────
@@ -208,7 +208,7 @@ def test_holding_ctrl_underlines_only_what_can_be_followed(panel):
     from PySide6.QtWidgets import QApplication
 
     panel.editor.new_document()
-    panel.editor.set_text("y = atan2(1, 2) + abs(-1);")
+    panel.editor.set_text("y = angle(1+2i) + abs(-1);")
     code = panel.editor.code
 
     def move(column):
@@ -219,7 +219,7 @@ def test_holding_ctrl_underlines_only_what_can_be_followed(panel):
         return [s for s in code.extraSelections()
                 if s.format.fontUnderline()]
 
-    assert not move(6)                            # atan2: a signature only
+    assert not move(6)                            # angle: a signature only
     underlined = move(19)                         # abs: it has a page
     assert len(underlined) == 1
     cursor = underlined[0].cursor
