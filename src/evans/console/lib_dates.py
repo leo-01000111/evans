@@ -288,8 +288,7 @@ class _Vec:
         return type(self)(self.a, self._check_format(str(a[0]))).texts()
 
     def ml_cellstr(self, lib, *a):
-        t = self._texts_in(a)
-        return t[0] if len(t) == 1 else Cell(t, rows=len(t))
+        return Cell(self._texts_in(a), rows=self.a.shape[0])
 
     def ml_char(self, lib, *a):
         """A char matrix, one row per element, padded with blanks."""
