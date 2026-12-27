@@ -7,15 +7,6 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
-
-- `union`, `intersect`, `setdiff` and `setxor` take `'rows'`.
-- `setxor` gives its indices, keeps the order with `'stable'`, and answers two matrices with
-  a column (was a row).
-- `deblank` of a table of characters keeps its rows equally long, and `string` takes one.
-- `structfun` without an output shows its answer (printed nothing), and `rgb2gray` takes a
-  colour map.
-
 ## 1.0.8 - 2026-12-27
 
 Wrong answers in state-space commands, symbolic integrals with steps, and models that run for
@@ -42,6 +33,12 @@ nanoseconds or for days.
   were taken for one.
 - A Rate Limiter or Backlash block in a run of hours or days no longer holds the solver to
   steps of a few milliseconds.
+- `union`, `intersect`, `setdiff` and `setxor` take `'rows'`.
+- `setxor` gives its indices, keeps the order with `'stable'`, and answers two matrices with
+  a column (was a row).
+- `deblank` of a table of characters keeps its rows equally long, and `string` takes one.
+- `structfun` without an output shows its answer (printed nothing), and `rgb2gray` takes a
+  colour map.
 
 ## 1.0.7 - 2026-12-27
 
