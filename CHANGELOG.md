@@ -15,10 +15,18 @@ is on `main` but not released yet goes under Unreleased.
   `rng(0)`, `randi(10, 1, 5)` is `9 10 2 10 7` (repeated, but with other numbers).
 - A piece of a cell or struct array has the shape of its index: `c([1 2; 3 4])` is 2-by-2
   (was a row).
+- Text with more than one row, `a = ['abc'; 'def']`, can be written into: `a(1, 2) = 'X'`,
+  `a(3, :) = 'ghi'`, `a(1, :) = []` and `a(:) = 'q'` gave something else without an error.
+  `a = 'abc'; a(2, :) = 'def'` makes the second row (made one long row).
+- `'abc''` and `a(:)` of text are columns, and `a'` turns a table of text (all three gave
+  the text back as it was). `isspace`, `isletter`, `isstrprop`, `num2cell`, `strcat`,
+  `rot90` and `unique(a, 'rows')` read such a table character by character.
+- `mat2str(zeros(2, 0))` is `zeros(2,0)` (was `[;]`).
 
 ### Fixed
 
 - `randi` makes arrays of the integer classes, `single` and `logical`.
+- `reshape`, `permute`, `circshift`, `sortrows` and `mat2str` take text with several rows.
 
 ## 1.0.6 - 2026-12-27
 

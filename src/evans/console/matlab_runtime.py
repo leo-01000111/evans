@@ -52,6 +52,7 @@ import numpy as np
 
 from ..files import replacing
 from . import api
+from . import chars as _chars
 from . import numtypes as _nt
 from . import pages as _pages
 from . import records as _records
@@ -760,30 +761,24 @@ class CharMatrix:
 
     def __call__(self, *args, **_):
         r, c = self.ml_shape()
-        grid = np.array([list(row) for row in self.rows]).reshape(r, c)
+        codes = self.codes()
         if not args:
             return self
         if len(args) == 1:
-            flat = grid.reshape(-1, order="F")
+            flat = codes.reshape(-1, order="F")
             if args[0] is COLON or args[0] is None:
-                return _char_from_grid(flat.reshape(-1, 1))
-            out = flat[self._pick(args[0], flat.size)]
-            return "".join(out)
-        sub = grid[np.ix_(self._pick(args[0], r), self._pick(args[1], c))]
-        return _char_from_grid(sub)
+                return _chars.to_chars(flat.reshape(-1, 1))
+            idx = self._pick(args[0], flat.size)
+            shape = _linear_result_shape(
+                codes, _resolve(args[0], flat.size), idx.size)
+            return _chars.to_chars(flat[idx].reshape(shape, order="F"))
+        return _chars.to_chars(
+            codes[np.ix_(self._pick(args[0], r), self._pick(args[1], c))])
 
     def __repr__(self) -> str:
         r, c = self.ml_shape()
         body = "\n".join(f"    '{row}'" for row in self.rows)
         return f"  {r}×{c} char array\n\n" + body
-
-
-def _char_from_grid(grid):
-    """A char value from a 2-D array of characters."""
-    rows = ["".join(row) for row in grid]
-    if len(rows) == 1:
-        return rows[0]
-    return CharMatrix(rows)
 
 
 def _strarray(items, rows: int = 1):
@@ -3869,9 +3864,14 @@ class Runtime:
         if isinstance(x, Struct) and all(_resolve(a, 1) in (1, COLON)
                                          for a in args):
             return x
+        if isinstance(x, CharMatrix):
+            return _chars.to_chars(self.index(x.codes(), args))
         if isinstance(x, str):
             # Index the positions, not a <U1 array: NumPy strips NULs.
             picked = self.index(np.arange(1.0, len(x) + 1), args)
+            if np.ndim(picked) > 1:                 # s(:), s([1 2; 3 4])
+                return _chars.to_chars(_chars.to_codes(x)[
+                    np.asarray(picked, int) - 1] if np.size(picked) else picked)
             return "".join(x[int(i) - 1] for i in np.ravel(picked, order="F"))
         a = _as_array(x)
         scalar_source = a.ndim == 0
@@ -4362,6 +4362,19 @@ class Runtime:
             raise MatlabError(
                 f"Conversion to {self.lib.f_class(obj)} from cell is not "
                 f"possible.")
+        empty = obj is None or isinstance(obj, np.ndarray) and not obj.size
+        if isinstance(value, CharMatrix) and not empty and type(
+                obj) is not str and not isinstance(obj, CharMatrix):
+            value = value.codes()                # numbers keep the codes
+        if isinstance(obj, CharMatrix) or isinstance(value, CharMatrix):
+            given = _chars.to_codes(value)
+            if not (isinstance(given, np.ndarray) or _is_number(given)):
+                raise MatlabError(f"Conversion to char from "
+                                  f"{self.lib.f_class(value)} is not possible.")
+            if np.size(given) == 1:
+                given = float(np.asarray(given).reshape(-1)[0])
+            return _chars.to_chars(self._assign_array(
+                None if empty else _chars.to_codes(obj), key, given))
         # x = []; x(3) = 'a' makes a char, as a row (a char matrix is not
         # built this way).
         if isinstance(value, str) and not isinstance(value, Str) and (
@@ -4389,10 +4402,7 @@ class Runtime:
                     # to put a sequence into one element (s(5) = 'e').
                     value = float(value[0])
             out = np.atleast_1d(self._assign_array(codes, key, value))
-            if not np.all(np.isfinite(out)) or np.any(out < 0):
-                raise MatlabError("Invalid character code in an assignment "
-                                  "into a char array.")
-            return "".join(chr(int(v)) for v in out.reshape(-1))
+            return _chars.to_chars(out)
         if _is_sym(obj) or _is_sym(value):
             return self._assign_symbolic(obj, key, value)
         if isinstance(value, str) and not isinstance(value, Str) and (
@@ -5253,6 +5263,8 @@ class Runtime:
             return [x[:, k:k + 1] for k in range(x.shape[1])]
         if hasattr(x, "ml_vec") and hasattr(x, "a"):
             return [x._new(x.a[:, k:k + 1]) for k in range(x.a.shape[1])]
+        if isinstance(x, CharMatrix):
+            return [_chars.to_chars(c) for c in x.codes().T[:, :, None]]
         if isinstance(x, StrArray):
             r = x.dims[0]
             return [_strarray(x[k:k + r], r) for k in range(0, len(x), r)] \
@@ -5737,6 +5749,8 @@ class Runtime:
             if not len(a) and (r, c) != (0, 0):
                 out.empty_dims = (c, r)
             return out
+        if type(a) is str and len(a) > 1 or isinstance(a, CharMatrix):
+            return _chars.to_chars(_as2d(_chars.to_codes(a)).T)
         if _is_lti(a):
             return _lti_transpose(a, conjugate=False)
         if hasattr(a, "ml_vec") and hasattr(a, "a"):
@@ -7441,7 +7455,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return "'" + x.replace("'", "''") + "'"
         if isinstance(x, Str):
             return '"' + str(x).replace('"', '""') + '"'
-        if isinstance(x, (Cell, Struct, StructArray, CharMatrix, StrArray)) \
+        if isinstance(x, CharMatrix):
+            return "[" + ";".join(self._mat2str(row, precision)
+                                  for row in x.rows) + "]"
+        if isinstance(x, (Cell, Struct, StructArray, StrArray)) \
                 or _is_function(x):
             raise MatlabError("Input must be a 2-D numeric, char or logical "
                               "array.", "MATLAB:mat2str:TwoDInput")
@@ -7457,6 +7474,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             def word(v):
                 return _mat2str_number(v, precision)
         a = _as2d(x)
+        if not a.size and a.shape != (0, 0):
+            return f"zeros({a.shape[0]},{a.shape[1]})"
         rows = [" ".join(word(v) for v in row) for row in a]
         text = ";".join(rows)
         return text if a.size == 1 else f"[{text}]"
@@ -7530,6 +7549,15 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             # Only char inputs lose trailing blanks; any string makes the
             # result a string: strcat("a ", 'b') is "a b".
             return Str("".join(_as_text(p) for p in parts))
+        many = [p for p in parts if isinstance(p, CharMatrix)]
+        if many:                        # row by row; a single row is repeated
+            n = len(many[0].rows)
+            if any(len(p.rows) != n for p in many):
+                raise MatlabError("Dimensions of arrays being concatenated "
+                                  "are not consistent.")
+            return self.f_char(Cell([self.f_strcat(*(
+                p.rows[k] if isinstance(p, CharMatrix) else p
+                for p in parts)) for k in range(n)], rows=n))
         return "".join(p.rstrip() if isinstance(p, str) else _as_text(p)
                        for p in parts)
 
@@ -7759,6 +7787,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_num2cell(self, x, dim=None):
         """``num2cell(A)``: a cell per element; ``num2cell(A, 2)``: one per
         row."""
+        if isinstance(x, CharMatrix):
+            cells = self.f_num2cell(x.codes(), dim)
+            return Cell([_chars.to_chars(v) for v in cells], rows=cells.rows)
         a = _as_array(x)
         if dim is not None:
             a = _as2d(a)
@@ -11011,6 +11042,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     f_rlocusplot = f_rlocus
 
 _pages.install(_Library)
+_chars.install(_Library)
 
 
 # ──────────────────────────────────────────────────────────────

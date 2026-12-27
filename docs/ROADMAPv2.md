@@ -165,11 +165,11 @@ help page or is on the shrinking allowed list.
       - `[1 0;0 0]\[1;1]`: Evans gives `[NaN; Inf]` from LU with the singular warning;
         check MATLAB's answer for an exactly singular system.
       - `logspace` with a complex end point.
-- [ ] **1.4 Char matrices inside other functions.** Since 2026-12-12 `strvcat`, `[A; B]`,
-      `[A, B]`, `cat`, `isequal`, `num2str` and `sprintf('%s', A)` take them. Still one-row
-      only: `strtrim`, `regexprep`, `regexp`, `strfind`, `contains`, `strlength`, `sortrows`,
-      `unique(A, 'rows')`, `ismember(..., 'rows')`, `reshape`, `string`, `mat2str`,
-      `int2str`, `triu`; and `cellstr`, `strjust`, `validatestring` do not exist yet. **S–M**
+- [ ] **1.4 Char matrices inside other functions, what is left.** Assigning, picking,
+      transposing, `reshape`, `sortrows`, `unique(A, 'rows')`, `mat2str` and the tests of
+      single characters work since 1.0.7 (`console/chars.py`). Still one-row only:
+      `strfind`, `regexp`, `regexprep` (MATLAB refuses them too), `contains`, `strlength`,
+      `string`, `int2str`. `union`, `intersect`, `setdiff` and `setxor` have no `'rows'`. **S**
 - [ ] **1.8 Docs kept current by tests.** Every callable name has a help page or is on
       an allowed list that only shrinks (`docs/HELP_GAPS.md` ranks them); every module
       under `src/evans/` is named in `docs/CODEMAP.md`. At each release, read that
@@ -195,8 +195,6 @@ help page or is on the shrinking allowed list.
         the hunter says MATLAB writes `"abc"`. And `mat2str(single(pi))` now uses 7 digits
         (`3.141593`, the documented default); the hunter's `3.1415927` has 8.
 - [ ] **1.13 Left over from bug loop round 3 (2026-12-12).** **S each**
-      - `c(idx)` on a cell array with a matrix index still returns a row or column by the
-        cell's own shape; `x(idx)` on numbers follows MathWorks' rule since ticket 201.
       - `'Variable'` `'p'` is only a printing change kept on the model (arithmetic loses
         it); `'q'` and `'z^-1'` are refused. A complex matrix mixing whole and fractional
         entries prints the whole ones bare (`1 + 2i   3.5000 - 1.0000i`).
@@ -213,8 +211,6 @@ help page or is on the shrinking allowed list.
         439). Each one wants its own MATLAB message; the generic one only hides Python's.
       - A 1x0 char array does not exist (`''` is the only empty char): `s(s=='z')` and
         `x(1:3)=[]` on a char give `''` (0x0), not 1x0 (411, 424).
-      - `randi` draws with numpy, so `rng(0); randi(10)` is not MATLAB's 9; `rand` is now
-        right (420).
       - Moved off for want of a MathWorks page: `sprintf`/`fprintf` with no data or an
         empty array (403), cell and struct display of `[1.5 2]` (401), a complex vector
         with a whole entry (402), `mat2str` of char (418, with 1.10).

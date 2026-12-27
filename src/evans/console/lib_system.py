@@ -824,6 +824,8 @@ def _bytes(value) -> int:
     """
     if isinstance(value, str):
         return 2 * len(value)
+    if isinstance(value, _mr.CharMatrix):
+        return 2 * len(value)
     if isinstance(value, (bool, np.bool_)):
         return 1
     if isinstance(value, complex):

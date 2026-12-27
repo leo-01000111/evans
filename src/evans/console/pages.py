@@ -46,20 +46,30 @@ def _matrix(x) -> np.ndarray:
     return a.reshape(1, -1) if a.ndim < 2 else a
 
 
-def paged(name: str, method, where):
-    """``method`` (a library function) for data of any number of dimensions."""
+def argument_count(method):
+    """A check that a call has as many arguments as ``method`` takes: a
+    wrapper hides the count from the caller, who words that error."""
     slots = [p for p in inspect.signature(method).parameters.values()
              if p.name not in ("self", "nargout")]
     least = sum(p.default is p.empty and p.kind is not p.VAR_POSITIONAL for p in slots)
     most = 99 if any(p.kind is p.VAR_POSITIONAL for p in slots) else len(slots)
 
+    def check(args):
+        from .matlab_runtime import MatlabError, too_many_inputs
+        if len(args) > most:
+            raise too_many_inputs()
+        if len(args) < least:
+            raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+    return check
+
+
+def paged(name: str, method, where):
+    """``method`` (a library function) for data of any number of dimensions."""
+    counted = argument_count(method)
+
     @functools.wraps(method)
     def run(self, *args, **kwargs):
-        if not least <= len(args) <= most:
-            from .matlab_runtime import MatlabError, too_many_inputs
-            if len(args) > most:
-                raise too_many_inputs()
-            raise MatlabError("Not enough input arguments.", "MATLAB:minrhs")
+        counted(args)
         if not any(isinstance(a, np.ndarray) and a.ndim > 2 for a in args):
             return method(self, *args, **kwargs)
         from .matlab_runtime import MatlabError, _nd, _normalise
