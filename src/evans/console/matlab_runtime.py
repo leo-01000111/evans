@@ -4182,6 +4182,8 @@ class Runtime:
                 return found
             gain = next((g for g in ("Kp", "Ki", "Kd", "Tf") if g.lower() == name.lower()
                          and hasattr(obj, g)), None)
+            if name == "tuning" and hasattr(obj, "tuning"):
+                gain = name             # how pidtune and mtune got there
             if gain is None:
                 raise MatlabError(f"Unrecognized property or field \"{name}\".")
             return getattr(obj, gain)

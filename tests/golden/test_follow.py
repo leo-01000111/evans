@@ -86,7 +86,16 @@ def test_a_built_in_shows_every_form_on_its_help_page():
     assert target.summary
 
 
-def test_no_page_falls_back_to_the_signature_table():
+@pytest.fixture
+def angle_without_a_page(monkeypatch):
+    """The case of a command with a signature and no help page yet."""
+    from evans import help as pages
+    load = pages.load
+    monkeypatch.setattr(pages, "load",
+                        lambda topic: None if topic == "angle" else load(topic))
+
+
+def test_no_page_falls_back_to_the_signature_table(angle_without_a_page):
     target = resolve("angle")
     assert target.kind == SIGNATURE and not target.followable
     assert target.syntax == ["angle(z)"]
@@ -104,7 +113,7 @@ def test_matlab_order_variable_then_local_then_file_then_built_in(tmp_path):
     assert resolve("end") is None and resolve("not_a_thing") is None
 
 
-def test_the_popup_text():
+def test_the_popup_text(angle_without_a_page):
     target = resolve("helper", Context(text=SCRIPT))
     shown = popup_html(target)
     assert "r = helper(x)" in shown and "Adds one" in shown
@@ -202,7 +211,8 @@ def test_ctrl_click_on_a_built_in_opens_its_help_page(panel, monkeypatch):
     assert opened == ["step"]
 
 
-def test_holding_ctrl_underlines_only_what_can_be_followed(panel):
+def test_holding_ctrl_underlines_only_what_can_be_followed(
+        panel, angle_without_a_page):
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
