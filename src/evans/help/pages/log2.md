@@ -5,6 +5,7 @@ Base-2 logarithm of each element.
 ## Syntax
 
     Y = log2(X)
+    [F, E] = log2(X)
 
 ## Description
 
@@ -20,9 +21,10 @@ A `single` input gives a `single`: `class(log2(single(100)))` is `'single'`. Tex
 
 A symbolic input stays symbolic: `log2(sym('x'))` prints `log(x)/log(2)`.
 
+`[F, E] = log2(X)` splits real numbers into `X = F.*2.^E`, where `F` is from 0.5 up to (not including) 1 in size and `E` is whole. For 0, `Inf` and `NaN`, `F` is the number itself and `E` is 0.
+
 Limits of Evans:
 
-- Only the one-output form exists. The two-output form `[f, e] = log2(x)` (mantissa and exponent) stops with "Too many output arguments."
 - An integer input gives a `double`: `log2(int8(8))` is 3.
 
 ## Example

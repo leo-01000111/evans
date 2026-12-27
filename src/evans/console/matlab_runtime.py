@@ -8237,7 +8237,22 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     f_exp = _ew(np.exp)
     f_log = _ew(np.emath.log)
     f_log10 = _ew(np.emath.log10)
-    f_log2 = _ew(np.emath.log2)
+    _log2 = _ew(np.emath.log2)
+
+    @_nargout
+    def f_log2(self, x, nargout=1):
+        """``[f, e] = log2(x)``: ``x = f .* 2.^e`` with ``0.5 <= |f| < 1``."""
+        if nargout < 2:
+            return self._log2(x)
+        x = _elementwise_arg(self, "log2", x, False)
+        a = np.asarray(x)
+        if a.dtype.kind not in "fiub":
+            raise MatlabError("[f, e] = log2(x) needs real numbers.")
+        f, e = np.frexp(a if a.dtype == np.float32 else a.astype(float))
+        e = np.where(np.isfinite(f), e, 0).astype(f.dtype)
+        return _scalar(f) if a.ndim == 0 else f, _scalar(e) if a.ndim == 0 else e
+
+    f_log2.elementwise = True
     f_sin = _ew(np.sin)
     f_cos = _ew(np.cos)
     f_tan = _ew(np.tan)

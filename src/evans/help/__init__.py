@@ -86,7 +86,10 @@ GROUPS: dict[str, tuple[str, ...]] = {
                  "accumarray", "blkdiag", "maxk", "mink", "mat2cell",
                  "toeplitz", "hankel", "perms", "issorted", "gradient",
                  "del2",
-                 "unique", "flip", "fliplr", "flipud", "isempty", "randn"),
+                 "unique", "flip", "fliplr", "flipud", "isempty", "randn",
+                 "vertcat", "horzcat", "isrow", "iscolumn", "isvector",
+                 "isscalar", "istril", "istriu", "isdiag", "topkrows", "hilb",
+                 "invhilb"),
     "Maths": ("abs", "sqrt", "exp", "sum", "mean", "max", "min", "sort",
               "find", "cumsum", "diff", "roots", "poly", "polyval", "conv",
               "inv", "det", "eig", "all", "ceil", "log10", "log2", "gt", "nan",
@@ -99,7 +102,11 @@ GROUPS: dict[str, tuple[str, ...]] = {
                  "round", "floor", "fix", "mod", "rem", "sign", "hypot",
                  "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
                  "sinh", "cosh", "tanh", "log", "deg2rad", "rad2deg", "prod",
-                 "cumprod", "cumtrapz", "any", "isnan", "isinf", "isfinite"),
+                 "cumprod", "cumtrapz", "any", "isnan", "isinf", "isfinite",
+                 "angle", "conj", "real", "imag", "nextpow2", "pow2",
+                 "realsqrt", "reallog", "realpow", "pol2cart", "cart2sph",
+                 "sph2cart", "charpoly", "polyvalm",
+                 "trigonometry", "constants"),
     "Plotting": ("plot", "figure", "gcf", "close", "clf", "subplot", "hold", "grid", "ngrid",
                  "title", "xlabel", "ylabel", "legend", "axis", "xlim", "ylim",
                  "semilogx", "tiledlayout", "nexttile", "yyaxis", "text",
@@ -126,17 +133,24 @@ GROUPS: dict[str, tuple[str, ...]] = {
                  "factor", "partfrac", "numden", "sym2poly", "subs", "int",
                  "limit", "solve", "double", "matlabFunction", "fplot",
                  "jacobian", "hessian", "symsum", "coeffs", "vpasolve",
-                 "piecewise", "assume", "equationsToMatrix", "fourier"),
+                 "piecewise", "assume", "equationsToMatrix", "fourier",
+                 "taylor", "collect", "combine", "rewrite", "poly2sym",
+                 "str2sym", "symvar", "vpa", "latex", "pretty", "isAlways",
+                 "lhs", "rhs", "ifourier", "laplacian", "curl", "divergence",
+                 "heaviside", "dirac"),
     "Numeric types": ("int8", "int16", "int32", "int64", "uint8", "uint16",
                       "uint32", "uint64", "single", "logical", "cast",
                       "intmax", "intmin", "flintmax", "realmax", "realmin",
                       "isinteger", "isfloat", "idivide", "bitand", "bitor",
                       "bitxor", "bitshift", "bitcmp", "xor", "typecast",
                       "complex",
-                 "isnumeric", "eps"),
-    "Text": ("disp", "fprintf", "sprintf", "num2str"),
+                 "isnumeric", "eps",
+                 "isreal", "islogical"),
+    "Text": ("disp", "fprintf", "sprintf", "num2str",
+                 "mat2str", "int2str"),
     "Session": ("clc", "clear", "tic", "toc",
-                 "format"),
+                 "format",
+                 "fullfile", "fileparts"),
     "Statistics": ("var", "mode", "cov", "corrcoef", "prctile", "quantile",
                    "skewness", "kurtosis", "movmean", "movmedian",
                    "smoothdata", "detrend", "normpdf", "normcdf", "norminv",
@@ -146,13 +160,17 @@ GROUPS: dict[str, tuple[str, ...]] = {
                    "makedist", "pdf", "cdf", "icdf", "random",
                    "cvpartition", "training", "test",
                  "pca", "inpolygon", "polyarea",
-                 "std", "median"),
+                 "std", "median",
+                 "movmin", "movmax", "movsum", "rssq", "geomean", "harmmean",
+                 "isoutlier", "rmoutliers",
+                 "distributions"),
     "Linear algebra": ("svd", "qr", "lu", "chol", "pinv", "null", "orth",
                        "expm", "logm", "sqrtm", "cross", "dot", "cond",
                        "triu", "tril", "circshift", "sub2ind", "ind2sub",
                        "normest",
                  "rref", "schur", "issymmetric", "pagemtimes",
-                 "kron", "norm", "rank", "trace", "diag", "compan", "vander"),
+                 "kron", "norm", "rank", "trace", "diag", "compan", "vander",
+                 "rcond", "linsolve", "sylvester", "hess"),
     "Strings": ("strsplit", "strjoin", "strtrim", "strrep", "regexp",
                 "regexpi", "regexprep", "contains", "startsWith", "endsWith",
                 "split", "join", "upper", "lower", "pad", "strfind",
@@ -164,13 +182,16 @@ GROUPS: dict[str, tuple[str, ...]] = {
                  "validatestring", "ismissing", "rmmissing", "fillmissing",
                  "cellstr", "strings",
                  "strcmp", "strcmpi", "strcat", "str2double", "str2num",
-                 "ischar"),
+                 "ischar",
+                 "reverse", "insertAfter", "insertBefore", "eraseBetween",
+                 "replaceBetween"),
     "Cells and structs": ("cellfun", "arrayfun", "cell2mat", "struct2cell",
                           "cell2struct", "isfield", "rmfield", "orderfields",
                           "getfield", "setfield", "iscellstr", "deal",
                           "isequal", "isequaln", "ismember", "struct2table",
                           "union", "intersect", "setdiff", "setxor",
-                 "struct", "fieldnames", "cell", "num2cell"),
+                 "struct", "fieldnames", "cell", "num2cell",
+                 "iscell", "isstruct"),
     "Data files": ("readmatrix", "writematrix", "readtable", "writetable",
                    "table", "fopen", "fclose", "fgetl", "textscan",
                    "save", "load",
@@ -190,7 +211,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
                            "addvars", "renamevars", "movevars", "innerjoin",
                            "outerjoin", "findgroups", "splitapply",
                            "groupsummary", "varfun", "rowfun", "table2cell",
-                           "cell2table", "table2struct", "fitlm", "predict"),
+                           "cell2table", "table2struct", "fitlm", "predict",
+                 "isweekend", "ymd", "hms", "eomday"),
     "Signal processing": ("filtfilt", "fir1",
                           "lowpass", "highpass", "bandpass", "bandstop",
                           "pwelch", "hann", "xcorr",
@@ -201,7 +223,11 @@ GROUPS: dict[str, tuple[str, ...]] = {
                           "filter", "freqz", "findpeaks", "butter",
                           "cheby1", "ellip",
                  "square", "chirp", "unwrap",
-                 "deconv"),
+                 "deconv",
+                 "windows",
+                 "fftshift", "ifftshift", "downsample", "upsample",
+                 "medfilt1", "cconv", "sinc", "sawtooth", "dct", "idct",
+                 "tf2zp", "zp2tf"),
     "Audio": ("audioread", "audiowrite", "audioinfo", "sound", "soundsc",
               "audioplayer", "play", "playblocking", "stop",
               "isplaying"),
@@ -228,9 +254,12 @@ GROUPS: dict[str, tuple[str, ...]] = {
                  "nargout", "validateattributes", "assignin", "lastwarn",
                  "getReport",
                  "arguments", "narginchk",
-                 "error", "warning"),
+                 "error", "warning",
+                 "class",
+                 "operators"),
     "Input parsing": ("inputParser", "addRequired", "addOptional",
-                      "addParameter", "parse"),
+                      "addParameter", "parse",
+                 "validators"),
     "Maps": ("containers", "isKey", "keys", "values", "remove"),
     "Sparse matrices": ("sparse", "speye", "spalloc", "spones", "sprand",
                         "spdiags", "spfun", "full", "issparse", "nnz",
@@ -314,6 +343,40 @@ def group_of(topic: str) -> str | None:
     return "Guides" if topic in GUIDES else None
 
 
+def _shared() -> dict[str, str]:
+    """A name without a page of its own, and the page of its family."""
+    families = {
+        "operators": "plus minus times mtimes rdivide ldivide mrdivide mldivide power "
+                     "mpower uminus uplus ctranspose transpose colon eq ne lt le ge and or not",
+        "distributions": " ".join(
+            f"{name}{kind}" for kind in ("pdf", "cdf", "inv", "rnd") for name in
+            "norm logn unif exp gam wbl rayl beta t chi2 f bino poiss geo unid".split()),
+        "windows": "bartlett barthannwin blackmanharris bohmanwin chebwin flattopwin "
+                   "gausswin nuttallwin parzenwin triang tukeywin",
+        "validators": " ".join("mustBe" + name for name in (
+            "A File Finite Float Folder GreaterThan GreaterThanOrEqual InRange Integer "
+            "LessThan LessThanOrEqual Member Negative Nonempty NonNan Nonnegative "
+            "Nonpositive Nonzero NonzeroLengthText Numeric NumericOrLogical Positive "
+            "Real ScalarOrEmpty Text TextScalar Vector").split()),
+        "colormap": "autumn bone cool copper gray hot hsv jet parula pink spring summer "
+                    "turbo winter",
+        "trigonometry": "acosd asind atand atan2d secd cscd cotd acot acotd acoth acsc "
+                        "acscd acsch asec asecd asech coth csch sech sinpi cospi",
+        "constants": "pi i j inf Inf NaN",
+        "xticks": "yticks zticks xticklabels yticklabels zticklabels",
+        "besselj": "besselh besseli besselk bessely",
+        "bode": "bodeplot", "step": "stepplot", "impulse": "impulseplot",
+        "nyquist": "nyquistplot", "rlocus": "rlocusplot", "pzmap": "pzplot",
+        "movsum": "movprod movvar",
+        "ode45": "ode23 ode113", "ode15s": "ode23s ode23t ode23tb",
+        "integral": "quad quadl", "integral2": "dblquad quad2d", "integral3": "triplequad",
+    }
+    return {name: page for page, names in families.items() for name in names.split()}
+
+
+SHARED = _shared()
+
+
 def path(topic: str) -> Path:
     return PAGES / f"{topic}.md"
 
@@ -323,6 +386,8 @@ def load(topic: str) -> Page | None:
     if not re.fullmatch(r"[A-Za-z_][\w-]*", topic or ""):
         return None
     file = path(topic)
+    if not file.is_file() and topic in SHARED:
+        topic, file = SHARED[topic], path(SHARED[topic])
     if not file.is_file():
         return None
     return parse(file.read_text(encoding="utf-8"), topic)

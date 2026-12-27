@@ -17,10 +17,12 @@ import math
 
 import numpy as np
 
+from ..numerics import round_half_away
 from .lib_cells import _set_operation
 from .lib_stats import _axis_of, _columns, _matrix, _out, _square, _window
 from .matlab_runtime import (
     Cell,
+    CharMatrix,
     MatlabError,
     Struct,
     _as2d,
@@ -1307,11 +1309,16 @@ class MathLibrary:
         N, D, words = np.zeros(X.shape), np.ones(X.shape), []
         for k in np.ndindex(X.shape):
             v = X[k]
-            (n0, n1), (d0, d1) = (1.0, round(v)), (0.0, 1.0)
-            text, frac, depth = f"{round(v)}", v - round(v), 0
+            if not np.isfinite(v):          # 1/0, -1/0 and 0/0
+                N[k], D[k] = 0.0 if np.isnan(v) else np.sign(v), 0.0
+                words.append("NaN" if np.isnan(v) else "Inf" if v > 0 else "-Inf")
+                continue
+            whole = int(round_half_away(v))
+            (n0, n1), (d0, d1) = (1.0, whole), (0.0, 1.0)
+            text, frac, depth = f"{whole}", v - whole, 0
             while abs(v - n1 / d1) > cut and frac:
                 flip = 1 / frac
-                step = round(flip)
+                step = int(round_half_away(flip))
                 frac = flip - step
                 n0, n1 = n1, n1 * step + n0
                 d0, d1 = d1, d1 * step + d0
@@ -1321,7 +1328,11 @@ class MathLibrary:
             words.append(text + ")" * depth)
         if nargout >= 2:
             return _out(N), _out(D)
-        return "\n".join(words)
+        if len(words) == 1:
+            return words[0]
+        words = np.array(words, dtype=object).reshape(X.shape).ravel("F")
+        wide = max(map(len, words), default=0)
+        return CharMatrix([w.ljust(wide) for w in words])
 
     def f_interpft(self, x, n):
         from scipy.signal import resample
