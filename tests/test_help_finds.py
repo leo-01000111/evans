@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from evans import help as pages
 from evans.console import Interpreter
@@ -58,3 +59,14 @@ def test_a_figure_with_nothing_in_it_can_be_asked_for_and_closed():
             "g = figure; plot(1:3); c = isgraphics(g); close(g); d = isgraphics(g);"
             "e = isgraphics(gcf); h = isgraphics(77);")
     assert [bool(v[k]) for k in "abcdeh"] == [True, False, True, False, True, False]
+
+
+def test_zeros_poles_and_gain_are_properties_of_a_model():
+    v = run("G = zpk(-1, [-2 -3], 5); a = G.K; b = G.Z{1}; c = sort(G.p{1});"
+            "G.K = 7; d = dcgain(G); G.P = {[-1 -4]}; e = sort(pole(G)); f = G.k;"
+            "M = zpk(0.5, [0.2 0.3], 2, 0.1); M.Z = 0.6; g = M.Ts; h = M.Z{1};")
+    assert v["a"] == 5 and v["b"] == -1 and v["f"] == pytest.approx(7)
+    np.testing.assert_allclose(np.ravel(v["c"]), [-3, -2])
+    assert v["d"] == pytest.approx(7 / 6)
+    np.testing.assert_allclose(np.ravel(v["e"]), [-4, -1])
+    assert v["g"] == pytest.approx(0.1) and v["h"] == pytest.approx(0.6)

@@ -12056,6 +12056,9 @@ def _lti_property_names(sys) -> list[str]:
     return [n for n in names if _lti_property(sys, n) is not _MISSING]
 
 
+_ZPK_NAMES = ("Z", "P", "K", "z", "p", "k")
+
+
 def _lti_property(sys, name: str):
     """``G.Numerator``, ``G.Ts``, ``P.A`` ...: MATLAB's properties of a
     model, read-only here. ``_MISSING`` when ``name`` is none of them."""
@@ -12087,6 +12090,17 @@ def _lti_property(sys, name: str):
             return _normalise(np.asarray(getattr(sys, name), float))
         if name == "E":
             return np.zeros((0, 0))
+    if isinstance(sys, ctl.TransferFunction) and name in _ZPK_NAMES:
+        # zpk models are kept as transfer functions, so every one has these.
+        rows, cols = sys.noutputs, sys.ninputs
+        parts = [[sys[i, j] if rows * cols > 1 else sys for j in range(cols)]
+                 for i in range(rows)]
+        if name in "Kk":
+            return _normalise(np.array([[float(np.real(_zpk_gain(g))) for g in row]
+                                        for row in parts]))
+        roots = api.zero if name in "Zz" else api.pole
+        return Cell([np.asarray(roots(parts[i][j])).reshape(-1, 1)
+                     for j in range(cols) for i in range(rows)], rows=rows)
     if isinstance(sys, ctl.TransferFunction) and name in ("Numerator",
                                                           "Denominator"):
         rows, cols = sys.noutputs, sys.ninputs
@@ -12120,7 +12134,7 @@ def _lti_set(sys, name: str, value):
     """A copy of model ``sys`` with property ``name`` set (``G.Ts = 0.1``,
     ``set(G, 'A', ...)``). Models are values: the original is unchanged."""
     name = _lti_canonical({"num": "Numerator", "den": "Denominator"}.get(
-        name, name))
+        name, name.upper() if name in _ZPK_NAMES else name))
     gain = next((g for g in ("Kp", "Ki", "Kd", "Tf")
                  if g.lower() == name.lower()), None)
     if gain and hasattr(sys, "Kp"):
@@ -12246,6 +12260,16 @@ def _lti_set_core(sys, name: str, value):
         if not np.any(den):
             raise MatlabError("The denominator must not be all zeros.")
         return ctl.TransferFunction(num, den, dt)
+    if isinstance(sys, ctl.TransferFunction) and name in ("Z", "P", "K") \
+            and sys.noutputs * sys.ninputs == 1:
+        value = list(value)[0] if isinstance(value, Cell) else value
+        parts = {k: _lti_property(sys, k) for k in "ZPK"}
+        z, p = (np.asarray(list(parts[k])[0], complex).reshape(-1) for k in "ZP")
+        new = np.atleast_1d(np.asarray(value, complex)).reshape(-1)
+        if name == "K":
+            return api.zpk(z, p, float(_scalar_of(value)), dt or None)
+        return api.zpk(new if name == "Z" else z, new if name == "P" else p,
+                       float(_scalar_of(parts["K"])), dt or None)
     if name in ("TimeUnit",) and _as_text(value) == "seconds":
         return sys
     if _lti_property(sys, name) is _MISSING:
