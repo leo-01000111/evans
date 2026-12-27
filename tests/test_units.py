@@ -214,3 +214,44 @@ def test_tuning_does_not_depend_on_the_sample_time(ts):
     assert b.achieved_pm_deg == pytest.approx(60, abs=0.01)
     assert b.params.Kp == pytest.approx(a.params.Kp, rel=1e-2)
     assert b.params.Ki * ts == pytest.approx(a.params.Ki * 0.3, rel=1e-2)
+
+
+def sampled(T):
+    m = loop(f"{2 / T**2!r}", f"1, {3 / T!r}, {2 / T**2!r}", Kp=1.0)
+    m.add("ZeroOrderHold", "h", sample_time=0.1 * T)
+    m.add("Outport", "held")
+    m.connect("g", "h")
+    m.connect("h", "held")
+    return m
+
+
+def rate_limited(T):
+    m = SimModel("m")
+    m.add("Step", "r", step_time=0.2 * T)
+    m.add("RateLimiter", "l", rising=2 / T, falling=-1 / T)
+    m.add("Outport", "y")
+    m.connect("r", "l")
+    m.connect("l", "y")
+    return m
+
+
+def slack(T):
+    m = SimModel("m")
+    m.add("Sine", "r", frequency=3 / T)
+    m.add("Backlash", "b", width=0.4)
+    m.add("Outport", "y")
+    m.connect("r", "b")
+    m.connect("b", "y")
+    return m
+
+
+@pytest.mark.parametrize("build", [sampled, rate_limited, slack])
+def test_a_run_of_nanoseconds_or_days(build):
+    at = np.linspace(0.013, 4.97, 200)
+
+    def run(T):
+        r = simulate(build(T), t_end=5 * T)
+        return np.interp(at, r.t / T, r.signals[r.outputs[-1]][:, 0])
+
+    np.testing.assert_allclose(run(1e-9), run(1.0), atol=5e-3)
+    np.testing.assert_allclose(run(1e5), run(1.0), atol=5e-3)

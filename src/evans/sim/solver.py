@@ -607,6 +607,7 @@ def simulate(model: SimModel | CompiledModel,
         raise SimulationError(f"t_end must not be negative, got {t_end}")
 
     for block in compiled.model:
+        block.run_length = float(t_end) or 1.0
         block.reset()
 
     ev = _Evaluator(compiled)
@@ -813,7 +814,7 @@ def _stateless(ev, x, xd, t_s, points, record, stop_flag, pulse,
             if not changed.any():
                 break
             lo, hi = t_s, t
-            while hi - lo > 1e-12 * max(1.0, abs(hi)):
+            while hi - lo > 1e-12 * t:
                 mid = 0.5 * (lo + hi)
                 if (sides_at(mid)[changed] != sides[changed]).any():
                     hi = mid
@@ -942,7 +943,7 @@ def _merge_edges(hits: np.ndarray, edges: np.ndarray, t_end: float
 
 def _same_instant(t: float) -> float:
     """How far apart two times may be and still be one sample hit."""
-    return 1e-9 * max(1.0, abs(t))
+    return 1e-9 * abs(t)
 
 
 def _spans(hits: np.ndarray, t_end: float) -> list[tuple[float, float]]:
@@ -967,7 +968,7 @@ def _with_hits(grid: np.ndarray, hits: np.ndarray) -> np.ndarray:
     at = np.clip(np.searchsorted(hits, grid), 1, max(len(hits) - 1, 1))
     near = np.minimum(np.abs(grid - hits[at - 1]),
                       np.abs(grid - hits[np.minimum(at, len(hits) - 1)]))
-    keep = near > 1e-9 * np.maximum(1.0, np.abs(grid))
+    keep = near > 1e-9 * np.abs(grid)
     return np.unique(np.concatenate([grid[keep], hits]))
 
 
@@ -1153,7 +1154,7 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     # A discrete update may just have pushed an input across a threshold.
     _see(delays, t0)
     at_jump = any(abs(p.block.next_break(t0 - 1e-6 * h_ref) - t0)
-                  <= 1e-9 * max(1.0, t0) for p in delays)
+                  <= 1e-9 * max(min(1.0, span), t0) for p in delays)
     ev.update_modes(t0, x, xd)
     if at_jump:
         record(t0, np.asarray(x, dtype=float), xd)
@@ -1191,7 +1192,7 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
             _see(delays, t_s)
             upcoming = min(p.block.next_break(t_s) for p in delays)
             end = min(t1, t_s + stretch, upcoming)
-            if t1 - end > 1e-9 * max(1.0, t1):
+            if t1 - end > 1e-9 * t1:
                 t_stop, jump = end, end == upcoming
         # t_stop rides along in t_eval so the stretch ends with the state
         # *at* it, not at the last grid point before it.
@@ -1291,7 +1292,7 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
                     t_grid, inner if use_grid else None, log_end, record,
                     stop_flag)
                 return x_end, nfev + steps
-        if t1 - t_s <= 1e-12 * max(1.0, abs(t1)):
+        if t1 - t_s <= 1e-12 * t1:
             return x_s, nfev
 
 

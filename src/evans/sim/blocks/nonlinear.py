@@ -225,7 +225,7 @@ class RateLimiter(PerChannel, Block):
     def derivative(self, t, x, xd, u):
         # Implemented as a high-gain tracking integrator with a clamped rate:
         # the state chases the input as fast as the limits allow.
-        demand = (self._signal(u) - x) * 1e3
+        demand = (self._signal(u) - x) * self.chase
         return np.minimum(np.maximum(demand, self.params["falling"]),
                           self.params["rising"])
 
@@ -437,8 +437,8 @@ class Backlash(PerChannel, ModeLatch, Block):
         half = np.asarray(self.params["width"]) / 2.0
         uu = self._signal(u)
         mode = self._mode_or(self._fresh_mode(x, u))
-        return np.where(mode > 0, (uu - half - x) * 1e3,
-                        np.where(mode < 0, (uu + half - x) * 1e3, 0.0))
+        return np.where(mode > 0, (uu - half - x) * self.chase,
+                        np.where(mode < 0, (uu + half - x) * self.chase, 0.0))
 
     def zero_crossings(self, t, x, xd, u):
         half = np.asarray(self.params["width"]) / 2.0

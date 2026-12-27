@@ -7,6 +7,16 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- Models that live for micro- or nanoseconds run as slower ones do: the Rate Limiter and
+  Backlash blocks lagged 1 ms behind however short the run, and samples less than 1 ns apart
+  were taken for one.
+- A Rate Limiter or Backlash block in a run of hours or days no longer holds the solver to
+  steps of a few milliseconds.
+
 ## 1.0.7 - 2026-12-27
 
 Very fast, very slow and very small models get the same answers as ordinary ones in many more

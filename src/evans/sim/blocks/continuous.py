@@ -570,9 +570,8 @@ class TransportDelay(Block):
         # usual reason to reach for this block.
         return self.params["delay"] <= 0.0
 
-    @staticmethod
-    def _tol(t: float) -> float:
-        return 1e-9 * max(1.0, abs(t))
+    def _tol(self, t: float) -> float:
+        return 1e-9 * max(min(1.0, self.run_length), abs(t))
 
     @staticmethod
     def _jumped(a: np.ndarray, b: np.ndarray) -> bool:

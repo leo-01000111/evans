@@ -325,6 +325,18 @@ class Block(ABC):
     def initial_continuous_state(self) -> np.ndarray:
         return np.zeros(self.n_states)
 
+    #: How long the run under way is, in seconds.
+    run_length = 1.0
+
+    @property
+    def chase(self) -> float:
+        """
+        The rate (1/s) at which a state that tracks a signal follows it: 1 ms
+        behind, but never more than a ten-thousandth of the run, nor so
+        little of a long one that the solver crawls.
+        """
+        return max(1e4 / self.run_length, min(1e3, 1e5 / self.run_length))
+
     def state_tolerance(self) -> np.ndarray:
         """What the absolute tolerance is multiplied by, for each state: below
         1 for a state that stays small although the output does not."""
