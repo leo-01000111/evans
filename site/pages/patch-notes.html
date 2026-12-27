@@ -17,6 +17,32 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.9">
+      <div class="card prose notes">
+        <h2>1.0.9 &middot; 27 December 2026</h2>
+        <p>Help pages for commands that had none, right norms for sampled models in state space, and properties of zero-pole-gain models.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>norm</code>, <code>hsvd</code> and <code>balred</code> of <code>ss(M)</code>, with <code>M</code> a discrete transfer function whose poles crowd near 1: with 0.1 ms samples, <code>norm(ss(M))</code> of <code>12/((s+1)(s+2)(s+3))</code> gave 0.00076, not 0.011.</li>
+          <li><code>G.z</code> of a transfer function is its zeros. It gave the transfer function <code>z</code>.</li>
+          <li><code>a.T</code> of a matrix, <code>s.upper</code> of a text and similar stop with an error, as in MATLAB. They read values from Evans' own code: <code>a.T</code> came back as <code>a</code>.</li>
+          <li><code>rat</code> of several numbers gives a row of text for each, and <code>rat(0.5)</code> is <code>1 + 1/(-2)</code>, not <code>0 + 1/(2)</code>.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li>124 help pages. Commands that belong together share a page, so <code>help plus</code> and <code>help normpdf</code> find one too.</li>
+          <li><code>[f, e] = log2(x)</code> and <code>[n, edges, bin] = histcounts(...)</code>.</li>
+          <li><code>G.Z</code>, <code>G.P</code> and <code>G.K</code> of a transfer function can be read and set.</li>
+          <li>More of the commands Evans does not have say so when you type them, <code>residue</code> and <code>bodemag</code> among them.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>f = figure; close(f)</code> works before anything is plotted, and <code>isgraphics(gcf)</code> is true.</li>
+          <li>The closed-loop poles of <code>lqr</code> print without <code>+ 0.0000i</code> when they are real.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.8">
       <div class="card prose notes">
         <h2>1.0.8 &middot; 27 December 2026</h2>

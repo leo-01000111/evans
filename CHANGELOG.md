@@ -7,6 +7,36 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.0.9 - 2026-12-27
+
+Help pages for commands that had none, right norms for sampled models in state space, and
+properties of zero-pole-gain models.
+
+### Changed results (old → new)
+
+- `norm`, `hsvd` and `balred` of `ss(M)`, with `M` a discrete transfer function
+  whose poles crowd near 1: with 0.1 ms samples, `norm(ss(M))` of `12/((s+1)(s+2)(s+3))` gave
+  0.00076, not 0.011.
+- `G.z` of a transfer function is its zeros. It gave the transfer function `z`.
+- `a.T` of a matrix, `s.upper` of a text and similar stop with an error, as in MATLAB. They
+  read values from Evans' own code: `a.T` came back as `a`.
+- `rat` of several numbers gives a row of text for each, and `rat(0.5)` is `1 + 1/(-2)`, not
+  `0 + 1/(2)`.
+
+### Added
+
+- 124 help pages. Commands that belong together share a page, so `help plus` and `help normpdf`
+  find one too.
+- `[f, e] = log2(x)` and `[n, edges, bin] = histcounts(...)`.
+- `G.Z`, `G.P` and `G.K` of a transfer function can be read and set.
+- More of the commands Evans does not have say so when you type them, `residue` and `bodemag`
+  among them.
+
+### Fixed
+
+- `f = figure; close(f)` works before anything is plotted, and `isgraphics(gcf)` is true.
+- The closed-loop poles of `lqr` print without `+ 0.0000i` when they are real.
+
 ## 1.0.8 - 2026-12-27
 
 Wrong answers in state-space commands, symbolic integrals with steps, and models that run for
