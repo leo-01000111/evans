@@ -95,7 +95,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 | Section | Open | Next |
 |---|---|---|
-| Phase 1, trust | 13 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
+| Phase 1, trust | 12 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
 | Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
@@ -106,7 +106,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 
 ---
 
-## Phase 1 — Trust: no wrong answers, no raw errors **13 open**
+## Phase 1 — Trust: no wrong answers, no raw errors **12 open**
 
 This phase never closes. It holds the known wrong results, the raw Python errors, the
 places MATLAB's answer is still unchecked, and the tests that keep the docs honest. A
@@ -235,9 +235,6 @@ help page or is on the shrinking allowed list.
       start-up and per-block Python overhead, and about 16000 switchings stay under the
       chattering limit. It needs a stepper that carries on across events (or a much
       cheaper model evaluation), checked against the results of today; goes with 4.1.
-- [ ] **1.17 Building a large open model from the console is slow (ticket 1103).** **S**
-      200 `add_block`/`add_line` pairs take about 36 s while the model is on the canvas:
-      each command redraws and checks the whole diagram. Redraw once per event loop turn.
 
 ## Phase 2 — Teaching and the analysis workflow **19 open**
 

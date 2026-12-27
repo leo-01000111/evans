@@ -2119,6 +2119,28 @@ class CanvasBridge:
     def __init__(self, tab: SimTab, show) -> None:
         self._tab = tab
         self._show = show
+        self._held = 0
+        self._waiting: SimModel | None = None
+        # An event loop inside a run (a pause at a breakpoint) draws it too.
+        self._timer = QTimer(tab)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.draw)
+
+    def hold(self) -> None:
+        """A command starts: its edits are drawn together, by ``settle``."""
+        self._held += 1
+
+    def settle(self) -> None:
+        self._held -= 1
+        if not self._held:
+            self.draw()
+
+    def draw(self) -> None:
+        """Draw what the running command has changed so far."""
+        model, self._waiting = self._waiting, None
+        self._timer.stop()
+        if model is not None:
+            self._tab.model_edited(model)
 
     def model(self) -> SimModel:
         return self._tab._canvas.root_model()
@@ -2129,15 +2151,22 @@ class CanvasBridge:
         return self._tab.running
 
     def show(self, model: SimModel) -> None:
+        self.draw()
         self._show(model)
 
     def will_change(self, model: SimModel) -> None:
         self._tab.model_will_change(model)
 
     def changed(self, model: SimModel) -> None:
-        self._tab.model_edited(model)
+        if model is self._tab._canvas.top_model():
+            self._waiting = model
+        if not self._held:
+            self.draw()
+        elif not self._timer.isActive():
+            self._timer.start(0)
 
     def renamed(self, model: SimModel, old: str, new: str) -> None:
+        self.draw()
         self._tab.block_renamed(model, old, new)
 
     def scripts_allowed(self, model: SimModel, when: str) -> bool:

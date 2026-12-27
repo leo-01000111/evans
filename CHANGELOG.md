@@ -18,6 +18,9 @@ is on `main` but not released yet goes under Unreleased.
 ### Fixed
 
 - Arithmetic on large arrays of 64-bit integers is about 20 times faster.
+- `add_block` and the other model commands no longer slow down a large open model: it is
+  drawn once for each command or script, which is one step for Undo (100 blocks took 9 s,
+  now 0.2 s).
 
 ## 1.0.5 - 2026-12-27
 

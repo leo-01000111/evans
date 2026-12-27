@@ -592,3 +592,22 @@ def test_clicking_a_wire_and_deleting_it_does_not_crash(canvas, app):
         assert len(canvas.model.connections) == 4
         # The click was not a drag, so it must not have set a bend.
         assert not canvas.model.bends
+
+
+def test_a_command_redraws_the_open_model_once(app, tab, monkeypatch):
+    """Every ``add_block`` drew the whole diagram: 200 took 36 s."""
+    widget, it, _ = tab
+    canvas, drawn = widget._canvas, []
+    canvas.set_model(loop())
+    name, blocks = canvas.model.name, len(canvas._blocks)
+    rebuild = canvas.rebuild
+    monkeypatch.setattr(canvas, "rebuild", lambda: (drawn.append(1), rebuild()))
+    steps = canvas.undo_stack.count()
+    result = it.command(f"for k = 1:20, add_block('Gain', sprintf('{name}/N%d', k)); end")
+    assert not result.error and len(canvas._blocks) == blocks + 20
+    assert len(drawn) == 1 and canvas.undo_stack.count() == steps + 1
+    canvas.undo_stack.undo()
+    assert len(canvas._blocks) == blocks
+    # What was changed before an error is drawn as well.
+    result = it.command(f"add_block('Gain', '{name}/M'); error('stop')")
+    assert "stop" in result.error and len(canvas._blocks) == blocks + 1

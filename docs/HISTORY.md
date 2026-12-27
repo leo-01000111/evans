@@ -3952,3 +3952,8 @@ What is missing is what ties it together:
       `step` and `impulse` draw one panel for each pair, `stepinfo` and `zpkdata` answer for
       each, and commands for one channel say so (`tests/test_channel_panels.py`). The grids of
       `bode` and `nyquist` are still to do.
+
+- [x] **Large integers and large open models, v2's 1.17 and part of 1.10** (2026-12-27,
+      1.0.6). **S** 64-bit integers past 2^53 are worked out in whole numbers when a double
+      cannot hold them (`numtypes.exact_binary`). The canvas draws what a command changed
+      once, at its end (`CanvasBridge.hold` and `settle`), as one undo step.

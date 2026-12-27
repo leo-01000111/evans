@@ -22,6 +22,7 @@ is plain Python with two MATLAB habits tolerated:
 from __future__ import annotations
 
 import ast
+import functools
 import io
 import os
 import re
@@ -38,6 +39,22 @@ from .figures import set_figure_sink
 from .matlab import _py_name
 from .matlab_runtime import user_name
 from .tracer import Interrupted, Tracer, write_back
+
+
+def _one_edit(method):
+    """What one command or script changes in the open model is one redraw of
+    the canvas, and one undo step, when it ends."""
+    @functools.wraps(method)
+    def run(self, *args, **kwargs):
+        shown = self.simulink
+        if not hasattr(shown, "hold"):
+            return method(self, *args, **kwargs)
+        shown.hold()
+        try:
+            return method(self, *args, **kwargs)
+        finally:
+            shown.settle()
+    return run
 
 #: The error of a command refused because something else was running.
 BUSY = "Busy: something is already running."
@@ -202,6 +219,7 @@ class Interpreter:
         result.output = buffer.getvalue()
         return result
 
+    @_one_edit
     def command(self, source: str) -> Result:
         """
         Run what was typed at the prompt — MATLAB, as the Script tab runs it.
@@ -273,6 +291,7 @@ class Interpreter:
         buffer.truncate()
         return text
 
+    @_one_edit
     def run_script(self, source: str, language: str = "auto",
                    folder: str | None = None, *, on_result=None,
                    debuggable: bool = False) -> list[Result]:
@@ -320,6 +339,7 @@ class Interpreter:
                     break
         return results
 
+    @_one_edit
     def run_matlab(self, source: str, folder: str | None = None, *,
                    on_result=None, debuggable: bool = False) -> list[Result]:
         """
