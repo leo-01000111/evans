@@ -24,6 +24,12 @@ is on `main` but not released yet goes under Unreleased.
 - `mat2str(zeros(2, 0))` is `zeros(2,0)` (was `[;]`).
 - `round` keeps odd whole numbers past 2^52 (they moved by one), and
   `round(0.49999999999999994)` is 0 (was 1).
+- The Routh table's stability range keeps its upper limit for loops of fifth order and up:
+  `1/((s+1)(s+2)(s+3)(s+4)(s+5))` is stable for `-120 < K < 466.163` (said `K > -120`, so
+  unstable gains read as stable). A loop stable in two ranges names both.
+- The Routh table and the limiting gain are right for very small and very large
+  coefficients, as in a fast circuit (the table took coefficients under 1e-12 for zeros and
+  counted unstable poles that are not there).
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).

@@ -7,6 +7,8 @@ free parameter K and the table shows which column entries change sign.
 
 from __future__ import annotations
 
+import itertools
+import math
 from dataclasses import dataclass
 
 import control as ctl
@@ -74,15 +76,39 @@ def routh_table(
     eps = sp.Symbol("ε", positive=True)
     used_eps = False
 
+    typical = _entry_sizes(coeffs, symbol)
+    # How far off each entry may be, when the coefficients are good to a few
+    # units in the last place: a small difference of large terms is not zero
+    # only if it is larger than that.
+    off = [[0.0] * cols for _ in range(n + 1)]
+    if symbol is None:
+        for i, c in enumerate(coeffs):
+            off[i % 2][i // 2] = 2e-15 * abs(float(c))
+
+    def round_off(row: int, col: int) -> float:
+        a, b, c, p = (float(x) for x in (
+            arr[row - 2][col + 1], arr[row - 2][0],
+            arr[row - 1][col + 1], arr[row - 1][0]))
+        return (off[row - 2][col + 1] + abs(c / p) * off[row - 2][0]
+                + abs(b / p) * off[row - 1][col + 1]
+                + abs(b * c / p / p) * off[row - 1][0]
+                + 1e-16 * (abs(a) + abs(b * c / p)))
+
+    def size(row: int, col: int = 0) -> float:
+        return max(1e-12 * typical(row, col), off[row][col])
+
     def _fix_leading_zero(row: int) -> None:
         nonlocal used_eps
-        if row < n and _is_zero(arr[row][0]) and not _is_zero_row(arr[row]):
+        if row < n and _is_zero(arr[row][0], size(row)) \
+                and not _is_zero_row(arr[row], row, size):
             arr[row][0] = eps
             used_eps = True
 
     def _fix_zero_row(row: int) -> None:
         # A constant polynomial (a pure-gain loop) has one row only.
-        if symbol is not None or row < 1 or row > n                 or not _is_zero_row(arr[row]) or _is_zero_row(arr[row - 1]):
+        if symbol is not None or row < 1 or row > n \
+                or not _is_zero_row(arr[row], row, size) \
+                or _is_zero_row(arr[row - 1], row - 1, size):
             return
         power = n - (row - 1)
         aux = [arr[row - 1][i] for i in range(cols) if power - 2 * i >= 0]
@@ -110,6 +136,8 @@ def routh_table(
                 if used_eps:
                     val = sp.cancel(sp.together(val))
                 arr[row][col] = val
+                if symbol is None and not used_eps:
+                    off[row][col] = round_off(row, col)
             else:
                 arr[row][col] = sp.Integer(0)
         _fix_zero_row(row)
@@ -125,15 +153,15 @@ def routh_table(
     limits = [_at_zero(c, eps) for c in first_col_simplified]
     if symbol is None:
         n_changes = _count_sign_changes_numeric(
-            [float(value) for value, _ in limits]
-            if not used_eps else [float(sign) for _, sign in limits]
+            [0.0 if not used_eps and _is_zero(first_col[row], size(row))
+             else float(sign) for row, (_, sign) in enumerate(limits)]
         )
         # A later zero row's auxiliary polynomial divides the first one,
         # so the first already holds every jω-axis root.
         if used_eps:            # ε can hide the axis roots: count them
             roots = np.roots([float(c) for c in coeffs])
             n_jw = int(sum(1 for r in roots
-                           if abs(r.real) < 1e-6 * max(1.0, abs(r))))
+                           if abs(r.real) <= 1e-6 * abs(r)))
         else:
             n_jw = _jw_axis_roots(*aux_polys[0]) if aux_polys else 0
         repeated = _repeated_axis_root(coeffs)
@@ -167,17 +195,40 @@ def routh_table(
     )
 
 
-def _is_zero(entry) -> bool:
-    """Zero, to the round-off a float table carries; a symbol is not."""
+def _entry_sizes(coeffs: list, symbol):
+    """
+    ``size(row, col)``: how large an entry of the table is expected to be.
+
+    With ``s = aσ``, ``a`` the geometric mean of the roots that are not 0,
+    the coefficients are of order 1. An entry stands for a power of ``s``,
+    so its own size is that power of ``a``: the coefficients of a circuit
+    with poles at 1e6 rad/s run from 1 down to 1e-18, and none of them is 0.
+    """
+    values = [abs(complex(sp.N(c.subs(symbol, 1) if symbol else c)))
+              for c in coeffs]
+    n = len(values) - 1
+    last = max((k for k, v in enumerate(values) if v), default=0)
+    if not last or not values[0]:
+        return lambda row, col=0: values[0] or 1.0
+    log_a = (math.log(values[last]) - math.log(values[0])) / last
+    log_c = math.log(values[0]) + n * log_a
+
+    def size(row: int, col: int = 0) -> float:
+        return math.exp(min(log_c - (n - row - 2 * col) * log_a, 700.0))
+    return size
+
+
+def _is_zero(entry, size: float) -> bool:
+    """Zero, to a round-off of ``size``; a symbol is not."""
     entry = sp.sympify(entry)
     if entry.free_symbols:
         return sp.cancel(sp.together(entry)) == 0
-    return abs(complex(sp.N(entry))) < 1e-12
+    return abs(complex(sp.N(entry))) <= size
 
 
-def _is_zero_row(row: list) -> bool:
+def _is_zero_row(entries: list, row: int, size) -> bool:
     """Every entry zero."""
-    return all(_is_zero(c) for c in row)
+    return all(_is_zero(c, size(row, col)) for col, c in enumerate(entries))
 
 
 def _at_zero(entry, eps) -> tuple:
@@ -257,7 +308,7 @@ def _repeated_axis_root(coeffs: list) -> bool:
         if multiplicity < 2 or factor.degree() < 1:
             continue
         roots = np.roots([float(c) for c in factor.all_coeffs()])
-        if any(abs(r.real) < 1e-6 * max(1.0, abs(r)) for r in roots):
+        if any(abs(r.real) <= 1e-6 * abs(r) for r in roots):
             return True
     return False
 
@@ -269,7 +320,7 @@ def _jw_axis_roots(power: int, aux: list) -> int:
         coeffs.extend([float(c), 0.0])
     roots = np.roots(coeffs[:power + 1])
     return int(sum(1 for r in roots
-                   if abs(r.real) < 1e-6 * max(1.0, abs(r))))
+                   if abs(r.real) <= 1e-6 * abs(r)))
 
 
 def routh_from_closed_loop(
@@ -313,97 +364,85 @@ def routh_from_closed_loop(
 
 def _count_sign_changes_numeric(first_col: list[float]) -> int:
     """Count sign changes in a list of floats, ignoring zeros."""
-    signs = [np.sign(v) for v in first_col if abs(v) > 1e-12]
+    signs = [np.sign(v) for v in first_col if v]
     return sum(1 for i in range(len(signs) - 1) if signs[i] * signs[i + 1] < 0)
 
 
 def _symbolic_stability_range(first_col: list, symbol: sp.Symbol) -> str:
     """
-    The range of ``symbol`` for which the system is stable.
+    The range of ``symbol`` for which the system is stable, like
+    ``0 < K < 6`` or ``0 < K < 2 or K > 9``, or a sentence when there is none.
 
-    Routh–Hurwitz: with a positive leading coefficient, the
-    system is stable exactly when **every** first-column entry is positive.
-    That is a conjunction of polynomial inequalities in one unknown, which
-    sympy can reduce to an interval.
-
-    v1 called ``solve(expr > 0)`` on each entry separately and joined the
-    string forms, so it never intersected them and reported "Cannot determine
-    symbolically" for even the standard textbook case.
-
-    Returns something like ``0 < K < 6``, or a plain-language reason when no
-    such range exists.
+    Routh–Hurwitz: with a positive leading coefficient, the system is stable
+    exactly when every first-column entry is positive. The entries are ratios
+    of polynomials, so their signs change only at the roots of those: one gain
+    tried in each interval between the roots settles the whole interval.
     """
-    conditions = []
-    for expr in first_col:
-        expr = sp.simplify(expr)
-        if expr.free_symbols & {symbol}:
-            conditions.append(sp.Gt(expr, 0))
-        elif expr.is_number and expr <= 0:
+    entries = [sp.cancel(sp.together(expr)) for expr in first_col]
+    if entries[0].is_number and entries[0] < 0:  # the polynomial, times −1
+        entries = [-expr for expr in entries]
+    for expr in entries:
+        if expr.is_number and expr <= 0:
             # A constant entry that is already non-positive: no value of the
             # free parameter can rescue it.
             return (f"Unstable for every {symbol}: the first column contains "
                     f"the constant {expr}, which is not positive.")
-
-    if not conditions:
+    entries = [expr for expr in entries if not expr.is_number]
+    if not entries:
         return (f"The first column does not depend on {symbol}; "
                 f"stability is independent of it.")
 
     try:
-        solution = sp.reduce_inequalities(conditions, symbol)
-    except (NotImplementedError, sp.PolynomialError, TypeError) as exc:
+        parts = [sp.Poly(part, symbol) for expr in entries
+                 for part in sp.fraction(expr)]
+        turns = sorted({float(root.real) for poly in parts
+                        for root in np.roots([float(c) for c in
+                                              poly.all_coeffs()])
+                        if abs(root.imag) <= 1e-9 * abs(root)})
+    except (sp.PolynomialError, TypeError, ValueError) as exc:
         return (f"Could not reduce the stability conditions symbolically "
-                f"({exc}). The K-dependent entries are shown in the table.")
+                f"({exc}). The {symbol}-dependent entries are shown in the "
+                f"table.")
 
-    if solution is sp.false or solution == False:          # noqa: E712
+    def stable(gain: float) -> bool:
+        at = sp.Float(gain, 30)
+        return all(bool(expr.subs(symbol, at) > 0) for expr in entries)
+
+    beyond = max((abs(turn) for turn in turns), default=0.0) or 1.0
+    edges = [-math.inf, *turns, math.inf]
+    ranges: list[tuple[float, float]] = []
+    for low, high in itertools.pairwise(edges):
+        if high - low <= 1e-7 * max(abs(low), abs(high)) < math.inf:
+            continue                    # the same root, from two entries
+        inside = (0.0 if math.isinf(low) and math.isinf(high)
+                  else high - beyond if math.isinf(low)
+                  else low + beyond if math.isinf(high)
+                  else (low + high) / 2)
+        if not stable(inside):
+            continue
+        if ranges and ranges[-1][1] == low and stable(low):
+            ranges[-1] = (ranges[-1][0], high)
+        else:
+            ranges.append((low, high))
+
+    if not ranges:
         return f"No value of {symbol} makes the system stable."
-    if solution is sp.true or solution == True:            # noqa: E712
+    if ranges == [(-math.inf, math.inf)]:
         return f"Stable for every {symbol}."
-    return _pretty_inequality(solution, symbol)
+    return " or ".join(_range_text(low, high, symbol) for low, high in ranges)
 
 
-def _pretty_inequality(solution, symbol: sp.Symbol) -> str:
-    """Render a sympy inequality set as ``0 < K < 6`` rather than ``(0 < K) & (K < 6)``."""
-    rels = list(solution.args) if isinstance(solution, sp.And) else [solution]
-    lower = upper = None
-    others = []
-    for rel in rels:
-        if not isinstance(rel, (sp.StrictLessThan, sp.LessThan,
-                                sp.StrictGreaterThan, sp.GreaterThan)):
-            others.append(rel)
-            continue
-        # Normalise to have the symbol on the left.
-        if rel.lhs == symbol:
-            bound, is_upper = rel.rhs, isinstance(
-                rel, (sp.StrictLessThan, sp.LessThan))
-        elif rel.rhs == symbol:
-            bound, is_upper = rel.lhs, isinstance(
-                rel, (sp.StrictGreaterThan, sp.GreaterThan))
-        else:
-            others.append(rel)
-            continue
-        # Without assumptions on the symbol, sympy states unbounded sides
-        # explicitly as ±oo. Those are not constraints, so drop them —
-        # otherwise "K > 0" is reported as "0 < K < oo".
-        if bound in (sp.oo, -sp.oo) or bound.has(sp.zoo):
-            continue
-        if is_upper:
-            upper = bound if upper is None else sp.Min(upper, bound)
-        else:
-            lower = bound if lower is None else sp.Max(lower, bound)
+def _range_text(low: float, high: float, symbol: sp.Symbol) -> str:
+    def num(value: float) -> str:
+        whole = round(value)
+        return (f"{value:g}" if abs(value - whole) > 1e-12 * abs(value)
+                else f"{whole}")
 
-    def num(v):
-        f = float(v)
-        if not np.isfinite(f):
-            return "∞" if f > 0 else "−∞"
-        return f"{f:g}" if abs(f - round(f)) > 1e-12 else f"{int(round(f))}"
-
-    if lower is not None and upper is not None:
-        return f"{num(lower)} < {symbol} < {num(upper)}"
-    if lower is not None:
-        return f"{symbol} > {num(lower)}"
-    if upper is not None:
-        return f"{symbol} < {num(upper)}"
-    return str(solution)
+    if math.isinf(low):
+        return f"{symbol} < {num(high)}"
+    if math.isinf(high):
+        return f"{symbol} > {num(low)}"
+    return f"{num(low)} < {symbol} < {num(high)}"
 
 
 # ──────────────────────────────────────────────────────────────
@@ -634,13 +673,15 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
             if abs(step) <= 1e-15 * abs(w):
                 break
         n_jw = np.polyval(num, 1j * w)
-        if abs(n_jw) < 1e-12 * max(1.0, abs(np.polyval(den, 1j * w))):
-            continue
-        k = -np.polyval(den, 1j * w) / n_jw
-        if abs(k.imag) > 1e-6 * max(1.0, abs(k.real)):
+        d_jw = np.polyval(den, 1j * w)
+        if abs(n_jw) < 1e-12 * np.polyval(np.abs(num), w) \
+                or abs(d_jw) < 1e-9 * np.polyval(np.abs(den), w):
+            continue                    # a zero or a pole of L there: K = ∞, 0
+        k = -d_jw / n_jw
+        if abs(k.imag) > 1e-6 * abs(k.real):
             continue
         k_val = float(k.real)
-        if k_val <= 1e-9:                               # K ≤ 0
+        if k_val <= 0:
             continue
         if best is None or k_val < best[0]:             # the *first* crossing
             best = (k_val, float(w))
@@ -655,9 +696,14 @@ def _real_crossing_gain(L: ctl.TransferFunction) -> float | None:
     :func:`marginal_gain` leaves it out.
     """
     at = 1.0 if L.dt else 0.0
-    above = float(np.polyval(np.atleast_1d(L.num[0][0]).astype(float), at))
-    below = float(np.polyval(np.atleast_1d(L.den[0][0]).astype(float), at))
-    if abs(above) < 1e-12 * max(1.0, abs(below)) or -below / above <= 1e-9:
+    num = np.atleast_1d(L.num[0][0]).astype(float)
+    den = np.atleast_1d(L.den[0][0]).astype(float)
+    for poly in (num, den):
+        roots = np.roots(poly)
+        if np.any(np.abs(roots - at) <= 1e-12 * np.abs(roots).max(initial=at)):
+            return None                 # a zero or an integrator there
+    above, below = float(np.polyval(num, at)), float(np.polyval(den, at))
+    if not above or not below or below / above > 0:
         return None
     return -below / above
 
