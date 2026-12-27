@@ -27,4 +27,9 @@ def test_files_named_in_the_large_files_table_exist():
     for line in table.splitlines():
         if line.startswith("| `") and "*" not in line.split("`")[1]:
             name = line.split("`")[1]
-            assert (ROOT / "src" / "evans" / name).is_file(), name
+            path = ROOT / "src" / "evans" / name
+            assert path.is_file(), name
+            said = int(line.split("|")[2])
+            lines = len(path.read_text(encoding="utf-8").splitlines())
+            assert 0.75 * lines < said < 1.33 * lines, \
+                f"docs/CODEMAP.md says {name} has {said} lines; it has {lines}"

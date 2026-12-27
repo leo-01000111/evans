@@ -5,7 +5,7 @@ Read this first instead of exploring: it is cheaper. Every package under `src/ev
 is named here (`tests/test_codemap.py` checks), so a new package fails the suite until
 it gets a line.
 
-About 85,000 lines in 200 modules. The large files are listed with their size: **search
+About 119,000 lines in 227 modules. The large files are listed with their size: **search
 them (grep, go-to-definition), don't read them whole.**
 
 ## Packages
@@ -46,14 +46,17 @@ them (grep, go-to-definition), don't read them whole.**
 
 | File | Lines | Holds |
 |---|---|---|
-| `console/matlab_runtime.py` | 6000 | everything translated MATLAB calls: indexing, assignment, cells, structs, errors, `InputParser` |
-| `console/matlab.py` | 2000 | the MATLAB → Python translator (parser, `classdef`, nested functions) |
-| `console/lib_*.py` | 500–1800 each | commands, grouped: `lib_plot`, `lib_optim`, `lib_files`, `lib_stats`, `lib_signal`, `lib_dates`, `lib_tables`, `lib_sparse`, `lib_system`, `lib_text`, `lib_cells`, `lib_lang`, `lib_sim`, `lib_types`, `lib_ui`, `lib_classes`, `lib_args` (`arguments` blocks), `lib_handles` (what `h = plot(...)` returns), `lib_maths`, `lib_strings`, `lib_common`, `lib_categorical`, `lib_plot_more`, `lib_compat` (what shared course scripts expect); beside them `matobjects` (tables, strings and dates in `.mat` files), `time_axis` (dates and durations on a plot) and `retime` |
+| `console/matlab_runtime.py` | 12500 | everything translated MATLAB calls: indexing, assignment, cells, structs, errors, `InputParser` |
+| `console/matlab.py` | 2800 | the MATLAB → Python translator (parser, `classdef`, nested functions) |
+| `console/lib_*.py` | 500–2100 each | commands, grouped: `lib_plot`, `lib_optim`, `lib_files`, `lib_stats`, `lib_signal`, `lib_dates`, `lib_tables`, `lib_sparse`, `lib_system`, `lib_text`, `lib_cells`, `lib_lang`, `lib_sim`, `lib_types`, `lib_ui`, `lib_classes`, `lib_args` (`arguments` blocks), `lib_handles` (what `h = plot(...)` returns), `lib_maths`, `lib_strings`, `lib_common`, `lib_categorical`, `lib_plot_more`, `lib_compat` (what shared course scripts expect); beside them `matobjects` (tables, strings and dates in `.mat` files), `time_axis` (dates and durations on a plot) and `retime` |
 | `console/figure_mpl.py` | 1100 | matplotlib rendering (3-D, pies, PDF/EPS) |
-| `ui/console/figure_view.py` | 1450 | pyqtgraph rendering of 2-D figures, data tips |
-| `ui/mainwindow.py` | 1900 | the window: menus, side panels, layout, quit, recovery |
-| `ui/plots.py` | 1200 | plot widgets shared by the analysis tabs |
-| `sim/solver.py` | 1200 | the simulation engine (steps, zero crossings, sample hits) |
+| `ui/console/figure_view.py` | 1700 | pyqtgraph rendering of 2-D figures, data tips |
+| `ui/mainwindow.py` | 2900 | the window: menus, side panels, layout, quit, recovery |
+| `ui/plots.py` | 1500 | plot widgets shared by the analysis tabs |
+| `ui/sim/sim_tab.py` | 2200 | the Model workspace: toolbar, runs, files, scopes, inspector |
+| `ui/sim/canvas.py` | 1500 | the diagram: placing, wiring, moving, selecting, undo |
+| `console/api.py` | 1700 | the control commands as Python functions, shared by both console languages |
+| `sim/solver.py` | 1600 | the simulation engine (steps, zero crossings, sample hits) |
 
 ## Where to look for…
 

@@ -1,7 +1,8 @@
 # Evans roadmap
 
-This file now holds only what blocks 1.0.0: the tag itself and R9, the last interface
-package. Everything after 1.0 is in `docs/ROADMAPv2.md`. What was built, and why, is in
+**1.0.0 shipped on 2026-12-25 and nothing is open here.** What stays useful is the
+stability policy for 1.x and the interface decisions of Phase 8. Open work is in
+`docs/ROADMAPv2.md`. What was built, and why, is in
 `docs/HISTORY.md` (done work, part 6 for the interface packages); where the code is, in
 `docs/CODEMAP.md`.
 
@@ -19,17 +20,15 @@ moved into `docs/ROADMAPv2.md` (see the paragraph before the questions).
   table repeats the numbers; `tests/test_roadmap_counts.py` recounts both files.
 - **Decisions are marked *Decided* with a date** and are not reopened in a coding
   session. Questions waiting for Leon are in the last section.
-- **At the 1.0 tag** this file is archived to the history and `docs/ROADMAPv2.md`
-  becomes `docs/ROADMAP.md`.
 
 Sizes: **S** under a day, **M** a few days, **L** a week or more.
 
-## At a glance (2026-12-23)
+## At a glance (2026-12-27)
 
 | Section | Open | Next |
 |---|---|---|
-| 1.0 | 1 | The tag, after R9 |
-| Phase 8, interface rework (R9) | 1 | R9: only the release is left (notes approved; Leon's go) |
+| 1.0 | 0 | Shipped 2026-12-25 |
+| Phase 8, interface rework (R9) | 0 | Shipped with 1.0 |
 
 ---
 
@@ -43,7 +42,7 @@ here.
 
 - **Phase 8's open package:** R9 (hardening, documentation, release). R7 (projects)
   and R8 (the Start page) are done.
-- [ ] **Tag 1.0,** after which versions follow the policy below.
+- [x] **Tag 1.0,** after which versions follow the policy below.
       *Release notes drafted 2026-11-30 in `docs/RELEASE-NOTES-1.0-draft.md`, brought up to
       0.38.2 and approved by Leon on 2026-12-23, then to 0.38.7 and approved again on 2026-12-24; at the tag they become the 1.0.0 section of
       `CHANGELOG.md` and the site's patch notes, and the draft file goes.*
@@ -131,7 +130,7 @@ keys in `ui/persist.py` are `startup/show` and `startup/lastProject` (the Start 
 
 ---
 
-## Phase 8 — Interface rework before 1.0 ◐ **R0 to R8 done; 1 open (R9: the release); blocks 1.0**
+## Phase 8 — Interface rework before 1.0 ◐ **done; 0 open**
 
 Planned 2026-11-16 from a UI audit and two rounds of decisions with Leon; the audit
 and the finished packages R0 to R6c, with the decisions taken while building them, are
@@ -223,7 +222,7 @@ and 2.12 in `docs/ROADMAPv2.md`; none is in this phase.
 
 R7 (projects) and R8 (the Start page) are done, and so is R6d: `docs/HISTORY.md`, part 6.
 
-- [ ] **R9 — Hardening, documentation, release.** *sonnet; haiku for the sweeps.* **M**
+- [x] **R9 — Hardening, documentation, release.** *sonnet; haiku for the sweeps.* **M**
   - **Hand check on a real screen,** Windows first, Day and Night, at 1280×720 and
     at 150 % scaling. Walk this list and write what was seen under this item:
     every workspace with its side panel open on each tab; Cedric's conversation

@@ -145,6 +145,25 @@ a.datas = KEYBOARD["without_keyboard"](a.datas)
 
 pyz = PYZ(a.pure)
 
+def _version_info(name: str):
+    """What Windows shows under Properties > Details of the exe."""
+    if sys.platform != "win32":
+        return None
+    from PyInstaller.utils.win32 import versioninfo as vi
+    numbers = (*(int(n) for n in VERSION.split(".")[:3]), 0)
+    strings = {
+        "ProductName": "Evans", "ProductVersion": VERSION,
+        "FileDescription": "Evans", "FileVersion": VERSION,
+        "InternalName": name, "OriginalFilename": f"{name}.exe",
+        "CompanyName": "Leon Gorecki",
+    }
+    return vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[vi.StringFileInfo([vi.StringTable("040904B0", [
+                  vi.StringStruct(k, v) for k, v in strings.items()])]),
+              vi.VarFileInfo([vi.VarStruct("Translation", [0x409, 1200])])])
+
+
 def _exe(name: str, console: bool):
     return EXE(
         pyz,
@@ -162,6 +181,7 @@ def _exe(name: str, console: bool):
         target_arch=None,
         codesign_identity=None,
         entitlements_file=None,
+        version=_version_info(name),
         # The plate in Explorer and on the taskbar before Qt has started;
         # the running window sets the same picture from app.svg.
         icon=str(ROOT / "src" / "evans" / "ui" / "icons"

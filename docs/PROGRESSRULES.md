@@ -1,8 +1,8 @@
 # Progress rules
 
-How to pick the next piece of work from the two roadmaps: `docs/ROADMAP.md` holds only
-the road to 1.0.0 (R9 and the tag); `docs/ROADMAPv2.md` holds everything after, in its
-own phase order. Read this before choosing what to do when Leon asks "what's next?",
+How to pick the next piece of work. 1.0.0 shipped on 2026-12-25, so tier 3 below is
+empty and everything open is in `docs/ROADMAPv2.md`, in its own phase order;
+`docs/ROADMAP.md` keeps the stability policy. Read this before choosing what to do when Leon asks "what's next?",
 "squash some bugs" or anything similarly open. Agreed with Leon on 2026-11-27; moved to
 the two files on 2026-11-29.
 
