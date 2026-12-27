@@ -52,7 +52,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Model data
 
-[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable) · [covar](covar) · [get](get) · [set](set) · [c2dOptions](c2dOptions) · [db](db) · [mag2db](mag2db) · [db2mag](db2mag) · [getPeakGain](getPeakGain) · [issiso](issiso) · [isct](isct) · [isdt](isdt) · [isproper](isproper) · [ss2ss](ss2ss)
+[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable) · [covar](covar) · [get](get) · [set](set) · [c2dOptions](c2dOptions) · [db](db) · [mag2db](mag2db) · [db2mag](db2mag) · [getPeakGain](getPeakGain) · [issiso](issiso) · [isct](isct) · [isdt](isdt) · [isproper](isproper) · [ss2ss](ss2ss) · [hinfnorm](hinfnorm)
 
 ## Plot options
 
@@ -60,7 +60,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Arrays
 
-[zeros](zeros) · [ones](ones) · [eye](eye) · [rand](rand) · [linspace](linspace) · [logspace](logspace) · [size](size) · [length](length) · [numel](numel) · [reshape](reshape) · [repmat](repmat) · [magic](magic) · [rot90](rot90) · [ismatrix](ismatrix) · [true](true) · [false](false) · [cat](cat) · [permute](permute) · [squeeze](squeeze) · [ndgrid](ndgrid) · [ndims](ndims) · [accumarray](accumarray) · [blkdiag](blkdiag) · [maxk](maxk) · [mink](mink) · [mat2cell](mat2cell) · [toeplitz](toeplitz) · [hankel](hankel) · [perms](perms) · [issorted](issorted) · [gradient](gradient) · [del2](del2) · [unique](unique) · [flip](flip) · [fliplr](fliplr) · [flipud](flipud) · [isempty](isempty) · [randn](randn) · [vertcat](vertcat) · [horzcat](horzcat) · [isrow](isrow) · [iscolumn](iscolumn) · [isvector](isvector) · [isscalar](isscalar) · [istril](istril) · [istriu](istriu) · [isdiag](isdiag) · [topkrows](topkrows) · [hilb](hilb) · [invhilb](invhilb)
+[zeros](zeros) · [ones](ones) · [eye](eye) · [rand](rand) · [linspace](linspace) · [logspace](logspace) · [size](size) · [length](length) · [numel](numel) · [reshape](reshape) · [repmat](repmat) · [magic](magic) · [rot90](rot90) · [ismatrix](ismatrix) · [true](true) · [false](false) · [cat](cat) · [permute](permute) · [squeeze](squeeze) · [ndgrid](ndgrid) · [ndims](ndims) · [accumarray](accumarray) · [blkdiag](blkdiag) · [maxk](maxk) · [mink](mink) · [mat2cell](mat2cell) · [toeplitz](toeplitz) · [hankel](hankel) · [perms](perms) · [issorted](issorted) · [gradient](gradient) · [del2](del2) · [unique](unique) · [flip](flip) · [fliplr](fliplr) · [flipud](flipud) · [isempty](isempty) · [randn](randn) · [vertcat](vertcat) · [horzcat](horzcat) · [isrow](isrow) · [iscolumn](iscolumn) · [isvector](isvector) · [isscalar](isscalar) · [istril](istril) · [istriu](istriu) · [isdiag](isdiag) · [topkrows](topkrows) · [hilb](hilb) · [invhilb](invhilb) · [bsxfun](bsxfun) · [shiftdim](shiftdim) · [ipermute](ipermute) · [pascal](pascal) · [hadamard](hadamard) · [uniquetol](uniquetol) · [ismembertol](ismembertol)
 
 ## Maths
 
@@ -84,7 +84,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Statistics
 
-[var](var) · [mode](mode) · [cov](cov) · [corrcoef](corrcoef) · [prctile](prctile) · [quantile](quantile) · [skewness](skewness) · [kurtosis](kurtosis) · [movmean](movmean) · [movmedian](movmedian) · [smoothdata](smoothdata) · [detrend](detrend) · [normpdf](normpdf) · [normcdf](normcdf) · [norminv](norminv) · [ttest](ttest) · [regress](regress) · [randi](randi) · [randperm](randperm) · [rng](rng) · [range](range) · [rms](rms) · [bounds](bounds) · [vecnorm](vecnorm) · [normalize](normalize) · [rescale](rescale) · [movstd](movstd) · [zscore](zscore) · [iqr](iqr) · [mad](mad) · [binopdf](binopdf) · [mvnrnd](mvnrnd) · [pca](pca) · [inpolygon](inpolygon) · [polyarea](polyarea) · [makedist](makedist) · [pdf](pdf) · [cdf](cdf) · [icdf](icdf) · [random](random) · [cvpartition](cvpartition) · [training](training) · [test](test) · [std](std) · [median](median) · [movmin](movmin) · [movmax](movmax) · [movsum](movsum) · [rssq](rssq) · [geomean](geomean) · [harmmean](harmmean) · [isoutlier](isoutlier) · [rmoutliers](rmoutliers) · [distributions](distributions)
+[var](var) · [mode](mode) · [cov](cov) · [corrcoef](corrcoef) · [prctile](prctile) · [quantile](quantile) · [skewness](skewness) · [kurtosis](kurtosis) · [movmean](movmean) · [movmedian](movmedian) · [smoothdata](smoothdata) · [detrend](detrend) · [normpdf](normpdf) · [normcdf](normcdf) · [norminv](norminv) · [ttest](ttest) · [regress](regress) · [randi](randi) · [randperm](randperm) · [rng](rng) · [range](range) · [rms](rms) · [bounds](bounds) · [vecnorm](vecnorm) · [normalize](normalize) · [rescale](rescale) · [movstd](movstd) · [zscore](zscore) · [iqr](iqr) · [mad](mad) · [binopdf](binopdf) · [mvnrnd](mvnrnd) · [pca](pca) · [inpolygon](inpolygon) · [polyarea](polyarea) · [makedist](makedist) · [pdf](pdf) · [cdf](cdf) · [icdf](icdf) · [random](random) · [cvpartition](cvpartition) · [training](training) · [test](test) · [std](std) · [median](median) · [movmin](movmin) · [movmax](movmax) · [movsum](movsum) · [rssq](rssq) · [geomean](geomean) · [harmmean](harmmean) · [isoutlier](isoutlier) · [rmoutliers](rmoutliers) · [distributions](distributions) · [histcounts](histcounts) · [discretize](discretize) · [randsample](randsample) · [corr](corr) · [ttest2](ttest2) · [pdist](pdist) · [pdist2](pdist2) · [squareform](squareform)
 
 ## Linear algebra
 
@@ -112,7 +112,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Fitting and optimisation
 
-[fit](fit) · [lsqcurvefit](lsqcurvefit) · [fsolve](fsolve) · [fmincon](fmincon) · [linprog](linprog) · [integral](integral) · [spline](spline) · [interp1](interp1) · [trapz](trapz) · [ode45](ode45) · [fzero](fzero) · [fminsearch](fminsearch) · [optimoptions](optimoptions) · [fminunc](fminunc) · [lsqnonlin](lsqnonlin) · [intlinprog](intlinprog) · [quadprog](quadprog) · [quadgk](quadgk) · [integral2](integral2) · [polyder](polyder) · [polyint](polyint) · [pchip](pchip) · [ppval](ppval) · [interp2](interp2) · [griddata](griddata) · [coeffvalues](coeffvalues) · [coeffnames](coeffnames) · [confint](confint) · [optimplotfval](optimplotfval) · [polyfit](polyfit) · [odeset](odeset) · [ode15s](ode15s) · [optimset](optimset)
+[fit](fit) · [lsqcurvefit](lsqcurvefit) · [fsolve](fsolve) · [fmincon](fmincon) · [linprog](linprog) · [integral](integral) · [spline](spline) · [interp1](interp1) · [trapz](trapz) · [ode45](ode45) · [fzero](fzero) · [fminsearch](fminsearch) · [optimoptions](optimoptions) · [fminunc](fminunc) · [lsqnonlin](lsqnonlin) · [intlinprog](intlinprog) · [quadprog](quadprog) · [quadgk](quadgk) · [integral2](integral2) · [polyder](polyder) · [polyint](polyint) · [pchip](pchip) · [ppval](ppval) · [interp2](interp2) · [griddata](griddata) · [coeffvalues](coeffvalues) · [coeffnames](coeffnames) · [confint](confint) · [optimplotfval](optimplotfval) · [polyfit](polyfit) · [odeset](odeset) · [ode15s](ode15s) · [optimset](optimset) · [fminbnd](fminbnd) · [lsqnonneg](lsqnonneg) · [optimget](optimget) · [mkpp](mkpp) · [unmkpp](unmkpp) · [makima](makima)
 
 ## System
 
@@ -120,7 +120,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Language
 
-[eval](eval) · [evalin](evalin) · [feval](feval) · [str2func](str2func) · [func2str](func2str) · [nargin](nargin) · [validateattributes](validateattributes) · [nargout](nargout) · [assignin](assignin) · [lastwarn](lastwarn) · [getReport](getReport) · [arguments](arguments) · [narginchk](narginchk) · [inputname](inputname) · [error](error) · [warning](warning) · [class](class) · [operators](operators)
+[eval](eval) · [evalin](evalin) · [feval](feval) · [str2func](str2func) · [func2str](func2str) · [nargin](nargin) · [validateattributes](validateattributes) · [nargout](nargout) · [assignin](assignin) · [lastwarn](lastwarn) · [getReport](getReport) · [arguments](arguments) · [narginchk](narginchk) · [inputname](inputname) · [error](error) · [warning](warning) · [class](class) · [operators](operators) · [MException](MException) · [throw](throw) · [rethrow](rethrow) · [assert](assert) · [evalc](evalc)
 
 ## Input parsing
 
@@ -132,7 +132,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Matrix equations
 
-[lyap](lyap) · [dlyap](dlyap) · [care](care) · [dare](dare) · [dlqr](dlqr) · [balreal](balreal)
+[lyap](lyap) · [dlyap](dlyap) · [care](care) · [dare](dare) · [dlqr](dlqr) · [balreal](balreal) · [icare](icare) · [idare](idare)
 
 ## Plot types
 
@@ -148,7 +148,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Numeric types
 
-[int8](int8) · [int16](int16) · [int32](int32) · [int64](int64) · [uint8](uint8) · [uint16](uint16) · [uint32](uint32) · [uint64](uint64) · [single](single) · [logical](logical) · [cast](cast) · [intmax](intmax) · [intmin](intmin) · [flintmax](flintmax) · [realmax](realmax) · [realmin](realmin) · [isinteger](isinteger) · [isfloat](isfloat) · [idivide](idivide) · [bitand](bitand) · [bitor](bitor) · [bitxor](bitxor) · [bitshift](bitshift) · [bitcmp](bitcmp) · [xor](xor) · [typecast](typecast) · [complex](complex) · [isnumeric](isnumeric) · [eps](eps) · [isreal](isreal) · [islogical](islogical)
+[int8](int8) · [int16](int16) · [int32](int32) · [int64](int64) · [uint8](uint8) · [uint16](uint16) · [uint32](uint32) · [uint64](uint64) · [single](single) · [logical](logical) · [cast](cast) · [intmax](intmax) · [intmin](intmin) · [flintmax](flintmax) · [realmax](realmax) · [realmin](realmin) · [isinteger](isinteger) · [isfloat](isfloat) · [idivide](idivide) · [bitand](bitand) · [bitor](bitor) · [bitxor](bitxor) · [bitshift](bitshift) · [bitcmp](bitcmp) · [xor](xor) · [typecast](typecast) · [complex](complex) · [isnumeric](isnumeric) · [eps](eps) · [isreal](isreal) · [islogical](islogical) · [bitget](bitget) · [bitset](bitset)
 
 ## Tables and dates
 
