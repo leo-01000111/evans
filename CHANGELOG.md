@@ -20,6 +20,10 @@ is on `main` but not released yet goes under Unreleased.
 - `place` and `acker` work on plants at 1e7 rad/s and beyond (stopped with "not reachable").
 - `estim(sys, L)` takes any column as the gain, as in MATLAB. One whose numbers were all
   negative was read as pole locations, with a warning. Poles go in a row.
+- `int` of a symbolic step over a range counts both sides of the step:
+  `int(x*heaviside(x-2),x,-3,4)` gave 3.5, not 6.
+- `diff(abs(x))` is `sign(x)` and `int(abs(x),x)` has a closed form. Both came out in terms
+  of `real(x)` and `imag(x)`, or not at all.
 - Models that live for micro- or nanoseconds run as slower ones do: the Rate Limiter and
   Backlash blocks lagged 1 ms behind however short the run, and samples less than 1 ns apart
   were taken for one.

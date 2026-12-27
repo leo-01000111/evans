@@ -986,6 +986,93 @@ def _items(x) -> list:
     return [x]
 
 
+def _on_the_line(e, rule, var, *more):
+    """
+    ``rule(e, var, *more)`` with the variables taken as real numbers where
+    ``abs``, ``sign`` or ``heaviside`` acts on ``var``, as MATLAB's calculus
+    does: ``diff(abs(x))`` is ``sign(x)``. In the complex plane it has no
+    derivative, and sympy answers with ``real(x)`` and ``imag(x)``.
+    """
+    bends = [f for f in e.atoms(sp.Abs, sp.sign, sp.Heaviside) if f.has(var)]
+    if not bends or e.has(sp.re, sp.im, sp.arg, sp.conjugate):
+        return rule(e, var, *more)
+    real = {s: sp.Dummy(s.name, real=True)
+            for s in e.free_symbols | {var} if s.is_real is None}
+    back = {d: s for s, d in real.items()}
+    out = rule(e.subs(real), real.get(var, var), *more)
+    if isinstance(out, sp.Basic) and out.has(sp.Integral):
+        return rule(e, var, *more)
+    return out.subs(back)
+
+
+def derivative(e, *args):
+    """``sympy.diff`` on the real line (see :func:`_on_the_line`)."""
+    return _on_the_line(e, sp.diff, *args)
+
+
+def _antiderivative(e, var):
+    """
+    ``sympy.integrate``, with a term that holds one ``abs``, ``sign`` or
+    ``heaviside`` of a straight line written as MATLAB writes it instead of
+    case by case: ``g(x)*sign(x - c)`` gives ``(G(x) - G(c))*sign(x - c)``.
+    """
+    kinds = (sp.Abs, sp.sign, sp.Heaviside)
+    total = sp.S.Zero
+    for term in sp.Add.make_args(sp.expand_mul(e)):
+        bends = [f for f in term.atoms(*kinds) if f.has(var)]
+        if not bends:
+            total += sp.integrate(term, var)
+            continue
+        f, u = bends[0], bends[0].args[0]
+        slope, rest = sp.diff(u, var), term / f
+        if len(bends) > 1 or rest.has(f) or not slope.is_number or not slope:
+            return sp.integrate(e, var)
+        if not rest.has(var) and not isinstance(f, sp.Heaviside):
+            total += rest / slope * (u * sp.Abs(u) / 2 if isinstance(f, sp.Abs)
+                                     else sp.Abs(u))
+            continue
+        G = sp.integrate(rest * u if isinstance(f, sp.Abs) else rest, var)
+        if G.has(sp.Integral):
+            return sp.integrate(e, var)
+        G -= G.subs(var, sp.solve(u, var)[0])
+        total += sp.factor(G) * (sp.sign(u) if isinstance(f, sp.Abs) else f)
+    return total
+
+
+def _definite(e, var, a, b):
+    """
+    The integral from ``a`` to ``b``, added up between the points where an
+    ``abs``, ``sign`` or ``heaviside`` of a straight line bends: ``sympy``
+    can lose the part on one side of a step.
+    """
+    bends = [f for f in e.atoms(sp.Abs, sp.sign, sp.Heaviside) if f.has(var)]
+    slopes = [sp.diff(f.args[0], var) for f in bends]
+    if not bends or not all(s.is_number and s != 0 for s in slopes):
+        return sp.integrate(e, (var, a, b))
+    at = {sp.solve(f.args[0], var)[0] for f in bends}
+    if not all(p.is_extended_real and p.is_number for p in (*at, a, b)):
+        whole = _antiderivative(e, var)
+        if whole.has(sp.Integral, sp.Piecewise) or any(
+                not p.is_finite for p in (a, b) if p.is_number):
+            return sp.integrate(e, (var, a, b))
+        return whole.subs(var, b) - whole.subs(var, a)
+    low, high, way = (a, b, 1) if a <= b else (b, a, -1)
+    stops = [low, *sorted(p for p in at if low < p < high), high]
+    total = sp.S.Zero
+    for left, right in zip(stops, stops[1:], strict=False):
+        middle = (left + right) / 2 if (left.is_finite and right.is_finite) \
+            else right - 1 if right.is_finite \
+            else left + 1 if left.is_finite else sp.S.Zero
+        plain = {}
+        for f in bends:
+            up = f.args[0].subs(var, middle) > 0
+            plain[f] = {sp.Abs: f.args[0] if up else -f.args[0],
+                        sp.sign: 1 if up else -1,
+                        sp.Heaviside: 1 if up else 0}[type(f)]
+        total += sp.integrate(e.subs(plain), (var, left, right))
+    return way * total
+
+
 def diff(rt, f, *args):
     """``diff(f)``, ``diff(f, n)``, ``diff(f, var)``, ``diff(f, var, n)``."""
     f = to_sym(f)
@@ -997,7 +1084,7 @@ def diff(rt, f, *args):
             n = int(to_double(a))
     if var is None:
         var = _default_var(f.expr)
-    return _map(f, lambda e: sp.diff(e, var, n))
+    return _map(f, lambda e: derivative(e, var, n))
 
 
 def integrate(rt, f, *args):
@@ -1016,11 +1103,12 @@ def integrate(rt, f, *args):
         args = _items(args[0])                 # int(f, x, [a b])
     if len(args) == 2:
         a, b = to_expr(args[0]), to_expr(args[1])
-        return _map(f, lambda e: sp.integrate(e, (var, a, b)))
+        return _map(f, lambda e: _on_the_line(
+            e, lambda g, x: _definite(g, x, a, b), var))
     if args:
         raise MatlabError("int takes a variable and two bounds: "
                           "int(f, x, a, b).")
-    return _map(f, lambda e: sp.integrate(e, var))
+    return _map(f, lambda e: _on_the_line(e, _antiderivative, var))
 
 
 def limit(rt, f, *args):

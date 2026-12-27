@@ -36,6 +36,7 @@ from .symbolic import (
     _default_var,
     _is_var,
     _map,
+    derivative,
     is_sym,
     symvar,
     to_double,
@@ -61,7 +62,7 @@ def _columns_of(entries: list) -> Sym:
 
 def jacobian(rt, f, v=None):
     f = to_sym(f)
-    return Sym(sp.ImmutableMatrix([[sp.diff(e, x) for x in _variables(f, v)]
+    return Sym(sp.ImmutableMatrix([[derivative(e, x) for x in _variables(f, v)]
                                    for e in f.matrix()]))
 
 
@@ -69,19 +70,19 @@ def gradient(rt, f, v=None):
     f = to_sym(f)
     if f.is_matrix:
         raise MatlabError("gradient: the symbolic input must be a scalar.")
-    return _columns_of([sp.diff(f.expr, x) for x in _variables(f, v)])
+    return _columns_of([derivative(f.expr, x) for x in _variables(f, v)])
 
 
 def hessian(rt, f, v=None):
     f = to_sym(f)
     names = _variables(f, v)
-    return Sym(sp.ImmutableMatrix([[sp.diff(f.expr, a, b) for b in names]
+    return Sym(sp.ImmutableMatrix([[derivative(f.expr, a, b) for b in names]
                                    for a in names]))
 
 
 def laplacian(rt, f, v=None):
     f = to_sym(f)
-    return Sym(sum((sp.diff(f.expr, x, 2) for x in _variables(f, v)),
+    return Sym(sum((derivative(f.expr, x, 2) for x in _variables(f, v)),
                    sp.Integer(0)))
 
 
@@ -92,7 +93,7 @@ def divergence(rt, V, v=None):
     if len(field) != len(names):
         raise MatlabError("divergence: give as many variables as the field "
                           "has components.")
-    return Sym(sum((sp.diff(e, x) for e, x in zip(field, names, strict=True)),
+    return Sym(sum((derivative(e, x) for e, x in zip(field, names, strict=True)),
                    sp.Integer(0)))
 
 
@@ -104,9 +105,9 @@ def curl(rt, V, v=None):
         raise MatlabError("curl needs a field of 3 components and 3 "
                           "variables.")
     (a, b, c), (x, y, z) = field, names
-    return _columns_of([sp.diff(c, y) - sp.diff(b, z),
-                        sp.diff(a, z) - sp.diff(c, x),
-                        sp.diff(b, x) - sp.diff(a, y)])
+    return _columns_of([derivative(c, y) - derivative(b, z),
+                        derivative(a, z) - derivative(c, x),
+                        derivative(b, x) - derivative(a, y)])
 
 
 # ──────────────────────────────────────────────────────────────
