@@ -39,6 +39,13 @@ is on `main` but not released yet goes under Unreleased.
   under 1e-14 was dropped, so `ss(tf([4e-15 5e-15], [1 3 2]))` had lost its zero.
 - Tuning a PID block in a model sees a fast plant whole: `1e10/(s^2 + 2e5 s + 1e10)` was
   read without its `s^2`.
+- A PID block without a derivative no longer carries the derivative's filter. Its 0.01 s set
+  the solver's step, so a loop round a process that takes hours or days hardly advanced. The
+  linearised model has one pole fewer too.
+- A run whose signals are as small as the solver's absolute tolerance (AbsTol, 1e-9) says so
+  and names the setting; it gave a wrong curve without a word.
+- An unstable pole hidden by a cancellation is reported in very slow models as well, and the
+  Ziegler-Nichols step method works on plants whose gain is under 1e-12.
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).

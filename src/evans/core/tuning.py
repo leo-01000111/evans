@@ -238,7 +238,7 @@ def lead_design(
     mag_G, _ = _response(G, w)
     mag_C, _ = _response(ctl.TransferFunction([tau, 1.0], [alpha * tau, 1.0]), w)
     product = float(mag_G[0]) * float(mag_C[0])
-    K = 1.0 / product if product > 1e-12 else 1.0
+    K = 1.0 / product if product > 0 else 1.0
 
     params = LeadLagParams(K=K, alpha=alpha, tau=tau, is_lead=True)
     return params, lead_tf(params)
@@ -292,7 +292,7 @@ def zn_step(
 
     # DC gain
     dc = float(np.mean(y[int(0.9 * len(y)):]))
-    if abs(dc) < 1e-12:
+    if abs(dc) <= 1e-12 * float(np.max(np.abs(y), initial=0.0)):
         raise ValueError("DC gain is ~0; ZN reaction-curve cannot be applied.")
 
     # Normalise to unit step
@@ -302,7 +302,7 @@ def zn_step(
     dy = np.gradient(y_norm, t_arr)
     idx = int(np.argmax(dy))
     slope = float(dy[idx])
-    if abs(slope) < 1e-12:
+    if abs(slope) * t_arr[-1] < 1e-12:
         raise ValueError("Slope at the inflection point is ~0; cannot apply Z-N.")
 
     # The tangent at the inflection point cuts y = 0 at t = L (apparent dead
@@ -310,7 +310,7 @@ def zn_step(
     L = float(t_arr[idx] - y_norm[idx] / slope)
     T = float(1.0 / slope)
     L = max(L, 0.0)
-    if L < 1e-9:
+    if L < 1e-9 * T:
         raise ValueError(
             "Apparent dead time L ≈ 0, so the reaction-curve method gives "
             "infinite gains. It is meant for processes with transport delay — "

@@ -93,7 +93,7 @@ class Model:
 
         m = Model("unity feedback")
         m.add_wire("r"); m.add_input("r")
-        m.add_sum("sum", signs={"fb": "-"})
+        m.add_sum("sum")
         m.add_block("G", ctl.tf([1], [1, 1]))
         m.add_wire("y"); m.add_output("y")
         m.connect("r", "sum").connect("sum", "G").connect("G", "y")

@@ -59,6 +59,7 @@ class InternalStabilityReport:
     io_stability:    dict[tuple[str, str], bool] = field(default_factory=dict)
     reference:       str | None = None     # the input treated as "the reference"
     note:            str = ""
+    unit:            float = 1.0           # what a root near 0 was measured by
 
     @property
     def word(self) -> str:
@@ -67,7 +68,8 @@ class InternalStabilityReport:
             return "stable"
         # A mode within the tolerance of the axis was counted as on it.
         return stability_of_poles(
-            [complex(0.0, m.imag) if abs(m.real) <= _abs_tol(m, 1e-6) else m
+            [complex(0.0, m.imag) if abs(m.real) <= _abs_tol(m, 1e-6, self.unit)
+             else m
              for m in self.unstable_modes])
 
     @property
@@ -147,8 +149,9 @@ def internal_stability(model: Model, tol: float = 1e-6,
     """
     if reference is None:
         reference = model.inputs[0] if model.inputs else None
+    unit = _unit(model)
     modes = _alg.closed_loop_poles(model)
-    unstable = [complex(m) for m in modes if m.real >= -_abs_tol(m, tol)]
+    unstable = [complex(m) for m in modes if m.real >= -_abs_tol(m, tol, unit)]
 
     # Which modes survive into at least one declared input→output path?
     visible: list[complex] = []
@@ -164,12 +167,12 @@ def internal_stability(model: Model, tol: float = 1e-6,
                 continue
             poles = np.atleast_1d(ctl.poles(tf))
             io_stability[(in_id, out_id)] = bool(
-                all(p.real < -_abs_tol(p, tol) for p in poles)
+                all(p.real < -_abs_tol(p, tol, unit) for p in poles)
             ) if len(poles) else True
             visible.extend(complex(p) for p in poles)
 
-    hidden = [complex(m) for m in modes if not _matches_any(m, visible, tol)]
-    unstable_hidden = [m for m in hidden if m.real >= -_abs_tol(m, tol)]
+    hidden = [complex(m) for m in modes if not _matches_any(m, visible, tol, unit)]
+    unstable_hidden = [m for m in hidden if m.real >= -_abs_tol(m, tol, unit)]
 
     report = InternalStabilityReport(
         stable=len(unstable) == 0,
@@ -180,6 +183,7 @@ def internal_stability(model: Model, tol: float = 1e-6,
         cancellations=find_cancellations(model, tol),
         io_stability=io_stability,
         reference=reference,
+        unit=unit,
     )
     if report.deceptive:
         unstable_cancel = [c for c in report.cancellations if c.unstable]
@@ -207,6 +211,7 @@ def find_cancellations(model: Model, tol: float = 1e-6) -> list[Cancellation]:
     with its *own* zero was entered that way deliberately and is not a
     property of the interconnection.
     """
+    unit = _unit(model)
     zeros: list[tuple[str, complex]] = []
     poles: list[tuple[str, complex]] = []
     for node in model.blocks():
@@ -221,12 +226,12 @@ def find_cancellations(model: Model, tol: float = 1e-6) -> list[Cancellation]:
             if z_owner == p_owner:
                 continue
             d = abs(z - p)
-            if d <= _abs_tol(p, tol):
+            if d <= _abs_tol(p, tol, unit):
                 found.append(Cancellation(
                     location=p,
                     zero_of=z_owner,
                     pole_of=p_owner,
-                    unstable=p.real >= -_abs_tol(p, tol),
+                    unstable=p.real >= -_abs_tol(p, tol, unit),
                     distance=float(d),
                 ))
     # Unstable ones first — those are the ones a user must see.
@@ -238,13 +243,25 @@ def find_cancellations(model: Model, tol: float = 1e-6) -> list[Cancellation]:
 #  Helpers
 # ──────────────────────────────────────────────────────────────
 
-def _abs_tol(value: complex, rel: float) -> float:
+def _unit(model: Model) -> float:
+    """
+    What a root near the origin is measured against: 1 rad/s, or the fastest
+    pole of a model that is slower than that altogether.
+    """
+    return min(1.0, max((float(abs(p)) for node in model.blocks()
+                         for p in np.atleast_1d(ctl.poles(node.tf)) if p),
+                        default=1.0))
+
+
+def _abs_tol(value: complex, rel: float, unit: float) -> float:
     """Absolute tolerance scaled to the magnitude of the root."""
-    return rel * max(1.0, abs(value))
+    return rel * max(unit, abs(value))
 
 
-def _matches_any(value: complex, pool: list[complex], tol: float) -> bool:
-    return any(abs(value - other) <= _abs_tol(value, tol) for other in pool)
+def _matches_any(value: complex, pool: list[complex], tol: float,
+                 unit: float) -> bool:
+    return any(abs(value - other) <= _abs_tol(value, tol, unit)
+               for other in pool)
 
 
 def _fmt(z: complex) -> str:

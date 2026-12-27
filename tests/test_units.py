@@ -5,10 +5,13 @@ import numpy as np
 import pytest
 
 from evans.console import Interpreter
-from evans.core import freqresp, minphase, performance, pidtune, timeresp
+from evans.core import freqresp, minphase, performance, pidtune, timeresp, tuning
+from evans.core.internal import internal_stability
+from evans.core.model import Model
 from evans.core.tf_utils import origin_poles
 from evans.numerics import to_ss
 from evans.sim import SimModel, simulate
+from evans.sim.compile import compile_model
 from evans.sim.linearize import plant_seen_by
 
 POLES = np.array([-0.7, -1.2 + 2j, -1.2 - 2j, -9.0])
@@ -80,11 +83,11 @@ def test_small_numerators_keep_every_term():
     np.testing.assert_allclose(np.ravel(it.variables()["q"]), [4, 5])
 
 
-def loop(num, den):
+def loop(num, den, step=1.0, **gains):
     m = SimModel("m")
-    m.add("Step", "r", step_time=0.0)
+    m.add("Step", "r", step_time=0.0, final=step)
     m.add("Sum", "e")
-    m.add("PID", "c")
+    m.add("PID", "c", **gains)
     m.add("TransferFcn", "g", num=num, den=den)
     m.add("Outport", "y")
     for wire in (("r", "e.in1"), ("g", "e.in2"), ("e", "c"), ("c", "g"), ("g", "y")):
@@ -108,3 +111,43 @@ def test_a_transfer_function_block_with_a_tiny_gain():
     r = simulate(m, t_end=1.0, atol=1e-22)
     want = 2.5 - np.exp(-1.0) - 1.5 * np.exp(-2.0)
     assert r.signals[r.outputs[0]][-1, 0] * 1e15 == pytest.approx(want, rel=1e-3)
+
+
+def test_a_pi_controller_has_no_derivative_state():
+    """The filter's 0.01 s would set the step of a run that takes days."""
+    slow = loop("1e-10", "1, 2e-5, 1e-10", Kp=1.0, Ki=1e-5)
+    r = simulate(slow, t_end=1e6)
+    assert compile_model(slow).n_states == 3 and r.signals[r.outputs[0]][-1, 0] == pytest.approx(1, abs=0.02)
+
+
+@pytest.mark.parametrize("atol, warned", [(1e-9, True), (1e-15, False)])
+def test_signals_under_the_tolerance_are_announced(atol, warned):
+    m = loop("3", "1, 4, 3", step=1e-9, Kp=1.0, Ki=0.5)
+    r = simulate(m, atol=atol)
+    assert any("AbsTol" in w for w in r.warnings) is warned
+    if not warned:
+        y = np.interp(2.0, r.t, r.signals[r.outputs[0]][:, 0])
+        assert y / 1e-9 == pytest.approx(0.7314, abs=1e-3)
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1.0, 1e7])
+def test_an_unstable_cancellation_is_found_at_any_speed(pace):
+    m = Model("m")
+    m.add_wire("r")
+    m.add_input("r")
+    m.add_sum("e")
+    m.add_block("C", ctl.tf([1, -pace], [1, 5 * pace]))
+    m.add_block("G", ctl.tf([3 * pace], [1, -pace]))
+    m.add_wire("y")
+    m.add_output("y")
+    m.connect("r", "e").connect("e", "C").connect("C", "G").connect("G", "y")
+    m.connect("y", "e", gain=-1)
+    report = internal_stability(m)
+    assert report.deceptive and not report.stable and report.word == "unstable"
+
+
+@pytest.mark.parametrize("gain", [1e-15, 1.0, 1e12])
+def test_ziegler_nichols_in_another_unit(gain):
+    plant = ctl.tf([1], [1, 6, 8, 3])
+    usual, other = (tuning.zn_step(g).PID_params for g in (plant, plant * gain))
+    assert other.Kp * gain == pytest.approx(usual.Kp, rel=1e-3)

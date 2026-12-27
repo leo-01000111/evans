@@ -179,8 +179,13 @@ def _pbh(A, B, C, lam, n, tol) -> ModeTest:
     eye = np.eye(n)
     ctrb_pencil = np.hstack([A - lam * eye, B.astype(complex)])
     obsv_pencil = np.vstack([A - lam * eye, C.astype(complex)])
-    rc = int(np.linalg.matrix_rank(ctrb_pencil, tol=tol))
-    ro = int(np.linalg.matrix_rank(obsv_pencil, tol=tol))
+    if tol is None:         # the eigenvalue itself carries some round-off
+        rtol = 20 * (n + max(B.shape[1], C.shape[0])) * np.finfo(float).eps
+        rc, ro = (int(np.linalg.matrix_rank(M, rtol=rtol))
+                  for M in (ctrb_pencil, obsv_pencil))
+    else:
+        rc = int(np.linalg.matrix_rank(ctrb_pencil, tol=tol))
+        ro = int(np.linalg.matrix_rank(obsv_pencil, tol=tol))
     return ModeTest(
         eigenvalue=complex(lam),
         controllable=rc == n, observable=ro == n,

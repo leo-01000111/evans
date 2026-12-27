@@ -441,8 +441,10 @@ class PID(PerChannel, ModeLatch, Block):
 
     @property
     def n_states(self) -> int:
-        # An integrator state and a derivative-filter state for each channel.
-        return 2 * self._width
+        # An integrator state for each channel and, with a derivative, a
+        # filter state. Without one the filter would only slow the run down:
+        # its 0.01 s sets the step of a process that takes hours.
+        return (2 if np.any(self.params["Kd"]) else 1) * self._width
 
     def _tf(self):
         return np.maximum(self.params["Tf"], 1e-12)
@@ -450,8 +452,10 @@ class PID(PerChannel, ModeLatch, Block):
     def _unclamped(self, x, uu):
         p = self.params
         w = self._width
-        d_term = p["Kd"] * (uu - x[w:]) / self._tf()
-        return p["Kp"] * uu + p["Ki"] * x[:w] + d_term
+        v = p["Kp"] * uu + p["Ki"] * x[:w]
+        if len(x) > w:
+            v = v + p["Kd"] * (uu - x[w:]) / self._tf()
+        return v
 
     def _fresh_mode(self, x, uu):
         """``[clip, run]``, one of each per channel."""
@@ -488,6 +492,8 @@ class PID(PerChannel, ModeLatch, Block):
         if p["limit"]:
             run = self._mode_at(x, uu)[self._width:]
             di = np.where(run != 0, uu, 0.0)
+        if len(x) == self._width:
+            return np.array(di, dtype=float)
         return np.concatenate([di, (uu - x[self._width:]) / self._tf()])
 
     def zero_crossings(self, t, x, xd, u):

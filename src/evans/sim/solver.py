@@ -745,7 +745,29 @@ def simulate(model: SimModel | CompiledModel,
     warning = _not_finite_warning(result)
     if warning:
         result.warnings.append(warning)
+    elif compiled.n_states and solver not in FIXED_STEP:
+        warning = _too_small_warning(states, logged, atol, atols)
+        if warning:
+            result.warnings.append(warning)
     return result
+
+
+def _too_small_warning(states, logged, atol, atols) -> str | None:
+    """
+    The solver allows each state an error of ``atol`` (AbsTol) per step, so a
+    model in which no state gets far above that is not solved at all.
+    """
+    peak = float(np.max(np.abs(np.asarray(states)) * (atol / atols),
+                        initial=0.0))
+    loudest = max((float(np.max(np.abs(v), initial=0.0))
+                   for values in logged.values() for v in values), default=0.0)
+    if not 1e-12 * loudest < peak < 1e3 * atol:
+        return None
+    advised = 10.0 ** np.floor(np.log10(peak) - 6)
+    return (f"the states of this model reach only {peak:.2g}, too close to the "
+            f"solver's absolute tolerance ({atol:g}) for an accurate result. "
+            f"Lower it with set_param(gcs, 'AbsTol', {advised:.0e}), or work "
+            f"in larger units.")
 
 
 def first_hit(compiled: CompiledModel, ev: _Evaluator, x: np.ndarray,

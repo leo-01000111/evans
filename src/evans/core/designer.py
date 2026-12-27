@@ -171,7 +171,8 @@ def point_to_gain(L: ctl.TransferFunction, point: complex,
     return DesignPoint(
         K=max(K, 0.0), pole=complex(nearest), poles=poles,
         zeta=zeta, wn=wn, distance=distance,
-        on_locus=distance <= 0.02 * max(abs(point), 1.0),
+        on_locus=distance <= 0.02 * max(
+            abs(point), min(1.0, float(np.abs(poles).max(initial=0.0)))),
     )
 
 
