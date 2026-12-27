@@ -20,6 +20,8 @@ is on `main` but not released yet goes under Unreleased.
   matrix.
 - `sum`, `prod`, `any`, `max` and `mean` of an empty 3-D array keep its other sizes
   (`sum(zeros(0, 3, 2))` is 1-by-3-by-2), and `zeros(0, 1)'` is 1-by-0.
+- `interp2` and `griddedInterpolant` with `'nearest'` take the next point when the query is
+  half-way, as `interp1` does (took the one before).
 - `series` and `parallel` with index vectors stop with an error (took the indices for gains).
 
 ### Fixed

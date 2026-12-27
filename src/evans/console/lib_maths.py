@@ -977,6 +977,8 @@ class MathLibrary:
                                         else ["extrap"]))
         else:
             from scipy.interpolate import RegularGridInterpolator
+
+            from .lib_optim import nearest_index
             if method not in ("linear", "nearest", "spline"):
                 raise MatlabError(f"griddedInterpolant: in more than one "
                                   f"dimension Evans has the 'linear', "
@@ -986,6 +988,15 @@ class MathLibrary:
             fit = RegularGridInterpolator(
                 axes, V, method=kind, bounds_error=False,
                 fill_value=math.nan if outside == "none" else None)
+
+            if method == "nearest":
+                grid = fit
+
+                def fit(q):
+                    q = np.asarray(q, float)
+                    at = tuple(nearest_index(np.asarray(a, float), q[..., k])
+                               for k, a in enumerate(axes))
+                    return np.where(np.isnan(grid(q)), np.nan, V[at])
 
             def value(*q):
                 if len(q) == 1 and isinstance(q[0], Cell):

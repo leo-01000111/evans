@@ -82,6 +82,12 @@ def _column(v):
     return _scalar(float(v[0])) if v.size == 1 else v.reshape(-1, 1)
 
 
+def nearest_index(grid: np.ndarray, q) -> np.ndarray:
+    """The grid point nearest each ``q``; half-way is the next one, as in
+    ``interp1`` (SciPy takes the one before)."""
+    return np.searchsorted((grid[1:] + grid[:-1]) / 2, q, side="right")
+
+
 def _shaped(v, shape):
     """The solver's flat vector, shaped like ``x0``."""
     v = np.asarray(v, float).reshape(-1)
@@ -1666,7 +1672,9 @@ class OptimLibrary:
             raise MatlabError("The grid vectors must be strictly monotonic.")
         Xq, Yq = self._op_query_grid(xq, yq)
         fx, fy = Xq.reshape(-1), Yq.reshape(-1)
-        if method in ("linear", "nearest"):
+        if method == "nearest":
+            out = V[nearest_index(y, fy), nearest_index(x, fx)]
+        elif method == "linear":
             f = RegularGridInterpolator((y, x), V, method=method,
                                         bounds_error=False, fill_value=fill)
             out = f(np.column_stack([fy, fx]))

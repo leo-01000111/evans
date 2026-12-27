@@ -92,6 +92,14 @@ def test_estim_with_a_column_of_poles_warns():
     assert np.allclose(it.variables()["q"], it.variables()["r"])
 
 
+def test_nearest_goes_up_half_way():
+    assert value("q = interp2(1:3, 1:2, [1 2 3; 4 5 6], 2.5, 1.5, 'nearest');") == 6
+    assert value("q = interp2([1 2; 3 4], [1.4 1.5 2], [1 1 1], 'nearest');").tolist() \
+        == [1, 2, 2]
+    assert value("F = griddedInterpolant({1:2, 1:3}, [1 2 3; 4 5 6], 'nearest'); "
+                 "q = F(1.5, 2.5);") == 6
+
+
 def test_zeros_are_a_column():
     assert value("q = isequal(size(zero(tf([1 2 3], [1 1 1 1]))), [2 1]);")
     assert value("[z, q] = zero(tf([2 4], [1 1 1]));") == pytest.approx(2)
