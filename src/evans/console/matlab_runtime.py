@@ -6689,7 +6689,20 @@ def _lti_norm(sys, p) -> float:
         seen = response_peak(small)
         if small.nstates and ctl.isdtime(small, strict=True):
             small = as_continuous(small)
-        return max(float(ctl.norm(small, "inf")), seen) * gain
+        return max(float(ctl.norm(_square_model(small), "inf")), seen) * gain
+
+
+def _square_model(sys):
+    """``sys`` with zero inputs or outputs added until it has as many of one
+    as of the other. The peak gain stays the same, and python-control's is
+    only right for square models."""
+    p, m = sys.noutputs, sys.ninputs
+    if p == m:
+        return sys
+    k, n = max(p, m), sys.nstates
+    b, c, d = np.zeros((n, k)), np.zeros((k, n)), np.zeros((k, k))
+    b[:, :m], c[:p], d[:p, :m] = sys.B, sys.C, sys.D
+    return ctl.StateSpace(sys.A, b, c, d, sys.dt)
 
 
 def _lti_inverse(sys):

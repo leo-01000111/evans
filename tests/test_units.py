@@ -438,3 +438,20 @@ def test_state_space_of_a_sampled_transfer_function_keeps_its_norms(poles, perio
     assert all(r.ok for r in results), results[-1].error
     a, b = (np.ravel(it.variables()[k]) for k in "ab")
     np.testing.assert_allclose(a, b, rtol=1e-3, atol=1e-6)
+
+
+@pytest.mark.parametrize("p, m", [(1, 2), (1, 3), (2, 1), (3, 1), (2, 3), (3, 2)])
+@pytest.mark.parametrize("dt", [0, 0.1])
+def test_peak_gain_with_more_inputs_than_outputs_or_fewer(p, m, dt):
+    from evans.console.matlab_runtime import _lti_norm
+    rng = np.random.default_rng(p * 10 + m)
+    a = np.diag([-1.0, -2.0, -0.5]) + np.triu(rng.normal(size=(3, 3)), 1)
+    if dt:
+        a = np.diag([0.9, -0.5, 0.3]) + np.triu(rng.normal(size=(3, 3)), 1) / 5
+    b, c, d = (rng.normal(size=s) for s in ((3, m), (p, 3), (p, m)))
+    w = np.linspace(0, np.pi / dt, 20001) if dt else \
+        np.concatenate([[0], np.logspace(-3, 6, 20001)])
+    s = np.exp(1j * w * dt) if dt else 1j * w
+    g = c @ np.linalg.solve(s[:, None, None] * np.eye(3) - a, b.astype(complex)) + d
+    peak = np.linalg.svd(g, compute_uv=False).max()
+    assert _lti_norm(ctl.ss(a, b, c, d, dt), np.inf) == pytest.approx(peak, rel=1e-5)
