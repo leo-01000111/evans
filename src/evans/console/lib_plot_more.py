@@ -688,8 +688,11 @@ class MorePlotLibrary:
 
     def f_rgb2gray(self, A):
         """The brightness of a colour image: 0.2989 R + 0.5870 G +
-        0.1140 B."""
+        0.1140 B. A colour map, three columns, gives a grey one."""
         a = np.asarray(A)
+        if a.ndim <= 2 and np.shape(_as2d(a))[1] == 3:
+            grey = self.f_rgb2gray(_as2d(a)[:, None, :])
+            return np.repeat(_as2d(grey).reshape(-1, 1), 3, axis=1)
         if a.ndim != 3 or a.shape[2] != 3:
             raise MatlabError("rgb2gray needs an M-by-N-by-3 image.")
         grey = a.astype(float) @ np.array(

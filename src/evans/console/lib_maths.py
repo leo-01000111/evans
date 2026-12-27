@@ -1285,26 +1285,18 @@ class MathLibrary:
 
     @_nargout
     def f_structfun(self, fun, s, *options, nargout=1):
-        """``structfun(f, s)``: ``f`` of each field, in a column."""
-        from .lib_cells import _option_name
-        uniform = True
-        if len(options) == 2 and _option_name(options[0]) == "uniformoutput":
-            uniform = bool(_scalar_of(options[1]))
-        got = {k: self.rt.call(fun, (v,), nargout=nargout)
-               for k, v in s.items()}
-        if nargout == 0:
-            return None
-        if not uniform:
-            return Struct(got)
-        for v in got.values():
-            if _numel(v) != 1:
-                raise MatlabError("Non-scalar in Uniform output. Set "
-                                  "'UniformOutput' to false.")
-        vals = [_scalar_of(v) for v in got.values()]
-        out = np.array(vals)
-        if out.dtype.kind != "b":
-            out = out.astype(complex if np.iscomplexobj(out) else float)
-        return _normalise(out.reshape(-1, 1))
+        """``structfun(f, s)``: ``f`` of each field, in a column; with
+        ``'UniformOutput', false`` a struct with the same fields."""
+        if not isinstance(s, Struct):
+            raise MatlabError("structfun: the second input must be a scalar "
+                              "struct.")
+        out = self.f_cellfun(fun, Cell(list(s.values()), rows=len(s)),
+                             *options, nargout=nargout)
+
+        def named(part):
+            return Struct(zip(s, part, strict=True)) \
+                if isinstance(part, Cell) else part
+        return tuple(map(named, out)) if isinstance(out, tuple) else named(out)
 
     @_nargout
     def f_rat(self, x, tol=None, nargout=1):

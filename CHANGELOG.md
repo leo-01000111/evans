@@ -13,6 +13,8 @@ is on `main` but not released yet goes under Unreleased.
 - `setxor` gives its indices, keeps the order with `'stable'`, and answers two matrices with
   a column (was a row).
 - `deblank` of a table of characters keeps its rows equally long, and `string` takes one.
+- `structfun` without an output shows its answer (printed nothing), and `rgb2gray` takes a
+  colour map.
 
 ## 1.0.8 - 2026-12-27
 

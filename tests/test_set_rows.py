@@ -51,3 +51,18 @@ def test_a_text_table_keeps_its_rows_equal():
                 "c = size(b);")
     assert np.ravel(found["a"]).tolist() == [2, 2]
     assert np.ravel(found["c"]).tolist() == [2, 1]
+
+
+def test_structfun_prints_and_keeps_the_fields():
+    it = Interpreter()
+    out = "".join(r.output for r in it.run_matlab("s.a=[1 2]; s.b=3; structfun(@sum,s)"))
+    assert "ans" in out
+    found = run("s.a='x'; s.b='y'; q=structfun(@(v)[v '1'],s,'UniformOutput',false);"
+                "[m,k]=structfun(@max,struct('a',[1 5]));")
+    assert dict(found["q"]) == {"a": "x1", "b": "y1"}
+    assert (float(found["m"]), float(found["k"])) == (5, 2)
+
+
+def test_rgb2gray_of_a_colour_map():
+    assert np.allclose(run("q = rgb2gray([1 0 0; 0 1 0]);")["q"],
+                       [[0.2989] * 3, [0.5870] * 3], atol=1e-4)
