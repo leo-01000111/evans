@@ -144,7 +144,7 @@ NOT_IN_EVANS: dict[str, tuple[str, ...]] = {
         "idfrd", "looptune", "realp", "genss", "balredOptions", "freqsep",
         "spectralfact", "xperm", "delay2z", "delayss", "setDelayModel",
         "passiveplot", "getPassiveIndex", "isPassive", "getSectorIndex",
-        "diskmargin", 
+        "diskmargin",
         "pid2", "pidstd2", "make1DOF", "make2DOF",
         "getComponents", "pidstddata", "hsvplot",
         "iopzmap", "loopsens",
