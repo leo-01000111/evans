@@ -50,9 +50,10 @@ def to_ss_response(sys) -> ctl.StateSpace:
     every digit. This one is a companion form in ``(z - 1)/h``, with ``h``
     the distance of the farthest pole from 1.
     """
-    if not (isinstance(sys, ctl.TransferFunction) and sys.isdtime(strict=True)
-            and sys.ninputs == sys.noutputs == 1):
+    if not (sys.isdtime(strict=True) and sys.ninputs == sys.noutputs == 1):
         return to_ss(sys)
+    if isinstance(sys, ctl.StateSpace):
+        return _from_nearly_equal_states(sys)
     den = np.trim_zeros(np.asarray(sys.den[0][0], dtype=float), "f")
     num = np.trim_zeros(np.asarray(sys.num[0][0], dtype=float), "f")
     n = len(den) - 1
@@ -60,12 +61,64 @@ def to_ss_response(sys) -> ctl.StateSpace:
         return to_ss(sys)
     h = power_of_two(np.abs(np.roots(den) - 1).max())
     den, num = (_about_one(p, h) for p in (den, np.pad(num, (n + 1 - len(num), 0))))
+    return _around_one(num, den, h, sys.dt)
+
+
+def _around_one(num, den, h: float, dt) -> ctl.StateSpace:
+    """The model ``num/den`` of ``x``, with ``z = 1 + h*x``."""
+    n = len(den) - 1
     num, den = num / den[0], den / den[0]
     A = np.eye(n, k=-1)
     A[0] = -den[1:]
     B = np.eye(n, 1)
     return ctl.ss(np.eye(n) + h * A, h * B, [num[1:] - num[0] * den[1:]],
-                  [[num[0]]], sys.dt)
+                  [[num[0]]], dt)
+
+
+def _from_nearly_equal_states(sys: ctl.StateSpace) -> ctl.StateSpace:
+    """
+    A discrete model whose states are nearly equal (``ss`` of a transfer
+    function sampled fast) with states of its own size, or ``sys`` as it is.
+
+    Such a model has ``A - 1`` far larger than its eigenvalues. Its transfer
+    function in ``z - 1`` is worked out with exact fractions, by the method
+    of Faddeev and LeVerrier: in floating point nothing would be left.
+    """
+    from fractions import Fraction
+
+    n = sys.nstates
+    if not 2 <= n <= 10:
+        return sys
+    small = own_units(sys)[0]
+    moves = np.asarray(small.A, dtype=float) - np.eye(n)
+    h = power_of_two(np.abs(np.linalg.eigvals(moves)).max())
+    if np.linalg.norm(moves, 2) < 4 * h:
+        return sys
+
+    def exact(M):
+        return [[Fraction(float(v)) for v in row] for row in np.atleast_2d(M)]
+
+    def times(X, Y):
+        columns = list(zip(*Y, strict=True))
+        return [[sum(a * b for a, b in zip(row, col, strict=True) if a and b)
+                 for col in columns] for row in X]
+
+    A, B, C = exact(np.asarray(sys.A, dtype=float)), exact(sys.B), exact(sys.C)
+    for i in range(n):
+        A[i][i] -= 1
+    d = Fraction(float(np.asarray(sys.D)[0, 0]))
+    den, num = [Fraction(1)], [d]
+    N = [[Fraction(i == j) for j in range(n)] for i in range(n)]
+    for k in range(1, n + 1):
+        gain = times(times(C, N), B)[0][0]
+        AN = times(A, N)
+        a = -sum(AN[i][i] for i in range(n)) / k
+        den.append(a)
+        num.append(gain + d * a)
+        N = [[AN[i][j] + (a if i == j else 0) for j in range(n)] for i in range(n)]
+    step = Fraction(h)
+    num, den = ([float(c / step ** k) for k, c in enumerate(p)] for p in (num, den))
+    return _around_one(np.array(num), np.array(den), h, sys.dt)
 
 
 def _about_one(coefficients, h: float) -> np.ndarray:

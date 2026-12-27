@@ -421,3 +421,20 @@ def test_distinct_poles_close_together_still_have_a_modal_form(poles, period):
     plant = to_ss(discrete.c2d(ctl.tf([2 * den[-1]], den), period))
     modal = statespace.modal_form(plant)
     np.testing.assert_allclose(np.squeeze(modal(1)), 2, rtol=1e-4)
+
+
+@pytest.mark.parametrize("poles, period", [
+    ([-1, -2, -3], 1e-3), ([-1.4, -3.6, -0.2 + 1.4j, -0.2 - 1.4j], 9e-3),
+    ([-6, -77, -19, -2 + 5j, -2 - 5j], 2e-3)])
+def test_state_space_of_a_sampled_transfer_function_keeps_its_norms(poles, period):
+    """``ss(M)`` has nearly equal states; ``c2d(ss(G))`` does not."""
+    den = np.poly(poles).real
+    it = Interpreter()
+    results = list(it.run_matlab(
+        f"G = tf({den[-1]!r}, [{' '.join(map(repr, map(float, den)))}]);"
+        f"S = ss(c2d(G, {period})); R = c2d(ss(G), {period});"
+        "a = [norm(S) norm(S,inf) hsvd(S)' dcgain(balred(S,2))];"
+        "b = [norm(R) norm(R,inf) hsvd(R)' dcgain(balred(R,2))];"))
+    assert all(r.ok for r in results), results[-1].error
+    a, b = (np.ravel(it.variables()[k]) for k in "ab")
+    np.testing.assert_allclose(a, b, rtol=1e-3, atol=1e-6)

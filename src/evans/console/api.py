@@ -1022,6 +1022,8 @@ def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
         sys = _ss.minimal(_to_ss_response(minreal(sys)))
+    elif isinstance(sys, ctl.StateSpace):
+        sys = _to_ss_response(sys)
     return _column(_struct.hankel_values_any(sys))
 
 
@@ -1030,6 +1032,8 @@ def balred(sys, order: int):
     transfer function; states that do not show in the response go first."""
     if isinstance(sys, ctl.TransferFunction):
         return ctl.tf(balred(_to_ss_response(minreal(sys)), order))
+    if isinstance(sys, ctl.StateSpace):
+        sys = _to_ss_response(sys)
     if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
             and 1 <= order <= sys.nstates:
         smallest = _ss.minimal(sys)
