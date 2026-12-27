@@ -17,6 +17,28 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.6">
+      <div class="card prose notes">
+        <h2>1.0.6 &middot; 27 December 2026</h2>
+        <p>Large 64-bit integers are exact, arrays with three dimensions work page by page, and building a large open model from the console is quick.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li>64-bit integers past 2^53 are exact in <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>mod</code>, <code>rem</code>, <code>idivide</code>, <code>cumsum</code>, <code>diff</code>, <code>gcd</code>, <code>isequal</code>, <code>unique</code>, <code>num2str</code> and comparisons (the last digits were rounded to a double's). <code>int64(9007199254740993)</code> keeps its literal.</li>
+          <li><code>fft</code>, <code>var</code>, <code>mode</code>, <code>trapz</code>, <code>filter</code>, <code>prctile</code>, the <code>mov</code> functions and about 25 more work on each page of a 3-D array, and along its third dimension (read the pages side by side, as one wide matrix). <code>cov</code>, <code>corrcoef</code>, <code>triu</code>, <code>tril</code> and <code>kron</code> say they need a matrix.</li>
+          <li><code>sum</code>, <code>prod</code>, <code>any</code>, <code>max</code> and <code>mean</code> of an empty 3-D array keep its other sizes (<code>sum(zeros(0, 3, 2))</code> is 1-by-3-by-2), and <code>zeros(0, 1)'</code> is 1-by-0.</li>
+          <li><code>interp2</code> and <code>griddedInterpolant</code> with <code>'nearest'</code> take the next point when the query is half-way, as <code>interp1</code> does (took the one before).</li>
+          <li><code>series</code> and <code>parallel</code> with index vectors stop with an error (took the indices for gains).</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>Arithmetic on large arrays of 64-bit integers is about 20 times faster.</li>
+          <li><code>validateattributes</code> accepts the integer classes and <code>single</code>.</li>
+          <li>Twenty help pages said Evans could not do things it can.</li>
+          <li><code>add_block</code> and the other model commands no longer slow down a large open model: it is drawn once for each command or script, which is one step for Undo (100 blocks took 9 s, now 0.2 s).</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.5">
       <div class="card prose notes">
         <h2>1.0.5 &middot; 27 December 2026</h2>

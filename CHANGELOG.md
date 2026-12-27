@@ -7,7 +7,10 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.0.6 - 2026-12-27
+
+Large 64-bit integers are exact, arrays with three dimensions work page by page, and
+building a large open model from the console is quick.
 
 ### Changed results (old → new)
 

@@ -65,6 +65,9 @@ help/ramp
 help/ylabel
 
 # Octave differs from MATLAB on purpose or in detail; Evans follows MATLAB
+help/ischar
+help/odeset
+control:585
 flow:329
 text:374
 text:381

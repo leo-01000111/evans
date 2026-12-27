@@ -33,6 +33,8 @@ them (grep, go-to-definition), don't read them whole.**
 
 ## Tools (`tools/`)
 
+`compare_octave.py` runs the lines of `octave_cases.m` and the help pages' examples in GNU Octave and in Evans and lists the differences; `octave_known.txt` holds the settled ones. `--record` writes the answers the two agree on to `tests/fixtures/octave_answers.json`, which `tests/golden/test_octave_answers.py` checks in every run.
+
 `test_installer.ps1` installs the last release, updates it with the new installer and uninstalls it; CI runs it on a tag, and it refuses to run elsewhere.
 
 | Script | What it does |

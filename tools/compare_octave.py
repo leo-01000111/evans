@@ -2,6 +2,7 @@
 Run the same lines in GNU Octave and in Evans and list where they differ.
 
     python tools/compare_octave.py [--octave PATH] [--report FILE] [words ...]
+    python tools/compare_octave.py --record
 
 The lines are the examples in Evans' own help pages and the one-line cases in
 ``tools/octave_cases.m``. Each case runs alone, in an empty workspace, in both
@@ -10,8 +11,10 @@ Octave is not always right (it is another program that aims at the same
 language), so a difference is a question to settle, not a bug by itself.
 Known differences, with the reason, are in ``tools/octave_known.txt``.
 
-Needs Octave with its control and signal packages. It is not part of the
-tests: Octave is not installed on the machines that run those.
+Needs Octave with its control and signal packages. The machines that run the
+tests do not have it, so ``--record`` writes Octave's answers to the one-line
+cases on which the two agree to ``tests/fixtures/octave_answers.json``, and
+``tests/golden/test_octave_answers.py`` compares Evans with those.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -39,6 +43,7 @@ from scipy.io import loadmat  # noqa: E402
 PAGES = ROOT / "src" / "evans" / "help" / "pages"
 CASES = ROOT / "tools" / "octave_cases.m"
 KNOWN = ROOT / "tools" / "octave_known.txt"
+RECORD = ROOT / "tests" / "fixtures" / "octave_answers.json"
 DEFAULT_OCTAVE = ("C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/"
                   "octave-cli.exe")
 #: Examples that wait for someone, change the machine or draw random numbers.
@@ -331,6 +336,37 @@ def short(v) -> str:
     return f"{v['cls']} {v['size']} {text}"[:260]
 
 
+def packed(v: dict) -> dict:
+    """An Octave value as JSON; numbers keep 12 digits."""
+    kind, value = v["kind"], v["value"]
+    if kind in ("cell", "struct"):
+        value = [packed(c) for c in value]
+    elif kind in ("num", "lti"):
+        flat = np.asarray(value).ravel()
+        parts = [flat.real, flat.imag] if np.iscomplexobj(flat) else [flat]
+        value = [[f"{float(x):.12g}" for x in p] for p in parts]
+        value.append(list(np.shape(v["value"])))
+    elif kind == "":
+        value = None
+    return dict(name=v["name"], cls=v["cls"], size=list(v["size"]),
+                kind=kind, value=value)
+
+
+def unpacked(v: dict) -> dict:
+    kind, value = v["kind"], v["value"]
+    if kind in ("cell", "struct"):
+        value = [unpacked(c) for c in value]
+    elif kind in ("num", "lti"):
+        *parts, shape = value
+        parts = [np.array(p, float) for p in parts]
+        value = parts[0]
+        if len(parts) == 2:
+            value = np.empty(parts[0].shape, complex)
+            value.real, value.imag = parts
+        value = value.reshape(shape)
+    return dict(v, size=tuple(v["size"]), value=value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("words", nargs="*")
@@ -339,6 +375,8 @@ def main() -> int:
     parser.add_argument("--keep", default="", help="keep Octave's answers in "
                         "this folder and use them again")
     parser.add_argument("--tol", type=float, default=1e-6)
+    parser.add_argument("--record", action="store_true", help="write the "
+                        "answers the two agree on for the tests")
     args = parser.parse_args()
     known = set()
     if KNOWN.is_file():
@@ -362,6 +400,7 @@ def main() -> int:
     counts = dict(same=0, different=0, known=0, octave_only=0, evans_only=0,
                   neither=0, no_answer=0)
     values = 0
+    record = {}
     os.chdir(tempfile.mkdtemp(prefix="evans_"))
     try:
         for k, (name, source) in enumerate(todo, 1):
@@ -383,6 +422,11 @@ def main() -> int:
             if name in known and kind in ("different", "octave_only"):
                 kind = "known"
             counts[kind] += 1
+            if kind == "same" and ":" in name and name not in known:
+                shared = [packed(v) for n, v in ovars.items()
+                          if n in evars and v["kind"]]
+                if shared:
+                    record.setdefault(name.split(":")[0], {})[source] = shared
             if kind in ("different", "octave_only", "neither", "evans_only"):
                 head = f"[{kind}] {name}"
                 body = source.strip() if len(source) < 700 else "(long)"
@@ -391,6 +435,13 @@ def main() -> int:
                     [f"  Evans error: {eerr}"] if eerr else [])))
     finally:
         os.chdir(here)
+    if args.record:
+        rows = [f" {json.dumps(section)}: {{\n" + ",\n".join(
+            f"  {json.dumps(s)}: {json.dumps(v, separators=(',', ':'))}"
+            for s, v in answers.items()) + "\n }"
+            for section, answers in record.items()]
+        RECORD.write_text("{\n" + ",\n".join(rows) + "\n}\n",
+                          encoding="utf-8", newline="\n")
     order = {"[dif": 0, "[oct": 1, "[nei": 2, "[eva": 3}
     lines.sort(key=lambda s: order[s[:4]])
     head = f"{len(todo)} cases, {values} variables compared; " + ", ".join(
