@@ -11,12 +11,14 @@ from evans.core import (
     performance,
     pidtune,
     stability,
+    statespace,
+    structural,
     timeresp,
     tuning,
 )
 from evans.core.internal import internal_stability
 from evans.core.model import Model
-from evans.core.tf_utils import coefficients_str, factored_str, origin_poles
+from evans.core.tf_utils import coefficients_str, factored_str, origin_poles, ss_to_tf
 from evans.numerics import to_ss
 from evans.sim import SimModel, simulate
 from evans.sim.compile import compile_model
@@ -183,3 +185,22 @@ def test_the_ultimate_gain_of_a_fast_sampled_loop():
 def test_the_integrator_of_a_sampled_plant_is_at_one():
     assert pidtune._has_integrator(ctl.tf([1], [1, -1], 0.1))
     assert not pidtune._has_integrator(ctl.tf([1], [1, 0], 0.1))
+
+
+@pytest.mark.parametrize("pace, gain", [(1e-7, 1), (1e7, 1), (1, 1e-13), (1, 1e10)])
+def test_state_space_tools_in_other_units(pace, gain):
+    A = np.array([[0.2, 1.0, -0.4], [-0.7, -1.1, 0.3], [0.5, -0.2, -0.8]])
+    B, C = np.array([[0.3], [1.0], [-0.6]]), np.array([[1.0, -0.5, 0.8]])
+    usual = ctl.ss(A, B, C, 0)
+    other = ctl.ss(A * pace, B * pace, C * gain, 0)
+    report = structural.analyse_structure(other)
+    assert report.controllable and report.observable
+    np.testing.assert_allclose(
+        sorted(abs(m.eigenvalue) / pace for m in report.modes),
+        sorted(np.abs(np.linalg.eigvals(A))))
+    for form in (statespace.controllable_form, statespace.observable_form,
+                 ss_to_tf):
+        assert form(other)(1j * pace) / gain == pytest.approx(usual(1j))
+    companion = statespace.controllable_form(other)
+    np.testing.assert_array_equal(companion.A[1:], np.eye(3)[:-1])
+    np.testing.assert_array_equal(companion.B, np.eye(3, 1))

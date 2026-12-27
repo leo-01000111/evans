@@ -21,6 +21,7 @@ from scipy.linalg import logm
 
 from ..numerics import to_ss
 from .stability import inside_stable_region
+from .tf_utils import ss_to_tf
 
 #: Discretisation methods ``c2d`` accepts.
 METHODS = ("zoh", "foh", "tustin", "bilinear", "euler", "backward_diff",
@@ -281,7 +282,7 @@ def jury_from_system(sys) -> JuryResult:
         raise DiscreteError(
             "Jury's criterion applies to discrete-time systems; use the "
             "Routh criterion for a continuous one")
-    tf = ctl.ss2tf(sys) if isinstance(sys, ctl.StateSpace) else sys
+    tf = ss_to_tf(sys) if isinstance(sys, ctl.StateSpace) else sys
     return jury(np.atleast_1d(tf.den[0][0]))
 
 

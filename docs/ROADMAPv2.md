@@ -168,7 +168,7 @@ help page or is on the shrinking allowed list.
 - [ ] **1.4 Char matrices inside other functions, what is left.** Assigning, picking,
       transposing, `reshape`, `sortrows`, `unique(A, 'rows')`, `mat2str` and the tests of
       single characters work since 1.0.7 (`console/chars.py`). Still one-row only:
-      `strfind`, `regexp`, `regexprep` (MATLAB refuses them too), `contains`, `strlength`,
+      `strfind`, `regexp`, `regexprep`, `contains`, `strlength`,
       `string`, `int2str`. `union`, `intersect`, `setdiff` and `setxor` have no `'rows'`. **S**
 - [ ] **1.8 Docs kept current by tests.** Every callable name has a help page or is on
       an allowed list that only shrinks (`docs/HELP_GAPS.md` ranks them); every module

@@ -17,6 +17,44 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.7">
+      <div class="card prose notes">
+        <h2>1.0.7 &middot; 27 December 2026</h2>
+        <p>The same model in other units, however fast, slow or small, gets the same answers, and text with several rows works as a table of characters.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>randi</code> and <code>randperm(n)</code> give MATLAB's numbers for a seed, as <code>rand</code> does: after <code>rng(0)</code>, <code>randi(10, 1, 5)</code> is <code>9 10 2 10 7</code> (repeated, but with other numbers).</li>
+          <li>A piece of a cell or struct array has the shape of its index: <code>c([1 2; 3 4])</code> is 2-by-2 (was a row).</li>
+          <li>Text with more than one row, <code>a = ['abc'; 'def']</code>, can be written into: <code>a(1, 2) = 'X'</code>, <code>a(3, :) = 'ghi'</code>, <code>a(1, :) = []</code> and <code>a(:) = 'q'</code> gave something else without an error. <code>a = 'abc'; a(2, :) = 'def'</code> makes the second row (made one long row).</li>
+          <li><code>'abc''</code> and <code>a(:)</code> of text are columns, and <code>a'</code> turns a table of text (all three gave the text back as it was). <code>isspace</code>, <code>isletter</code>, <code>isstrprop</code>, <code>num2cell</code>, <code>strcat</code>, <code>rot90</code> and <code>unique(a, 'rows')</code> read such a table character by character.</li>
+          <li><code>mat2str(zeros(2, 0))</code> is <code>zeros(2,0)</code> (was <code>[;]</code>).</li>
+          <li><code>round</code> keeps odd whole numbers past 2^52 (they moved by one), and <code>round(0.49999999999999994)</code> is 0 (was 1).</li>
+          <li>The Routh table's stability range keeps its upper limit for loops of fifth order and up: <code>1/((s+1)(s+2)(s+3)(s+4)(s+5))</code> is stable for <code>-120 &lt; K &lt; 466.163</code> (said <code>K &gt; -120</code>, so unstable gains read as stable). A loop stable in two ranges names both.</li>
+          <li>The Routh table and the limiting gain are right for very small and very large coefficients, as in a fast circuit (the table took coefficients under 1e-12 for zeros and counted unstable poles that are not there).</li>
+          <li>Very fast, very slow and very small models get the answers of ordinary ones. A slow pole (1e-7 rad/s) is no longer taken for an integrator in the system type and the steady-state errors; the automatic Bode range reaches the corners of a megahertz circuit (it stopped at 1e6 rad/s); overshoot, rise and settling time exist for final values under 1e-12 (were NaN); and PID tuning finds its crossover above 1000 rad/s.</li>
+          <li><code>ss</code>, <code>step</code> and the Transfer Fcn block keep every numerator coefficient: a leading one under 1e-14 was dropped, so <code>ss(tf([4e-15 5e-15], [1 3 2]))</code> had lost its zero.</li>
+          <li>Tuning a PID block in a model sees a fast plant whole: <code>1e10/(s^2 + 2e5 s + 1e10)</code> was read without its <code>s^2</code>.</li>
+          <li>A PID block without a derivative no longer carries the derivative's filter. Its 0.01 s set the solver's step, so a loop round a process that takes hours or days hardly advanced. The linearised model has one pole fewer too.</li>
+          <li>A run whose signals are as small as the solver's absolute tolerance (AbsTol, 1e-9) says so and names the setting; it gave a wrong curve without a word.</li>
+          <li>An unstable pole hidden by a cancellation is reported in very slow models as well, and the Ziegler-Nichols step method works on plants whose gain is under 1e-12.</li>
+          <li>Slow factors are written in full: <code>s² + 2e-4 s + 1e-8</code> was shown without its last term, and a polynomial without the coefficients under 1e-12.</li>
+          <li>A PID keeps gains under 1e-12, as a plant with a very large gain needs them.</li>
+          <li>The ultimate gain of a loop sampled very fast is found, and tuning a sampled plant looks for its integrator at z = 1 (it looked at z = 0).</li>
+          <li>Canonical forms, the controllability and observability verdicts and <code>ss2tf</code> do not depend on the units of the model: at 1e7 rad/s a plain third-order plant was called uncontrollable, and an output scaled by 1e-13 lost the digits of its transfer function.</li>
+          <li>The root locus names the gain at which a real pole crosses the axis: <code>rlocus(tf(1, [1 -1]))</code> crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).</li>
+          <li>A Zero-Pole block reads <code>-1+2i -1-2i</code> as two poles (added them up to <code>-2</code>).</li>
+          <li>The Quantizer block rounds a value exactly half way away from zero, as <code>round</code> does (rounded it to the even step).</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><code>randi</code> makes arrays of the integer classes, <code>single</code> and <code>logical</code>.</li>
+          <li><code>reshape</code>, <code>permute</code>, <code>circshift</code>, <code>sortrows</code> and <code>mat2str</code> take text with several rows.</li>
+          <li>A list typed into a block's field needs no brackets when it holds names, sums or complex numbers: <code>-1+2i, -1-2i</code> and <code>a, 2*a</code> work, as <code>1, 2</code> did.</li>
+          <li>The Discrete PID's description named the wrong integration method; it is forward Euler.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.6">
       <div class="card prose notes">
         <h2>1.0.6 &middot; 27 December 2026</h2>

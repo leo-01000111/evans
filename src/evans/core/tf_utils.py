@@ -60,13 +60,18 @@ def ss_to_tf(sys) -> ctl.TransferFunction:
 
     Each numerator is ``poly(A - B*C) + (D - 1)*poly(A)``, so a coefficient
     that should be zero comes out as the difference of two nearly equal ones.
-    Anything that small beside those two is that difference, not a value.
+    Anything that small beside those two is that difference, not a value. An
+    output far smaller than the dynamics is worked out in a larger unit: its
+    whole numerator would be such a difference.
     """
-    G = ctl.ss2tf(sys)
     if not isinstance(sys, ctl.StateSpace) or not sys.nstates:
-        return G
-    D = np.asarray(sys.D, dtype=float)
-    num, den, changed = [], [], False
+        return ctl.ss2tf(sys)
+    unit = np.array([output_unit(sys.A, sys.B, row) for row in sys.C])
+    D = np.asarray(sys.D, dtype=float) * unit[:, None]
+    changed = bool(np.any(unit != 1))
+    G = ctl.ss2tf(ctl.ss(sys.A, sys.B, sys.C * unit[:, None], D, sys.dt)
+                  if changed else sys)
+    num, den = [], []
     for i in range(G.noutputs):
         num.append([])
         den.append([])
@@ -81,13 +86,22 @@ def ss_to_tf(sys) -> ctl.TransferFunction:
                 if noise.any():
                     full = np.where(noise, 0.0, full)
                     b, changed = full, True
-            num[i].append(b)
+            num[i].append(b / unit[i])
             den[i].append(a)
     if not changed:
         return G
     if G.noutputs == G.ninputs == 1:
         return ctl.tf(num[0][0], den[0][0], G.dt)
     return ctl.tf(num, den, G.dt)
+
+
+def output_unit(A, B, row) -> float:
+    """A power of two that brings an output much smaller than ``A`` near it."""
+    size = float(np.linalg.norm(B) * np.linalg.norm(row))
+    if not size:
+        return 1.0
+    unit = float(np.linalg.norm(A)) / size
+    return 2.0 ** np.round(np.log2(unit)) if 1e3 < unit < 1e300 else 1.0
 
 
 def from_coefficients(num: list[float], den: list[float]) -> ctl.TransferFunction:

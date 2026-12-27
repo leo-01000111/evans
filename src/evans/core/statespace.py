@@ -164,15 +164,36 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
 
 
 def _canonical(sys: ctl.StateSpace, form: str) -> ctl.StateSpace:
+    """
+    Worked out in units of the model's own speed, output and input: the
+    transformation holds powers of ``A``, which overflow the digits of a
+    model that lives at 1e-7 or 1e7 rad/s.
+    """
+    A, B, C = (np.asarray(M, dtype=float) for M in (sys.A, sys.B, sys.C))
+    n = sys.nstates
+    pace, b, c = (2.0 ** np.round(np.log2(np.linalg.norm(M))) if np.any(M)
+                  else 1.0 for M in (A, B, C))
     try:
-        result = ctl.canonical_form(sys, form)
+        result = ctl.canonical_form(ctl.ss(A / pace, B / b, C / c, sys.D),
+                                    form)
     except Exception as exc:
         raise StateSpaceError(
             f"could not compute the {form} form: {exc}. "
             f"A non-minimal or defective realisation often cannot be put in "
             f"canonical form; try minimal() first."
         ) from exc
-    return result[0] if isinstance(result, tuple) else result
+    small = result[0] if isinstance(result, tuple) else result
+    if n == 0:
+        return small
+    # Back again, with the ones beside the diagonal kept ones.
+    d = pace ** np.arange(n)
+    A = pace * small.A * (d / d[:, None] if form == "reachable"
+                          else d[:, None] / d)
+    if form == "reachable":
+        B, C = small.B / d[:, None], small.C * d * b * c
+    else:
+        B, C = small.B * d[:, None] * b * c, small.C / d
+    return ctl.ss(A, B, C, sys.D, sys.dt)
 
 
 #: MATLAB's default for ``minreal``.

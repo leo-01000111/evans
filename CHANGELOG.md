@@ -7,7 +7,10 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.0.7 - 2026-12-27
+
+The same model in other units, however fast, slow or small, gets the same answers, and text
+with several rows works as a table of characters.
 
 ### Changed results (old → new)
 
@@ -51,6 +54,9 @@ is on `main` but not released yet goes under Unreleased.
 - A PID keeps gains under 1e-12, as a plant with a very large gain needs them.
 - The ultimate gain of a loop sampled very fast is found, and tuning a sampled plant looks
   for its integrator at z = 1 (it looked at z = 0).
+- Canonical forms, the controllability and observability verdicts and `ss2tf` do not depend on
+  the units of the model: at 1e7 rad/s a plain third-order plant was called uncontrollable,
+  and an output scaled by 1e-13 lost the digits of its transfer function.
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).

@@ -24,6 +24,6 @@ body:
     attributes:
       label: Version and system
       description: In Evans, Help ▸ Report a problem… shows this, with the last errors, ready to copy.
-      placeholder: Evans 1.0.6, Windows 11
+      placeholder: Evans 1.0.7, Windows 11
     validations:
       required: true

@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
-from .tf_utils import _clean_roots, strip_origin
+from .tf_utils import _clean_roots, ss_to_tf, strip_origin
 
 #: Relative distance from the imaginary axis below which a zero counts as on it.
 AXIS_TOL = 1e-6
@@ -74,7 +74,7 @@ def minimum_phase_split(G) -> MinPhaseSplit:
     """
     if not isinstance(G, ctl.TransferFunction):
         try:
-            G = ctl.ss2tf(G)
+            G = ss_to_tf(G)
         except Exception as exc:                                  # noqa: BLE001
             raise ValueError(f"expected a transfer function, got "
                              f"{type(G).__name__}") from exc

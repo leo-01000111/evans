@@ -149,8 +149,11 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
                          f"{B.shape[1]}.")
     den = np.real(np.poly(A)) if A.size else np.array([1.0])
     b = B[:, k:k + 1]
+    unit = np.array([_tfu.output_unit(A, b, row) if A.size else 1.0
+                     for row in C])[:, None]
     num = np.vstack([
-        np.real(np.poly(A - b @ C[i:i + 1, :])) + (D[i, k] - 1) * den
+        np.real(np.poly(A - b @ C[i:i + 1, :] * unit[i]))
+        + (D[i, k] * unit[i] - 1) * den
         if A.size else D[i, k:k + 1]
         for i in range(C.shape[0])])
     # poly() of a matrix leaves rounding noise where MATLAB's answer is an
@@ -159,7 +162,7 @@ def ss2tf(sys, B=None, C=None, D=None, iu=1):
     num = np.where(np.abs(num) < 1e-13 * scale, 0.0, num)
     near = np.abs(num - np.round(num)) < 1e-13 * scale
     num = np.where(near, np.round(num), num)
-    return num, den
+    return num / unit, den
 
 
 # ──────────────────────────────────────────────────────────────

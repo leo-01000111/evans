@@ -137,11 +137,20 @@ def analyse_structure(sys: ctl.StateSpace,
 
     Wc = controllability_matrix(A, B)
     Wo = observability_matrix(A, C)
-    ctrb_rank = int(np.linalg.matrix_rank(Wc, tol=tol))
-    obsv_rank = int(np.linalg.matrix_rank(Wo, tol=tol))
+    if tol is None:         # no verdict depends on a unit, so none is seen
+        unit = 2.0 ** np.round(np.log2(float(np.linalg.norm(A)) or 1.0))
+        A, B, C = A / unit, _unit_rows(B.T).T, _unit_rows(C)
+    ctrb_rank = int(np.linalg.matrix_rank(
+        controllability_matrix(A, B) if tol is None else Wc, tol=tol))
+    obsv_rank = int(np.linalg.matrix_rank(
+        observability_matrix(A, C) if tol is None else Wo, tol=tol))
 
     eigenvalues = np.linalg.eigvals(A)
     modes = [_pbh(A, B, C, lam, n, tol) for lam in eigenvalues]
+
+    if tol is None:
+        for mode in modes:
+            mode.eigenvalue *= unit
 
     controllable = all(m.controllable for m in modes)
     observable = all(m.observable for m in modes)
@@ -172,6 +181,11 @@ def analyse_structure(sys: ctl.StateSpace,
         modes=modes, ctrb_condition=cond_c, obsv_condition=cond_o,
         notes=notes,
     )
+
+
+def _unit_rows(M: np.ndarray) -> np.ndarray:
+    size = np.linalg.norm(M, axis=1, keepdims=True)
+    return M / np.where(size > 0, size, 1.0)
 
 
 def _pbh(A, B, C, lam, n, tol) -> ModeTest:

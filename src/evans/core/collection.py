@@ -27,7 +27,7 @@ import control as ctl
 import numpy as np
 
 from .architecture import BLOCK_IDS, CourseArchitecture
-from .tf_utils import from_coefficients
+from .tf_utils import from_coefficients, ss_to_tf
 
 #: How many snapshots a store keeps before dropping the oldest. A comparison
 #: plot with fifteen curves on it is not a comparison.
@@ -55,7 +55,7 @@ class Entry:
         """The entry as a transfer function, converting a state space."""
         if isinstance(self.system, ctl.TransferFunction):
             return self.system
-        return ctl.ss2tf(self.system)
+        return ss_to_tf(self.system)
 
 
 class SystemCollection:
