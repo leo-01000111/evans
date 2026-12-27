@@ -71,13 +71,16 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp: float | None = None):
             # lost to a very large or small gain.
             small, pace, gain, _ = own_units(to_ss(sys))
             H = ss_to_tf(ctl.sample_system(small, dt * pace, method=method))
-            return ctl.tf(H.num[0][0] * gain, H.den[0][0], dt)
+            return ctl.tf(H.num[0][0] * gain, H.den[0][0], dt,
+                          inputs=sys.input_labels, outputs=sys.output_labels)
         if method != "matched" and isinstance(sys, ctl.StateSpace) \
                 and sys.nstates:
             small, pace, gain, size = own_units(sys)
             H = ctl.sample_system(small, dt * pace, method=method)
             return ctl.ss(H.A * size[:, None] / size, H.B * size[:, None],
-                          H.C / size * gain, H.D * gain, dt)
+                          H.C / size * gain, H.D * gain, dt,
+                          inputs=sys.input_labels, outputs=sys.output_labels,
+                          states=sys.state_labels)
         return ctl.sample_system(sys, dt, method=method)
     except Exception as exc:
         raise DiscreteError(f"discretisation failed: {exc}") from exc

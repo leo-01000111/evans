@@ -41,6 +41,48 @@ def to_ss(sys) -> ctl.StateSpace:
     return ctl.tf2ss(sys)
 
 
+def to_ss_response(sys) -> ctl.StateSpace:
+    """
+    ``sys`` in state space for work that only looks at its response.
+
+    A discrete model sampled fast has its poles crowded at ``z = 1``, where
+    the companion form keeps its states nearly equal and a Gramian loses
+    every digit. This one is a companion form in ``(z - 1)/h``, with ``h``
+    the distance of the farthest pole from 1.
+    """
+    if not (isinstance(sys, ctl.TransferFunction) and sys.isdtime(strict=True)
+            and sys.ninputs == sys.noutputs == 1):
+        return to_ss(sys)
+    den = np.trim_zeros(np.asarray(sys.den[0][0], dtype=float), "f")
+    num = np.trim_zeros(np.asarray(sys.num[0][0], dtype=float), "f")
+    n = len(den) - 1
+    if n < 2 or not len(num) or len(num) > n + 1:
+        return to_ss(sys)
+    h = power_of_two(np.abs(np.roots(den) - 1).max())
+    if h > 0.25:
+        return to_ss(sys)
+    den, num = (_about_one(p, h) for p in (den, np.pad(num, (n + 1 - len(num), 0))))
+    num, den = num / den[0], den / den[0]
+    A = np.eye(n, k=-1)
+    A[0] = -den[1:]
+    B = np.eye(n, 1)
+    return ctl.ss(np.eye(n) + h * A, h * B, [num[1:] - num[0] * den[1:]],
+                  [[num[0]]], sys.dt)
+
+
+def _about_one(coefficients, h: float) -> np.ndarray:
+    """The polynomial in ``x``, where ``z = 1 + h*x``. The sums cancel nearly
+    all of their digits, so they are done exactly."""
+    from fractions import Fraction
+    c = [Fraction(float(v)) for v in coefficients]
+    out = []
+    for k in range(len(c)):                 # divide by (z - 1), again and again
+        for i in range(1, len(c)):
+            c[i] += c[i - 1]
+        out.append(float(c.pop() * Fraction(h) ** k))
+    return np.array(out[::-1])
+
+
 def own_units(sys: ctl.StateSpace):
     """
     ``(small, pace, gain, size)``: the model in units of its own.

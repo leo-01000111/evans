@@ -163,8 +163,8 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
     judged = vectors / own_units(sys)[3][:, None]
     if np.linalg.cond(judged / np.linalg.norm(judged, axis=0)) > 1e6:
         raise StateSpaceError(
-            "A is defective (it has no eigenvector basis), so it cannot be "
-            "put in modal form. A repeated eigenvalue with too few "
+            "A is defective or very close to it (it has no usable eigenvector "
+            "basis), so it cannot be put in modal form. A repeated eigenvalue with too few "
             "eigenvectors needs a Jordan form, which is not numerically "
             "computable."
         )
@@ -235,14 +235,18 @@ def minimal(sys: ctl.StateSpace, tol: float = SQRT_EPS) -> ctl.StateSpace:
     omega = _probe_frequencies(A, bool(sys.dt))
     before = _response(A, B, C, D, omega)
 
+    # Sampled fast, A is nearly the identity and the link between two states
+    # looks like nothing next to it: what counts is how A differs from it.
+    centre = np.trace(A) / len(A) if sys.dt else 0.0
+    A0 = A - centre * np.eye(len(A))
     level = float(tol)
     while level >= 1e-15:
-        small = _keep_controllable(A, B, C, level)
+        small = _keep_controllable(A0, B, C, level)
         # Observability of (A, C) is controllability of (Aᵀ, Cᵀ), so the
         # same routine does both.
         At, Ct, Bt = _keep_controllable(small[0].T, small[2].T, small[1].T,
                                         level)
-        small = At.T, Bt.T, Ct.T
+        small = At.T + centre * np.eye(len(At)), Bt.T, Ct.T
         if len(small[0]) == len(A):
             return sys
         after = _response(*small, D, omega)

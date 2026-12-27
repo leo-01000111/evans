@@ -36,6 +36,7 @@ from ..core import structural as _struct
 from ..core import tf_utils as _tfu
 from ..core import timeresp as _time
 from ..numerics import to_ss as _to_ss
+from ..numerics import to_ss_response as _to_ss_response
 from .figures import FigureSpec, emit
 from .mfile import read_m
 
@@ -1020,7 +1021,7 @@ def _column(values):
 def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
-        sys = _ss.minimal(_to_ss(minreal(sys)))
+        sys = _ss.minimal(_to_ss_response(minreal(sys)))
     return _column(_struct.hankel_values_any(sys))
 
 
@@ -1028,7 +1029,7 @@ def balred(sys, order: int):
     """Balanced truncation to ``order`` states. A transfer function gives a
     transfer function; states that do not show in the response go first."""
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.tf(balred(_to_ss(minreal(sys)), order))
+        return ctl.tf(balred(_to_ss_response(minreal(sys)), order))
     if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
             and 1 <= order <= sys.nstates:
         smallest = _ss.minimal(sys)

@@ -6,6 +6,7 @@ import pytest
 
 from evans.console import Interpreter
 from evans.core import (
+    discrete,
     freqresp,
     minphase,
     performance,
@@ -363,3 +364,31 @@ def test_a_repeated_pole_has_no_modal_form(pace):
     # Two states of one pole that do have their eigenvectors are fine.
     plain = ctl.ss(np.diag([-1.0, -1, -2]) * pace, np.ones((3, 1)), np.ones((1, 3)), 0)
     assert statespace.modal_form(plain).nstates == 3
+
+
+@pytest.mark.parametrize("method", ["zoh", "tustin", "foh"])
+def test_sampling_keeps_the_names(method):
+    names = {"inputs": ["force"], "outputs": ["place"]}
+    for plant in (ctl.tf([1], [1, 3, 2], **names),
+                  ctl.ss([[0, 1], [-2, -3]], [[0], [1]], [[1, 0]], 0,
+                         states=["pos", "vel"], **names)):
+        sampled = discrete.c2d(plant, 0.1, method)
+        assert (sampled.input_labels, sampled.output_labels) == (["force"], ["place"])
+    assert sampled.state_labels == ["pos", "vel"]
+
+
+@pytest.mark.parametrize("period", [1e-2, 1e-3, 1e-4])
+def test_a_model_sampled_fast_has_the_figures_of_the_continuous_one(period):
+    """In z its poles crowd at 1, and the usual states are nearly equal."""
+    it = Interpreter()
+    results = list(it.run_matlab(
+        f"T = {period!r}; G = tf(12, poly([-1 -2 -3])); M = c2d(G, T);"
+        "a = [norm(G,inf) norm(G) getPeakGain(G) hsvd(G)'];"
+        "b = [norm(M,inf) norm(M)/sqrt(T) getPeakGain(M) hsvd(M)'];"
+        "c = [dcgain(balred(G,2)) dcgain(minreal(ss(M)))];"
+        "d = [dcgain(balred(M,2)) dcgain(M)]; p = max(step(M));"))
+    assert all(r.ok for r in results), results[-1].error
+    found = {k: np.ravel(it.variables()[k]) for k in "abcdp"}
+    np.testing.assert_allclose(found["b"], found["a"], rtol=max(4 * period, 2e-4))
+    np.testing.assert_allclose(found["d"], found["c"], rtol=max(period, 2e-4))
+    assert found["p"] > 1.95            # the whole response, not its start
