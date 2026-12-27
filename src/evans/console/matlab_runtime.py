@@ -10255,6 +10255,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @_nargout
     def f_zero(self, sys, nargout=1):
         """``[z, gain] = zero(sys)``: the zeros as a column, as ``pole``'s."""
+        if not _is_lti(sys):
+            raise MatlabError("The input must be a dynamic system model (tf, "
+                              "ss or zpk).", INVALID_VALUE)
         z = np.asarray(api.zero(sys)).reshape(-1, 1)
         if nargout < 2:
             return z
