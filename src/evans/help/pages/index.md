@@ -96,7 +96,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Cells and structs
 
-[cellfun](cellfun) · [arrayfun](arrayfun) · [cell2mat](cell2mat) · [struct2cell](struct2cell) · [cell2struct](cell2struct) · [isfield](isfield) · [rmfield](rmfield) · [orderfields](orderfields) · [getfield](getfield) · [setfield](setfield) · [iscellstr](iscellstr) · [deal](deal) · [isequal](isequal) · [isequaln](isequaln) · [ismember](ismember) · [struct2table](struct2table) · [union](union) · [intersect](intersect) · [setdiff](setdiff) · [struct](struct) · [fieldnames](fieldnames) · [cell](cell) · [num2cell](num2cell)
+[cellfun](cellfun) · [arrayfun](arrayfun) · [cell2mat](cell2mat) · [struct2cell](struct2cell) · [cell2struct](cell2struct) · [isfield](isfield) · [rmfield](rmfield) · [orderfields](orderfields) · [getfield](getfield) · [setfield](setfield) · [iscellstr](iscellstr) · [deal](deal) · [isequal](isequal) · [isequaln](isequaln) · [ismember](ismember) · [struct2table](struct2table) · [union](union) · [intersect](intersect) · [setdiff](setdiff) · [setxor](setxor) · [struct](struct) · [fieldnames](fieldnames) · [cell](cell) · [num2cell](num2cell)
 
 ## Data files
 

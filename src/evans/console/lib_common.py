@@ -476,7 +476,8 @@ class CommonLibrary:
         """``[sysb, g] = balreal(sys)``: a stable model with equal, diagonal
         Gramians, whose entries are ``g``."""
         import scipy.linalg as la
-        s = _abcd(sys, "balreal")
+        full = _abcd(sys, "balreal")
+        s, pace, gain, size = own_units(full)
         poles = np.linalg.eigvals(s.A)
         inside = np.abs(poles) < 1 if s.dt else poles.real < 0
         if not np.all(inside):
@@ -497,7 +498,12 @@ class CommonLibrary:
         g = np.sqrt(lam)
         Ti = R @ U / np.sqrt(g)                       # x = Ti*z
         T = np.linalg.inv(Ti)
-        out = ctl.ss(T @ s.A @ Ti, T @ s.B, s.C @ Ti, s.D, s.dt)
+        level = np.sqrt(gain * pace)                  # back from own units
+        out = ctl.ss(pace * T @ s.A @ Ti, level * T @ s.B, level * s.C @ Ti,
+                     full.D, s.dt)
+        g = gain * g
+        T = T / size * np.sqrt(gain / pace)
+        Ti = Ti * size[:, None] * np.sqrt(pace / gain)
         return (out, _out(g.reshape(-1, 1)), _out(T), _out(Ti))[:nargout] \
             if nargout > 1 else out
 

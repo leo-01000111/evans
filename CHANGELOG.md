@@ -22,6 +22,9 @@ nanoseconds or for days.
   model does not have.
 - `place`, `acker` and `estim` work on very fast plants. A third-order transfer function at
   1e7 rad/s, turned into state space, stopped them with "not controllable" or "not observable".
+- `canon` of a third-order transfer function turned into state space works at 1e4 rad/s and
+  up (stopped with an error). So do `balreal` at 1e7 rad/s, and `minreal` (missed a
+  cancellation) and `d2c` (a few percent off) at 1e-7 rad/s.
 - `estim(sys, L)` takes any column as the gain, as in MATLAB. One whose numbers were all
   negative was read as pole locations, with a warning. Poles go in a row.
 - `int` of a symbolic step over a range counts both sides of the step:

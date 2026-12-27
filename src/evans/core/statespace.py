@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
-from ..numerics import to_ss
+from ..numerics import own_units, to_ss
 from .tf_utils import PoleInfo, pole_info, ss_to_tf, strip_origin
 
 
@@ -92,10 +92,13 @@ def similarity_transform(sys: ctl.StateSpace, T: np.ndarray) -> ctl.StateSpace:
     if T.shape[0] != T.shape[1] or T.shape[0] != sys.nstates:
         raise StateSpaceError(
             f"T must be {sys.nstates}×{sys.nstates}; got {T.shape}")
-    if np.linalg.matrix_rank(T) < len(T):
+    # The rows are in the units of the old states: judge them at one size.
+    row = np.linalg.norm(T, axis=1)
+    row = np.where(row > 0, row, 1.0)
+    if np.linalg.matrix_rank(T / row[:, None]) < len(T):
         raise StateSpaceError(
             "T is singular, so it is not a change of coordinates")
-    Ti = np.linalg.inv(T)
+    Ti = np.linalg.inv(T / row[:, None]) / row
     return ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D, sys.dt)
 
 
@@ -153,7 +156,10 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
         columns.append(np.imag(vectors[:, i]))
 
     T = np.column_stack(columns)
-    if abs(np.linalg.det(T)) < 1e-12:
+    # Judged with the states of about one size: in companion form at 1e4 rad/s
+    # the rows of T span twelve decades and its determinant means nothing.
+    judged = T / own_units(sys)[3][:, None]
+    if abs(np.linalg.det(judged / np.linalg.norm(judged, axis=0))) < 1e-12:
         raise StateSpaceError(
             "A is defective (it has no eigenvector basis), so it cannot be "
             "put in modal form. A repeated eigenvalue with too few "
@@ -169,13 +175,10 @@ def _canonical(sys: ctl.StateSpace, form: str) -> ctl.StateSpace:
     transformation holds powers of ``A``, which overflow the digits of a
     model that lives at 1e-7 or 1e7 rad/s.
     """
-    A, B, C = (np.asarray(M, dtype=float) for M in (sys.A, sys.B, sys.C))
     n = sys.nstates
-    pace, b, c = (2.0 ** np.round(np.log2(np.linalg.norm(M))) if np.any(M)
-                  else 1.0 for M in (A, B, C))
+    own, pace, gain, _ = own_units(sys)
     try:
-        result = ctl.canonical_form(ctl.ss(A / pace, B / b, C / c, sys.D),
-                                    form)
+        result = ctl.canonical_form(ctl.ss(own.A, own.B, own.C, own.D), form)
     except Exception as exc:
         raise StateSpaceError(
             f"could not compute the {form} form: {exc}. "
@@ -190,9 +193,9 @@ def _canonical(sys: ctl.StateSpace, form: str) -> ctl.StateSpace:
     A = pace * small.A * (d / d[:, None] if form == "reachable"
                           else d[:, None] / d)
     if form == "reachable":
-        B, C = small.B / d[:, None], small.C * d * b * c
+        B, C = small.B / d[:, None], small.C * d * gain * pace
     else:
-        B, C = small.B * d[:, None] * b * c, small.C / d
+        B, C = small.B * d[:, None] * gain * pace, small.C / d
     return ctl.ss(A, B, C, sys.D, sys.dt)
 
 
@@ -224,10 +227,9 @@ def minimal(sys: ctl.StateSpace, tol: float = SQRT_EPS) -> ctl.StateSpace:
     A = np.atleast_2d(np.asarray(sys.A, dtype=float))
     if A.size == 0:
         return sys
-    A, B, C = _scaled_states(
-        A, np.atleast_2d(np.asarray(sys.B, dtype=float)),
-        np.atleast_2d(np.asarray(sys.C, dtype=float)))
-    D = np.atleast_2d(np.asarray(sys.D, dtype=float))
+    own, pace, gain, _ = own_units(sys)
+    A, B, C = _scaled_states(*(np.asarray(M) for M in (own.A, own.B, own.C)))
+    D = np.asarray(own.D)
     omega = _probe_frequencies(A, bool(sys.dt))
     before = _response(A, B, C, D, omega)
 
@@ -247,7 +249,8 @@ def minimal(sys: ctl.StateSpace, tol: float = SQRT_EPS) -> ctl.StateSpace:
         # What is asked for with a larger tolerance may move that much.
         if np.all(moved <= max(1e-6, 10 * tol) * size
                   + 1e-12 * np.max(size, initial=0.0)):
-            return ctl.ss(*small, D, sys.dt)
+            A, B, C = small
+            return ctl.ss(A * pace, B * pace, C * gain, D * gain, sys.dt)
         level /= 10
     return sys
 

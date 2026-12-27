@@ -427,7 +427,7 @@ def test_set_functions_take_cellstr(it):
     run(it, "u = union({'b', 'a'}, {'c', 'a'}); d = setdiff({'a', 'b'}, 'a');")
     assert list(it.namespace["u"]) == ["a", "b", "c"]
     assert list(it.namespace["d"]) == ["b"]
-    assert "rows" in error_of(it, "union([1 2], [3 4], 'rows')")
+    assert "rows" in error_of(it, "union({'a'}, {'b'}, 'rows')")
 
 
 # ── unique and find, every output ─────────────────────────────

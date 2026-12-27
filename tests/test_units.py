@@ -309,3 +309,23 @@ def test_pole_placement_for_a_transfer_function_in_state_space(pace):
         K = design(plant, want).K
         closed = np.poly(want)[1:]
         np.testing.assert_allclose(-(A - B @ K)[0], closed, rtol=1e-6)
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1e4, 1e7])
+def test_forms_of_a_transfer_function_in_state_space(pace):
+    it = Interpreter()
+    results = list(it.run_matlab(
+        f"a = {pace!r}; G = ss(tf(a^2*[1 2*a], poly([-1 -2.5 -4]*a)));"
+        "m = canon(G,'modal'); c = canon(G,'companion');"
+        "[b, g, T, Ti] = balreal(G); d = d2c(c2d(G, 0.2/a));"
+        "r = minreal(G*tf([1 a],[1 a]));"
+        "gains = [dcgain(m) dcgain(c) dcgain(b) dcgain(d) dcgain(r)];"
+        "poles = sort([pole(m) pole(b) pole(d) pole(r)])/a;"
+        "same = norm(T*G.A*Ti - b.A)/a + norm(T*Ti - eye(3));"
+        "flat = norm(gram(b,'c') - diag(g)) + norm(gram(b,'o') - diag(g));"))
+    assert all(r.ok for r in results), results[-1].error
+    found = it.variables()
+    np.testing.assert_allclose(np.ravel(found["gains"]), 0.2, rtol=1e-6)
+    np.testing.assert_allclose(
+        found["poles"], np.array([[-4, -2.5, -1.0]] * 4).T, rtol=1e-6)
+    assert found["same"] < 1e-6 and found["flat"] < 1e-9

@@ -134,8 +134,10 @@ def d2c(sys, method: str = "zoh"):
             f"d2c supports 'zoh' and 'tustin'; got {method!r}")
 
     ss = to_ss(sys) if isinstance(sys, ctl.TransferFunction) else sys
-    Ad = np.atleast_2d(np.asarray(ss.A, dtype=float))
-    Bd = np.atleast_2d(np.asarray(ss.B, dtype=float))
+    # With states of about one size: the logarithm loses the small ones.
+    own, _, _, size = own_units(ss)
+    Ad = np.atleast_2d(np.asarray(own.A, dtype=float))
+    Bd = np.atleast_2d(np.asarray(own.B, dtype=float))
 
     eigenvalues = np.linalg.eigvals(Ad)
     if np.any((np.abs(eigenvalues.imag) < 1e-12) & (eigenvalues.real <= 0)):
@@ -149,7 +151,8 @@ def d2c(sys, method: str = "zoh"):
     n, m = Bd.shape
     held = np.real(logm(np.block([[Ad, Bd],
                                   [np.zeros((m, n)), np.eye(m)]]))) / dt
-    A, B = held[:n, :n], held[:n, n:]
+    A = held[:n, :n] * size[:, None] / size
+    B = held[:n, n:] * size[:, None]
     return ctl.ss(A, B, np.asarray(ss.C), np.asarray(ss.D))
 
 

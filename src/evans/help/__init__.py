@@ -169,7 +169,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
                           "cell2struct", "isfield", "rmfield", "orderfields",
                           "getfield", "setfield", "iscellstr", "deal",
                           "isequal", "isequaln", "ismember", "struct2table",
-                          "union", "intersect", "setdiff",
+                          "union", "intersect", "setdiff", "setxor",
                  "struct", "fieldnames", "cell", "num2cell"),
     "Data files": ("readmatrix", "writematrix", "readtable", "writetable",
                    "table", "fopen", "fclose", "fgetl", "textscan",

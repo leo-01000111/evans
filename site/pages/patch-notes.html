@@ -27,6 +27,7 @@
           <li><code>c2d</code> of a transfer function with a very large or very small gain keeps its digits: with 0.1 s samples, <code>1e-14/(s^2 + 3s + 2)</code> came out with a DC gain 29 % too large.</li>
           <li><code>zero</code> of a state-space model no longer lists a zero near infinity (about 1e15) that the model does not have.</li>
           <li><code>place</code>, <code>acker</code> and <code>estim</code> work on very fast plants. A third-order transfer function at 1e7 rad/s, turned into state space, stopped them with "not controllable" or "not observable".</li>
+          <li><code>canon</code> of a third-order transfer function turned into state space works at 1e4 rad/s and up (stopped with an error). So do <code>balreal</code> at 1e7 rad/s, and <code>minreal</code> (missed a cancellation) and <code>d2c</code> (a few percent off) at 1e-7 rad/s.</li>
           <li><code>estim(sys, L)</code> takes any column as the gain, as in MATLAB. One whose numbers were all negative was read as pole locations, with a warning. Poles go in a row.</li>
           <li><code>int</code> of a symbolic step over a range counts both sides of the step: <code>int(x*heaviside(x-2),x,-3,4)</code> gave 3.5, not 6.</li>
           <li><code>diff(abs(x))</code> is <code>sign(x)</code> and <code>int(abs(x),x)</code> has a closed form. Both came out in terms of <code>real(x)</code> and <code>imag(x)</code>, or not at all.</li>
