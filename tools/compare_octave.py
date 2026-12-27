@@ -54,6 +54,10 @@ NOT_RUN = re.compile(
     r"rand|randn|randi|randperm|tic|toc|clock|now|datetime\(\)|cputime|"
     r"open_system|new_system|load_system|sim|slider|uicontrol|uifigure|"
     r"timer|parfor|edit|diary|movefile|delete|rmdir)\b")
+#: Not recorded, as the answer depends on the machine: a path's separator, and
+#: vectors whose sign the linear algebra library is free to choose.
+VARIES = re.compile(r"fullfile|\b(null|orth|schur|hess)\(|"
+                    r"\][ ]*=[ ]*(eig|svd|qr)\(")
 CHUNK = 40
 #: Drawing is slow in Octave without a screen and has no values to compare.
 STUBS = """figure plot plot3 semilogx semilogy loglog axis subplot grid title
@@ -422,9 +426,8 @@ def main() -> int:
             if name in known and kind in ("different", "octave_only"):
                 kind = "known"
             counts[kind] += 1
-            # A path has the separator of the machine that recorded it.
             if (kind == "same" and ":" in name and name not in known
-                    and "fullfile" not in source):
+                    and not VARIES.search(source)):
                 shared = [packed(v) for n, v in ovars.items()
                           if n in evars and v["kind"]]
                 if shared:
