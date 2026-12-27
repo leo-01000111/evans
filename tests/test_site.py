@@ -8,6 +8,8 @@ block registry, so a command or block added without what the site needs to descr
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -19,12 +21,19 @@ def _build_module():
     return module
 
 
-def test_site_builds_with_every_command_and_block(tmp_path):
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """The site built once for the file: the module, the folder, the stats."""
+    build = _build_module()
+    out = tmp_path_factory.mktemp("site")
+    return build, out, build.build(out)
+
+
+def test_site_builds_with_every_command_and_block(built):
     from evans.console import api
     from evans.sim import block_types
 
-    build = _build_module()
-    stats = build.build(tmp_path)
+    build, tmp_path, stats = built
 
     assert stats["undocumented"] == [], "commands with no docstring"
     # The plotting commands' examples draw, and the plot ships beside the page.
@@ -51,25 +60,36 @@ def test_site_builds_with_every_command_and_block(tmp_path):
             assert f'id="{name}"' in blocks, name
 
 
-def test_hand_written_pages_link_only_to_pages_that_exist(tmp_path):
+def test_hand_written_pages_link_only_to_pages_that_exist(built):
     import re
 
-    build = _build_module()
-    build.build(tmp_path)
-    pages = {file for file, *_ in build.PAGES}
-    for file in pages:
-        text = (tmp_path / file).read_text(encoding="utf-8")
-        for target in re.findall(r'href="([a-z-]+\.html)', text):
-            assert target in pages, f"{file} links to missing {target}"
-        for asset in re.findall(r'(?:src|href)="(assets/[^"#?]+)[^"]*"', text):
-            assert (tmp_path / asset).is_file(), f"{file} uses missing {asset}"
+    build, tmp_path, _ = built
+    for page in tmp_path.rglob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        for target in set(re.findall(r'\b(?:src|href)="(?!\w+:|#)([^"#?]+)', text)):
+            assert (page.parent / target).is_file(), f"{page.name} links to missing {target}"
 
 
-def test_patch_notes_cover_the_current_version_and_the_issues_page_has_the_form(tmp_path):
+def test_every_help_page_is_on_the_site(built):
+    from evans import help as pages
+
+    build, tmp_path, _ = built
+    index = (tmp_path / "help/index.html").read_text(encoding="utf-8")
+    sitemap = (tmp_path / "sitemap.xml").read_text(encoding="utf-8")
+    for topic in pages.topics():
+        if topic == pages.HOME:
+            continue
+        text = (tmp_path / f"help/{topic}.html").read_text(encoding="utf-8")
+        assert 'href="help:' not in text and 'href="run:' not in text, topic
+        assert f"{build.URL}help/{topic}.html" in sitemap, topic
+        assert f'href="{topic}.html"' in index, f"{topic} is not in the index"
+    assert '<span class="hl-' in (tmp_path / "help/bode.html").read_text(encoding="utf-8")
+
+
+def test_patch_notes_cover_the_current_version_and_the_issues_page_has_the_form(built):
     from evans import __version__
 
-    build = _build_module()
-    build.build(tmp_path)
+    build, tmp_path, _ = built
     notes = (tmp_path / "patch-notes.html").read_text(encoding="utf-8")
     assert f'id="v{__version__}"' in notes, "no patch notes for this version"
     issues = (tmp_path / "issues.html").read_text(encoding="utf-8")
@@ -93,9 +113,8 @@ def test_every_block_has_a_drawing():
     assert drawn - names == set(), "drawings of blocks that no longer exist"
 
 
-def test_shared_links_have_a_picture_and_the_tour_shows_the_app(tmp_path):
-    build = _build_module()
-    build.build(tmp_path)
+def test_shared_links_have_a_picture_and_the_tour_shows_the_app(built):
+    build, tmp_path, _ = built
     home = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert f'property="og:image" content="{build.URL}assets/share.png"' in home
     assert (tmp_path / "assets/share.png").is_file()
@@ -107,29 +126,26 @@ def test_shared_links_have_a_picture_and_the_tour_shows_the_app(tmp_path):
                 assert f"assets/shots/{shot}-{mode}.webp" in tour
 
 
-def test_a_phone_gets_one_install_screen_with_a_way_to_the_whole_page(tmp_path):
-    build = _build_module()
-    build.build(tmp_path)
+def test_a_phone_gets_one_install_screen_with_a_way_to_the_whole_page(built):
+    build, tmp_path, _ = built
     install = (tmp_path / "install.html").read_text(encoding="utf-8")
     screen = install.split('class="phone-screen"')[1].split("</section>")[0]
     assert "data-send" in screen and "data-phone-more" in screen
     assert 'id="windows-col"' in install and 'classList.add("on-phone")' in install
 
 
-def test_styles_and_scripts_change_address_with_their_content(tmp_path):
+def test_styles_and_scripts_change_address_with_their_content(built):
     import re
 
-    build = _build_module()
-    build.build(tmp_path)
-    for page in tmp_path.glob("*.html"):
+    build, tmp_path, _ = built
+    for page in tmp_path.rglob("*.html"):
         text = page.read_text(encoding="utf-8")
-        assert re.search(r'"assets/site\.css\?v=[0-9a-f]{8}"', text), page.name
-        assert not re.search(r'"assets/[\w.-]+\.(css|js)"', text), page.name
+        assert re.search(r'"(\.\./)?assets/site\.css\?v=[0-9a-f]{8}"', text), page.name
+        assert not re.search(r'"(\.\./)?assets/[\w.-]+\.(css|js)"', text), page.name
 
 
-def test_the_home_page_opens_on_the_app_moving_in_both_themes(tmp_path):
-    build = _build_module()
-    build.build(tmp_path)
+def test_the_home_page_opens_on_the_app_moving_in_both_themes(built):
+    build, tmp_path, _ = built
     home = (tmp_path / "index.html").read_text(encoding="utf-8")
     top = home.split("data-loop")[1].split("</figure>")[0]
     for mode in ("day", "night"):
@@ -150,8 +166,6 @@ def test_the_channels_of_the_counter_are_words_the_site_passes_on():
 
 
 def test_the_build_does_not_empty_a_folder_that_is_not_a_built_site(tmp_path):
-    import pytest
-
     (tmp_path / "thesis.txt").write_text("mine", encoding="utf-8")
     with pytest.raises(SystemExit):
         _build_module().build(tmp_path)

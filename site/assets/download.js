@@ -32,11 +32,12 @@
  */
 (function () {
   "use strict";
+  var script = document.currentScript.src;     // the site is one folder up
 
   var API = "https://api.github.com/repos/leo-01000111/evans/releases/latest";
   var INSTALLER = /^Evans-Setup-[\d.]+\.exe$/;
   var DISK_IMAGE = /^Evans-[\d.]+-macos-arm64\.dmg$/;
-  var COUNTER = "dl/";
+  var COUNTER = new URL("../dl/", script).href;
   /* The oldest macOS the app runs on: PySide6's wheels need 13. */
   var MAC_MIN = 13;
 
@@ -176,7 +177,7 @@
   if (from) ["click", "auxclick"].forEach(function (event) {
     document.addEventListener(event, function (e) {
       var a = e.target.closest && e.target.closest("a[href]");
-      var page = a && /^([\w-]+\.html)(#.*)?$/.exec(a.getAttribute("href"));
+      var page = a && /^((?:\.\.\/)?(?:help\/)?[\w-]+\.html)(#.*)?$/.exec(a.getAttribute("href"));
       if (page) a.setAttribute("href", tagged(page[1]) + (page[2] || ""));
     }, true);
   });
@@ -437,7 +438,7 @@
 
     // Everywhere but the install page, a button only leads there.
     buttons.forEach(function (b) {
-      if (!direct(b)) b.href = "install.html";
+      if (!direct(b)) b.href = new URL("../install.html", script).href;
     });
 
     if (os === "windows") windows(buttons);

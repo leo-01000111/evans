@@ -21,9 +21,25 @@
       return { dt: dd.previousElementSibling, dd: dd, links: [].slice.call(dd.querySelectorAll("a")) };
     });
     box.hidden = false;
+    var names = entries.length ? [] : [].slice.call(document.querySelectorAll(".ref-index dd a"));
 
+    /* The help index has only names: each links to its own page. */
+    var pick = function (q) {
+      var shown = names.filter(function (a) {
+        a.hidden = a.textContent.toLowerCase().indexOf(q) < 0;
+        return !a.hidden;
+      });
+      rows.forEach(function (r) {
+        var any = r.links.some(function (a) { return !a.hidden; });
+        r.dd.hidden = !any; if (r.dt) r.dt.hidden = !any;
+      });
+      cards.forEach(function (card) { if (!card.querySelector(".ref-index")) card.hidden = !!q; });
+      count.textContent = q ? (shown.length ? shown.length + " of " + names.length : "Nothing matches") : "";
+      return shown;
+    };
     var run = function () {
       var q = input.value.trim().toLowerCase(), shown = 0, hit = {};
+      if (names.length) { pick(q); return; }
       entries.forEach(function (e) {
         var ok = !q || e.name.indexOf(q) >= 0 || e.text.indexOf(q) >= 0;
         e.el.hidden = !ok;
@@ -48,6 +64,12 @@
     input.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && input.value) { input.value = ""; run(); e.preventDefault(); }
       if (e.key === "Enter") {
+        if (names.length) {
+          var q = input.value.trim().toLowerCase(), left = q ? pick(q) : [];
+          var best = left.filter(function (a) { return a.textContent.toLowerCase() === q; })[0] || left[0];
+          if (best) location.href = best.href;
+          return;
+        }
         var first = entries.filter(function (x) { return !x.el.hidden; })[0];
         if (first) { location.hash = first.el.dataset.ref; }
       }
@@ -65,7 +87,7 @@
   var openBtn = document.querySelector(".search-open");
   if (openBtn && window.HTMLDialogElement) {
     openBtn.hidden = false;
-    var base = new URL(".", document.baseURI);
+    var base = new URL("..", document.currentScript.src);    // the site, from help/ too
     var engine = null, dlg = null, field, list, hits = [], active = 0;
     var esc = function (s) {
       return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });

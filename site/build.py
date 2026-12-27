@@ -36,6 +36,7 @@ import highlight  # noqa: E402
 import reference  # noqa: E402
 
 from evans import __version__  # noqa: E402
+from evans import help as help_pages  # noqa: E402
 
 REPO = "https://github.com/leo-01000111/evans"
 RELEASES = f"{REPO}/releases/latest"
@@ -67,6 +68,9 @@ PAGES = [
     ("blocks.html", "Blocks", "Block-diagram simulator: every block",
      "Every block of the Evans simulator with its parameters: sources, transfer functions, "
      "PID, saturation, logic, scopes and more.", "blocks_page"),
+    ("help/index.html", "Help", "Help: every command, with examples",
+     "How to enter a plant, read the margins and tune a PID, and a page for every "
+     "command in the Evans console, with its syntax and an example.", "help_index"),
     ("compatibility.html", "MATLAB scripts", "Run MATLAB .m and .mlx files in Evans",
      "What a MATLAB script or live script can use in Evans, how to run one, and what "
      "is missing.", "compatibility.html"),
@@ -267,8 +271,10 @@ def build(out: Path) -> dict:
     stats: dict = {}
     for _, _, _, _, source in PAGES:
         if not source.endswith(".html"):
-            generated[source] = getattr(reference, source)()
-            stats.update(generated[source][1])
+            made = getattr(reference, source)()
+            body, facts = made if isinstance(made, tuple) else (made, {})
+            generated[source] = body, facts
+            stats.update(facts)
     (out / "assets/plots").mkdir()
     for name, svg in stats.get("plots", {}).items():
         (out / "assets/plots" / f"{name}.svg").write_text(svg, encoding="utf-8")
@@ -292,16 +298,12 @@ def build(out: Path) -> dict:
             body = _SHOT.sub(lambda m: themed_shot(m[1]), body)
             for key, value in fields.items():
                 body = body.replace(f"@@{key}@@", value)
-        page = TEMPLATE.format(
-            title=reference.esc(title), description=reference.esc(description),
-            url=URL + ("" if file == "index.html" else file), home=HOME,
-            back=ARROW.format(r=180), releases=RELEASES, repo=REPO, kofi=KOFI,
-            version=__version__, nav=nav(file), body=heading_ids(coloured(body)), head_extra="",
-            main_attrs=f' data-pagefind-body data-pagefind-meta="section:{label}"')
-        if "@@" in page:
-            raise SystemExit(f"{file}: unfilled placeholder near "
-                             f"{page[page.index('@@'):][:40]!r}")
-        (out / file).write_text(page, encoding="utf-8")
+        write_page(out, file, label, title, description, body)
+    for topic in help_topics():
+        title, summary, body = reference.help_page(topic)
+        guide = topic in help_pages.GUIDES
+        write_page(out, f"help/{topic}.html", "Help",
+                   title if guide else f"{title}: syntax and example", summary, body)
     (out / "404.html").write_text(not_found_page(), encoding="utf-8")
     (out / "sitemap.xml").write_text(sitemap(), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n",
@@ -312,7 +314,34 @@ def build(out: Path) -> dict:
     return stats
 
 
-_ASSET = re.compile(r'(?<=")(assets/[\w.-]+\.(?:css|js))(?=")')
+def help_topics() -> list[str]:
+    return [t for t in help_pages.topics() if t != help_pages.HOME]
+
+
+def write_page(out: Path, file: str, label: str, title: str, description: str,
+               body: str) -> None:
+    """One page in the site's frame, its links relative to where it lies."""
+    frame = TEMPLATE.format(
+        title=reference.esc(title), description=reference.esc(description),
+        url=URL + file.removesuffix("index.html"), home=HOME,
+        back=ARROW.format(r=180), releases=RELEASES, repo=REPO, kofi=KOFI,
+        version=__version__, nav=nav(file), body="@@body@@", head_extra="",
+        main_attrs=f' data-pagefind-body data-pagefind-meta="section:{label}"')
+    if "/" in file:
+        frame = _LOCAL.sub(r'\1="../\2', frame)
+    if "@@" in body:
+        raise SystemExit(f"{file}: unfilled placeholder near "
+                         f"{body[body.index('@@'):][:40]!r}")
+    target = out / file
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(frame.replace("@@body@@", heading_ids(coloured(body))),
+                      encoding="utf-8")
+
+
+#: A link of the frame to another file of the site.
+_LOCAL = re.compile(r'\b(href|src)="((?!\w+:)\w[^"]*")')
+
+_ASSET = re.compile(r'(?<=")((?:\.\./)?assets/[\w.-]+\.(?:css|js))(?=")')
 
 
 def stamp_assets(out: Path) -> None:
@@ -320,9 +349,11 @@ def stamp_assets(out: Path) -> None:
     They are cached for ten minutes, so after an update a visitor could get the
     new page with the old styles."""
     def stamped(m: re.Match) -> str:
-        digest = hashlib.sha256((out / m[1]).read_bytes()).hexdigest()[:8]
+        digest = digests[m[1].removeprefix("../")]
         return f"{m[1]}?v={digest}"
-    for page in out.glob("*.html"):
+    digests = {f"assets/{f.name}": hashlib.sha256(f.read_bytes()).hexdigest()[:8]
+               for f in (out / "assets").iterdir() if f.is_file()}
+    for page in [*out.glob("*.html"), *out.glob("help/*.html")]:
         page.write_text(_ASSET.sub(stamped, page.read_text(encoding="utf-8")),
                         encoding="utf-8")
 
@@ -380,8 +411,9 @@ def search_index(out: Path) -> None:
 
 def sitemap() -> str:
     """Every page, for search engines; the generated reference pages most of all."""
-    urls = "".join(f"  <url><loc>{URL}{'' if file == 'index.html' else file}</loc></url>\n"
-                   for file, *_ in PAGES)
+    urls = "".join(f"  <url><loc>{URL}{file.removesuffix('index.html')}</loc></url>\n"
+                   for file in [*(p[0] for p in PAGES),
+                                *(f"help/{t}.html" for t in help_topics())])
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             f"{urls}</urlset>\n")
@@ -410,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=SITE / "_build")
     args = parser.parse_args(argv)
     stats = build(args.out)
-    print(f"Built {len(PAGES)} pages into {args.out}: {stats['commands']} commands "
+    print(f"Built {len(PAGES) + len(help_topics())} pages into {args.out}: {stats['commands']} commands "
           f"({len(stats['plots'])} with a plot), "
           f"{stats['blocks']} blocks.")
     if stats["undocumented"]:

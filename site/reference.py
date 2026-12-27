@@ -10,7 +10,6 @@ not exist, or miss one that does.
 from __future__ import annotations
 
 import html
-import inspect
 import re
 from pathlib import Path
 
@@ -57,22 +56,20 @@ def _card(title: str, body: str, anchor: str = "", searched: bool = True) -> str
             f"<h2>{esc(title)}</h2>\n{body}\n</div></section>")
 
 
-def _hero(title: str, what: str = "") -> str:
+def _hero(title: str, what: str = "", by: str = "name or word") -> str:
     """The page title; with ``what``, a filter box under it (shown by site.js)."""
     box = (f'<div class="ref-filter" hidden data-pagefind-ignore><input type="search" placeholder="Filter {esc(what)}'
-           f' by name or word" aria-label="Filter {esc(what)}" autocomplete="off" spellcheck="false" />'
+           f' by {by}" aria-label="Filter {esc(what)}" autocomplete="off" spellcheck="false" />'
            f'<span class="ref-filter__count" aria-live="polite"></span></div>'
            if what else "")
     return f'<section class="proj-hero"><h1>{esc(title)}</h1>{box}</section>'
 
 
-def _example_code(name: str) -> str:
-    """The code of a command's help-page example ("" if none), read by the
-    help system's own loader, the one tests/test_help.py runs every example
-    through."""
+def _page(name: str):
+    """A command's help page, read by the help system's own loader, the one
+    tests/test_help.py runs every example through."""
     from evans import help as pages
-    page = pages.load(name)
-    return page.examples[0].strip() if page and page.examples else ""
+    return pages.load(name)
 
 
 def _example(name: str, code: str, plotted: bool) -> str:
@@ -88,19 +85,6 @@ def _example(name: str, code: str, plotted: bool) -> str:
 # ──────────────────────────────────────────────────────────────
 #  Console commands
 # ──────────────────────────────────────────────────────────────
-
-def _signature(name: str, fn) -> str:
-    """``name(arg, kw=default)``, without the type annotations."""
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return f"{name}(…)"
-    params = [p.replace(annotation=inspect.Parameter.empty)
-              for p in sig.parameters.values()]
-    sig = sig.replace(parameters=params,
-                      return_annotation=inspect.Signature.empty)
-    return f"{name}{sig}"
-
 
 def command_groups() -> dict[str, list[tuple[str, object]]]:
     from evans.console import api
@@ -132,23 +116,86 @@ def commands_page() -> tuple[str, dict]:
             "[Gm, Pm, Wcg, Wcp] = margin(G)\nbode(G)</code></pre>")),
     ]
     import plots  # site/plots.py; build.py puts site/ on the path  # pyright: ignore[reportMissingImports]
-    codes = {name: _example_code(name) for names in groups.values() for name, _ in names}
+    found = {name: _page(name) for names in groups.values() for name, _ in names}
+    codes = {n: p.examples[0].strip() if p else "" for n, p in found.items()}
     drawn = plots.example_plots({n: c for n, c in codes.items() if c})
     missing = []
     for group, names in groups.items():
         entries = []
-        for name, fn in names:
-            doc = inspect.getdoc(fn)
-            if not doc:
+        for name, _ in names:
+            page = found[name]
+            if page is None:
                 missing.append(name)
-            body = rst(doc, f"{name}-") if doc else '<p class="ref__none">No description in the source yet.</p>'
+                continue
+            calls = "\n".join(text for kind, text in page.section("Syntax") if kind == "code")
             entries.append(
                 f'<article class="ref" data-ref="{esc(name)}">'
-                f'<h3 class="ref__sig" id="{esc(name)}">{esc(_signature(name, fn))}'
+                f'<h3 class="ref__sig" id="{esc(name)}">{esc(name)}'
                 f'<a href="#{esc(name)}" aria-label="Link to {esc(name)}" data-pagefind-ignore>#</a></h3>'
-                f'<div class="ref__body">{body}{_example(name, codes[name], name in drawn)}</div></article>')
+                f'<div class="ref__body">{help_text(page.summary, "help/")}'
+                f'<pre class="syntax"><code>{esc(calls)}</code></pre>'
+                f'{_example(name, codes[name], name in drawn)}'
+                f'<p><a href="help/{esc(name)}.html">All about {esc(name)}</a></p></div></article>')
         parts.append(_card(group, "\n".join(entries), "group-" + _slug(group)))
     return "\n".join(parts), {"commands": count, "undocumented": missing, "plots": drawn}
+
+
+# ──────────────────────────────────────────────────────────────
+#  Help pages
+# ──────────────────────────────────────────────────────────────
+
+def help_text(text: str, to: str = "") -> str:
+    """A help page's paragraph or list as HTML, with its links under ``to``."""
+    from evans.console.live import markup
+    linked = re.sub(r"\]\(([^):]+)\)", lambda m: f"]({to}{m[1]}.html)", text)
+    return markup.to_html(linked)
+
+
+def help_index() -> str:
+    """Every help page: the guides first, then the commands by subject."""
+    from evans import help as pages
+    guides = "".join(f'<li><a href="{topic}.html">{esc(pages.load(topic).title)}</a></li>'
+                     for topic in pages.GUIDES if topic != pages.HOME)
+    rows = "".join(
+        f"<dt>{esc(group)}</dt><dd>" + "".join(
+            f'<a href="{esc(name)}.html">{esc(name)}</a>' for name in names
+            if pages.path(name).is_file()) + "</dd>"
+        for group, names in pages.GROUPS.items())
+    return "\n".join([
+        _hero("Help", "commands", "name"),
+        _card("Guides", f"<ul>{guides}</ul>", searched=False),
+        _card("Commands", f'<dl class="ref-index">{rows}</dl>', searched=False)])
+
+
+def help_page(topic: str) -> tuple[str, str, str]:
+    """One help page: its title, its summary and its HTML."""
+    from evans import help as pages
+    page = pages.load(topic)
+    parts = []
+    for heading, blocks in page.sections:
+        body = []
+        for kind, text in blocks:
+            if kind == "text":
+                body.append(help_text(text))
+            else:
+                look = ' class="language-matlab"' if kind == "example" else ""
+                body.append(f"<pre><code{look}>{esc(text)}</code></pre>")
+        parts.append(f"<h2>{esc(heading)}</h2>\n" + "\n".join(body))
+    group = pages.group_of(topic)
+    title = page.title
+    summary = re.sub(r"[`*]|\[([^\]]*)\]\([^)]*\)", lambda m: m[1] or "", page.summary)
+    html_ = (f'<section class="proj-hero"><h1>{esc(title)}</h1>'
+             f'<p class="lede">{markup_inline(page.summary)}</p></section>\n'
+             f'<section class="proj-section"><div class="card prose help">\n'
+             + "\n".join(parts) +
+             f'\n<p class="help__up" data-pagefind-ignore><a href="index.html">All help pages</a>'
+             f' · {esc(group or "")}</p></div></section>')
+    return title, summary, html_
+
+
+def markup_inline(text: str) -> str:
+    from evans.console.live import markup
+    return markup.inline_html(re.sub(r"\]\(([^):]+)\)", r"](\1.html)", text))
 
 
 # ──────────────────────────────────────────────────────────────
