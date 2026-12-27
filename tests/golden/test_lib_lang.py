@@ -3,6 +3,9 @@ The language functions: ``eval`` and friends, ``containers.Map``, ``magic``,
 ``fileread``, and the "not in Evans" error.
 """
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -57,6 +60,14 @@ def test_the_not_in_evans_page_lists_every_name():
     flat = " ".join(str(b) for _, blocks in text.sections for b in blocks)
     for name in matlab_names.ALL:
         assert f"`{name}`" in flat or name in flat, name
+
+
+def test_the_not_in_evans_page_names_nothing_evans_has(it):
+    text = (Path(pages.__file__).parent / "pages" / "not_in_evans.md").read_text("utf-8")
+    lists = [ln for ln in text.splitlines() if re.fullmatch(r"(`\w+`(, )?)+", ln)]
+    names = [n for ln in lists for n in re.findall(r"\w+", ln)]
+    have = set(it._matlab_runtime().lib.names) | set(it.namespace)
+    assert len(names) == len(set(names)) and not have & set(names)
 
 
 # ── magic and fileread ─────────────────────────────────────────

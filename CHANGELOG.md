@@ -7,6 +7,33 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.1.0 - 2026-12-27
+
+More commands of a first control course, and transfer functions with several inputs and outputs.
+
+### Added
+
+- `residue` for partial fractions, with repeated and complex poles, and the way back.
+- `connect` and `sumblk` build a block diagram from the names of its signals. `append` puts models
+  beside each other, and `G.u` and `G.y` are short for `G.InputName` and `G.OutputName`.
+- `sigma` plots the singular values of a frequency response, and `bodemag` the gain alone.
+- `rlocfind(G, p)` gives the gain that brings a closed-loop pole to a point `p` of the root locus.
+  `reg` builds the regulator of a state feedback and an estimator.
+- `gensig`, `lsiminfo`, `ord2`, `filt`, `d2d`, `tzero`, `augstate`, `piddata`, `db2pow`, `pow2db`
+  and `splitlines`.
+- `[G H]` and `[G; H]` join models into one with several inputs or outputs.
+- Transfer functions with several inputs and outputs work in `ss`, `feedback`, `zero`, `inv`,
+  `minreal`, `norm`, `c2d`, `d2c` and `lsim`. They stopped with an error.
+- `bode`, `nyquist` and `nichols` of a model with several inputs or outputs draw one panel for each
+  pair.
+- `linearSystemAnalyzer`, `controlSystemDesigner` and `pidTuner` open the same apps as `ltiview`,
+  `sisotool` and `pidtuner`.
+
+### Changed results (old → new)
+
+- `[s, i] = sort(d, 'descend')` of dates and durations keeps equal ones in their order, as it does
+  for numbers since 1.0.9.
+
 ## 1.0.9 - 2026-12-27
 
 Help pages for commands that had none, matrix commands on symbolic arrays, and right norms for

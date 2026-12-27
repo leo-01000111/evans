@@ -17,6 +17,29 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.1.0">
+      <div class="card prose notes">
+        <h2>1.1.0 &middot; 27 December 2026</h2>
+        <p>More commands of a first control course, and transfer functions with several inputs and outputs.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><code>residue</code> for partial fractions, with repeated and complex poles, and the way back.</li>
+          <li><code>connect</code> and <code>sumblk</code> build a block diagram from the names of its signals. <code>append</code> puts models beside each other, and <code>G.u</code> and <code>G.y</code> are short for <code>G.InputName</code> and <code>G.OutputName</code>.</li>
+          <li><code>sigma</code> plots the singular values of a frequency response, and <code>bodemag</code> the gain alone.</li>
+          <li><code>rlocfind(G, p)</code> gives the gain that brings a closed-loop pole to a point <code>p</code> of the root locus. <code>reg</code> builds the regulator of a state feedback and an estimator.</li>
+          <li><code>gensig</code>, <code>lsiminfo</code>, <code>ord2</code>, <code>filt</code>, <code>d2d</code>, <code>tzero</code>, <code>augstate</code>, <code>piddata</code>, <code>db2pow</code>, <code>pow2db</code> and <code>splitlines</code>.</li>
+          <li><code>[G H]</code> and <code>[G; H]</code> join models into one with several inputs or outputs.</li>
+          <li>Transfer functions with several inputs and outputs work in <code>ss</code>, <code>feedback</code>, <code>zero</code>, <code>inv</code>, <code>minreal</code>, <code>norm</code>, <code>c2d</code>, <code>d2c</code> and <code>lsim</code>. They stopped with an error.</li>
+          <li><code>bode</code>, <code>nyquist</code> and <code>nichols</code> of a model with several inputs or outputs draw one panel for each pair.</li>
+          <li><code>linearSystemAnalyzer</code>, <code>controlSystemDesigner</code> and <code>pidTuner</code> open the same apps as <code>ltiview</code>, <code>sisotool</code> and <code>pidtuner</code>.</li>
+        </ul>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>[s, i] = sort(d, 'descend')</code> of dates and durations keeps equal ones in their order, as it does for numbers since 1.0.9.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.9">
       <div class="card prose notes">
         <h2>1.0.9 &middot; 27 December 2026</h2>

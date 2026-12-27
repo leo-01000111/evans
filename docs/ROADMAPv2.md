@@ -668,11 +668,9 @@ releases (1.0.x) whenever there is one worth shipping. Each minor release remove
 it fixed from the README's *Known limitations* and adds its section to `CHANGELOG.md`
 and the site's patch notes.
 
-- **1.1, fewer known limitations.** Items 1.1 to 1.6 (the wrong results and the probe's
-  list), 2.17, 2.1 (MIMO plots), 2.2 (time delays), 2.3 (Lyapunov, Riccati and the rest),
-  2.4. Afterwards the *Known limitations*
-  list should hold only the language gaps of Phase 3.
-- **1.2, Simulink speed and clearer errors.** Items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
+- **1.1, several inputs and outputs, and a first course's commands** (2026-12-27). Done.
+- **1.2, fewer known limitations, Simulink speed and clearer errors.** What is left of 1.1 to 1.6
+  (the wrong results and the probe's list), 2.2 (time delays), 2.4 and 2.17, and items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
   the scope items 4.22 to 4.24.
 - **1.3, other people's code, and Evans without a window.** Items 3.1, 3.2, 3.6, 3.7,
   3.12 to 3.15, the command line 3.17, and an AI agent in the open window 3.21.
@@ -682,8 +680,8 @@ and the site's patch notes.
   for every class), 3.5 and 3.8, 3.9 (`classdef`), 3.10, 4.8,
   4.12, 4.17 to 4.20, 2.16, 3.16, 3.18, then Phase 7 (7.1 and 7.3 first) and Phase 8.
   Phase 6 items ship when what they wait for happens (SignPath's answer, real users).
-  2.19 (the Learn tab) has no release yet: its first chapter is the candidate for the main
-  feature of 1.1, once Leon says the base is ready.
+  2.19 (the Learn tab) has no release yet: its first chapter is a candidate for the main
+  feature of a 1.x release, once Leon says the base is ready.
 
 - **2.0, speed and symbolic functions** (*decided by Leon 2026-12-23*). Items 3.20 (console
   loops), 4.3 (the simulator's accelerator) and 7.5 (symbolic functions, `dsolve`). The
