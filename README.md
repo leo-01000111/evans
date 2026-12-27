@@ -321,7 +321,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-9500 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+9980 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -358,6 +358,15 @@ exact: ωc = √(2^⅔ − 1) with PM = 180° − 3·arctan ωc for 2/(s+1)³, a
 exactly 8 at ω = √3 for 1/(s+1)³, the overshoot a damping ratio predicts, and the waterbed integral. A
 pass means the numbers agree with the theory, which says more than that nothing raised.
 CI runs it on every build, Windows and macOS, before anything is released.
+
+## Something wrong?
+
+[Report it](https://github.com/leo-01000111/evans/issues/new/choose), or use the
+[form on the website](https://evans.leongorecki.eu/issues.html#report) if you have no GitHub
+account. In Evans, Help ▸ Report a problem… gathers the version and the last errors for you
+to read and paste. Known problems are listed on
+[the same page](https://evans.leongorecki.eu/issues.html). Security problems go by
+[email](SECURITY.md).
 
 ## Stability
 

@@ -12,11 +12,11 @@ exceptions are the legacy `.fmdl` format tag, the settings migration, and the
 trademarks: mention them only to describe compatibility.
 
 ## Commands
-- Tests: `python -m pytest` (about 22 minutes for ~6800 tests; Qt runs offscreen). While working,
+- Tests: `python -m pytest` (about 30 minutes for ~10000 tests; Qt runs offscreen). While working,
   run only the changed area's tests (table in `docs/CODEMAP.md`); run the full
   suite once, in the background, before committing.
 - Parallel tests: `python -m pytest -n 12` (pytest-xdist, in the `dev` extra; the
-  whole suite in about 4 to 5 minutes on 16 logical cores, same totals as the plain run).
+  whole suite in about 9 minutes with `-n 8` on 16 logical cores, same totals as the plain run).
   The plain run stays the reference before a release; `-n` is not in addopts.
 - Lint: `ruff check .` (CI runs it; `Inspiration/` is excluded).
 - Run: `python app.py`.

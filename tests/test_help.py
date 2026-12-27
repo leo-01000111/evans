@@ -31,6 +31,13 @@ def test_no_page_is_left_out_of_the_index():
     assert on_disk - set(TOPICS) == set()
 
 
+def test_the_overview_links_to_every_page():
+    import re
+    text = (pages.PAGES / "index.md").read_text(encoding="utf-8")
+    linked = set(re.findall(r"\]\(([\w-]+)\)", text))
+    assert set(TOPICS) - linked - {"index"} == set()
+
+
 @pytest.mark.parametrize("topic", TOPICS)
 def test_page_exists_and_parses(topic):
     page = pages.load(topic)

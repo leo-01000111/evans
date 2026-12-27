@@ -11,7 +11,7 @@ Root locus of a single-input single-output system: the paths the closed-loop pol
 
 ## Description
 
-`rlocus(sys)` plots the closed-loop poles of the loop `sys` under negative feedback `u = -K y`, for `K` from 0 upwards, one curve per branch. Each branch starts at an open-loop pole and ends at a zero or heads to infinity. `sys` is the open-loop transfer function, as a `tf`, `zpk` or `ss` model. The gain range is chosen automatically. If the locus crosses the imaginary axis, the title gives the gain and the frequency at which it does, which is the limit of stability for that loop.
+`rlocus(sys)` plots the closed-loop poles of the loop `sys` under negative feedback `u = -K y`, for `K` from 0 upwards, one curve per branch. Each branch starts at an open-loop pole and ends at a zero or heads to infinity. `sys` is the open-loop transfer function, as a `tf`, `zpk` or `ss` model. The gain range is chosen automatically. If the locus crosses the imaginary axis, the title gives the gain and the frequency at which it does, which is the limit of stability for that loop. For a sampled system the limit is the unit circle instead. The open-loop poles are marked with a cross and the zeros with a circle; [sgrid](sgrid) and [zgrid](zgrid) add lines of constant damping.
 
 `rlocus(sys, k)` evaluates the locus at exactly the gains in `k`, a vector or a single gain. Only the first system is plotted if you pass several.
 

@@ -1,0 +1,11 @@
+name: Something is missing
+description: A command, a block or a feature you need
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want to do?
+      description: The exercise, lab or script it is for says more than the name of a command.
+    validations:
+      required: true
