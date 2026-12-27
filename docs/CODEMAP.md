@@ -33,6 +33,8 @@ them (grep, go-to-definition), don't read them whole.**
 
 ## Tools (`tools/`)
 
+`test_installer.ps1` installs the last release, updates it with the new installer and uninstalls it; CI runs it on a tag, and it refuses to run elsewhere.
+
 | Script | What it does |
 |---|---|
 | `build_notices.py` | writes the third-party licence notices `packaging/evans.spec` puts in every build (texts the wheels lack are in `packaging/licences/`) |

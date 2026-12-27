@@ -142,6 +142,19 @@ jobs:
         shell: bash
         run: python tools/check_size.py dist/Evans-Setup-*.exe 140
 
+      # Over the last release, as an update does it, and then off again.
+      - name: Install, update and uninstall
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo ${{ github.repository }} --pattern "Evans-Setup-*.exe" --dir last
+          if ($LASTEXITCODE -ne 0) { throw "could not fetch the last release" }
+          $old = (Get-Item last/Evans-Setup-*.exe).FullName
+          $new = (Get-Item dist/Evans-Setup-*.exe).FullName
+          ./tools/test_installer.ps1 -New $new -Old $old
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Evans-Setup
