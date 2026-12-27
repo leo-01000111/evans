@@ -65,7 +65,7 @@ lqr(A, B, Q, R)             | Linear-quadratic regulator: [K, S, e]
 lqi(sys, Q, R)              | LQR with integral action
 lqe(A, G, C, Q, R)          | Kalman estimator gain: [L, P, e]
 kalman(sys, Qn, Rn)         | Kalman filter
-estim(sys, L)               | Observer from an estimator gain
+estim(sys, p)               | Observer gain L for the poles p
 zn(sys, type)               | Ziegler-Nichols PID tuning
 mtune(sys, M)               | P gain tangent to the M dB Nichols contour
 c2d(sys, Ts, method)        | Continuous to discrete time

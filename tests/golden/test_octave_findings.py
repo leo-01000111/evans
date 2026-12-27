@@ -46,3 +46,47 @@ def test_a_number_under_a_text_conversion():
 def test_the_count_of_a_map_is_an_integer():
     assert value("m = containers.Map({'a','b'}, [1 2]); "
                  "q = class(m.Count);") == "uint64"
+
+
+@pytest.mark.parametrize(("call", "text"), [
+    ("sprintf('a%db', [])", "ab"), ("sprintf('x = %d\\n', [])", "x = \n"),
+    ("sprintf('%d|%s|', [], '')", "||"), ("sprintf('a%db')", "a"),
+    ("sprintf('%d %d,', 1, 2, 3)", "1 2,3 ")])
+def test_an_empty_value_leaves_the_rest_of_the_text(call, text):
+    assert value(f"q = {call};") == text
+
+
+@pytest.mark.parametrize(("call", "size"), [
+    ("max(zeros(0, 3))", (0, 3)), ("max(zeros(3, 0))", (1, 0)),
+    ("min(zeros(0, 3), [], 2)", (0, 1)), ("max([])", (0, 0)),
+    ("min(zeros(1, 0))", (1, 0)), ("roots([])", (0, 0)),
+    ("roots([0 0])", (0, 0)), ("roots(5)", (0, 1))])
+def test_the_size_of_nothing(call, size):
+    assert np.shape(value(f"q = {call};")) == size
+
+
+def test_the_place_of_the_largest_of_nothing():
+    assert np.shape(value("[m, q] = max([]);")) == (0, 0)
+
+
+def test_strtrim_of_a_char_matrix_takes_the_shared_blanks():
+    assert value("q = isequal(strtrim(['  a '; ' bb ']), [' a'; 'bb']);")
+
+
+PLANT = "P = ss([0 1; -2 -3], [0; 1], [1 0], 0); "
+
+
+def test_estim_with_a_gain_builds_the_estimator():
+    """It took MATLAB's estim(sys, L) for poles and gave another gain."""
+    assert value(PLANT + "e = estim(P, [1; 2]); q = isequal(e.A, [-1 1; -4 -3])"
+                 " && isequal(e.B, [1; 2]) && isequal(e.C, [1 0; 1 0; 0 1]);")
+    assert value(PLANT + "e = estim(P, estim(P, [-5 -6])); "
+                 "q = norm(sort(pole(e)) - [-6; -5]) < 1e-9;")
+
+
+def test_estim_with_a_column_of_poles_warns():
+    it = Interpreter()
+    out = "".join(r.output for r in it.run_matlab(
+        PLANT + "q = estim(P, [-5; -6]); r = estim(P, [-5 -6]);"))
+    assert out.count("Warning: estim read the column as pole locations") == 1
+    assert np.allclose(it.variables()["q"], it.variables()["r"])

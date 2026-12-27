@@ -5,6 +5,7 @@ Luenberger observer gain `L` that puts the estimation-error eigenvalues of `A - 
 ## Syntax
 
     L = estim(sys, p)
+    est = estim(sys, L)
 
 ## Description
 
@@ -14,7 +15,9 @@ Luenberger observer gain `L` that puts the estimation-error eigenvalues of `A - 
 
 A common rule of thumb puts the observer poles two to five times faster than the closed-loop poles of the state feedback, so the estimate settles before the controller relies on it. Faster still and the observer amplifies measurement noise; [lqe](lqe) makes that trade-off from noise covariances instead.
 
-This is not MATLAB's `estim`, and `estim(sys, L, sensors, known)` stops with an error. In MATLAB `estim(sys, L)` takes a gain you already have and returns the estimator as a state-space model; Evans's `estim` designs the gain from pole locations, the job MATLAB does with `place(A', C', p)'`.
+`est = estim(sys, L)` with a gain `L`, one row per state and one column per output, returns the estimator as a state-space model, as in MATLAB. Its input is the measured output `y`, and its outputs are the estimate of `y` followed by the estimated states.
+
+MATLAB's `estim` knows only the second form, so a column of numbers is a gain there. In Evans a column whose entries would be stable poles is read as poles, with a warning; write poles as a row to be clear. `estim(sys, L, sensors, known)` stops with an error.
 
 ## Example
 

@@ -447,6 +447,12 @@ class TextLibrary:
         return _map(s, str.lower, "lower")
 
     def f_strtrim(self, s):
+        if isinstance(s, _mr.CharMatrix):
+            # The columns that are blank in every row go, from both sides.
+            used = [k for k in range(len(s.rows[0]) if s.rows else 0)
+                    if any(r[k] not in _TRIM for r in s.rows)]
+            return _mr.CharMatrix([r[used[0]:used[-1] + 1] if used else ""
+                                   for r in s.rows])
         if not (isinstance(s, str) or _is_cellstr(s)):
             raise MatlabError("Input should be a string, character array, "
                               "or cell array of character arrays.")

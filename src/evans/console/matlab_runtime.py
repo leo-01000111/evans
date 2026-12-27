@@ -8539,7 +8539,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     return np.zeros((0, 0))
                 return self._extreme_vecdim(arg, a, dim, include)
         if a.size == 0:
-            return np.zeros((0, 0))
+            # An empty dimension stays empty; any other is reduced to 1.
+            shape = list(_as2d(a).shape)
+            axis = dim - 1 if dim is not None else next(
+                (k for k, n in enumerate(shape) if n != 1), 0)
+            if axis < len(shape) and shape[axis]:
+                shape[axis] = 1
+            empty = np.zeros(shape)
+            return (empty, empty.copy()) if nargout >= 2 else empty
         if np.iscomplexobj(a):
             key = np.abs(a)
         else:
@@ -8952,6 +8959,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("Input to ROOTS must be a vector.",
                               "MATLAB:roots:NonVectorInput")
         a = a.astype(complex if np.iscomplexobj(a) else float).reshape(-1)
+        if not a.any():
+            return np.zeros((0, 0))        # no polynomial, no roots
         return np.roots(a).reshape(-1, 1)
 
     def f_poly(self, r):
@@ -10336,6 +10345,31 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                           options)
         return info
 
+    def f_estim(self, sys, given, *more):
+        """
+        ``estim(sys, p)``: the observer gain for the poles ``p``, a row.
+        A matrix the size of a gain is MATLAB's ``estim(sys, L)``: the
+        estimator itself. A column could be either, so poles that would not
+        be stable are read as a gain, and stable ones with a warning.
+        """
+        g = np.asarray(given)
+        if not more and _is_lti(sys) and isinstance(sys, ctl.StateSpace) \
+                and sys.nstates > 1 and _as2d(g).shape == (sys.nstates,
+                                                          sys.noutputs):
+            L = np.asarray(_as2d(g))
+            stable = np.all(np.abs(L) < 1) if ctl.isdtime(sys, strict=True) \
+                else np.all(np.real(L) < 0)
+            if L.shape[1] > 1 or not stable:
+                n, ny = sys.nstates, sys.noutputs
+                C = np.asarray(sys.C, float)
+                return ctl.ss(np.asarray(sys.A, float) - L @ C, L,
+                              np.vstack([C, np.eye(n)]),
+                              np.zeros((ny + n, ny)), sys.dt)
+            self.f_warning("estim read the column as pole locations and "
+                           "returns a gain. In MATLAB a column is a gain. "
+                           "Give poles as a row, such as [-5 -6].")
+        return api.estim(sys, given, *more)
+
     @_nargout
     def f_damp(self, sys, nargout=1):
         table = api.damp(sys)
@@ -10909,6 +10943,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_rlocus(self, *args, nargout=1, names=None):
         systems, labels, rest, _ = self._systems(args, names)
         _need_system("rlocus", args, systems)
+        if len(rest) > 1:
+            raise too_many_inputs()
         k = rest[0] if rest else None
         if nargout == 0:
             api.rlocus(systems[0], k)
@@ -12431,6 +12467,9 @@ def _sprintf(fmt: str, args: tuple) -> str:
         else:
             values.append(_scalar(a) if isinstance(a, (float, np.generic))
                           else a)
+    if all(isinstance(v, str) and not v and not isinstance(v, Str)
+           for v in values):
+        values = []                 # '' holds nothing, just as [] does
     specs = [m for m in _SPEC.finditer(fmt) if m.group("conv") != "%"]
     if not specs:
         return fmt.replace("%%", "%")
@@ -12450,7 +12489,9 @@ def _sprintf(fmt: str, args: tuple) -> str:
             if pos >= len(values):
                 if values or pos > 0:
                     return "".join(out)
-                last = len(fmt)     # no data at all: print literal text only
+                if args:            # only empty ones: sprintf('a%db', []) is ab
+                    continue
+                last = len(fmt)     # no data at all: the text before the first
                 out.append("")
                 break
             width, prec = m.group("width"), m.group("prec")
