@@ -4914,8 +4914,10 @@ class Runtime:
         if any(isinstance(x, MapObject) for x in flat):
             return _concat_maps(rows)
         if any(_is_lti(x) for x in flat):
-            if len(flat) == 1:
-                return flat[0]
+            rows = [[x for x in row if _is_lti(x) or np.size(x)] for row in rows]
+            rows = [row for row in rows if row]
+            if len(rows) == len(rows[0]) == 1:
+                return rows[0][0]
             from ..core.interconnect import joined
             try:
                 return joined(rows)
@@ -12314,6 +12316,10 @@ def _lti_names(value, n: int, name: str) -> list[str]:
                           f"{n} character vector{'s' if n != 1 else ''} "
                           f"(one per {'state' if name == 'StateName' else 'channel'}), "
                           f"not {len(items)}.")
+    twice = next((t for k, t in enumerate(items) if t and t in items[:k]), None)
+    if twice:
+        raise MatlabError(f"'{name}': in Evans every name must be different, "
+                          f"and '{twice}' is there twice.")
     return items
 
 

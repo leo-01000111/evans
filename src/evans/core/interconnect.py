@@ -34,8 +34,7 @@ def to_state_space(sys, dt=0) -> ctl.StateSpace:
     if isinstance(sys, ctl.StateSpace):
         return sys
     if not isinstance(sys, ctl.TransferFunction):
-        gain = np.atleast_2d(np.asarray(sys, float))
-        return ctl.StateSpace([], [], [], gain, dt)
+        return ctl.StateSpace([], [], [], _gain(sys), dt)
     if sys.ninputs == sys.noutputs == 1:
         if not np.any(sys.num[0][0]):
             out = ctl.StateSpace([], [], [], [[0.0]], sys.dt)
@@ -52,10 +51,23 @@ def to_state_space(sys, dt=0) -> ctl.StateSpace:
 
 
 def _named(sys, inputs: Sequence[str], outputs: Sequence[str]):
-    """``sys`` with these signal names; python-control's defaults are none."""
-    sys.input_labels = [f"u[{k}]" if _default(n) else n for k, n in enumerate(inputs)]
-    sys.output_labels = [f"y[{k}]" if _default(n) else n for k, n in enumerate(outputs)]
+    """``sys`` with these signal names; python-control's defaults are none.
+    It keeps names in a dict, so a repeated one would drop a signal: the
+    second time it is left out."""
+    def labels(letter, names):
+        return [f"{letter}[{k}]" if _default(n) or n in names[:k] else n
+                for k, n in enumerate(names)]
+    sys.input_labels = labels("u", list(inputs))
+    sys.output_labels = labels("y", list(outputs))
     return sys
+
+
+def _gain(x) -> np.ndarray:
+    """A number or a matrix as a real gain."""
+    a = np.atleast_2d(np.asarray(x))
+    if np.iscomplexobj(a) and np.any(a.imag):
+        raise ValueError("a gain must be real.")
+    return a.real.astype(float)
 
 
 def _default(name: str) -> bool:
@@ -81,8 +93,7 @@ def _matrices(m: ctl.StateSpace):
 
 def append(*systems):
     """The models next to each other, each with its own inputs and outputs."""
-    models = [s if is_model(s) else np.atleast_2d(np.asarray(s, float))
-              for s in systems]
+    models = [s if is_model(s) else _gain(s) for s in systems]
     sizes = [(m.noutputs, m.ninputs) if is_model(m) else m.shape for m in models]
     rows = [[m if i == j else np.zeros((ny, sizes[j][1]))
              for j in range(len(models))]
@@ -124,7 +135,7 @@ def _joined_tf(rows, dt) -> ctl.TransferFunction:
             if is_model(x):
                 blocks.append((x.num, x.den, x.noutputs))
             else:
-                gain = np.atleast_2d(np.asarray(x, float))
+                gain = _gain(x)
                 blocks.append(([[[v] for v in r] for r in gain],
                                [[[1.0] for _ in r] for r in gain], len(gain)))
         if len({b[2] for b in blocks}) != 1:
@@ -207,7 +218,9 @@ def by_name(systems, inputs: Sequence[str], outputs: Sequence[str]) -> ctl.State
     """``connect(sys1, sys2, ..., inputs, outputs)``: signals with the same
     name are the same wire."""
     whole = to_state_space(append(*(to_state_space(s, _dt(systems)) for s in systems)))
-    ins, outs = whole.input_labels, whole.output_labels
+    # From the blocks: one signal may feed several of them.
+    ins = [n for s in systems for n in s.input_labels]
+    outs = [n for s in systems for n in s.output_labels]
     if any(_default(n) for n in (*ins, *outs)):
         raise ValueError("every block needs names for its inputs and outputs, "
                          "such as G.InputName = 'u' and G.OutputName = 'y'.")
@@ -236,9 +249,11 @@ def sum_block(formula: str) -> ctl.StateSpace:
         raise ValueError(f"'{formula.strip()}' is not a sum of signals, such "
                          f"as 'e = r - y'.")
     terms = re.findall(rf"([+-]?)\s*({name})", right)
-    gain = [[-1.0 if sign == "-" else 1.0 for sign, _ in terms]]
-    return _named(ctl.StateSpace([], [], [], gain, None),
-                  [n for _, n in terms], [left.strip()])
+    gain: dict[str, float] = {}
+    for sign, signal in terms:             # e = r + r takes r once, twice as large
+        gain[signal] = gain.get(signal, 0.0) + (-1.0 if sign == "-" else 1.0)
+    return _named(ctl.StateSpace([], [], [], [list(gain.values())], None),
+                  list(gain), [left.strip()])
 
 
 # ──────────────────────────────────────────────────────────────
@@ -255,8 +270,31 @@ def realised(sys):
     from .statespace import minimal
     if not is_transfer_matrix(sys):
         return sys
-    states = to_state_space(sys)
-    return _named(minimal(states), sys.input_labels, sys.output_labels)
+    A, B, C, D = _matrices(to_state_space(sys))
+    left, right = _alike(sys)
+    small = minimal(ctl.StateSpace(A, B * right, C * left[:, None],
+                                   D * right * left[:, None], sys.dt,
+                                   remove_useless_states=False))
+    A, B, C, D = _matrices(small)
+    return _named(ctl.StateSpace(A, B / right, C / left[:, None],
+                                 D / right / left[:, None], sys.dt,
+                                 remove_useless_states=False),
+                  sys.input_labels, sys.output_labels)
+
+
+def _alike(sys) -> tuple[np.ndarray, np.ndarray]:
+    """Factors for the outputs and the inputs, powers of two, that bring the
+    entries to a like size: micrometres beside pascals."""
+    size = np.array([[np.max(np.abs(sys.num[i][j])) / np.max(np.abs(sys.den[i][j]))
+                      for j in range(sys.ninputs)] for i in range(sys.noutputs)])
+    left, right = np.ones(sys.noutputs), np.ones(sys.ninputs)
+
+    def step(peaks):
+        return np.array([2.0 ** -round(np.log2(v)) if v else 1.0 for v in peaks])
+    for _ in range(3):
+        left *= step(np.max(size * left[:, None] * right, axis=1))
+        right *= step(np.max(size * left[:, None] * right, axis=0))
+    return left, right
 
 
 def each_entry(change, sys) -> ctl.TransferFunction:

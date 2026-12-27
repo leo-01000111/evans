@@ -287,9 +287,15 @@ def minimal(sys: ctl.StateSpace, tol: float = SQRT_EPS) -> ctl.StateSpace:
         after = _response(*small, D, omega)
         size = np.linalg.norm(before, axis=(1, 2))
         moved = np.linalg.norm(after - before, axis=(1, 2))
+        # Each pair of input and output on its own too: a small one must not
+        # disappear beside a large one.
+        entry, gone = np.abs(before), np.abs(after - before)
+        peak = np.max(entry, axis=0, initial=0.0)
+        whole = np.max(size, initial=0.0)
         # What is asked for with a larger tolerance may move that much.
-        if np.all(moved <= max(1e-6, 10 * tol) * size
-                  + 1e-12 * np.max(size, initial=0.0)):
+        share = max(1e-6, 10 * tol)
+        if np.all(moved <= share * size + 1e-12 * whole) and np.all(
+                gone <= 10 * share * entry + share * peak + 1e-13 * whole):
             A, B, C = small
             return ctl.ss(A * pace, B * pace, C * gain, D * gain, sys.dt)
         level /= 10

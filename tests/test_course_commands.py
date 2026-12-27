@@ -15,8 +15,14 @@ A = [0 1; -2 -3]; B = [0; 1]; C = [1 0]; P = ss(A, B, C, 0); G = tf(1, [1 1]);
 
 CASES = """
 # partial fractions: distinct, complex and repeated poles, and back
-[r, p, k] = residue([-4 8], [1 6 8]); near(r, [-12; 8]) && near(p, [-4; -2]) && isempty(k)
-[r, p, k] = residue([2 0 0 1 0], [1 0 1]); near(r, [0.5-1i; 0.5+1i]) && near(p, [1i; -1i]) && near(k, [2 0 -2])
+[r, p, k] = residue([3 1], [1 8 15]); near(r, [7; -4]) && near(p, [-5; -3]) && isempty(k)
+[r, p, k] = residue([1 0 0 3 0], [1 0 4]); near(r, [1.5-4i; 1.5+4i]) && near(p, [2i; -2i]) && near(k, [1 0 -4])
+[r, p] = residue(5e-4, [1 5e-4 0]); near(r, [-1; 1]) && near(p*1e4, [-5; 0])
+[r, p] = residue(1, [1 3e-4 2e-8]); near(p*1e4, [-2; -1]) && near(r/1e4, [-1; 1])
+[b, a] = residue([-1; 1], [-5e-4; 0], []); near(b, [0 5e-4]) && near(a, [1 5e-4 0])
+[r, p] = residue(1, poly([-100 -100 -100])); near(p, [-100; -100; -100]) && near(r, [0; 0; 1])
+[r, p] = residue([1 2], conv([1 2 5], [1 2 5])); near(p, [-1+2i; -1+2i; -1-2i; -1-2i]) && near(polyval([1 2], 1i)/(4+2i)^2, sum(r./(1i-p).^[1;2;1;2]))
+[r, p] = residue(1, poly([-1 -1.0005])); near(p, [-1.0005; -1]) && near(r/2000, [-1; 1])
 [r, p, k] = residue([1 2 3], [1 6 11 6]); near(r, [3; -3; 1]) && near(p, [-3; -2; -1])
 [r, p, k] = residue([1 2], [1 3 3 1]); near(r, [0; 1; 1]) && near(p, [-1; -1; -1])
 [r, p, k] = residue([1 0], [1 4 5 2]); [b, a] = residue(r, p, k); near(a, [1 4 5 2]) && near(b(b ~= 0), 1)
@@ -31,7 +37,7 @@ S = lsiminfo([0; 1; 0.5; 0.1], 0:3, 0); isnan(S.SettlingTime) && S.Peak == 1 && 
 S = lsiminfo([0 0; 1 2; 1 2], 0:2); isequal(size(S), [2 1]) && S(2).Max == 2
 S = lsiminfo([0; 0.8; 1], 0:2, 1, 0, 'SettlingTimeThreshold', 0.2); near(S.SettlingTime, 1)
 # models
-[n, d] = ord2(2.4, 0.4); n == 1 && near(d, [1 1.92 5.76])
+[n, d] = ord2(3, 0.25); n == 1 && near(d, [1 1.5 9])
 [a, b, c, d] = ord2(2, 0.5); near(tfdata(tf(ss(a, b, c, d)), 'v'), [0 0 1]) && near(a, [0 1; -4 -2])
 H = filt([1 0.2], [1 -0.5 0.1], 0.1); [n, d] = tfdata(H, 'v'); near(n, [1 0.2 0]) && near(d, [1 -0.5 0.1]) && H.Ts == 0.1
 H = filt(1, [1 0.3]); H.Ts == -1
@@ -42,6 +48,7 @@ near(piddata(tf(4, 1)), 4)
 z = tzero(ss([-1 0; 0 -2], eye(2), [1 1; 2 1], eye(2))); near(prod(z), det([-1 0; 0 -2] - [1 1; 2 1]))
 near(db2pow(10), 10) && near(pow2db([1 100]), [0 20]) && pow2db(0) == -Inf
 near(dcgain(d2d(c2d(G, 0.1), 0.2) - c2d(G, 0.2)), 0) && near(pole(d2d(c2d(G, 0.1), 0.2)), exp(-0.2))
+[k, p] = rlocfind(tf([1 2], [1 0 0]), -2); k == Inf && isequal(p, [-2; Inf])
 [k, p] = rlocfind(tf(1, [1 2 0]), -1+2i); near(k, 5) && near(p, [-1+2i; -1-2i])
 # singular values: a rotation times diag(3, 1)
 near(sigma(ss([3 0; 0 1]*[0.6 0.8; -0.8 0.6]), 1), [3; 1])
@@ -57,6 +64,11 @@ M = append(P, 5, G); isequal(size(M), [3 3]) && near(dcgain(M), diag([0.5 5 1]))
 S = sumblk('v = u + d - n'); near(S.D, [1 1 -1]) && isequal(S.InputName, {'u'; 'd'; 'n'}) && isequal(S.OutputName, {'v'})
 K = pid(2, 1); K.u = 'e'; K.y = 'u'; G.u = 'u'; G.y = 'y'; T = connect(G, K, sumblk('e = r - y'), 'r', {'y', 'u'}); near(freqresp(T, 2), freqresp([feedback(G*K, 1); feedback(K, G)], 2)) && isequal(T.OutputName, {'y'; 'u'})
 T = connect(append(G, tf(5, [1 5])), [1 -2; 2 1], 1, 1); near(freqresp(T, 3), freqresp(feedback(G, tf(5, [1 5])), 3))
+# one signal into two blocks, and into a sum twice
+G.u = 'r'; G.y = 'a'; H = tf(1, [1 2]); H.u = 'r'; H.y = 'b'; T = connect(G, H, sumblk('y = a + b + b'), 'r', 'y'); near(freqresp(T, 2), freqresp(G + 2*H, 2))
+G.u = 'u'; G.y = 'y'; M = [G; 2*G; G]; near(dcgain(M), [1; 2; 1]) && numel(M.OutputName) == 3 && strcmp(M.OutputName{1}, 'y')
+G.u = 'u'; M = append(G, G); numel(M.InputName) == 2 && near(dcgain(M), eye(2))
+near(dcgain([G []]), 1) && isequal(sigma(tf(1, [1 0]), [0 1]), [Inf 1]) && sigma(tf(1, [1 0]), 0, 1) == 0
 K = place(A, B, [-3 -4]); L = place(A', C', [-5 -6])'; near(sort(pole(feedback(P, reg(P, K, L), 1))), [-6; -5; -4; -3])
 near(dcgain(augstate(P)), [0.5; 0.5; 0])
 # text
@@ -84,6 +96,9 @@ def test_the_answer_follows_from_the_definition(line):
     ("[tf(1, [1 1]) tf(1, [1 1], 0.1)]", "same sample time"),
     ("[tf(1, [1 1]); [1 2]]", "same number of inputs"),
     ("pow2db(-1)", "negative"),
+    ("append(tf(1, [1 1]), [1 2; 3 4]*1i)", "must be real"),
+    ("[tf(1, [1 1]) 1i]", "must be real"),
+    ("G = ss(-1, [1 1], 1, 0); G.InputName = {'a', 'a'}", "every name must be different"),
 ])
 def test_what_cannot_be_done_is_said_plainly(line, words):
     results = list(Interpreter().run_matlab(line))

@@ -9,7 +9,7 @@ The gain that puts a closed-loop pole at a chosen point.
 
 ## Description
 
-`k` is the gain for which a pole of the loop is closest to `p`, by the magnitude condition `k = 1/|G(p)|`. If `p` lies on the root locus, a pole lands on it exactly. `poles` lists all the closed-loop poles at that gain, one column for each point in `p`.
+`k` is `1/|G(p)|`. If `p` lies on the root locus, a closed-loop pole lands on it. Elsewhere no positive gain can bring a pole to `p`, so look at `poles` to see where they went. `poles` lists all the closed-loop poles at that gain, one column for each point in `p`.
 
 Without a point the command waits for a click on the plot, which Evans does not do; on Analyse you can drag a pole along the root locus instead.
 

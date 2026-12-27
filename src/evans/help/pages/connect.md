@@ -18,10 +18,10 @@ The older form numbers the signals. `sys` holds all the blocks, from [append](ap
 ## Example
 
 ```matlab
-G = tf(1, [1 1]);   G.u = 'u';  G.y = 'y';
-C = pid(2, 1);      C.u = 'e';  C.y = 'u';
-S = sumblk('e = r - y');
-T = connect(G, C, S, 'r', {'y', 'u'});
+motor = tf(4, [1 2 0]);     motor.u = 'volt';  motor.y = 'angle';
+ctrl = pid(3, 0, 1, 0.05);  ctrl.u = 'err';    ctrl.y = 'volt';
+gap = sumblk('err = goal - angle');
+T = connect(motor, ctrl, gap, 'goal', {'angle', 'volt'});
 step(T(1, 1))
 ```
 

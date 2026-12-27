@@ -63,31 +63,123 @@ def _column(v) -> object:
     return _out(np.asarray(v).reshape(-1, 1))
 
 
+def _size(p: np.ndarray) -> np.ndarray:
+    """What each coefficient of the polynomial with these roots could be:
+    the same product with nothing cancelling."""
+    return np.real(np.poly(-np.abs(p)))
+
+
+def _sharpened(groups, monic: np.ndarray, size: np.ndarray):
+    """The grouped roots moved to fit ``monic`` best (Gauss-Newton): the mean
+    of a split root is off when another root is near."""
+    roots = np.array([c for c, _ in groups])
+    times = np.array([m for _, m in groups])
+    if np.all(times == 1):
+        return groups
+
+    def off(z):
+        return (np.poly(np.repeat(z, times)) - monic) / size
+    best, miss = roots, np.abs(off(roots)).max()
+    for _ in range(6):
+        slopes = np.array([-m * np.r_[0, np.poly(np.repeat(
+            roots, times - (np.arange(times.size) == i)))]
+            for i, m in enumerate(times)]).T / size[:, None]
+        roots = roots - np.linalg.lstsq(slopes, off(roots), rcond=None)[0]
+        now = np.abs(off(roots)).max()
+        if not now < miss:
+            break
+        best, miss = roots, now
+    return list(zip(best, times.tolist(), strict=True))
+
+
+def _grouped_roots(a: np.ndarray) -> list[tuple[complex, int]]:
+    """The roots of ``a`` with their multiplicity.
+
+    Rounding splits a root of multiplicity m into m close ones. Roots are put
+    together only if the polynomial they give is still ``a``, so two poles
+    that are merely close stay two."""
+    full = a.size
+    a = np.trim_zeros(a, "b")
+    at_zero = [(0j, full - a.size)] if full > a.size else []
+    if a.size == 1:
+        return at_zero
+    p = np.roots(a).astype(complex)
+    monic = a / a[0]
+    for reach in (*np.logspace(-1.3, -8, 20), 0.0):
+        left, groups = list(range(p.size)), []
+        while left:
+            group = [left.pop(0)]
+            for i in group:
+                near = [j for j in left if abs(p[j] - p[i])
+                        <= reach * min(abs(p[i]), abs(p[j]))]
+                group += near
+                left = [j for j in left if j not in near]
+            groups.append((np.mean(p[group]), len(group)))
+        if not reach:
+            break
+        groups = _sharpened(groups, monic, _size(p))
+        # Exact pairs again, and no imaginary part from rounding.
+        if not np.any(np.imag(a)):
+            groups = [(c.real + 0j if abs(c.imag) <= 1e-9 * abs(c) else c, m)
+                      for c, m in groups]
+        again = np.poly(np.repeat([c for c, _ in groups], [m for _, m in groups]))
+        if np.all(np.abs(again - monic) <= 1e-11 * _size(p)):
+            break
+    return groups + at_zero
+
+
+def _principal_part(b: np.ndarray, lead, pole, m: int, others) -> np.ndarray:
+    """The residues at ``pole`` for the powers 1 to ``m``: the first terms of
+    b/(the other factors), written in powers of t = s - pole."""
+    top, rest = np.zeros(m, complex), np.asarray(b, complex)
+    for i in range(min(m, rest.size)):         # one synthetic division each
+        for k in range(1, rest.size):
+            rest[k] += pole * rest[k - 1]
+        top[i], rest = rest[-1], rest[:-1].copy()
+    under = np.zeros(m, complex)
+    under[0] = lead
+    for q in others:                           # times (t + pole - q)
+        under = (pole - q) * under + np.concatenate([[0], under[:-1]])
+    out = np.zeros(m, complex)
+    for i in range(m):
+        out[i] = (top[i] - np.dot(under[1:i + 1], out[:i][::-1])) / under[0]
+    return out[::-1]
+
+
 def _partial_fractions(b: np.ndarray, a: np.ndarray):
     """``(r, p, k)``, the largest poles first and the terms of a repeated pole
     together, by rising power."""
-    from scipy.signal import residue
     a = np.trim_zeros(a, "f")
     if not a.size:
         raise MatlabError("residue: the denominator must not be zero.")
     b = np.trim_zeros(b, "f")
+    k = np.polydiv(b, a)[0] if b.size >= a.size else np.zeros(0)
     if a.size == 1:
-        return np.zeros(0), np.zeros(0), b / a[0]
-    r, p, k = residue(b if b.size else np.zeros(1), a)
-    k = np.asarray(k).reshape(-1)
-    groups: list[list[int]] = []
-    for i in range(p.size):                    # equal poles come out together
-        if groups and p[groups[-1][0]] == p[i]:
-            groups[-1].append(i)
-        else:
-            groups.append([i])
+        return np.zeros(0), np.zeros(0), k
+    groups = sorted(_grouped_roots(a), key=lambda g: (
+        -float(f"{abs(g[0]):.9g}"), float(f"{abs(g[0].imag):.9g}"),
+        -np.sign(g[0].imag)))
+    r, p = [], []
+    for n, (pole, m) in enumerate(groups):
+        others = [q for i, (q, times) in enumerate(groups) if i != n
+                  for _ in range(times)]
+        r += list(_principal_part(b if b.size else np.zeros(1), a[0], pole, m, others))
+        p += [pole] * m
+    r, p = np.array(r), np.array(p)
+    if not np.any(np.imag(p)) and not (np.any(np.imag(a)) or np.any(np.imag(b))):
+        r = r.real
+    return r, (p if np.any(np.imag(p)) else p.real), k
 
-    def place(group):
-        pole = p[group[0]]
-        return -round(abs(pole), 9), round(abs(pole.imag), 9), -np.sign(pole.imag)
 
-    order = [i for g in sorted(groups, key=place) for i in g]
-    return r[order], p[order], k if b.size >= a.size else np.zeros(0)
+def _back_together(r: np.ndarray, p: np.ndarray, k: np.ndarray):
+    """``(b, a)`` of the sum: the second time a pole comes is its square."""
+    same = np.abs(p[:, None] - p[None, :]) <= 1e-9 * np.abs(p)
+    a = np.atleast_1d(np.poly(p))
+    b = np.convolve(k, a) if k.size else np.zeros(1)
+    for i in range(p.size):
+        drop = np.flatnonzero(same[i, :i + 1])
+        b = np.polyadd(b, r[i] * np.atleast_1d(np.poly(np.delete(p, drop))))
+    return np.atleast_1d(b), a
 
 
 class ControlLibrary:
@@ -108,11 +200,10 @@ class ControlLibrary:
             raise MatlabError("residue takes a numerator and a denominator, "
                               "residue(b, a), or the three parts to put back "
                               "together, residue(r, p, k).")
-        from scipy.signal import invres
         r, p, k = (_vector("residue", v) for v in args)
         if r.size != p.size:
             raise MatlabError("residue: r and p must have the same length.")
-        b, a = invres(r, p, k) if r.size else (k, np.ones(1))
+        b, a = _back_together(r, p, k) if r.size else (k, np.ones(1))
         out = tuple(_out(_no_dust(np.real_if_close(np.atleast_1d(v), 1e6))
                          .reshape(1, -1)) for v in (b, a))
         return out[:nargout] if nargout >= 2 else out[0]
@@ -294,8 +385,11 @@ class ControlLibrary:
                      else [_mr._as_text(n)] for n in names)
         return _wired("connect", interconnect.by_name, systems, ins, outs)
 
-    def f_sumblk(self, formula):
+    def f_sumblk(self, formula, *sizes):
         """``sumblk('e = r - y')``: a sum of signals, for ``connect``."""
+        if sizes:
+            raise MatlabError("sumblk: Evans sums single signals. Write one "
+                              "sum for each channel.")
         return _wired("sumblk", interconnect.sum_block, _mr._as_text(formula))
 
     def f_augstate(self, sys):
@@ -332,8 +426,8 @@ class ControlLibrary:
 
     @_nargout
     def f_rlocfind(self, sys, p=None, nargout=1):
-        """``[k, poles] = rlocfind(sys, p)``: the gain that brings a
-        closed-loop pole closest to each point ``p``."""
+        """``[k, poles] = rlocfind(sys, p)``: the gain 1/|G(p)|, which
+        puts a closed-loop pole on ``p`` if it is a point of the root locus."""
         _mr._need_lti(self, "rlocfind", sys)
         if p is None:
             raise MatlabError("rlocfind without a point waits for a click, "
@@ -352,7 +446,12 @@ class ControlLibrary:
             return _out(gains.reshape(1, -1))
         width = max(den.size, num.size)
         den, num = (np.concatenate([np.zeros(width - v.size), v]) for v in (den, num))
-        poles = np.array([np.roots(den + k * num) for k in gains]).T
+        order = max(np.trim_zeros(v, "f").size for v in (den, num)) - 1
+
+        def at(k):          # an infinite gain: the zeros, and the rest at infinity
+            found = np.roots(num if np.isinf(k) else den + k * num)
+            return np.r_[found, np.full(order - found.size, np.inf)]
+        poles = np.array([at(k) for k in gains]).T
         return _out(gains.reshape(1, -1)), _out(poles)
 
     # ── frequency response ──────────────────────────────────────
@@ -550,8 +649,19 @@ def _invariant_zeros(sys) -> np.ndarray:
 def _singular_values(response, sys, count: int, kind: int) -> np.ndarray:
     H = np.asarray(response, complex).reshape(sys.noutputs, sys.ninputs, count)
     H = np.moveaxis(H, -1, 0)
-    if kind in (1, 3):
-        H = np.linalg.inv(H)
-    if kind in (2, 3):
-        H = np.eye(sys.ninputs) + H
-    return np.linalg.svd(H, compute_uv=False).T
+
+    def at(M):
+        try:
+            if kind in (1, 3):
+                M = np.linalg.inv(M) if np.all(np.isfinite(M)) or M.size > 1 \
+                    else np.zeros((1, 1))
+            if kind in (2, 3):
+                M = np.eye(sys.ninputs) + M
+            if np.all(np.isfinite(M)):
+                return np.linalg.svd(M, compute_uv=False)
+        except np.linalg.LinAlgError:
+            pass
+        # At a pole on the axis the largest gain is infinite, and the others
+        # have no value that floating point can tell.
+        return np.r_[np.inf, np.full(min(M.shape) - 1, np.nan)]
+    return np.array([at(M) for M in H]).reshape(count, -1).T

@@ -36,6 +36,11 @@ s0 = 0.3 + 1i; F = evalfr(G, s0); I = eye(2);
     "sqrt(1/2 + 1/4))",
     "[y, t] = lsim(G, [ones(11, 1) zeros(11, 1)], 0:10); "
     "near(y(:, 2), step(G(2, 1), 0:10))",
+    "s = tf('s'); H = [1e-6/((s+1)*(s+3)); 1e3/((s+1)*(s+2))]; near(dcgain(ss(H))./dcgain(H), [1; 1])"
+    " && near(dcgain(feedback(H, [0 0.001]))*1e6, [1/3/1.5; 5e8/1.5]) && order(ss(H)) == 3",
+    "H = [tf(1, [1 1]) 0; 0 tf(1e-8, [1 2])]; near(1e8*dcgain(ss(H)), [1e8 0; 0 0.5])",
+    "H = [tf(1, [1 1]) tf(1e-9, [1 2]); tf(1e-9, [1 3]) tf(1, [1 4])]; "
+    "near(dcgain(ss(H))./dcgain(H), ones(2))",
     "[z, k] = zero(tf([2 4], [1 1 1])); near(z, -2) && near(k, 2)"])
 def test_a_transfer_matrix(claim):
     it = Interpreter()
