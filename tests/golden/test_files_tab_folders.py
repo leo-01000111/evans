@@ -46,7 +46,11 @@ def test_an_empty_folder_does_not_stay_open(app, tmp_path):
     panel = _panel(app, tmp_path)
     index = _index(panel, tmp_path, "empty")
     panel.tree.expand(index)
-    _settle(app)
+    # Read on a thread of the model's own, as below: wait for it.
+    deadline = time.monotonic() + 15
+    while panel.tree.isExpanded(index) and time.monotonic() < deadline:
+        _settle(app, 5)
+        index = _index(panel, tmp_path, "empty")
     assert not panel.tree.isExpanded(index)
     assert not panel._proxy.hasChildren(index)      # so: no arrow
     panel.close()
