@@ -554,7 +554,8 @@ def _rlocus(collection: SystemCollection, kind: ResponseKind,
                     param=np.ones(len(poles)), quantity="rlocus"))
 
         if np.isfinite(locus.K_marginal):
-            data.note = (f"crosses the imaginary axis at "
+            border = "unit circle" if entry.tf.dt else "imaginary axis"
+            data.note = (f"crosses the {border} at "
                          f"K = {num(locus.K_marginal, '.4g')}, "
                          f"ω = {num(locus.omega_marginal, '.4g')} rad/s")
     return data

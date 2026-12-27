@@ -6881,7 +6881,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_box(self, *_):
         return None
 
-    f_sgrid = f_zgrid = f_drawnow = f_box
+    f_drawnow = f_box
     f_more = f_pkg = f_beep = f_shg = f_box
 
     def f_format(self, *args):
@@ -10726,6 +10726,38 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         spec = figs.ensure()
         spec.extra["nichols"] = True
         spec.extra["grid"] = "on"
+
+    def f_sgrid(self, *args):
+        """
+        ``sgrid``: lines of constant damping and natural frequency on the
+        current axes. ``sgrid(z, wn)`` draws the ones given; ``sgrid('new')``
+        starts empty axes, and holds them for the plot to come.
+        """
+        self._damping_grid("s", args)
+
+    def f_zgrid(self, *args):
+        """``zgrid``: :meth:`f_sgrid` for a sampled system, on the z-plane;
+        ``zgrid(z, wn)`` takes ``wn`` in radians per sample."""
+        self._damping_grid("z", args)
+
+    def _damping_grid(self, plane: str, args) -> None:
+        figs = self.rt.figures
+        args = list(args)
+        if args and isinstance(args[-1], str) and args[-1].lower() == "new":
+            args.pop()
+            figs.collect(FigureSpec("xy", "", "Re", "Im"))
+            figs.hold = True
+        if len(args) not in (0, 2, 3):
+            raise MatlabError(f"{plane}grid takes the damping ratios and the "
+                              f"natural frequencies: {plane}grid(z, wn).")
+        spec = figs.ensure()
+        spec.extra.update(grid="on", plane=plane)
+        if args:
+            zetas, omegas = (np.asarray(a, float).reshape(-1)
+                             for a in args[:2])
+            if plane == "z" and len(args) == 3:         # wn in rad/s, and T
+                omegas = omegas * float(_scalar_of(args[2]))
+            spec.extra["damping_grid"] = (zetas, omegas)
 
     @_named
     @_nargout

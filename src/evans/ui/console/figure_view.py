@@ -63,7 +63,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...console import figure_mpl
+from ...console import chart_grids, figure_mpl
 from ...console.figures import FigureSpec, Trace
 from .. import theme
 from ..plots import (
@@ -409,11 +409,19 @@ class FigureView(QWidget):
         add_hline(plot, 0.0, role_colour("muted"), width=0.6)
         add_vline(plot, 0.0, role_colour("muted"), width=0.6)
 
+        radius = chart_grids.nyquist_radius(self.spec)
+        if radius is not None:
+            plot.setRange(xRange=(-radius, radius), yRange=(-radius, radius),
+                          padding=0)
+        _limits(plot, self.spec)
+        _chart_grid(plot, self.spec)
+
         for counts in self.spec.extra.get("counts", []):
             verdict = (f"{counts['Z']} unstable CL pole(s)" if counts["Z"]
                        else "closed loop marginally stable"
                        if counts.get("on_axis") else "closed loop stable")
-            plot.setTitle(
+            set_title(
+                plot,
                 f"{self.spec.title} — N={counts['N']}, P={counts['P']}, "
                 f"Z={counts['Z']} → {verdict}")
         layout.addWidget(widget)
@@ -422,11 +430,15 @@ class FigureView(QWidget):
         widget = make_plot(self.spec.title, self.spec.xlabel,
                            self.spec.ylabel)
         plot = widget.getPlotItem()
-        plot.addLegend(offset=(-10, 10))
+        if len({t.label.split(" ", 1)[-1] for t in self.spec.traces}) > 1:
+            plot.addLegend(offset=(-10, 10))    # which system is which
         for i, trace in enumerate(self.spec.traces):
             symbol = "x" if "pole" in trace.label else "o"
+            pen = curve_pen(i, 2.2)
+            pen.setStyle(Qt.SolidLine)
             plot.plot(trace.x, trace.y, pen=None, symbol=symbol,
-                      symbolSize=13, symbolPen=curve_pen(i, 2.2),
+                      symbolSize=13, symbolPen=pen,
+                      symbolBrush=None,
                       name=trace.label or None)
         if self.spec.extra.get("discrete"):
             theta = np.linspace(0, 2 * np.pi, 200)
@@ -436,6 +448,7 @@ class FigureView(QWidget):
         add_vline(plot, 0.0, role_colour("muted"), width=0.6)
         _frame(plot, self.spec)
         _limits(plot, self.spec)
+        _chart_grid(plot, self.spec)
         layout.addWidget(widget)
 
     def _rlocus(self, layout) -> None:
@@ -443,17 +456,33 @@ class FigureView(QWidget):
                            self.spec.ylabel)
         plot = widget.getPlotItem()
         for i, trace in enumerate(self.spec.traces):
-            plot.plot(trace.x, trace.y, pen=_pen(i, "line"))
+            pen = _pen(i, "line")
+            pen.setStyle(Qt.SolidLine)      # one locus: the dashes say nothing
+            plot.plot(trace.x, trace.y, pen=pen)
+        for points, symbol in zip(self.spec.extra.get("open_loop", ()), "xo",
+                                  strict=False):
+            plot.plot(np.real(points), np.imag(points), pen=None,
+                      symbol=symbol, symbolSize=11, symbolBrush=None,
+                      symbolPen=curve_pen(0, 2.0))
         add_hline(plot, 0.0, role_colour("muted"), width=0.6)
         add_vline(plot, 0.0, role_colour("muted"), width=0.6)
 
         marginal = self.spec.extra.get("K_marginal")
+        discrete = self.spec.extra.get("discrete")
+        if discrete:
+            theta = np.linspace(0, 2 * np.pi, 200)
+            plot.plot(np.cos(theta), np.sin(theta), pen=_pen(5, "dashed"))
+            plot.setAspectLocked(True)
         if marginal is not None and np.isfinite(marginal):
-            plot.setTitle(
-                f"{self.spec.title} — crosses the imaginary axis at "
+            border = "the unit circle" if discrete else "the imaginary axis"
+            set_title(
+                plot,
+                f"{self.spec.title} — crosses {border} at "
                 f"K = {marginal:.4g}, ω = "
                 f"{self.spec.extra.get('omega_marginal', float('nan')):.4g}")
         _frame(plot, self.spec)
+        _limits(plot, self.spec)
+        _chart_grid(plot, self.spec)
         layout.addWidget(widget)
 
 
@@ -729,6 +758,7 @@ class _Axes2D:
                     axis.setPen(colour)
                     axis.setTextPen(colour)
         _limits(plot, spec)
+        _chart_grid(plot, spec)
         self._looks()
         if extra.get("colorbar") and self.mapped:
             self._colorbar(extra["colorbar"])
@@ -1395,6 +1425,27 @@ def _limits(plot, spec: FigureSpec) -> None:
         plot.setYRange(*_resolved(plot.getViewBox(), 1, ylim), padding=0)
 
 
+def _chart_grid(plot, spec: FigureSpec) -> None:
+    """The chart's own grid, in place of the rectangular one, if asked for."""
+    if chart_grids.kind_of(spec) is None:
+        return
+    box = plot.getViewBox()
+    box.updateAutoRange()
+    plot.showGrid(x=False, y=False)
+    pen = pg.mkPen(role_colour("muted"), width=0.8, style=Qt.DotLine)
+    for line in chart_grids.contours(spec, *box.viewRange()):
+        item = pg.PlotDataItem(line.x, line.y, pen=pen)
+        item.setZValue(-10)
+        plot.addItem(item, ignoreBounds=True)
+        if line.at is not None:
+            text = pg.TextItem(line.label, color=role_colour("muted"),
+                               anchor=(0.5, 1.0 if line.side == "above"
+                                       else 0.0))
+            text.setFont(theme.data_font(7))
+            text.setPos(*line.at)
+            plot.addItem(text, ignoreBounds=True)
+
+
 def _resolved(box, axis: int, limits) -> list[float]:
     """The limits, an infinite one replaced by what the data needs."""
     values = [float(v) for v in limits]
@@ -1413,9 +1464,13 @@ def _frame(plot, spec: FigureSpec) -> None:
     A set of real poles comes back from ``np.roots`` with imaginary parts
     around 1e-6; autoscaling to those makes coincident poles look spread out.
     """
-    xs = np.concatenate([t.x for t in spec.traces]) if spec.traces else None
-    ys = np.concatenate([t.y for t in spec.traces]) if spec.traces else None
-    if xs is None or not len(xs):
+    marks = [np.asarray(m) for m in spec.extra.get("open_loop", ())]
+    xs = np.concatenate([*(t.x for t in spec.traces), *map(np.real, marks)]) \
+        if spec.traces else np.zeros(0)
+    ys = np.concatenate([*(t.y for t in spec.traces), *map(np.imag, marks)]) \
+        if spec.traces else np.zeros(0)
+    xs, ys = xs[np.isfinite(xs)], ys[np.isfinite(ys)]
+    if not len(xs):
         return
     x_lo, x_hi = float(np.min(xs)), float(np.max(xs))
     span = max(x_hi - x_lo, 1e-9)

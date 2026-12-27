@@ -921,6 +921,9 @@ def rlocus(sys, kvect=None, plot: bool = True):
     for branch in range(data.roots.shape[1]):
         column = data.roots[:, branch]
         spec.add(column.real, column.imag, f"branch {branch + 1}")
+    spec.extra["open_loop"] = (np.atleast_1d(ctl.poles(sys)),
+                               np.atleast_1d(ctl.zeros(sys)))
+    spec.extra["discrete"] = bool(getattr(sys, "dt", 0))
     spec.extra["K_marginal"] = data.K_marginal
     spec.extra["omega_marginal"] = data.omega_marginal
     if plot:

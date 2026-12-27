@@ -223,8 +223,13 @@ class StabilityTab(QWidget, GuardedPanel):
                 f"Marginal frequency ≈ {rl.omega_marginal:.4g} rad/s"
             )
         else:
-            self._status_label.setText("No imaginary-axis crossing found\n"
-                                        "(system stable for all K > 0)")
+            stable = np.all(rl.roots.real < 0, axis=1)
+            self._status_label.setText(
+                "No oscillating crossing of the imaginary axis found\n"
+                + (f"(stable for every K up to {K_max:g})" if stable[1:].all()
+                   else f"(unstable for every K up to {K_max:g})"
+                   if not stable.any() else
+                   "(stable only for part of these gains)"))
 
         # Asymptotes
         if rl.asymptote_angles:

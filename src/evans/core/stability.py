@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import control as ctl
 import numpy as np
 import sympy as sp
+from scipy.optimize import brentq
 
 # ──────────────────────────────────────────────────────────────
 #  Routh table
@@ -430,11 +431,14 @@ def root_locus(
     K_max: float | None = None,
     n_pts: int = 400,
     K_values: np.ndarray | None = None,
+    smooth: bool | None = None,
 ) -> RootLocusData:
     """
     Root locus of ``1 + K·L(s) = 0`` with ``L = K₂·G``, for K in [K_min, K_max].
 
     ``K_values`` gives the gains outright instead, as ``rlocus(G, k)`` does.
+    ``smooth`` adds gains where the poles move fast, so the curve is not a
+    polygon there; the default is to do so unless the gains were given.
 
     Branches are tracked by **continuity**, not by sorting. ``np.roots``
     returns roots in arbitrary order, so v1's ``np.sort_complex`` at each gain
@@ -449,8 +453,9 @@ def root_locus(
 
     if K_values is not None:
         K_values = np.atleast_1d(np.asarray(K_values, float)).reshape(-1)
-        n_pts = K_values.size
+        smooth = bool(smooth)
     else:
+        smooth = smooth is not False
         if K_max is None:
             K_max = _estimate_max_K(L)
         K_values = np.linspace(K_min, K_max, n_pts)
@@ -462,22 +467,10 @@ def root_locus(
     den_pad = np.pad(den_coeffs, (max_len - len(den_coeffs), 0))
 
     n_poles = max(len(den_pad) - 1, 0)
-    roots = np.full((n_pts, n_poles), np.nan + 0j, dtype=complex)
+    K_values, roots = _trace(den_pad, num_pad, n_poles, K_values, smooth)
 
-    previous: np.ndarray | None = None
-    for i, K in enumerate(K_values):
-        char_poly = den_pad + K * num_pad
-        rts = np.roots(char_poly)
-        if len(rts) < n_poles:
-            # A branch escaped to infinity (degree dropped): pad so the array
-            # stays rectangular and the surviving branches keep their identity.
-            rts = np.concatenate([rts, np.full(n_poles - len(rts),
-                                               np.nan + 0j)])
-        rts = _match_branches(previous, rts[:n_poles])
-        roots[i] = rts
-        previous = rts
-
-    K_marginal, w_marginal = _find_marginal_gain(roots, K_values)
+    K_marginal, w_marginal = (np.nan, np.nan) if L.dt else \
+        _find_marginal_gain(roots, K_values)
     # Prefer the exact imaginary-axis crossing when it can be found.
     exact = marginal_gain(L)
     if exact is not None:
@@ -509,6 +502,53 @@ def root_locus(
         n_open_loop_poles=n_p, n_open_loop_zeros=n_z,
         asymptote_angles=asym_angles, asymptote_centroid=asym_centroid,
     )
+
+
+#: A smooth locus has no step longer than this part of its whole extent, as
+#: long as that takes no more gains than ``_MOST_GAINS``.
+_LONGEST_STEP = 0.01
+_MOST_GAINS = 1500
+
+
+def _trace(den: np.ndarray, num: np.ndarray, n_poles: int,
+           gains: np.ndarray, smooth: bool) -> tuple[np.ndarray, np.ndarray]:
+    """
+    ``(gains, roots)`` with one column a branch. Smooth, it halves the gain
+    steps over which a pole jumps: next to a breakaway point poles move as
+    the square root of the gain, infinitely fast at the point itself, and an
+    even spacing cuts the corner.
+    """
+    known: dict[float, np.ndarray] = {}
+
+    def at(K: float) -> np.ndarray:
+        if K not in known:
+            found = np.roots(den + K * num)[:n_poles]
+            # A branch escaped to infinity (degree dropped): pad so the array
+            # stays rectangular and the others keep their identity.
+            known[K] = np.concatenate([found, np.full(
+                n_poles - len(found), np.nan + 0j)])
+        return known[K]
+
+    while True:
+        roots = np.full((len(gains), n_poles), np.nan + 0j, dtype=complex)
+        previous: np.ndarray | None = None
+        for i, K in enumerate(gains):
+            previous = roots[i] = _match_branches(previous, at(float(K)))
+        if not smooth or n_poles == 0 or len(gains) < 2:
+            return gains, roots
+        finite = roots[np.isfinite(roots)]
+        if not finite.size:
+            return gains, roots
+        extent = max(np.ptp(finite.real), np.ptp(finite.imag))
+        steps = np.abs(np.diff(roots, axis=0))
+        steps = np.where(np.isfinite(steps), steps, 0.0).max(axis=1)
+        spread = float(gains[-1] - gains[0])
+        long = np.flatnonzero((steps > _LONGEST_STEP * extent)
+                              & (np.diff(gains) > 1e-7 * spread))
+        if not long.size or len(gains) + long.size > _MOST_GAINS:
+            return gains, roots
+        gains = np.sort(np.concatenate(
+            [gains, (gains[long] + gains[long + 1]) / 2]))
 
 
 def _match_branches(previous: np.ndarray | None,
@@ -559,7 +599,12 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
     third-order plant) the rationals had huge denominators and the solve ran
     for minutes, freezing the root-locus pane; the elimination above is the
     same answer to 1e-12 in milliseconds.
+
+    For a sampled loop the axis is the unit circle: see
+    :func:`_gain_at_unit_circle`.
     """
+    if L.dt:
+        return _gain_at_unit_circle(L)
     num = np.atleast_1d(np.asarray(L.num[0][0], dtype=float))
     den = np.atleast_1d(np.asarray(L.den[0][0], dtype=float))
     num_re, num_im = _split_on_axis(num)
@@ -600,6 +645,40 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
     return best
 
 
+def _gain_at_unit_circle(L: ctl.TransferFunction) -> tuple[float, float] | None:
+    """
+    ``(K_u, ω_u)`` of a sampled loop: the smallest positive gain with a
+    closed-loop pole at ``z = e^(jωT)``, ``0 < ωT ≤ π``.
+
+    There ``K = −D(z)/N(z)`` must be real, so the sign changes of
+    ``Im(D·conj N)`` around the upper half of the circle are the candidates,
+    and ``z = −1`` is always one.
+    """
+    num = np.atleast_1d(np.asarray(L.num[0][0], dtype=float))
+    den = np.atleast_1d(np.asarray(L.den[0][0], dtype=float))
+
+    def twist(angle):
+        z = np.exp(1j * angle)
+        return (np.polyval(den, z) * np.conj(np.polyval(num, z))).imag
+
+    angles = np.linspace(1e-6, np.pi - 1e-6, 4001)
+    values = twist(angles)
+    crossings = [np.pi]
+    for i in np.flatnonzero(values[:-1] * values[1:] < 0):
+        crossings.append(float(brentq(twist, angles[i], angles[i + 1],
+                                      xtol=1e-14)))
+    found = []
+    for angle in crossings:
+        z = np.exp(1j * angle)
+        below = np.polyval(num, z)
+        if abs(below) < 1e-12 * max(1.0, abs(np.polyval(den, z))):
+            continue
+        gain = float((-np.polyval(den, z) / below).real)
+        if gain > 1e-9:
+            found.append((gain, angle / (1.0 if L.dt is True else L.dt)))
+    return min(found, default=None)
+
+
 def _split_on_axis(coeffs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     ``p(jω) = R(ω) + j·I(ω)``: the real and imaginary parts of a polynomial
@@ -626,7 +705,8 @@ def root_locus_through(L: ctl.TransferFunction, K: float) -> RootLocusData:
     if not np.isfinite(K) or K <= end or end <= 0:
         return locus
     return root_locus(L, K_values=np.concatenate(
-        [np.linspace(0.0, end, 300), np.geomspace(end, 1.05 * K, 200)[1:]]))
+        [np.linspace(0.0, end, 300), np.geomspace(end, 1.05 * K, 200)[1:]]),
+        smooth=True)
 
 
 def _estimate_max_K(L: ctl.TransferFunction) -> float:
