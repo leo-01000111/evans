@@ -44,11 +44,11 @@ class PIDParams:
 
     @property
     def Ti(self) -> float:
-        return (self.Kp / self.Ki) if abs(self.Ki) > 1e-12 else float('inf')
+        return (self.Kp / self.Ki) if self.Ki else float('inf')
 
     @property
     def Td(self) -> float:
-        return (self.Kd / self.Kp) if abs(self.Kp) > 1e-12 else 0.0
+        return (self.Kd / self.Kp) if self.Kp else 0.0
 
 
 @dataclass
@@ -128,14 +128,14 @@ def pid_tf(params: PIDParams) -> ctl.TransferFunction:
     """
     Kp, Ki, Kd, Tf = params.Kp, params.Ki, params.Kd, params.Tf
 
-    if abs(Tf) < 1e-12:
+    if not Tf:
         # Ideal PID: (Kd·s² + Kp·s + Ki) / s
-        if abs(Ki) < 1e-12 and abs(Kd) < 1e-12:
+        if not Ki and not Kd:
             return ctl.TransferFunction([Kp], [1])  # pure P
-        if abs(Kd) < 1e-12:
+        if not Kd:
             # PI: (Kp·s + Ki) / s
             return ctl.TransferFunction([Kp, Ki], [1, 0])
-        if abs(Ki) < 1e-12:
+        if not Ki:
             # PD: Kp + Kd·s = (Kd·s + Kp) / 1
             return ctl.TransferFunction([Kd, Kp], [1])
         # Full PID: (Kd·s² + Kp·s + Ki) / s
@@ -147,7 +147,7 @@ def pid_tf(params: PIDParams) -> ctl.TransferFunction:
         # = [Kp·s·(Tf·s+1) + Ki·(Tf·s+1) + Kd·s²] / [s·(Tf·s+1)]
         # Numerator: (Kp·Tf + Kd)·s² + (Kp + Ki·Tf)·s + Ki
         # Denominator: Tf·s² + s
-        if abs(Ki) < 1e-12:
+        if not Ki:
             # PD, filter on the derivative only: Kp + Kd·s/(Tf·s+1)
             #   = ((Kp·Tf + Kd)·s + Kp)/(Tf·s + 1)
             return ctl.TransferFunction([Kp * Tf + Kd, Kp], [Tf, 1])

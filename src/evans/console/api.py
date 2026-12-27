@@ -311,7 +311,7 @@ class DampTable(tuple):
         for p, z, w in zip(poles, zeta, wn, strict=False):
             # ζωn is −Re of the s-plane pole, for a discrete model too.
             sigma = abs(z * w) if np.isfinite(w) else math.inf
-            tau = 1.0 / sigma if sigma > 1e-12 else math.inf
+            tau = 1.0 / sigma if sigma > 1e-12 * w else math.inf
             rows.append(f"{_fmt_complex(p):>24s} {z:>10.4g} {w:>12.4g} "
                         f"{_inf_text(tau):>15s}")
         return "\n".join(rows)
@@ -341,7 +341,7 @@ def damp(sys):
     poles, s_poles = poles[order], s_poles[order]
     wn = np.abs(s_poles)
     with np.errstate(invalid="ignore"):
-        zeta = np.where((wn > 1e-12) & np.isfinite(wn),
+        zeta = np.where((wn > 0) & np.isfinite(wn),
                         -np.real(s_poles) / np.maximum(wn, 1e-300), 1.0)
     # -0 is no damping at all: MATLAB prints 0, not -0.
     return DampTable((wn, zeta + 0.0, poles + 0.0))

@@ -382,7 +382,7 @@ def _tune_sampled(kind: PIDKind, M: float, theta: float, wc: float,
         term = integral if kind is PIDKind.PI else slope
         gain = want.imag / term.imag
         Kp = want.real - gain * term.real
-        if gain < -1e-12 or Kp < -1e-12:
+        if gain * abs(term) < -1e-12 * M or Kp < -1e-12 * M:
             return PIDParams(), cannot
         if kind is PIDKind.PI:
             Ki = gain
@@ -393,7 +393,7 @@ def _tune_sampled(kind: PIDKind, M: float, theta: float, wc: float,
         roots = np.roots([(slope * turn).imag, turn.imag,
                           (integral * turn).imag / ratio])
         for Td in sorted((r.real for r in roots
-                          if abs(r.imag) < 1e-12 and r.real > 0),
+                          if r.imag == 0 and r.real > 0),
                          reverse=True):
             shape = 1 + integral / (ratio * Td) + Td * slope
             if (shape * turn).real > 0:
@@ -580,7 +580,7 @@ def _negative_gain(G) -> bool:
 
 def _has_integrator(G: ctl.TransferFunction) -> bool:
     if ctl.isdtime(G, strict=True):
-        return bool(any(abs(p) < 1e-9 for p in np.atleast_1d(ctl.poles(G))))
+        return bool(any(abs(p - 1) < 1e-6 for p in np.atleast_1d(ctl.poles(G))))
     return origin_poles(G) > 0
 
 
@@ -645,7 +645,7 @@ def tune_p_for_peak(G: ctl.TransferFunction, M: float,
         raise ValueError("M must be positive")
     num = np.atleast_1d(np.squeeze(G.num[0][0])).astype(float)
     den = np.atleast_1d(np.squeeze(G.den[0][0])).astype(float)
-    if M < 1.0 and abs(den[-1]) < 1e-12:
+    if M < 1.0 and origin_poles(G) > 0:
         raise ValueError(
             f"no P gain puts the Nichols curve on the {20*np.log10(M):.3g} dB "
             "contour: an integrator has |T| = 0 dB at DC for every gain.")

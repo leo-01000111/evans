@@ -614,6 +614,8 @@ def factored_str(tf: ctl.TransferFunction,
         """Format a number, dropping trailing zeros."""
         return f"{v:.{prec}g}"
 
+    fastest = max((abs(r) for r in num_roots + den_roots), default=0.0)
+
     def roots_to_factors(roots: list[complex]) -> str:
         used = [False] * len(roots)
         parts: list[str] = []
@@ -621,10 +623,10 @@ def factored_str(tf: ctl.TransferFunction,
             if used[i]:
                 continue
             # Find conjugate pair
-            if abs(r.imag) > 1e-6:
+            if abs(r.imag) > 1e-6 * abs(r):
                 conj_idx = None
                 for j in range(i + 1, len(roots)):
-                    if not used[j] and abs(roots[j] - r.conjugate()) < 1e-6:
+                    if not used[j] and abs(roots[j] - r.conjugate()) < 1e-6 * abs(r):
                         conj_idx = j
                         break
                 if conj_idx is not None:
@@ -633,15 +635,14 @@ def factored_str(tf: ctl.TransferFunction,
                     a = -2 * r.real
                     b = abs(r) ** 2
                     s_term = f"({var}²"
-                    if abs(a) > 1e-8:
+                    if abs(a) > 1e-8 * abs(r):
                         s_term += f" {'+' if a >= 0 else '-'} {fmt_num(abs(a), precision)}{var}"
-                    if abs(b) > 1e-8:
-                        s_term += f" {'+' if b >= 0 else '-'} {fmt_num(abs(b), precision)}"
+                    s_term += f" + {fmt_num(b, precision)}"
                     parts.append(s_term + ")")
                     continue
             # Real root
             used[i] = True
-            if abs(r.real) < 1e-8:
+            if abs(r) <= 1e-12 * fastest:
                 parts.append(var)
             else:
                 sign = '+' if -r.real >= 0 else '-'
@@ -730,9 +731,12 @@ def coefficients_str(tf: ctl.TransferFunction, var: str = 's') -> str:
     def poly_str(coeffs: np.ndarray) -> str:
         terms = []
         n = len(coeffs) - 1
+        # Round-off is small next to what the fastest root makes of a term.
+        pace = float(np.abs(np.roots(coeffs)).max(initial=0.0)) or 1.0
+        sizes = np.abs(coeffs) / pace ** np.arange(n + 1.0)
         for i, c in enumerate(coeffs):
             power = n - i
-            if abs(c) < 1e-12:
+            if sizes[i] <= 1e-14 * sizes.max():
                 continue
             c_str = f"{c:.4g}" if abs(c - 1.0) > 1e-8 or power == 0 else ""
             if power == 0:

@@ -658,11 +658,12 @@ def marginal_gain(L: ctl.TransferFunction) -> tuple[float, float] | None:
     slope = np.polyder(eliminated)
 
     best: tuple[float, float] | None = None
-    for root in np.roots(eliminated):
+    roots = np.roots(eliminated)
+    for root in roots:
         if abs(root.imag) > 1e-6 * max(1.0, abs(root.real)):
             continue
         w = abs(float(root.real))
-        if w <= 1e-9:                                   # the trivial ω = 0
+        if w <= 1e-13 * np.abs(roots).max():                                   # the trivial ω = 0
             continue
         for _ in range(4):                              # polish
             d = np.polyval(slope, w)
@@ -734,10 +735,10 @@ def _gain_at_unit_circle(L: ctl.TransferFunction) -> tuple[float, float] | None:
     for angle in crossings:
         z = np.exp(1j * angle)
         below = np.polyval(num, z)
-        if abs(below) < 1e-12 * max(1.0, abs(np.polyval(den, z))):
+        if abs(below) <= 1e-12 * np.abs(num).sum():     # a zero there: K = ∞
             continue
         gain = float((-np.polyval(den, z) / below).real)
-        if gain > 1e-9:
+        if gain > 0 and abs(np.polyval(den, z)) > 1e-12 * np.abs(den).sum():
             found.append((gain, angle / (1.0 if L.dt is True else L.dt)))
     return min(found, default=None)
 

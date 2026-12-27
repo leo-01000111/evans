@@ -268,7 +268,7 @@ def _closed_loop_shape(cl_tf, omega) -> tuple[float, float, float]:
     # with |T(0)| = 0.5 has its −3 dB point at 0.354, not at 0.707.
     dc = float(mag[0])
     bw = float("nan")
-    if dc > 1e-12:
+    if dc > 1e-12 * float(np.max(mag)):
         threshold = dc / np.sqrt(2.0)
         below = np.where(mag < threshold)[0]
         if len(below) and below[0] > 0:

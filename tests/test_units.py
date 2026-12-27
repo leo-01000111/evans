@@ -5,10 +5,18 @@ import numpy as np
 import pytest
 
 from evans.console import Interpreter
-from evans.core import freqresp, minphase, performance, pidtune, timeresp, tuning
+from evans.core import (
+    freqresp,
+    minphase,
+    performance,
+    pidtune,
+    stability,
+    timeresp,
+    tuning,
+)
 from evans.core.internal import internal_stability
 from evans.core.model import Model
-from evans.core.tf_utils import origin_poles
+from evans.core.tf_utils import coefficients_str, factored_str, origin_poles
 from evans.numerics import to_ss
 from evans.sim import SimModel, simulate
 from evans.sim.compile import compile_model
@@ -151,3 +159,27 @@ def test_ziegler_nichols_in_another_unit(gain):
     plant = ctl.tf([1], [1, 6, 8, 3])
     usual, other = (tuning.zn_step(g).PID_params for g in (plant, plant * gain))
     assert other.Kp * gain == pytest.approx(usual.Kp, rel=1e-3)
+
+
+def test_slow_factors_are_written_in_full():
+    slow = ctl.tf([1e-13], [1, 2e-4, 2e-8])
+    assert factored_str(slow) == "1e-13 / (s² + 0.0002s + 2e-08)"
+    assert coefficients_str(slow) == "(1e-13) / (s^2 + 0.0002s + 2e-08)"
+    assert coefficients_str(ctl.tf([1], [1, 3e-7, 2e-14])).endswith("+ 2e-14)")
+
+
+def test_a_pid_keeps_tiny_gains():
+    C = tuning.pid_tf(tuning.PIDParams(Kp=1e-13, Ki=4e-14, Kd=2e-15))
+    assert C(2j) == pytest.approx(1e-13 + 4e-14 / 2j + 2e-15 * 2j)
+
+
+def test_the_ultimate_gain_of_a_fast_sampled_loop():
+    usual, fast = (stability.marginal_gain(ctl.sample_system(
+        ctl.tf([p * p], [1, p, 0]), 0.1 / p, "zoh")) for p in (1.0, 1e6))
+    assert fast[0] == pytest.approx(usual[0], rel=1e-5)
+    assert fast[1] / 1e6 == pytest.approx(usual[1], rel=1e-5)
+
+
+def test_the_integrator_of_a_sampled_plant_is_at_one():
+    assert pidtune._has_integrator(ctl.tf([1], [1, -1], 0.1))
+    assert not pidtune._has_integrator(ctl.tf([1], [1, 0], 0.1))

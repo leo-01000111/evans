@@ -295,8 +295,17 @@ def reference_scaling(sys: ctl.StateSpace, K: np.ndarray) -> float:
 def _unity_gain(sys, K) -> float | None:
     """The scaling for a DC gain of 1, or None: a plant with a zero at the
     origin gives a constant reference no output at all."""
-    dc = float(np.real(np.atleast_2d(ctl.dcgain(closed_loop(sys, K, 1.0)))[0, 0]))
-    if not np.isfinite(dc) or abs(dc) < 1e-12:
+    loop = closed_loop(sys, K, 1.0)
+    dc = float(np.real(np.atleast_2d(ctl.dcgain(loop))[0, 0]))
+    if not np.isfinite(dc):
+        return None
+    if loop.nstates:            # what the outputs of the states cancel to
+        rest = np.eye(loop.nstates) - loop.A if ctl.isdtime(loop, strict=True) \
+            else -loop.A
+        parts = np.abs(loop.C[0]) @ np.abs(np.linalg.solve(rest, loop.B[:, 0]))
+    else:
+        parts = 0.0
+    if abs(dc) <= 1e-12 * (parts + abs(loop.D[0, 0])):
         return None
     return 1.0 / dc
 
@@ -342,11 +351,11 @@ def unweighted_axis_modes(A: np.ndarray, Q: np.ndarray,
     size = np.linalg.norm(Q, axis=1)
     rows = Q[size > 1e-14 * max(size.max(initial=0.0), 1e-300)]
     rows = rows / np.linalg.norm(rows, axis=1)[:, None]
-    scale = max(1.0, float(np.linalg.norm(A, 2)))
+    scale = float(np.linalg.norm(A, 2)) or 1.0
     found = []
     for lam in np.linalg.eigvals(A):
         off = abs(abs(lam) - 1) if discrete else abs(lam.real)
-        if off > 1e-6 * max(1.0, abs(lam)):
+        if off > 1e-6 * max(min(1.0, scale), abs(lam)):
             continue
         M = np.vstack([(lam * np.eye(n) - A) / scale, rows])
         if np.linalg.svd(M, compute_uv=False)[-1] <= 1e-9:

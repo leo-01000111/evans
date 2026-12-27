@@ -46,6 +46,11 @@ is on `main` but not released yet goes under Unreleased.
   and names the setting; it gave a wrong curve without a word.
 - An unstable pole hidden by a cancellation is reported in very slow models as well, and the
   Ziegler-Nichols step method works on plants whose gain is under 1e-12.
+- Slow factors are written in full: `s² + 2e-4 s + 1e-8` was shown without its last term, and
+  a polynomial without the coefficients under 1e-12.
+- A PID keeps gains under 1e-12, as a plant with a very large gain needs them.
+- The ultimate gain of a loop sampled very fast is found, and tuning a sampled plant looks
+  for its integrator at z = 1 (it looked at z = 0).
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).

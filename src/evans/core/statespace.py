@@ -92,7 +92,7 @@ def similarity_transform(sys: ctl.StateSpace, T: np.ndarray) -> ctl.StateSpace:
     if T.shape[0] != T.shape[1] or T.shape[0] != sys.nstates:
         raise StateSpaceError(
             f"T must be {sys.nstates}×{sys.nstates}; got {T.shape}")
-    if abs(np.linalg.det(T)) < 1e-12:
+    if np.linalg.matrix_rank(T) < len(T):
         raise StateSpaceError(
             "T is singular, so it is not a change of coordinates")
     Ti = np.linalg.inv(T)
@@ -132,7 +132,7 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
     for i, lam in enumerate(eigenvalues):
         if used[i]:
             continue
-        if abs(lam.imag) < 1e-12:
+        if abs(lam.imag) <= 1e-12 * abs(lam):
             used[i] = True
             columns.append(np.real(vectors[:, i]))
             continue
@@ -141,7 +141,8 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
         # subspace, and in that basis the block is a scaled rotation.
         partner = next(
             (j for j in range(i + 1, len(eigenvalues))
-             if not used[j] and abs(eigenvalues[j] - np.conj(lam)) < 1e-9),
+             if not used[j] and abs(eigenvalues[j] - np.conj(lam))
+             <= 1e-9 * abs(lam)),
             None)
         if partner is None:
             raise StateSpaceError(
@@ -506,6 +507,7 @@ class Mode:
     output_coupling: float     # |C · right eigenvector| — visibility
     residue:      complex      # product of the two: contribution to C(sI−A)⁻¹B
     multiplicity: int = 1
+    residue_scale: float = 1.0  # the residue with nothing cancelling in it
 
     @property
     def visible(self) -> bool:
@@ -516,7 +518,7 @@ class Mode:
         coupling, unobservable. Either way the transfer function does not show
         it, which is exactly how an unstable mode hides.
         """
-        return abs(self.residue) > 1e-9
+        return abs(self.residue) > 1e-9 * self.residue_scale
 
 
 @dataclass
@@ -614,18 +616,23 @@ def _modes(A, B, C, eigenvalues, right) -> list[Mode]:
         v = right[:, i]
         if left is None:
             in_c = out_c = float("nan")
-            residue = complex("nan")
+            residue, scale = complex("nan"), 1.0
         else:
             w = left[i, :]
             in_c = float(np.linalg.norm(w @ B))
             out_c = float(np.linalg.norm(C @ v))
             residue = complex(np.sum((C @ v) * (w @ B)))
-        multiplicity = int(np.sum(np.abs(eigenvalues - lam) < 1e-9))
+            scale = float(np.linalg.norm(C) * np.linalg.norm(v)
+                          * np.linalg.norm(w) * np.linalg.norm(B))
+        multiplicity = int(np.sum(
+            np.abs(eigenvalues - lam) <= 1e-9 * abs(lam)
+            + 1e-12 * np.abs(eigenvalues).max()))
         out.append(Mode(
             eigenvalue=complex(lam), eigenvector=v,
             info=pole_info(complex(lam)),
             input_coupling=in_c, output_coupling=out_c,
             residue=residue, multiplicity=multiplicity,
+            residue_scale=scale,
         ))
     return out
 

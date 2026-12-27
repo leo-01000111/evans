@@ -309,7 +309,7 @@ def waterbed(loop_tf: ctl.TransferFunction,
     poles = np.atleast_1d(ctl.poles(loop_tf))
     zeros = np.atleast_1d(ctl.zeros(loop_tf))
     relative_degree = len(poles) - len(zeros)
-    rhp = [complex(p) for p in poles if p.real > 1e-9]
+    rhp = [complex(p) for p in poles if p.real > 1e-9 * abs(p)]
     theoretical = float(np.pi * sum(p.real for p in rhp))
 
     if sensitivity_tf is None:
