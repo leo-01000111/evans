@@ -7323,7 +7323,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if isinstance(x, (str, CharMatrix)):
             return x
         if isinstance(spec, str):
-            return self.f_sprintf(spec, x)
+            return self._num2str_format(x, spec)
         arr = np.asarray(x)
         if (spec is None and arr.ndim in (1, 2) and arr.size > 1
                 and arr.dtype != object and not np.iscomplexobj(arr)):
@@ -7334,6 +7334,20 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 return _num2str_matrix(a2.astype(float))
         values = np.atleast_1d(arr).reshape(-1)
         return "  ".join(_num2str(v, spec) for v in values)
+
+    def _num2str_format(self, x, spec: str):
+        """``num2str(A, '%d ')``: the format for every element, one line of
+        text for each row of ``A``, without the blanks around the whole."""
+        a = np.asarray(x)
+        if a.ndim < 2 or a.shape[0] == 1 or np.iscomplexobj(a):
+            return str(self.f_sprintf(spec, x)).strip(" \t\n\r\v\f\0")
+        lines = [str(self.f_sprintf(spec, row.reshape(1, -1)))
+                 for row in a.reshape(a.shape[0], -1, order="F")]
+        width = max(map(len, lines))
+        lines = [line.ljust(width) for line in lines]
+        first = min((len(v) - len(v.lstrip()) for v in lines), default=0)
+        last = max(len(v.rstrip()) for v in lines)
+        return CharMatrix([v[first:last] for v in lines])
 
     def f_int2str(self, x):
         if type(x) is str:                      # int2str('a') is '97'

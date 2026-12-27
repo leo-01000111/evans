@@ -56,6 +56,9 @@ near(besseli(0, 1), 1.266065877752008) && near(besselk(0, 1), 0.421024438240708)
 near(airy(0), 0.355028053887817) && near(airy(0, 1), 0.135292416312881)
 near(erfcx(1), exp(1)*erfc(1)) && near(cospi([0 0.5 1]), [1 0 -1]) && cospi(0.5) == 0
 near(pow2(3), 8) && near(pow2(3, 2), 12) && nextpow2(1000) == 10 && nextpow2(1024) == 10
+# text: a format goes to every element, one line for each row of the matrix
+isequal(num2str([1 2; 30 4], '%d '), ['1 2 '; '30 4']) && isequal(num2str([1 2; 30 4], '%5d'), [' 1    2'; '30    4'])
+isequal(num2str([1 2 3], '%d '), '1 2 3') && isequal(num2str(42.67, '% 10.2f'), '42.67') && isequal(num2str([1; 22], 'x%d'), ['x1 '; 'x22'])
 # statistics
 near(movvar([1 2 4 8], 3), [0.5 7/3 28/3 8]) && isequal(movmin([3 1 2 5], 3), [1 1 1 2]) && isequal(movsum([1 2 3 4], 3), [3 6 9 7])
 isequal(movprod([1 2 3 4], 2), [1 2 6 12])
