@@ -20,7 +20,7 @@
     <section class="proj-section" id="v1.0.9">
       <div class="card prose notes">
         <h2>1.0.9 &middot; 27 December 2026</h2>
-        <p>Help pages for commands that had none, right norms for sampled models in state space, and properties of zero-pole-gain models.</p>
+        <p>Help pages for commands that had none, matrix commands on symbolic arrays, and right norms for sampled models in state space.</p>
         <h3>Changed results (old → new)</h3>
         <ul>
           <li><code>norm</code>, <code>hsvd</code> and <code>balred</code> of <code>ss(M)</code>, with <code>M</code> a discrete transfer function whose poles crowd near 1: with 0.1 ms samples, <code>norm(ss(M))</code> of <code>12/((s+1)(s+2)(s+3))</code> gave 0.00076, not 0.011.</li>
@@ -28,7 +28,8 @@
           <li><code>G.z</code> of a transfer function is its zeros. It gave the transfer function <code>z</code>.</li>
           <li><code>a.T</code> of a matrix, <code>s.upper</code> of a text and similar stop with an error, as in MATLAB. They read values from Evans' own code: <code>a.T</code> came back as <code>a</code>.</li>
           <li><code>rat</code> of several numbers gives a row of text for each, and <code>rat(0.5)</code> is <code>1 + 1/(-2)</code>, not <code>0 + 1/(2)</code>.</li>
-          <li><code>[b, a] = butter(2, 10, 's')</code> and the other analog filters give a <code>b</code> as long as <code>a</code>, with zeros in front.</li>
+          <li><code>diag</code>, <code>fliplr</code>, <code>flipud</code>, <code>rot90</code>, <code>flip</code>, <code>permute</code>, <code>mean</code>, <code>trapz</code>, <code>polyval</code>, <code>max</code>, <code>min</code>, <code>sort</code> and <code>factor</code> of symbolic arrays and numbers. They gave back their input, or a zero: <code>diag([a b; b 2])</code> was the whole matrix. <code>median</code>, <code>range</code>, <code>cumtrapz</code>, <code>bounds</code>, <code>compan</code>, <code>meshgrid</code> and <code>sortrows</code> of symbols did the same and now stop with an error.</li>
+          <li><code>istriu</code>, <code>isdiag</code>, <code>issymmetric</code>, <code>find</code>, <code>any</code> and <code>all</code> look at every entry of a symbolic array. <code>find(sym([0 1]))</code> came back empty. <code>log(sym(0))</code> is <code>-Inf</code>, not <code>Inf</code>.</li>
         </ul>
         <h3>Changed</h3>
         <ul>
@@ -38,6 +39,7 @@
         <ul>
           <li>124 help pages. Commands that belong together share a page, so <code>help plus</code> and <code>help normpdf</code> find one too.</li>
           <li><code>eig(A, B)</code>, for example <code>eig(K, M)</code> for the natural frequencies of a structure, and the options <code>'vector'</code> and <code>'matrix'</code> of <code>eig</code>.</li>
+          <li><code>reshape</code>, <code>triu</code>, <code>tril</code>, <code>cumsum</code>, <code>cumprod</code>, <code>kron</code>, <code>repmat</code>, <code>circshift</code>, <code>blkdiag</code> and <code>toeplitz</code> of symbolic arrays.</li>
           <li><code>[f, e] = log2(x)</code> and <code>[n, edges, bin] = histcounts(...)</code>.</li>
           <li><code>G.Z</code>, <code>G.P</code> and <code>G.K</code> of a transfer function can be read and set.</li>
           <li>More of the commands Evans does not have say so when you type them, <code>residue</code> and <code>bodemag</code> among them.</li>

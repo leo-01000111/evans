@@ -336,7 +336,7 @@ def test_integral_array_valued(it):
 def test_integral_needs_vectorised_fun(it):
     """@(x) 5 returns one value for many points: MATLAB's error."""
     msg = error_of(it, "q = integral(@(x) 5, 0, 1);")
-    assert "same size as the input" in msg
+    assert "one value for each x" in msg
     assert "complex" in error_of(it, "q = integral(@(x) x, 0, 1i);")
 
 

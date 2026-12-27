@@ -682,13 +682,20 @@ class SparseLibrary:
             m = a.m.copy()
             m.eliminate_zeros()
             return m.nnz
+        if _mr._is_sym(a):
+            return int(np.count_nonzero(self.f_logical(a)))
         return int(np.count_nonzero(dense(a) if a is not None else 0))
 
     def f_nzmax(self, a):
+        if _mr._is_sym(a):
+            return int(self.f_numel(a))
         return a.m.nnz if isinstance(a, Sparse) else \
             int(np.size(dense(a)))
 
     def f_nonzeros(self, a):
+        if _mr._is_sym(a):
+            raise MatlabError("nonzeros of a symbolic value isn't supported in "
+                              "Evans yet; use double() first.")
         if isinstance(a, Sparse):
             m = a.m.tocoo()
             order = np.lexsort((m.row, m.col))

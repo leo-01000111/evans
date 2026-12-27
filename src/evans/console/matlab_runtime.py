@@ -9080,12 +9080,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         if not (np.all(np.isfinite(A)) and np.all(np.isfinite(B))):
             raise MatlabError("Input matrix contains NaN or Inf.")
         same = [np.array_equal(m, m.conj().T) for m in (A, B)]
-        if all(same) and A.size and not qz:
-            try:                    # stiffness and mass: v'*B*v is 1
+        d = np.sqrt(np.maximum(np.diag(B).real, 0.0))
+        if all(same) and A.size and not qz and np.all(d > 0):
+            # Stiffness and mass: v'*B*v is 1. This way loses digits when B is
+            # nearly singular, whatever the units of its rows.
+            weights = np.linalg.eigvalsh(B / np.outer(d, d))
+            if weights[0] > 1e-8 * weights[-1]:
                 vals, vecs = la.eigh(A, B)
-            except np.linalg.LinAlgError:
-                pass                # B is not positive definite
-            else:
                 if nargout < 2:
                     return vals.reshape(-1, 1)
                 return (vecs, np.diag(vals), vecs)[:nargout]
@@ -9097,7 +9098,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             vals = vals.real
         if nargout < 2:
             return vals.reshape(-1, 1)
-        return tuple(np.real_if_close(m) for m in (right, np.diag(vals), left)[:nargout])
+        return (np.real_if_close(right), np.diag(vals),
+                np.real_if_close(left))[:nargout]
 
     @staticmethod
     def _eig_one(a, nargout):
@@ -9421,8 +9423,6 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             z, p, k = out
             return z.reshape(-1, 1), p.reshape(-1, 1), float(k)
         b, a = (np.real_if_close(np.asarray(c)) for c in out)
-        # b as long as a: an analog low-pass has zeros in front, which scipy drops.
-        b = np.concatenate([np.zeros(max(len(a) - len(b), 0)), b])
         return (b, a) if nargout >= 2 else b
 
     @_nargout

@@ -84,13 +84,6 @@ def test_a_model_name_and_pid_gains_in_any_case():
     assert v["a"] == "" and (v["b"], v["c"]) == (1, 3)
 
 
-def test_analog_filters_give_b_as_long_as_a():
-    v = run("[b, a] = butter(2, 10, 's'); [d, c] = butter(2, 10, 'high', 's');")
-    np.testing.assert_allclose(np.ravel(v["b"]), [0, 0, 100])
-    np.testing.assert_allclose(np.ravel(v["d"]), [1, 0, 0], atol=1e-12)
-    assert np.size(v["a"]) == np.size(v["c"]) == 3
-
-
 def test_eig_of_two_matrices():
     v = run("K = [2 -1; -1 2]; M = diag([1 2]); e = eig(K, M); [V, D] = eig(K, M);"
             "r = norm(K*V - M*V*D); n = norm(V'*M*V - eye(2));"
@@ -104,3 +97,49 @@ def test_eig_of_two_matrices():
     np.testing.assert_allclose(np.max(abs(w.real) + abs(w.imag), axis=0), 1)
     assert sorted(np.ravel(v["q"])) == [1, np.inf]
     assert list(np.ravel(v["c"])) == [1, 3] and np.asarray(v["m"]).shape == (2, 2)
+
+
+def test_eig_of_two_matrices_with_symbols_or_a_singular_second_one():
+    v = run("syms k m; A = [2*k -k; -k 2*k]; e = eig(A, [m 0; 0 m]); a = subs(e, [k m], [3 2]);"
+            "b = double(sort(a)); [V, d] = eig(sym([2 1; 1 2]), [2 0; 0 1], 'vector');"
+            "r = simplify(sym([2 1; 1 2])*V - [2 0; 0 1]*V*diag(d)); z = double(r);"
+            "q = eig(diag([2 3 1]), [.64 .08 .24; .08 .02 .12; .24 .12 .9]);")
+    np.testing.assert_allclose(np.ravel(v["b"]), [1.5, 4.5])
+    np.testing.assert_allclose(np.asarray(v["z"], float), 0, atol=1e-12)
+    q = np.sort(np.ravel(v["q"]))
+    np.testing.assert_allclose(q[:2], [1.0504, 3.6411], rtol=1e-4)
+    assert abs(q[2]) > 1e12
+
+
+SYMS = "syms a b; A = [a 1 b; 4 b a]; S = [a b; b 2]; "
+
+
+@pytest.mark.parametrize("code, wanted", [
+    ("diag(S)", "[a; 2]"), ("diag([a b])", "[a 0; 0 b]"), ("fliplr(A)", "[b 1 a; a b 4]"),
+    ("flipud(A)", "[4 b a; a 1 b]"), ("rot90(A)", "[b a; 1 b; a 4]"), ("flip([a b])", "[b a]"),
+    ("reshape(A, 3, 2)", "[a b; 4 b; 1 a]"), ("triu(A)", "[a 1 b; 0 b a]"),
+    ("circshift([a b 1], 1)", "[1 a b]"), ("permute(A, [2 1])", "A.'"),
+    ("mean([a b])", "(a + b)/2"), ("mean(A)", "[(a + 4)/2 (b + 1)/2 (a + b)/2]"),
+    ("trapz([a b])", "(a + b)/2"), ("polyval([a b], 2)", "2*a + b"),
+    ("cumsum([a; b])", "[a; a + b]"), ("kron([1 a], [b 1])", "[b 1 a*b a]"),
+    ("blkdiag(a, [b 1])", "[a 0 0; 0 b 1]"), ("toeplitz([a b])", "[a b; b a]"),
+    ("exp([log(sym(0)) log10(sym(0))])", "[0 0]"), ("max([sym(3) sym(7) sym(5)])", "sym(7)"), ("min(sym([4 2; 1 3]))", "sym([1 2])"),
+    ("sort(sym([3 1 2]), 'descend')", "sym([3 2 1])"), ("factor(sym(12))", "sym([2 2 3])")])
+def test_symbolic_arrays_change_shape_and_add_up(code, wanted):
+    v = run(f"{SYMS} t = simplify({code} - ({wanted})); z = double(sum(abs(t(:))));"
+            f" n = isequal(size({code}), size({wanted}));")
+    assert v["z"] == 0 and v["n"]
+
+
+def test_questions_about_symbolic_arrays():
+    v = run(f"{SYMS} t = [istriu([a b; 0 a]), istriu(S), isdiag(S), issymmetric(S),"
+            "issymmetric([a b]), any(sym([0 1])), all(sym([0 1])), logical(sym(3) > 2)];"
+            "f = find([sym(3) > 2, sym(1) > 2, sym(5) > 1]); [m, at] = max(sym([3 7 5]));")
+    assert list(np.ravel(v["t"])) == [1, 0, 0, 1, 0, 1, 0, 1]
+    assert list(np.ravel(v["f"])) == [1, 3] and v["at"] == 2
+
+
+@pytest.mark.parametrize("code", ["max([a b])", "sort([a b])", "median([a b])", "range([a b])",
+                                  "find([a 0])", "meshgrid([a b])", "compan([a b])"])
+def test_what_symbols_cannot_answer_stops(code):
+    assert not list(Interpreter().run_matlab(f"syms a b; {code}"))[-1].ok

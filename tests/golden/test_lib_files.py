@@ -142,7 +142,7 @@ def test_csvread_range_and_empty_fields(it, tmp_path):
 def test_csvread_refuses_text(it, tmp_path):
     """Text in the part being read is an error, as MATLAB's."""
     write(tmp_path / "d.csv", "a,b\n1,2\n")
-    assert "Mismatch" in error_of(it, "A = csvread('d.csv');")
+    assert "is not a number" in error_of(it, "A = csvread('d.csv');")
 
 
 def test_dlmread_forms(it, tmp_path):
@@ -356,7 +356,7 @@ def test_table_refusals(it):
     """One subscript, unequal heights, unknown variables: MATLAB's errors,
     never a guess."""
     run(it, "T = table([1;2], {'p';'q'});")
-    assert "one subscript" in error_of(it, "x = T(1);")
+    assert "two indices" in error_of(it, "x = T(1);")
     assert "same number of rows" in error_of(it, "U = table([1;2], [1;2;3]);")
     assert "Unrecognized" in error_of(it, "x = T.nope;")
     assert "Unrecognized" in error_of(it, "x = T(:, 'nope');")

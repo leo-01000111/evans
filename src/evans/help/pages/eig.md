@@ -19,7 +19,7 @@ Eigenvalues and eigenvectors of a square matrix, or the poles of a model.
 
 `eig(sys)` with a `tf`, `zpk` or `ss` model returns its poles as a column vector, the same as [pole](pole).
 
-`eig(A, B)` solves `A*v = lambda*B*v`, such as `eig(K, M)` for the vibrations of a structure with stiffness `K` and mass `M`: the square roots of the eigenvalues are its natural frequencies in rad/s. When `A` is symmetric and `B` is symmetric and positive definite, the eigenvalues are in ascending order and `V'*B*V` is the identity. Otherwise the biggest entry of each vector is 1, and a singular `B` gives eigenvalues of `Inf`.
+`eig(A, B)` solves `A*v = lambda*B*v`, such as `eig(K, M)` for the vibrations of a structure with stiffness `K` and mass `M`: the square roots of the eigenvalues are its natural frequencies in rad/s. When `A` is symmetric and `B` is symmetric, positive definite and not nearly singular, the eigenvalues are in ascending order and `V'*B*V` is the identity. Otherwise the biggest entry of each vector is 1, and a singular `B` gives eigenvalues of `Inf`. With symbols, `B` must be invertible.
 
 `'vector'` returns the eigenvalues as a column in place of the diagonal matrix `D`, and `'matrix'` the other way round. A non-square matrix is an error.
 

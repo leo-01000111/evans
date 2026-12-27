@@ -15,6 +15,7 @@ which come back in the answer.
 from __future__ import annotations
 
 import functools
+import itertools
 
 import numpy as np
 import sympy as sp
@@ -441,13 +442,30 @@ def _finished(who: str, out, _e, _var):
 #  Matrices and rounding
 # ──────────────────────────────────────────────────────────────
 
-def eig(rt, A, *_flags, nargout=1):
-    """Exact eigenvalues; ``[V, D] = eig(A)`` with the vectors too."""
-    m = _s._square(A)
+def eig(rt, A, *more, nargout=1):
+    """Exact eigenvalues; ``[V, D] = eig(A)`` with the vectors too. With a
+    second matrix, the eigenvalues of ``B\\A``."""
+    words = [str(w).lower() for w in more if isinstance(w, str)]
+    others = [b for b in more if not isinstance(b, str)]
+    m = _s._square(to_sym(A))
+    if len(others) > 1 or nargout > 2:
+        raise MatlabError("eig: with symbols, Evans takes eig(A), eig(A, B) "
+                          "and one or two outputs.")
+    if others:
+        b = _s._square(to_sym(others[0]))
+        if b.shape != m.shape:
+            raise MatlabError("eig(A, B) needs two square matrices of the "
+                              "same size.")
+        if sp.simplify(b.det()) == 0:
+            raise MatlabError("eig: with symbols, the second matrix must be "
+                              "invertible.")
+        m = (b.inv() * m).applyfunc(sp.simplify)
     try:
         if nargout < 2:
             values = [v for v, n in m.eigenvals().items() for _k in range(n)]
             values.sort(key=sp.default_sort_key)
+            if "matrix" in words:
+                return Sym(sp.ImmutableMatrix(sp.diag(*values)))
             return _columns_of(values)
         found = sorted(m.eigenvects(),
                        key=lambda t: sp.default_sort_key(t[0]))
@@ -460,6 +478,7 @@ def eig(rt, A, *_flags, nargout=1):
             vectors.append(sp.simplify(v))
             values.append(value)
     return Sym(sp.ImmutableMatrix(sp.Matrix.hstack(*vectors))), \
+        _columns_of(values) if "vector" in words else \
         Sym(sp.ImmutableMatrix(sp.diag(*values)))
 
 
@@ -476,6 +495,186 @@ def round_(rt, x, digits=0):
 
 def _fix(e):
     return sp.sign(e) * sp.floor(sp.Abs(e))
+
+
+# ──────────────────────────────────────────────────────────────
+#  Symbolic arrays: the shape and the arithmetic
+# ──────────────────────────────────────────────────────────────
+
+def _moves(name: str):
+    """A command that only moves entries or puts zeros between them: it runs on
+    the entries' numbers, and the symbols follow."""
+    def moved(rt, x, *args):
+        if any(isinstance(a, Sym) for a in args):
+            raise MatlabError(f"{name}: with symbols, only the first input can "
+                              "be symbolic.")
+        m = to_sym(x).matrix()
+        at = np.arange(1.0, m.rows * m.cols + 1).reshape(m.rows, m.cols)
+        at = float(at[0, 0]) if at.size == 1 else at[0] if m.rows == 1 else at
+        out = np.asarray(getattr(rt.lib, f"f_{name}")(at, *args))
+        if out.ndim > 2:
+            raise MatlabError(_s._NO_ND)
+        return Sym(sp.ImmutableMatrix([
+            [m[int(k) - 1] if k else sp.S.Zero for k in row]
+            for row in np.atleast_2d(out)]))
+    moved.__name__ = name
+    return moved
+
+
+def _lines(x, dim):
+    """The columns of ``x``, or its rows for a row vector or ``dim`` 2, and
+    whether they are rows."""
+    m = to_sym(x).matrix()
+    rows = int(_scalar_of(dim)) == 2 if dim is not None else m.rows == 1
+    return ([list(m.row(i)) for i in range(m.rows)] if rows else
+            [list(m.col(j)) for j in range(m.cols)]), rows
+
+
+def _from_lines(lines, rows: bool) -> Sym:
+    m = sp.Matrix(lines)
+    return Sym(sp.ImmutableMatrix(m if rows else m.T))
+
+
+def _running(join):
+    def run(rt, x, dim=None):
+        lines, rows = _lines(x, dim)
+        return _from_lines([list(itertools.accumulate(line, join))
+                            for line in lines], rows)
+    return run
+
+
+def mean(rt, x, dim=None):
+    if isinstance(dim, str):
+        entries = list(to_sym(x).matrix())
+        return Sym(sp.Add(*entries) / len(entries))
+    lines, rows = _lines(x, dim)
+    return _from_lines([[sp.Add(*line) / len(line)] for line in lines], rows)
+
+
+def trapz(rt, x, y=None):
+    given = x if y is None else y
+    lines, rows = _lines(given, None)
+    at = list(range(len(lines[0]))) if y is None else list(to_sym(x).matrix())
+    if len(at) != len(lines[0]):
+        raise MatlabError("trapz: x and y must have the same length.")
+    return _from_lines([[sp.Add(*(
+        (at[k + 1] - at[k]) * (line[k] + line[k + 1]) / 2
+        for k in range(len(line) - 1)))] for line in lines], rows)
+
+
+def polyval(rt, p, x):
+    coefficients = list(to_sym(p).matrix())
+    return _map(to_sym(x), lambda e: sp.expand(functools.reduce(
+        lambda total, c: total * e + c, coefficients, sp.S.Zero)))
+
+
+def kron(rt, a, b):
+    return Sym(sp.ImmutableMatrix(sp.kronecker_product(
+        sp.Matrix(to_sym(a).matrix()), sp.Matrix(to_sym(b).matrix()))))
+
+
+def blkdiag(rt, *blocks):
+    return Sym(sp.ImmutableMatrix(sp.diag(
+        *(sp.Matrix(to_sym(b).matrix()) for b in blocks))))
+
+
+def _pattern(test):
+    """A question about where the zeros are, or which entries are the same."""
+    def ask(rt, x, *_):
+        m = to_sym(x).matrix()
+        return all(sp.simplify(e) == 0 for e in test(m))
+    return ask
+
+
+def _outside(m, keep):
+    return [m[i, j] for i in range(m.rows) for j in range(m.cols)
+            if not keep(i, j)]
+
+
+def _differences(other):
+    def pairs(m):
+        return [sp.S.One] if m.rows != m.cols else list(m - other(m))
+    return pairs
+
+
+def _on_numbers(name: str):
+    """A command that answers with plain numbers: for symbolic numbers only."""
+    def answer(rt, x, *args, nargout=1):
+        m = to_sym(x).matrix()
+        said = {sp.true: 1, sp.false: 0}            # a comparison's answer
+        entries = [said.get(e, e) for e in m]
+        if not all(getattr(e, "is_number", True) for e in entries):
+            raise MatlabError(f"{name}: Evans cannot tell which of these "
+                              "symbolic values are zero. Put in numbers first, "
+                              "with subs.")
+        values = np.array([complex(e) for e in entries]).reshape(m.shape)
+        values = values if values.imag.any() else values.real
+        values = values.item() if values.size == 1 else (
+            values[0] if m.rows == 1 else values)
+        return getattr(rt.lib, f"f_{name}")(
+            values, *args, **({"nargout": nargout} if nargout > 1 else {}))
+    return answer
+
+
+def _not_yet(name: str):
+    def refuse(rt, *_, **__):
+        raise MatlabError(f"{name} of a symbolic value isn't supported in Evans "
+                          "yet; use double() first.")
+    return refuse
+
+
+def _ordered(name: str, entries) -> None:
+    if not all(e.is_number and e.is_extended_real for e in entries):
+        raise MatlabError(f"{name}: Evans cannot tell which of these symbolic "
+                          "values is larger. Put in numbers first, with subs.")
+
+
+def _extreme(name: str, better):
+    def pick(rt, x, other=None, dim=None, nargout=1):
+        if other is not None and np.size(other):
+            if nargout > 1:
+                raise MatlabError(f"{name}: with two arrays there is one output.")
+            a, b = to_sym(x).matrix(), to_sym(other).matrix()
+            _ordered(name, [*a, *b])
+            if a.shape != b.shape and 1 not in (len(a), len(b)):
+                raise MatlabError(f"{name}: the arrays must be the same size.")
+            size = a.shape if len(a) >= len(b) else b.shape
+            return Sym(sp.ImmutableMatrix(*size, lambda i, j: better(
+                a[i, j] if len(a) > 1 else a[0], b[i, j] if len(b) > 1 else b[0])))
+        lines, rows = _lines(x, dim)
+        found, where = [], []
+        for line in lines:
+            _ordered(name, line)
+            best = functools.reduce(better, line)
+            found.append([best])
+            where.append([line.index(best) + 1])
+        out = _from_lines(found, rows)
+        if nargout < 2:
+            return out
+        index = np.array(where, float)
+        return out, float(index[0, 0]) if index.size == 1 else (
+            index if rows else index.reshape(-1))
+    return pick
+
+
+def sort(rt, x, *options, nargout=1):
+    down = any(str(o).lower() == "descend" for o in options)
+    dims = [o for o in options if not isinstance(o, str)]
+    lines, rows = _lines(x, dims[0] if dims else None)
+    order = []
+    for line in lines:
+        _ordered("sort", line)
+        keys = sorted(range(len(line)), key=functools.cmp_to_key(
+            lambda i, j, v=line: 0 if v[i] == v[j] else
+            (1 if v[i] > v[j] else -1) * (-1 if down else 1)))
+        order.append(keys)
+    out = _from_lines([[line[k] for k in keys]
+                       for line, keys in zip(lines, order, strict=True)], rows)
+    if nargout < 2:
+        return out
+    index = np.array(order, float) + 1
+    index = index if rows else index.T
+    return out, index[0] if index.shape[0] == 1 else index
 
 
 def _reduce(name: str, start, join):
@@ -731,6 +930,24 @@ NEW = {
 
 OVERLOADS = {
     "gradient": gradient, "eig": eig, "round": round_,
+    **{name: _moves(name) for name in (
+        "diag", "triu", "tril", "reshape", "fliplr", "flipud", "flip", "rot90",
+        "circshift", "repmat", "permute", "ipermute", "toeplitz", "hankel",
+        "fftshift", "ifftshift")},
+    **{name: _on_numbers(name) for name in ("find", "logical", "any", "all")},
+    **{name: _not_yet(name) for name in (
+        "bounds", "compan", "cumtrapz", "median", "range", "sortrows",
+        "meshgrid", "nanmean", "nansum")},
+    "isdiag": _pattern(lambda m: _outside(m, lambda i, j: i == j)),
+    "istriu": _pattern(lambda m: _outside(m, lambda i, j: i <= j)),
+    "istril": _pattern(lambda m: _outside(m, lambda i, j: i >= j)),
+    "issymmetric": _pattern(_differences(lambda m: m.T)),
+    "ishermitian": _pattern(_differences(lambda m: m.H)),
+    "cumsum": _running(sp.Add), "cumprod": _running(sp.Mul),
+    "mean": mean, "trapz": trapz, "polyval": polyval, "kron": kron,
+    "blkdiag": blkdiag, "sort": sort,
+    "max": _extreme("max", lambda a, b: a if a >= b else b),
+    "min": _extreme("min", lambda a, b: a if a <= b else b),
     "floor": lambda rt, x: _map(to_sym(x), sp.floor),
     "ceil": lambda rt, x: _map(to_sym(x), sp.ceiling),
     "fix": lambda rt, x: _map(to_sym(x), _fix),
@@ -753,7 +970,8 @@ OVERLOADS = {
     "expm": lambda rt, A: Sym(sp.simplify(_s._square(A).exp())),
 }
 
-COUNTS_OUTPUTS = {"coeffs", "equationsToMatrix", "vpasolve", "eig", "rref"}
+COUNTS_OUTPUTS = {"coeffs", "equationsToMatrix", "vpasolve", "eig", "rref",
+                  "max", "min", "sort", "find"}
 
 __all__ = ["ASSUMING", "COUNTS_OUTPUTS", "NEW", "OVERLOADS",
            "assuming"]

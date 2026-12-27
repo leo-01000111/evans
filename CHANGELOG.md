@@ -9,8 +9,8 @@ is on `main` but not released yet goes under Unreleased.
 
 ## 1.0.9 - 2026-12-27
 
-Help pages for commands that had none, right norms for sampled models in state space, and
-properties of zero-pole-gain models.
+Help pages for commands that had none, matrix commands on symbolic arrays, and right norms for
+sampled models in state space.
 
 ### Changed results (old → new)
 
@@ -25,8 +25,12 @@ properties of zero-pole-gain models.
   read values from Evans' own code: `a.T` came back as `a`.
 - `rat` of several numbers gives a row of text for each, and `rat(0.5)` is `1 + 1/(-2)`, not
   `0 + 1/(2)`.
-- `[b, a] = butter(2, 10, 's')` and the other analog filters give a `b` as long as `a`, with
-  zeros in front.
+- `diag`, `fliplr`, `flipud`, `rot90`, `flip`, `permute`, `mean`, `trapz`, `polyval`, `max`,
+  `min`, `sort` and `factor` of symbolic arrays and numbers. They gave back their input, or a
+  zero: `diag([a b; b 2])` was the whole matrix. `median`, `range`, `cumtrapz`, `bounds`,
+  `compan`, `meshgrid` and `sortrows` of symbols did the same and now stop with an error.
+- `istriu`, `isdiag`, `issymmetric`, `find`, `any` and `all` look at every entry of a symbolic
+  array. `find(sym([0 1]))` came back empty. `log(sym(0))` is `-Inf`, not `Inf`.
 
 ### Changed
 
@@ -40,6 +44,8 @@ properties of zero-pole-gain models.
   find one too.
 - `eig(A, B)`, for example `eig(K, M)` for the natural frequencies of a structure, and the
   options `'vector'` and `'matrix'` of `eig`.
+- `reshape`, `triu`, `tril`, `cumsum`, `cumprod`, `kron`, `repmat`, `circshift`, `blkdiag` and
+  `toeplitz` of symbolic arrays.
 - `[f, e] = log2(x)` and `[n, edges, bin] = histcounts(...)`.
 - `G.Z`, `G.P` and `G.K` of a transfer function can be read and set.
 - More of the commands Evans does not have say so when you type them, `residue` and `bodemag`

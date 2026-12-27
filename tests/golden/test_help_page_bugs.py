@@ -113,7 +113,7 @@ def test_fzero_inf_during_search_gives_minus_3_and_nan(it):
             "optimset('Display','off'));")
     assert num(it, "flag") == -3
     assert math.isnan(num(it, "x")) and math.isnan(num(it, "fv"))
-    assert "NaN or Inf" in val(it, "o")["message"]
+    assert "became Inf" in val(it, "o")["message"]
 
 
 def test_fzero_complex_during_search_gives_minus_4(it):

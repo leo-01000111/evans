@@ -861,6 +861,9 @@ def factor(rt, f, *vars_):
         primes = [p for p, k in sorted(sp.factorint(n).items())
                   for _ in range(k)] or [n]
         return np.array(primes, dtype=float)
+    if not vars_ and f.expr.is_Integer and f.expr > 1:
+        return Sym(sp.ImmutableMatrix([[p for p, k in sorted(
+            sp.factorint(int(f.expr)).items()) for _ in range(k)]]))
     if vars_:
         gens = [_as_var(v) for v in vars_]
         return _map(f, lambda e: sp.factor(e, *gens))
@@ -1478,16 +1481,18 @@ _ELEMENTARY = {
 }
 
 
-def _elementary(fn):
+def _elementary(fn, at_zero=None):
     def apply(rt, x):
-        return _map(to_sym(x), fn)
+        return _map(to_sym(x), lambda e: at_zero if at_zero is not None
+                    and e == 0 else fn(e))
     return apply
 
 
 #: Functions that replace the numeric one of the same name when an argument
 #: is symbolic.
 OVERLOADS = {
-    **{name: _elementary(fn) for name, fn in _ELEMENTARY.items()},
+    **{name: _elementary(fn, -sp.oo if name.startswith("log") else None)
+       for name, fn in _ELEMENTARY.items()},
     "diff": diff, "det": det, "inv": inv,
     "char": char, "string": string,
 }
