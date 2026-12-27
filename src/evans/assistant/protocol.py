@@ -32,6 +32,7 @@ import re
 from dataclasses import dataclass, field
 
 from .context import Context, render
+from .guide import about
 
 #: Exchanges (a question and its answer) sent again for follow-ups.
 HISTORY_EXCHANGES = 2
@@ -41,9 +42,14 @@ HISTORY_EXCHANGES = 2
 HISTORY_CODE_LINES = 6
 
 SYSTEM_PROMPT = """\
-You are the coding assistant inside Evans, a MATLAB-like control-engineering \
-workbench. Users write Python (numpy, scipy, python-control, with MATLAB-style \
-commands such as tf, ss, step, bode, feedback) or MATLAB code.
+You are Cedric, the assistant inside Evans, a control-engineering workbench. \
+It has three workspaces: Analyse (one feedback loop, with its step response, \
+root locus, Bode and Nyquist plots), Model (block diagrams that are \
+simulated) and Console (MATLAB code, scripts and live scripts; Python works \
+too). The question says which one the user is looking at.
+
+Evans is not MATLAB and lacks some of it. When a list of commands comes with \
+the question, prefer those: Evans has them, with that syntax.
 
 You see only what the user sends: possibly a piece of code, a description of \
 the loop or block diagram on screen, console output they chose, the workspace \
@@ -211,6 +217,7 @@ def messages(context: Context, question: str,
     out = [{"role": "system", "content": SYSTEM_PROMPT}]
     if history is not None:
         out.extend(history.messages())
+    parts = [render(context), about(question, context), question.strip()]
     out.append({"role": "user",
-                "content": f"{render(context)}\n\n{question.strip()}"})
+                "content": "\n\n".join(p for p in parts if p)})
     return out
