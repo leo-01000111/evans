@@ -17,6 +17,25 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.8">
+      <div class="card prose notes">
+        <h2>1.0.8 &middot; 27 December 2026</h2>
+        <p>Wrong answers in state-space commands, symbolic integrals with steps, and models that run for nanoseconds or for days.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li><code>norm</code>, <code>getPeakGain</code>, <code>hsvd</code> and <code>balred</code> are right for very fast and very slow plants: at 1e7 rad/s, <code>norm(G, Inf)</code> could come out a thousand times too small.</li>
+          <li><code>c2d</code> of a transfer function with a very large or very small gain keeps its digits (a gain of 1e10 moved the DC gain by several percent).</li>
+          <li><code>zero</code> of a state-space model no longer lists a zero near infinity (about 1e15) that the model does not have.</li>
+          <li><code>place</code> and <code>acker</code> work on plants at 1e7 rad/s and beyond (stopped with "not reachable").</li>
+          <li><code>estim(sys, L)</code> takes any column as the gain, as in MATLAB. One whose numbers were all negative was read as pole locations, with a warning. Poles go in a row.</li>
+          <li><code>int</code> of a symbolic step over a range counts both sides of the step: <code>int(x*heaviside(x-2),x,-3,4)</code> gave 3.5, not 6.</li>
+          <li><code>diff(abs(x))</code> is <code>sign(x)</code> and <code>int(abs(x),x)</code> has a closed form. Both came out in terms of <code>real(x)</code> and <code>imag(x)</code>, or not at all.</li>
+          <li>Models that live for micro- or nanoseconds run as slower ones do: the Rate Limiter and Backlash blocks lagged 1 ms behind however short the run, and samples less than 1 ns apart were taken for one.</li>
+          <li>A Rate Limiter or Backlash block in a run of hours or days no longer holds the solver to steps of a few milliseconds.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.7">
       <div class="card prose notes">
         <h2>1.0.7 &middot; 27 December 2026</h2>

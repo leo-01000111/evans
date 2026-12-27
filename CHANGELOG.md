@@ -7,7 +7,10 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.0.8 - 2026-12-27
+
+Wrong answers in state-space commands, symbolic integrals with steps, and models that run for
+nanoseconds or for days.
 
 ### Changed results (old → new)
 
