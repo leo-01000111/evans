@@ -670,9 +670,8 @@ class SystemLibrary:
                 raise MatlabError("K must be an integer between 0 and N.")
             exact = math.comb(int(n), k_)
             if exact > 2**53:
-                print(f"Warning: Result may not be exact. Coefficient is "
-                      f"greater than {float(2**53):.6e} and is only accurate "
-                      f"to 15 digits")
+                print("Warning: nchoosek: the result is above 2^53, so its "
+                      "last digits may be wrong.")
             return float(exact)
         flat = a.reshape(-1)
         import itertools

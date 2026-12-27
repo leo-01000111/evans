@@ -190,9 +190,8 @@ class MathLibrary:
             c[:1] = r[:1]
         r = _flat(r)
         if c.size and r.size and c[0] != r[0]:
-            print("Warning: First element of input column does not match "
-                  "first element of input row. Column wins diagonal "
-                  "conflict.")
+            print("Warning: toeplitz: the column and the row start with "
+                  "different values; the column's is used.")
         from scipy.linalg import toeplitz
         return _out(toeplitz(c, r))
 
@@ -200,9 +199,8 @@ class MathLibrary:
         c = _flat(c)
         r = np.zeros(c.size) if r is None else _flat(r)
         if r.any() and c[-1] != r[0]:
-            print("Warning: Last element of input column does not match "
-                  "first element of input row. Column wins anti-diagonal "
-                  "conflict.")
+            print("Warning: hankel: the column does not end with the value "
+                  "the row starts with; the column's is used.")
         from scipy.linalg import hankel
         return _out(hankel(c, r))
 

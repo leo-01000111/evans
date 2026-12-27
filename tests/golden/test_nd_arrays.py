@@ -218,7 +218,7 @@ def test_reshape_n_d(it):
     assert arr(it, "size(reshape(1:8, 2, 2, 2))").tolist() == [2, 2, 2]
     assert val(it, "reshape(1:8, 2, 2, 2)(2,1,2)") == 6
     assert arr(it, "size(reshape(A, 6, 2, 2))").tolist() == [6, 2, 2]
-    assert "must not change" in error(it, "reshape(A, 5, 5)")
+    assert "as many elements" in error(it, "reshape(A, 5, 5)")
 
 
 def test_repmat_n_d(it):

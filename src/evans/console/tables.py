@@ -455,10 +455,8 @@ class ColumnTable(Table):
     # T(rows, vars) --------------------------------------------------
     def __call__(self, *args, **_):
         if len(args) == 1:
-            raise MatlabError("Subscripting into a table using one subscript "
-                              "(as in t(i)) is not supported. Specify a row "
-                              "subscript and a variable subscript, as in "
-                              "t(rows,vars).")
+            raise MatlabError("A table takes two indices, rows and variables: "
+                              "t(rows, vars).")
         if len(args) != 2:
             raise MatlabError("Tables are two-dimensional: index as "
                               "t(rows, vars).")

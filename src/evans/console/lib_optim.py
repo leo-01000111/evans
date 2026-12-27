@@ -1309,9 +1309,8 @@ class OptimLibrary:
             out = np.asarray(self.rt.call(fun, (x.copy(),), nargout=1))
             if out.size != x.size:
                 raise MatlabError(
-                    "Output of the function must be the same size as the "
-                    "input. If FUN is an array-valued integrand, set the "
-                    "'ArrayValued' option to true.")
+                    "The function must give one value for each x. If it "
+                    "gives an array for one x, use 'ArrayValued', true.")
             return out.reshape(-1)
         return g
 

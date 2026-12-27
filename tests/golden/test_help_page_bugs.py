@@ -131,9 +131,9 @@ def test_fzero_no_sign_change_gives_minus_6(it):
 
 def test_fzero_failure_is_reported_unless_display_off(it):
     shown = printed(it, "x = fzero(@(x) x^2 + 1, 1)")
-    assert "Exiting fzero" in shown
+    assert "fzero: found no" in shown
     quiet = printed(it, "x = fzero(@(x) x^2 + 1, 1, optimset('Display','off'));")
-    assert "Exiting fzero" not in quiet
+    assert "fzero: found no" not in quiet
     assert math.isnan(num(it, "x"))
 
 

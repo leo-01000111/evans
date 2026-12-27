@@ -1923,7 +1923,7 @@ def test_matrix_power_with_a_fractional_exponent_or_a_matrix_exponent(it):
     assert np.array_equal(val(it, "d"), [[4, 0], [0, 8]])
     assert np.allclose(val(it, "e") @ val(it, "e"), [[4, 1], [1, 3]])
     assert np.allclose(val(it, "f"), np.array([[1, 2], [3, 4]]) @ val(it, "a"))
-    assert "raising a matrix to a power" in error_of(
+    assert "raised to a power" in error_of(
         it, "[1 2;3 4]^[1 2;3 4];")
 
 

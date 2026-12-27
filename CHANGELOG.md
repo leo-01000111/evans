@@ -30,13 +30,16 @@ properties of zero-pole-gain models.
 
 ### Changed
 
-- `fsolve`, `fmincon`, `linprog` and the other solvers say how they ended in one short line of
-  Evans' own, and so do a few warnings of `readtable`, `quadgk`, `fzero` and `fir1`.
+- `fsolve`, `fzero`, `fmincon`, `linprog` and the other solvers say how they ended in one or two
+  short sentences of Evans' own. Some errors and warnings are worded anew too, such as those of
+  `reshape`, `readtable`, `quadgk` and `nchoosek`.
 
 ### Added
 
 - 124 help pages. Commands that belong together share a page, so `help plus` and `help normpdf`
   find one too.
+- `eig(A, B)`, for example `eig(K, M)` for the natural frequencies of a structure, and the
+  options `'vector'` and `'matrix'` of `eig`.
 - `[f, e] = log2(x)` and `[n, edges, bin] = histcounts(...)`.
 - `G.Z`, `G.P` and `G.K` of a transfer function can be read and set.
 - More of the commands Evans does not have say so when you type them, `residue` and `bodemag`

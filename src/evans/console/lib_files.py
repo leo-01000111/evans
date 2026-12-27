@@ -959,10 +959,8 @@ class FileLibrary:
                 if v is None:
                     if f.strip():
                         raise MatlabError(
-                            f"Mismatch between file and format character "
-                            f"vector.\nTrouble reading 'Numeric' field from "
-                            f"file (row number {r + i + 1}, field number "
-                            f"{j + 1}) ==> {f}")
+                            f"Row {r + i + 1}, field {j + 1} of the file is "
+                            f"not a number: {f}")
                     v = 0.0
                 line.append(v)
             out.append(line)

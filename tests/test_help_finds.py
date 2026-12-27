@@ -89,3 +89,18 @@ def test_analog_filters_give_b_as_long_as_a():
     np.testing.assert_allclose(np.ravel(v["b"]), [0, 0, 100])
     np.testing.assert_allclose(np.ravel(v["d"]), [1, 0, 0], atol=1e-12)
     assert np.size(v["a"]) == np.size(v["c"]) == 3
+
+
+def test_eig_of_two_matrices():
+    v = run("K = [2 -1; -1 2]; M = diag([1 2]); e = eig(K, M); [V, D] = eig(K, M);"
+            "r = norm(K*V - M*V*D); n = norm(V'*M*V - eye(2));"
+            "[W, d] = eig([1 2; 3 4], [0 1; -1 1], 'vector'); q = eig([1 0; 0 2], [1 0; 0 0]);"
+            "[U, c] = eig([2 1; 1 2], 'vector'); m = eig([2 1; 1 2], 'matrix');")
+    np.testing.assert_allclose(np.ravel(v["e"]), (3 + np.array([-1, 1]) * 3 ** 0.5) / 2)
+    assert v["r"] < 1e-12 and v["n"] < 1e-12
+    w, d = np.asarray(v["W"]), np.ravel(v["d"])
+    a, b = np.array([[1, 2], [3, 4]]), np.array([[0, 1], [-1, 1]])
+    np.testing.assert_allclose(a @ w, b @ w * d, atol=1e-12)
+    np.testing.assert_allclose(np.max(abs(w.real) + abs(w.imag), axis=0), 1)
+    assert sorted(np.ravel(v["q"])) == [1, np.inf]
+    assert list(np.ravel(v["c"])) == [1, 3] and np.asarray(v["m"]).shape == (2, 2)

@@ -12,7 +12,7 @@ Read a comma-separated file of numbers into a matrix.
 
 `csvread(filename)` reads a file of comma-separated numbers. `R` and `C` are the row and column to start at, counted from **0**, as MATLAB counts them here. `range` is `[R1 C1 R2 C2]` (0-based) or a spreadsheet range such as `'A2..C5'`.
 
-Empty fields read as 0; a field that is not a number stops with MATLAB's "Mismatch between file and format" error. For files with a header row, [readmatrix](readmatrix) is simpler: it skips the header itself.
+Empty fields read as 0; a field that is not a number stops with an error that names its row and field. For files with a header row, [readmatrix](readmatrix) is simpler: it skips the header itself.
 
 ## Example
 

@@ -266,7 +266,7 @@ def _late_capability_error(exc, text):
                 "model.", INVALID_VALUE)
     if (isinstance(exc, (ValueError, MemoryError))
             and "array is too big" in text) or isinstance(exc, MemoryError):
-        return ("Out of memory. Type HELP MEMORY for your options.",
+        return ("Out of memory. Try a smaller array.",
                 "MATLAB:nomem")
     if isinstance(exc, OverflowError) and "too large to convert" in text:
         return ("Invalid value. The number is too large.", INVALID_VALUE)
@@ -5090,8 +5090,8 @@ class Runtime:
                              _scalar_of(stop))
         if any(isinstance(v, (complex, np.complexfloating))
                for v in (start, step, stop)):
-            print("Warning: Colon operands must be real scalars. Imaginary "
-                  "parts of complex colon operands will be ignored.")
+            print("Warning: a colon range uses only the real parts of its "
+                  "ends and step.")
             start, step, stop = (v.real if isinstance(
                 v, (complex, np.complexfloating)) else v
                 for v in (start, step, stop))
@@ -5499,13 +5499,12 @@ class Runtime:
             B = _as2d(b)
             if isinstance(a, np.ndarray) and a.size > 1:
                 raise MatlabError(
-                    "Incorrect dimensions for raising a matrix to a power. "
-                    "Check that the matrix is square and the power is a "
-                    "scalar. To perform elementwise matrix powers, use "
-                    "'.^'.", "MATLAB:dimagree")
+                    "Only a square matrix can be raised to a power, and the "
+                    "power must be a scalar. For each element on its own, "
+                    "use .^", "MATLAB:dimagree")
             if B.shape[0] != B.shape[1]:
-                raise MatlabError("For a vector, use .^ for elementwise "
-                                  "power.")
+                raise MatlabError("Only a square matrix can be raised to a "
+                                  "power. For each element on its own, use .^")
             # s^A = expm(log(s) A)
             import scipy.linalg
             vals, vecs = np.linalg.eig(B)
@@ -5518,8 +5517,8 @@ class Runtime:
         if isinstance(a, np.ndarray) and a.size > 1:
             A = _as2d(a)
             if A.shape[0] != A.shape[1]:
-                raise MatlabError("For a vector, use .^ for elementwise "
-                                  "power.")
+                raise MatlabError("Only a square matrix can be raised to a "
+                                  "power. For each element on its own, use .^")
             if float(np.real(b)) == int(np.real(b)) and not np.imag(b):
                 return np.linalg.matrix_power(A, int(np.real(b)))
             # A^p = V D^p V^-1; a negative eigenvalue makes D^p complex.
@@ -8092,10 +8091,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                                   "elements.")
             dims[free] = total // known
         if math.prod(dims) != total:
-            raise MatlabError("Number of elements must not change. Use [] "
-                              "as one of the size inputs to automatically "
-                              "calculate the appropriate size for that "
-                              "dimension.")
+            raise MatlabError("reshape: the new size must hold as many "
+                              "elements as the old one. Put [] for one size "
+                              "and Evans works it out.")
         while len(dims) > 2 and dims[-1] == 1:
             dims.pop()
         if isinstance(x, Cell):
@@ -9053,7 +9051,56 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return float(np.linalg.norm(a, p))
 
     @_nargout
-    def f_eig(self, a, nargout=1):
+    def f_eig(self, a, *more, nargout=1):
+        """``eig(A)``, ``eig(A, B)`` for ``A*v = lambda*B*v``, and the options
+        for the form of ``D``."""
+        words = [str(m).lower() for m in more if isinstance(m, str)]
+        others = [m for m in more if not isinstance(m, str)]
+        known = {"vector", "matrix", "balance", "nobalance", "chol", "qz"}
+        for word in words:
+            if word not in known:
+                raise MatlabError(f"eig: unknown option '{word}'. Use 'vector' "
+                                  "or 'matrix'.")
+        if len(others) > 1:
+            raise too_many_inputs()
+        out = self._eig_two(a, others[0], nargout, "qz" in words) if others \
+            else self._eig_one(a, nargout)
+        if nargout >= 2 and "vector" in words:
+            return (out[0], np.diag(_as2d(out[1])).reshape(-1, 1), *out[2:])
+        if nargout < 2 and "matrix" in words:
+            return _normalise(np.diag(np.asarray(out).reshape(-1)))
+        return out
+
+    @staticmethod
+    def _eig_two(a, b, nargout, qz=False):
+        import scipy.linalg as la
+        A, B = _as2d(a), _as2d(b)
+        if A.shape != B.shape or A.shape[0] != A.shape[1]:
+            raise MatlabError("eig(A, B) needs two square matrices of the same size.")
+        if not (np.all(np.isfinite(A)) and np.all(np.isfinite(B))):
+            raise MatlabError("Input matrix contains NaN or Inf.")
+        same = [np.array_equal(m, m.conj().T) for m in (A, B)]
+        if all(same) and A.size and not qz:
+            try:                    # stiffness and mass: v'*B*v is 1
+                vals, vecs = la.eigh(A, B)
+            except np.linalg.LinAlgError:
+                pass                # B is not positive definite
+            else:
+                if nargout < 2:
+                    return vals.reshape(-1, 1)
+                return (vecs, np.diag(vals), vecs)[:nargout]
+        vals, left, right = la.eig(A, B, left=True)
+        # The biggest entry of each vector is 1.
+        left, right = (v / np.max(abs(v.real) + abs(v.imag), axis=0)
+                       if v.size else v for v in (left, right))
+        if not np.any(vals.imag):
+            vals = vals.real
+        if nargout < 2:
+            return vals.reshape(-1, 1)
+        return tuple(np.real_if_close(m) for m in (right, np.diag(vals), left)[:nargout])
+
+    @staticmethod
+    def _eig_one(a, nargout):
         if _is_lti(a):
             return api.pole(a).reshape(-1, 1)
         M = _as2d(a)
@@ -9809,20 +9856,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             shown = (f"{fy:.6g}" if isinstance(fy, complex) else
                      "NaN" if math.isnan(fy) else
                      "Inf" if fy > 0 else "-Inf")
-            where = f"(Function value at {y:.6g} is {shown}.)"
             if not math.isfinite(y):
-                flag, why = -6, "no sign change is detected"
+                flag, msg = -6, ("fzero: found no change of sign. The function "
+                                 "may have no zero.")
             elif isinstance(fy, complex):
-                flag, why = -4, ("complex function value encountered during "
-                                 f"search. {where}")
+                flag, msg = -4, (f"fzero: the function became complex at x = "
+                                 f"{y:.6g}, before a change of sign. Try "
+                                 "another start.")
             else:
-                flag, why = -3, ("NaN or Inf function value encountered "
-                                 f"during search. {where}")
-            msg = ("Exiting fzero: aborting search for an interval "
-                   f"containing a sign change because {why}")
-            if flag != -6:
-                msg += (" Check function or try again with a different "
-                        "starting value.")
+                flag, msg = -3, ("fzero: found no change of sign before the "
+                                 f"function became {shown}, at x = {y:.6g}. "
+                                 "Try another start.")
             return finish(math.nan, math.nan, flag, msg, intervals)
 
         def bad(v):
@@ -9913,8 +9957,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             if bad(fb) and not (isinstance(fb, float) and math.isinf(fb)):
                 return finish(b, fb, -3 if not isinstance(fb, complex)
                               else -4,
-                              "Exiting fzero: NaN or complex function value "
-                              f"encountered at {b:.6g}.", intervals, iters)
+                              "fzero: the function became NaN or complex at "
+                              f"x = {b:.6g}.", intervals, iters)
         if abs(fb) <= max(save[2], save[3]):
             return finish(b, fb, 1, f"Zero found in the interval "
                           f"[{save[0]:g}, {save[1]:g}]", intervals, iters)
