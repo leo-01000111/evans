@@ -2142,7 +2142,7 @@ Professional users need this before Evans can be used for paid work.
       functions); **after**, **no raw errors**, 848 generic (673 distinct, in 208
       functions). Tests: section 3 of `tests/golden/test_edge_probe.py`, which
       also probes thirteen of the fixed functions again.
-- [x] **MATLAB answers, Evans raised an error: 21 of the 23 probes, 2026-11-28.**
+- [x] **Documented calls that Evans refused: 21 of 23, 2026-11-28.**
       Missing functions, each with a help page and off the "Not in Evans" list:
       `xor`, `rot90`, `typecast`, `complex` (`complex(a, 0)` stays complex for
       `isreal` until arithmetic, as in MATLAB), `ismatrix`, `strtok`, `union`,
@@ -2157,8 +2157,7 @@ Professional users need this before Evans can be used for paid work.
       `[num, den] = ss2tf(A, B, C, D, iu)`, `[A, B, C, D] = tf2ss(num, den)`,
       `lqr(A, B, Q, R)`, `weekday` of a date number or text, `zeros`/`ones`
       with `'logical'`, `allmargin`'s MATLAB fields (`GainMargin` as a factor,
-      `PhaseMargin`, `DMFrequency`, `Stable`, beside Evans's own; 451 compared
-      to 2 % like `margin`), a new field set through one element of a struct
+      `PhaseMargin`, `DMFrequency`, `Stable`, beside Evans's own), a new field set through one element of a struct
       array (`s(2).x = 1`) reaching every element, and the `'omitnan'` /
       `'includenan'` flags of `sum`, `mean`, `median` and `std`. `rot90` and the
       set functions keep an integer class. Tests in `tests/golden/test_lib_*.py`

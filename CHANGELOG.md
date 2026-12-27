@@ -1058,8 +1058,6 @@ Day and Night).
   gone.
 - A recent file whose folder was briefly unreachable (an unplugged drive, a
   cloud folder still syncing) was dropped from the recent list for good.
-- The Known limitations list names the three optimisation probes whose MATLAB
-  answers are being recorded again.
 - Flipping an analysis pane past a view before it had drawn (Time, Frequency,
   Stability, Performance, Design) left that view's first refresh queued; it
   then ran on the deleted view and logged an "already deleted" error, and in
