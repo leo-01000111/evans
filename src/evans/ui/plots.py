@@ -150,6 +150,10 @@ def set_title(plot: PlotItem, title: str, **kwargs) -> None:
     label = getattr(plot, "titleLabel", None)
     if label is not None:
         label.setMaximumWidth(1)
+        if "<br" in title:              # room for a second line
+            height = label.itemRect().height()
+            label.setMaximumHeight(height)
+            plot.layout.setRowFixedHeight(0, height)
     _name(plot)
 
 

@@ -33,6 +33,7 @@ import re
 import numpy as np
 
 from . import matlab_runtime as _mr  # noqa: F401
+from . import tex_text
 from .figures import FigureSpec
 from .lib_categorical import axis_places
 from .lib_categorical import make as make_categorical
@@ -148,7 +149,7 @@ _PROPS = {
     "facealpha": ("alpha", "number"),
     "linestyle": ("linestyle", "text"),
     "marker": ("marker", "marker"),
-    "displayname": ("label", "text"),
+    "displayname": ("label", "label"),
     "levellist": ("levels", "array"),
     "showtext": ("showtext", "onoff"),
     "fontsize": ("fontsize", "number"),
@@ -170,6 +171,7 @@ _PROPS = {
     "facevertexcdata": ("cdata", "array"),
     "position": ("position", "array"),
     "label": ("label", "label"),
+    "interpreter": ("interpreter", "interpreter"),
     "location": ("location", "text"),
     "visible": ("hidden", "off"),
     "handlevisibility": ("unlisted", "off"),
@@ -210,6 +212,8 @@ def _set_prop(props: dict, name: str, value) -> None:
         props[key] = np.asarray(value, float)
     elif kind == "label":
         props[key] = _label_text(value)
+    elif kind == "interpreter":
+        props[key] = _interpreter(value)
     else:
         props[key] = value.lower() if key in ("linestyle", "halign",
                                               "valign", "location") \
@@ -236,13 +240,23 @@ def _grid_cells(place) -> dict:
         r * n + c + 1 for r in range(r0, r1) for c in range(c0, c1))}
 
 
-def _label_text(value) -> str:
+def _label_text(value, interpreter: str = "tex") -> tex_text.Label:
     """Text for a label: a char array, or a cell's lines joined."""
     if isinstance(value, Cell):
-        return "\n".join(_label_text(v) for v in value)
-    if _is_number(value):
-        return f"{float(value):g}"
-    return _as_text(value)
+        text = "\n".join(_label_text(v) for v in value)
+    elif _is_number(value):
+        text = f"{float(value):g}"
+    else:
+        text = _as_text(value)
+    return tex_text.Label(text, interpreter)
+
+
+def _interpreter(value) -> str:
+    """What an ``'Interpreter'`` option says."""
+    try:
+        return tex_text.relabel("", _as_text(value)).interpreter
+    except ValueError as exc:
+        raise MatlabError(str(exc)) from None
 
 
 def _need_text(args) -> None:
@@ -596,7 +610,7 @@ class PlotLibrary:
         args, _handle = self._target(args)
         _need_text(args)
         figs = self.rt.figures
-        (figs.grid or figs.ensure()).title = _label_text(args[0])
+        (figs.grid or figs.ensure()).title = self._tex_label(args[0])
 
     def f_hold(self, *args):
         args, _handle = self._target(args)
@@ -1668,25 +1682,35 @@ class PlotLibrary:
 
     # ── annotation ──────────────────────────────────────────────
 
+    def _tex_label(self, value, kind: str = "text") -> tex_text.Label:
+        """
+        A label's text, read as the script asked with
+        ``set(groot, 'defaultTextInterpreter', 'latex')``, or as TeX.
+        """
+        chosen = self.rt.figures.properties.get(0, {}).get(
+            f"default{kind}interpreter")
+        return _label_text(value, _interpreter(chosen) if chosen else "tex")
+
     def f_title(self, *args):
         args, handle = self._target(args)
         _need_text(args)
         if handle is not None and handle.kind == "layout":
-            handle.figure.title = _label_text(args[0])
+            handle.figure.title = self._tex_label(args[0])
             self.rt.figures.touch(handle.figure)
             return
-        self.rt.figures.ensure().title = _as_text(args[0]) if not isinstance(
-            args[0], Cell) else " ".join(_as_text(v) for v in args[0])
+        self.rt.figures.ensure().title = self._tex_label(
+            " ".join(_as_text(v) for v in args[0])
+            if isinstance(args[0], Cell) else args[0])
 
     def f_subtitle(self, *args):
         args, spec = self._axes(args)
         _need_text(args)
-        spec.extra["subtitle"] = _label_text(args[0])
+        spec.extra["subtitle"] = self._tex_label(args[0])
 
     def _axis_label(self, axis: str, args):
         args, handle = self._target(args)
         _need_text(args)
-        text = _label_text(args[0])
+        text = self._tex_label(args[0])
         if handle is not None and handle.kind == "layout":
             handle.figure.extra[axis + "label"] = text
             self.rt.figures.touch(handle.figure)
@@ -1730,6 +1754,7 @@ class PlotLibrary:
         k = 0
         location = None
         off = False
+        reading = None
         while k < len(args):
             a = args[k]
             if isinstance(a, Cell):
@@ -1742,6 +1767,8 @@ class PlotLibrary:
                            "fontname", "position", "units", "linewidth"):
                     if low == "location" and k + 1 < len(args):
                         location = str(args[k + 1]).lower()
+                    elif low == "interpreter" and k + 1 < len(args):
+                        reading = _interpreter(args[k + 1])
                     k += 2
                     continue
                 if low in ("off", "hide"):
@@ -1749,6 +1776,9 @@ class PlotLibrary:
                 elif low not in ("show", "boxoff", "boxon", "toggle"):
                     labels.append(a)
             k += 1
+        labels = [self._tex_label(x, "legend") for x in labels]
+        if reading is not None:
+            labels = [tex_text.relabel(x, reading) for x in labels]
         spec = self.rt.figures.current
         if spec is None:
             return None
@@ -1907,6 +1937,10 @@ class PlotLibrary:
             strings = strings * n
         if len(strings) != n or any(c.size != n for c in coords):
             raise MatlabError("text: give one string per point.")
+        strings = [self._tex_label(s) for s in strings]
+        if "interpreter" in props:
+            strings = [tex_text.relabel(s, props["interpreter"])
+                       for s in strings]
         texts = spec.extra.setdefault("texts", [])
         for i in range(n):
             entry = {"x": float(coords[0][i]), "y": float(coords[1][i]),
@@ -1940,13 +1974,17 @@ class PlotLibrary:
         line = _apply_linespec(props, linespec)
         if len(labels) == 1:
             labels *= values.size
+        labels = [self._tex_label(s) for s in labels]
         lines = spec.extra.setdefault(axis + "lines", [])
+        reading = props.get("interpreter")
         for i, value in enumerate(values):
             entry = {"value": float(value),
                      "label": labels[i] if i < len(labels) else
                      props.get("label", "")}
             entry.update({k: line[k] for k in ("color", "linestyle",
                                                "linewidth") if k in line})
+            if reading:
+                entry["label"] = tex_text.relabel(entry["label"], reading)
             lines.append(entry)
             self.rt.figures.drawn.append((axis + "lines", entry))
 
@@ -1993,7 +2031,10 @@ class PlotLibrary:
                 len(entry.get("position", ())) != 4:
             raise MatlabError(f"annotation('{kind}', [x y w h]): the "
                               f"position is four numbers.")
+        reading = props.pop("interpreter", None)
         entry.update(props)
+        if reading and "string" in entry:
+            entry["string"] = tex_text.relabel(entry["string"], reading)
         if kind == "textbox" and "edgecolor" not in entry:
             entry["edgecolor"] = "#000000"
         owner.extra.setdefault("annotations", []).append(entry)

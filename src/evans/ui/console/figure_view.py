@@ -65,6 +65,7 @@ from PySide6.QtWidgets import (
 
 from ...console import chart_grids, figure_mpl
 from ...console.figures import FigureSpec, Trace
+from ...console.tex_text import html, plain
 from .. import theme
 from ..plots import (
     COLORS,
@@ -275,8 +276,8 @@ class FigureView(QWidget):
     # ── kinds ───────────────────────────────────────────────────
 
     def _plain(self, layout) -> None:
-        widget = make_plot(self.spec.title, self.spec.xlabel,
-                           self.spec.ylabel)
+        widget = make_plot(*map(html, (
+            self.spec.title, self.spec.xlabel, self.spec.ylabel)))
         _Axes2D(self, widget).paint()
         layout.addWidget(widget)
 
@@ -307,7 +308,16 @@ class FigureView(QWidget):
             except (TypeError, ValueError):
                 readout.setText(" ")
 
+        def turned(_event) -> None:
+            """``[az, el] = view`` reads the angle the mouse left it at."""
+            ax = axes[0]
+            if getattr(ax, "name", "") == "3d":
+                self.spec.extra["view"] = (
+                    float((ax.azim + 90 + 180) % 360 - 180), float(ax.elev))
+
         canvas.mpl_connect("motion_notify_event", moved)
+        if self.spec.kind == "xy":
+            canvas.mpl_connect("button_release_event", turned)
         if self.spec.is_3d:
             canvas.setToolTip("Drag to rotate; right-drag to zoom")
         layout.addWidget(canvas, 1)
@@ -318,12 +328,13 @@ class FigureView(QWidget):
         panes = [p for p in self.spec.extra.get("panes", [])
                  if p["spec"] is not None]
         if self.spec.title:
-            layout.addWidget(QLabel(self.spec.title, alignment=Qt.AlignCenter))
+            layout.addWidget(QLabel(html(self.spec.title), textFormat=Qt.RichText,
+                                    alignment=Qt.AlignCenter))
         grid = QGridLayout()
         shared_y = self.spec.extra.get("ylabel")
         if shared_y:                    # a tiled layout's ylabel(t, ...)
             row = QHBoxLayout()
-            row.addWidget(_VerticalLabel(shared_y))
+            row.addWidget(_VerticalLabel(plain(shared_y)))
             row.addLayout(grid, 1)
             layout.addLayout(row, 1)
         else:
@@ -351,7 +362,7 @@ class FigureView(QWidget):
                            c0 * cols // n, (r1 - r0 + 1) * rows // m,
                            (c1 - c0 + 1) * cols // n)
         if self.spec.extra.get("xlabel"):
-            layout.addWidget(QLabel(self.spec.extra["xlabel"],
+            layout.addWidget(QLabel(html(self.spec.extra["xlabel"]),
                                     alignment=Qt.AlignCenter))
 
     def _bode(self, layout) -> None:
@@ -368,7 +379,7 @@ class FigureView(QWidget):
         mag_plot.addLegend(offset=(-10, 10))
         for i, trace in enumerate(self.spec.traces):
             plot_freq(mag_plot, trace.x, trace.y, pen=_pen(i, trace.style),
-                      name=trace.label or None)
+                      name=html(trace.label) or None)
         add_hline(mag_plot, 0.0, role_colour("muted"), width=0.8)
 
         phase_plot = phase.getPlotItem()
@@ -392,14 +403,14 @@ class FigureView(QWidget):
                            label=f"GM={margins['gm_dB']:.2f} dB")
 
     def _nyquist(self, layout) -> None:
-        widget = make_plot(self.spec.title, self.spec.xlabel,
-                           self.spec.ylabel)
+        widget = make_plot(*map(html, (
+            self.spec.title, self.spec.xlabel, self.spec.ylabel)))
         plot = widget.getPlotItem()
         plot.setAspectLocked(True)
         plot.addLegend(offset=(-10, 10))
         for i, trace in enumerate(self.spec.traces):
             plot.plot(trace.x, trace.y, pen=_pen(i, trace.style),
-                      name=trace.label or None)
+                      name=html(trace.label) or None)
 
         theta = np.linspace(0, 2 * np.pi, 200)
         plot.plot(np.cos(theta), np.sin(theta),
@@ -422,13 +433,13 @@ class FigureView(QWidget):
                        if counts.get("on_axis") else "closed loop stable")
             set_title(
                 plot,
-                f"{self.spec.title} — N={counts['N']}, P={counts['P']}, "
+                f"{html(self.spec.title)} — N={counts['N']}, P={counts['P']}, "
                 f"Z={counts['Z']} → {verdict}")
         layout.addWidget(widget)
 
     def _pzmap(self, layout) -> None:
-        widget = make_plot(self.spec.title, self.spec.xlabel,
-                           self.spec.ylabel)
+        widget = make_plot(*map(html, (
+            self.spec.title, self.spec.xlabel, self.spec.ylabel)))
         plot = widget.getPlotItem()
         if len({t.label.split(" ", 1)[-1] for t in self.spec.traces}) > 1:
             plot.addLegend(offset=(-10, 10))    # which system is which
@@ -439,7 +450,7 @@ class FigureView(QWidget):
             plot.plot(trace.x, trace.y, pen=None, symbol=symbol,
                       symbolSize=13, symbolPen=pen,
                       symbolBrush=None,
-                      name=trace.label or None)
+                      name=html(trace.label) or None)
         if self.spec.extra.get("discrete"):
             theta = np.linspace(0, 2 * np.pi, 200)
             plot.plot(np.cos(theta), np.sin(theta), pen=_pen(5, "dashed"))
@@ -452,8 +463,8 @@ class FigureView(QWidget):
         layout.addWidget(widget)
 
     def _rlocus(self, layout) -> None:
-        widget = make_plot(self.spec.title, self.spec.xlabel,
-                           self.spec.ylabel)
+        widget = make_plot(*map(html, (
+            self.spec.title, self.spec.xlabel, self.spec.ylabel)))
         plot = widget.getPlotItem()
         for i, trace in enumerate(self.spec.traces):
             pen = _pen(i, "line")
@@ -477,7 +488,7 @@ class FigureView(QWidget):
             border = "the unit circle" if discrete else "the imaginary axis"
             set_title(
                 plot,
-                f"{self.spec.title} — crosses {border} at "
+                f"{html(self.spec.title)} — crosses {border} at "
                 f"K = {marginal:.4g}, ω = "
                 f"{self.spec.extra.get('omega_marginal', float('nan')):.4g}")
         _frame(plot, self.spec)
@@ -486,6 +497,13 @@ class FigureView(QWidget):
         layout.addWidget(widget)
 
 
+
+
+def _text_item(text: str, **look) -> pg.TextItem:
+    """A text on the axes, with the TeX a script put in it."""
+    item = pg.TextItem("", **look)
+    item.setHtml(html(text))
+    return item
 
 
 class _VerticalLabel(QWidget):
@@ -515,12 +533,12 @@ _QT_STYLES = {"-": Qt.SolidLine, "--": Qt.DashLine, ":": Qt.DotLine,
 _SYMBOLS = {"o": "o", "s": "s", "d": "d", "^": "t1", "v": "t", "<": "t3",
             ">": "t2", "+": "+", "x": "x", "*": "star", ".": "o", "p": "p",
             "h": "h"}
-#: Where ``legend(..., 'Location', loc)`` puts the box: pyqtgraph's offset
-#: from the corner, negative from the right or bottom.
-_LEGEND_OFFSETS = {"northeast": (-10, 10), "northwest": (10, 10),
-                   "southeast": (-10, -10), "southwest": (10, -10),
-                   "north": (-10, 10), "south": (-10, -10),
-                   "east": (-10, 10), "west": (10, 10)}
+#: Where ``legend(..., 'Location', loc)`` puts the box, as fractions of the
+#: axes from the top left. The ``outside`` ones stay just inside on screen.
+_LEGEND_PLACES = {"northeast": (1, 0), "northwest": (0, 0),
+                  "southeast": (1, 1), "southwest": (0, 1),
+                  "north": (0.5, 0), "south": (0.5, 1),
+                  "east": (1, 0.5), "west": (0, 0.5)}
 #: Styles that are not a curve from zero: no zero line under them.
 _FIELDS = {"image", "contour", "contourf", "fill", "quiver"}
 
@@ -662,11 +680,11 @@ class _Axes2D:
             if target is self.plot and hasattr(item, "implements") and                     item.implements("plotData"):
                 pass                     # the plot lists it in the legend
             elif isinstance(item, (pg.PlotDataItem, pg.ScatterPlotItem)):
-                self.legend.addItem(item, name)
+                self.legend.addItem(item, html(name))
             else:
                 sample = pg.PlotDataItem([], [], pen=pen, fillLevel=0,
                                          fillBrush=brush)
-                self.legend.addItem(sample, name)
+                self.legend.addItem(sample, html(name))
 
     def right_box(self) -> pg.ViewBox:
         """``yyaxis right``'s view: its own y range, the left's x."""
@@ -696,16 +714,41 @@ class _Axes2D:
         plot, extra = self.plot, self.extra
         if extra.get("legend") != "off" and any(t.label
                                                 for t in self.spec.traces):
-            where = extra.get("legend_location", "northeast")
-            self.legend = plot.addLegend(offset=_LEGEND_OFFSETS.get(
-                where.replace("outside", ""), (-10, 10)))
+            self.legend = plot.addLegend(offset=(-10, 10))
         if extra.get("yyaxis"):
             self.right_box()
         for trace in self.spec.shown():
             getattr(self, "_" + trace.style, self._line)(self.target(trace),
                                                          trace)
         self._decorate()
+        if self.legend is not None:
+            self._place_legend(extra.get("legend_location", "northeast"))
         self.view.tips.append(DataTips(plot, self.hover, self.images))
+
+    def _place_legend(self, where: str) -> None:
+        x, y = _LEGEND_PLACES.get(where.replace("outside", ""), (1, 0))
+        if where.startswith("best"):
+            x, y = self._emptiest()
+        self.legend.anchor((x, y), (x, y), offset=(10 - 20 * x, 10 - 20 * y))
+
+    def _emptiest(self) -> tuple[float, float]:
+        """The place for a legend that covers the fewest points."""
+        box = self.plot.getViewBox()
+        box.updateAutoRange()
+        (x0, x1), (y0, y1) = box.viewRange()
+        spots = []
+        for item in self.plot.listDataItems():
+            x, y = item.getData()
+            if x is not None and len(x):
+                spots.append(((np.asarray(x, float) - x0) / ((x1 - x0) or 1),
+                              (y1 - np.asarray(y, float)) / ((y1 - y0) or 1)))
+
+        def covered(place):
+            px, py = place
+            return sum(float(np.mean((np.abs(x - (0.18 + 0.64 * px)) < 0.18)
+                                     & (np.abs(y - (0.15 + 0.7 * py)) < 0.15)))
+                       for x, y in spots)
+        return min(_LEGEND_PLACES.values(), key=covered)
 
     def _decorate(self) -> None:
         plot, extra, spec = self.plot, self.extra, self.spec
@@ -716,8 +759,8 @@ class _Axes2D:
                 and not extra.get("axis_off"):
             add_hline(plot, 0.0, role_colour("muted"), width=0.6)
         if extra.get("subtitle"):
-            set_title(plot, f"{spec.title}<br><span style='font-size:8pt'>"
-                            f"{extra['subtitle']}</span>",
+            set_title(plot, f"{html(spec.title)}<br><span style='font-size:8pt'>"
+                            f"{html(extra['subtitle'])}</span>",
                       color=theme.tokens().ink)
         for entry in extra.get("texts", []):
             if not entry.get("hidden"):
@@ -743,7 +786,7 @@ class _Axes2D:
         right = extra.get("right", {})
         if self.right is not None:
             if right.get("ylabel"):
-                plot.setLabel("right", right["ylabel"])
+                plot.setLabel("right", html(right["ylabel"]))
             plot.getAxis("right").enableAutoSIPrefix(False)
             if right.get("ylim") is not None:
                 self.right.setYRange(
@@ -799,7 +842,7 @@ class _Axes2D:
                 if log and at <= 0:
                     continue
                 word = f"{at:g}" if words is None else (
-                    words[i % len(words)] if words else "")
+                    plain(words[i % len(words)]) if words else "")
                 pairs.append((float(np.log10(at)) if log else float(at),
                               word))
             item.setTicks([pairs])
@@ -809,7 +852,7 @@ class _Axes2D:
             text = getattr(spec, which)
             if text and (size or any(k in style for k in (
                     "color", "fontsize", "fontweight"))):
-                plot.setLabel(side, text, **{
+                plot.setLabel(side, html(text), **{
                     "color": self.ink(style.get("color",
                                                 theme.tokens().ink)),
                     "font-size": f"{style.get('fontsize', size or 10):g}pt",
@@ -818,7 +861,7 @@ class _Axes2D:
         style = styles.get("title", {})
         if spec.title and not extra.get("subtitle") and any(
                 k in style for k in ("color", "fontsize")):
-            text = spec.title
+            text = html(spec.title)
             if "fontsize" in style:
                 text = f"<span style='font-size:{style['fontsize']:g}pt'>" \
                        f"{text}</span>"
@@ -830,12 +873,12 @@ class _Axes2D:
                                  self._lut())
         bar = pg.ColorBarItem(values=self.clim, colorMap=colour_map,
                               interactive=False, width=14,
-                              label=options.get("label") or None,
+                              label=html(options.get("label") or "") or None,
                               colorMapMenu=False)
         bar.axis.setTextPen(theme.tokens().ink)
         if options.get("ticks") is not None:
             words = options.get("ticklabels")
-            bar.axis.setTicks([[(float(v), words[i % len(words)] if words
+            bar.axis.setTicks([[(float(v), plain(words[i % len(words)]) if words
                                  else f"{v:g}")
                                 for i, v in enumerate(options["ticks"])]])
         self.plot.layout.addItem(bar, 2, 5)
@@ -846,7 +889,7 @@ class _Axes2D:
                       entry.get("halign", "left"), 0.0),
                   {"top": 0.0, "cap": 0.0, "middle": 0.5, "baseline": 0.8,
                    "bottom": 1.0}.get(entry.get("valign", "middle"), 0.5))
-        item = pg.TextItem(entry["string"], color=self.ink(
+        item = _text_item(entry["string"], color=self.ink(
             entry.get("color", theme.tokens().ink)), anchor=anchor,
             angle=entry.get("rotation", 0.0),
             fill=mkBrush(entry["background"]) if entry.get("background")
@@ -866,10 +909,12 @@ class _Axes2D:
             pos=entry["value"], angle=90 if vertical else 0, movable=False,
             pen=mkPen(colour, width=entry.get("linewidth", 0.8) * 1.3,
                       style=style),
-            label=entry.get("label") or None,
+            label=" " if entry.get("label") else None,
             labelOpts={"position": 0.92, "color": colour, "movable": False})
+        if entry.get("label"):
+            line.label.setHtml(html(entry["label"]))
         self.plot.addItem(line)
-        text = entry.get("label") or f"{'x' if vertical else 'y'} = " \
+        text = plain(entry.get("label") or "") or f"{'x' if vertical else 'y'} = " \
                                      f"{entry['value']:.4g}"
         if vertical:
             self.hover.model.add_mark(entry["value"], 0.0, text,
@@ -905,7 +950,7 @@ class _Axes2D:
                       symbolPen=mkPen(trace.props.get("markeredge") or colour,
                                       width=1.4),
                       symbolBrush=self._marker_brush(trace, colour))
-        item = pg.PlotDataItem(x, y, pen=pen, name=trace.label or None, **kw)
+        item = pg.PlotDataItem(x, y, pen=pen, name=html(trace.label) or None, **kw)
         self.add(target, item, trace.label)
         if not marker and not self.logx and _thins(x, y):
             # The highest and the lowest point of every pixel, so no spike
@@ -914,7 +959,7 @@ class _Axes2D:
             item.setClipToView(True)
         if target is self.plot and not self.logy:
             self.hover.model.add_curve(x, y, quantity=self.quantity,
-                                       name=trace.label, colour=colour,
+                                       name=plain(trace.label), colour=colour,
                                        connected=pen is not None)
 
     _dashed = _line
@@ -954,11 +999,11 @@ class _Axes2D:
             pen=[mkPen(c, width=p.get("linewidth", 1.0) * 1.3)
                  for c in colours],
             brush=[mkBrush(c) if filled else mkBrush(None) for c in colours],
-            name=trace.label or None)
+            name=html(trace.label) or None)
         self.add(target, item, trace.label)
         if target is self.plot and not self.logy:
             self.hover.model.add_curve(x, y, quantity=self.quantity,
-                                       name=trace.label,
+                                       name=plain(trace.label),
                                        colour=colour, connected=False)
 
     def _stem(self, target, trace: Trace) -> None:
@@ -969,10 +1014,10 @@ class _Axes2D:
             pen=mkPen(colour, width=1.6), connect="pairs"))
         item = pg.PlotDataItem(x, y, pen=None, symbol="o", symbolSize=7,
                                symbolPen=mkPen(colour, width=1.4),
-                               symbolBrush=None, name=trace.label or None)
+                               symbolBrush=None, name=html(trace.label) or None)
         self.add(target, item, trace.label)
         self.hover.model.add_curve(x, y, quantity=self.quantity,
-                                   name=trace.label, colour=colour,
+                                   name=plain(trace.label), colour=colour,
                                    connected=False)
 
     def _bar(self, target, trace: Trace) -> None:
@@ -992,7 +1037,7 @@ class _Axes2D:
         x, y = (trace.y, trace.x) if trace.props.get("horizontal") else \
             (trace.x, trace.y)
         self.hover.model.add_curve(x, y, quantity=self.quantity,
-                                   name=trace.label, colour=colour,
+                                   name=plain(trace.label), colour=colour,
                                    connected=False)
 
     def _errorbar(self, target, trace: Trace) -> None:
@@ -1030,7 +1075,7 @@ class _Axes2D:
         fill.setZValue(upper.zValue() - 1)
         self.add(target, fill, trace.label, pen=mkPen(colour), brush=brush)
         self.hover.model.add_curve(trace.x, trace.y, quantity=self.quantity,
-                                   name=trace.label, colour=colour)
+                                   name=plain(trace.label), colour=colour)
 
     def _face_brush(self, trace: Trace):
         p = trace.props
@@ -1162,7 +1207,7 @@ class _Axes2D:
         ys = np.column_stack(segments_y).ravel()
         item = pg.PlotDataItem(xs, ys, connect="pairs",
                                pen=self.pen(trace, colour, 1.4),
-                               name=trace.label or None)
+                               name=html(trace.label) or None)
         self.add(target, item, trace.label)
 
 
@@ -1329,7 +1374,7 @@ class _AnnotationOverlay(QWidget):
                                                24)
                     painter.drawText(rect, (Qt.AlignRight if x1 > x0 else
                                             Qt.AlignLeft) | Qt.AlignVCenter,
-                                     a["string"])
+                                     plain(a["string"]))
                 continue
             x, y, bw, bh = a["position"][:4]
             rect = QRectF(at(x, y + bh), at(x + bw, y))
@@ -1348,7 +1393,7 @@ class _AnnotationOverlay(QWidget):
                 painter.setFont(theme.data_font(a.get("fontsize", 10) * 0.85))
                 painter.drawText(rect.adjusted(4, 2, -4, -2),
                                  Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
-                                 a["string"])
+                                 plain(a["string"]))
         painter.end()
 
 
@@ -1583,7 +1628,7 @@ def save_spec_dialog(parent: QWidget, spec: FigureSpec,
     from ..project_files import dialog_start
     filters = [EXPORT_FILTERS[f] for f in _PAGE_FORMATS]
     path, chosen = QFileDialog.getSaveFileName(
-        parent, f"Save figure: {spec.title}",
+        parent, f"Save figure: {plain(spec.title)}",
         dialog_start("figures", f"{name}.png"), ";;".join(filters), filters[0])
     if not path:
         return None

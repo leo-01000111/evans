@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import io
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from . import chart_grids
 from .figures import FigureSpec, Trace
+from .tex_text import mathtext
 
 
 @dataclass
@@ -123,8 +124,38 @@ def _size(spec, width, height) -> tuple[float, float]:
     return w, h
 
 
+def _written(spec: FigureSpec) -> FigureSpec:
+    """The figure with every text in it as matplotlib writes it."""
+    extra = dict(spec.extra)
+    for key in ("subtitle", "xlabel", "ylabel", "zlabel", "legend_title"):
+        if extra.get(key):
+            extra[key] = mathtext(extra[key])
+    for key in ("texts", "annotations", "xlines", "ylines"):
+        if key in extra:
+            extra[key] = [{k: mathtext(v) if k in ("string", "label") and v
+                           else v for k, v in e.items()} for e in extra[key]]
+    for key in ("right", "colorbar"):
+        if key in extra:
+            extra[key] = {k: mathtext(v) if k in ("ylabel", "label") and v
+                          else v for k, v in extra[key].items()}
+    for axes, key in ((extra, "xticklabels"), (extra, "yticklabels"),
+                      (extra, "zticklabels"),
+                      (extra.get("colorbar", {}), "ticklabels")):
+        if axes.get(key):
+            axes[key] = [mathtext(w) for w in axes[key]]
+    if "panes" in extra:
+        extra["panes"] = [{**p, "spec": _written(p["spec"])}
+                          if p["spec"] is not None else p
+                          for p in extra["panes"]]
+    return replace(
+        spec, title=mathtext(spec.title), xlabel=mathtext(spec.xlabel),
+        ylabel=mathtext(spec.ylabel), extra=extra,
+        traces=[replace(t, label=mathtext(t.label)) for t in spec.traces])
+
+
 def draw(figure, spec: FigureSpec, look: Look = PRINT) -> list:
     """Draw ``spec`` on a matplotlib ``Figure``; returns its axes."""
+    spec = _written(spec)
     figure.set_facecolor(look.background)
     if spec.kind == "subplot":
         axes = _subplots(figure, spec, look)

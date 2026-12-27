@@ -31,6 +31,7 @@ from ...console.dialogs import release_dialog_host, set_dialog_host
 from ...console.figures import FigureSpec, release_figure_sink, set_figure_sink
 from ...console.interpreter import Interpreter, Result
 from ...console.matlab import looks_like_matlab
+from ...console.tex_text import plain
 from .. import iconset, theme
 from ..assistant import AskCedricFloat, ConsoleSource, EditorSource, SwitchSource
 from ..assistant.ask_float import FIX
@@ -275,7 +276,7 @@ class FigureArea(QWidget):
 
     @staticmethod
     def _label(view: FigureView) -> str:
-        return f"{view.number}: {view.spec.title or view.spec.kind}"
+        return f"{view.number}: {plain(view.spec.title) or view.spec.kind}"
 
     def _place(self, view: FigureView, pane: QTabWidget) -> None:
         """

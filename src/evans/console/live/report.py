@@ -34,6 +34,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..tex_text import plain
 from .document import CellKind, LiveDocument
 from .latex_text import inline_latex_text, latex_text
 from .markup import Evaluator, inline_html, inline_latex, to_html, to_latex
@@ -244,7 +245,7 @@ def to_tex(document: LiveDocument, *, evaluate: Evaluator | None = None,
                 caption = inline(meta.caption) if meta and \
                     meta.caption.strip() else ""
                 if not caption and i < len(output.figures):
-                    caption = inline(output.figures[i].title or "")
+                    caption = inline(plain(output.figures[i].title or ""))
                 label = _label(labels.get((cell.id, i), ""))
                 placement = template.figure_placement or "H"
                 body.append(

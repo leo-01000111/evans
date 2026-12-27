@@ -14,7 +14,6 @@
         <ul>
           <li>Growing an array with <code>a(end+1) = v</code> in a loop is slow, because each step makes a new array. Pre-allocate (<code>a = zeros(1,n)</code>) and fill it, which is fast.</li>
           <li>A <code>cd</code> lasts only for the run it is in; the next run starts in the original folder. Put the <code>cd</code> and the commands that need it in the same script.</li>
-          <li>TeX text in labels is printed as typed. <code>ylabel('\alpha (rad)')</code> shows the backslash and the word, not a Greek α, in saved figures and on screen. Until it is fixed, write plain labels.</li>
         </ul>
       </div>
     </section>
@@ -26,7 +25,7 @@
         <ul>
           <li>Language: arrays of <code>classdef</code> objects, <code>subsref</code>/<code>subsasgn</code> and <code>@Class</code> folders, and time zones.</li>
           <li>Data: the old Excel format (<code>.xls</code>) and <code>.ods</code>. Save as <code>.xlsx</code>, which Evans reads and writes.</li>
-          <li>Plotting: polar axes, and <code>'\alpha'</code> or <code>'x_1'</code> in titles and labels, which appear as typed.</li>
+          <li>Plotting: polar axes.</li>
           <li>Simulink: opening <code>.slx</code> or <code>.mdl</code> files, buses, masks and block libraries, physical (Simscape-style) modelling, and a subsystem that is both enabled and triggered.</li>
           <li>Symbolic maths: symbolic functions such as <code>syms y(t)</code> and <code>f(x) = x^2</code>, and so <code>dsolve</code>. Planned for 2.0.</li>
           <li>Command line: Evans runs in its window only; there is no <code>evans run script.m</code> for a terminal or for other programs yet. Planned for 1.3.</li>

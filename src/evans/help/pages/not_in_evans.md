@@ -46,10 +46,6 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 `gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`
 
-## Text in plots
-
-Not a function but a missing behaviour: MATLAB reads `'\alpha'` and `'x_1'` in titles, labels and legends as TeX (its default text interpreter), and Evans prints them as typed. Write plain text, for example `'alpha (rad)'`, for now.
-
 ## Images
 
 `edge`, `fspecial`, `histeq`, `imabsdiff`, `imadd`, `im2uint8`, `imfilter`, `imhist`, `imrotate`, `mat2gray`, `mean2`, `medfilt2`, `std2`, `corr2`

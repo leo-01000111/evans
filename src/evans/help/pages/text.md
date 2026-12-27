@@ -14,7 +14,7 @@ Write text at a point on the axes.
 
 `text` never replaces the plot: it is added to the current axes whether or not [hold](hold) is on.
 
-`'HorizontalAlignment'` (`'left'`, `'center'`, `'right'`), `'VerticalAlignment'` (`'middle'`, `'top'`, `'bottom'`), `'Color'`, `'FontSize'`, `'FontWeight'`, `'Rotation'` and `'BackgroundColor'` are used.
+`'HorizontalAlignment'` (`'left'`, `'center'`, `'right'`), `'VerticalAlignment'` (`'middle'`, `'top'`, `'bottom'`), `'Color'`, `'FontSize'`, `'FontWeight'`, `'Rotation'` and `'BackgroundColor'` are used. The text is read as TeX (`'\leftarrow peak'` draws an arrow); see [title](title).
 
 ## Example
 

@@ -51,7 +51,8 @@ them (grep, go-to-definition), don't read them whole.**
 | `console/matlab_runtime.py` | 12500 | everything translated MATLAB calls: indexing, assignment, cells, structs, errors, `InputParser` |
 | `console/matlab.py` | 2800 | the MATLAB → Python translator (parser, `classdef`, nested functions) |
 | `console/lib_*.py` | 500–2100 each | commands, grouped: `lib_plot`, `lib_optim`, `lib_files`, `lib_stats`, `lib_signal`, `lib_dates`, `lib_tables`, `lib_sparse`, `lib_system`, `lib_text`, `lib_cells`, `lib_lang`, `lib_sim`, `lib_types`, `lib_ui`, `lib_classes`, `lib_args` (`arguments` blocks), `lib_handles` (what `h = plot(...)` returns), `lib_maths`, `lib_strings`, `lib_common`, `lib_categorical`, `lib_plot_more`, `lib_compat` (what shared course scripts expect); beside them `matobjects` (tables, strings and dates in `.mat` files), `time_axis` (dates and durations on a plot) and `retime` |
-| `console/figure_mpl.py` | 1100 | matplotlib rendering (3-D, pies, PDF/EPS) |
+| `console/tex_text.py` | 300 | the TeX of plot labels, to HTML and mathtext |
+| `console/figure_mpl.py` | 1200 | matplotlib rendering (3-D, pies, PDF/EPS) |
 | `ui/console/figure_view.py` | 1700 | pyqtgraph rendering of 2-D figures, data tips |
 | `ui/mainwindow.py` | 2900 | the window: menus, side panels, layout, quit, recovery |
 | `ui/plots.py` | 1500 | plot widgets shared by the analysis tabs |

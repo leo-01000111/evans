@@ -7,6 +7,64 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.0.4 - 2026-12-27
+
+Greek letters and subscripts in plot labels, control charts with their own grids, 75 more
+help pages, and a diagram you can work on from the keyboard.
+
+### Changed results (old → new)
+
+- Whole numbers past 2^53 are ordinary doubles: a factorial in a loop reaches `Inf` past
+  170! (was an error).
+- `cellstr` of a categorical or datetime array keeps its shape, and gives a cell for a
+  single value (was a column, and text).
+- `rlocus` of a sampled system gives the gain at which it leaves the unit circle (was the
+  imaginary axis).
+- `title('x_1')` and other labels are read as TeX, as in MATLAB. Pass
+  `'Interpreter', 'none'` to show them as typed.
+
+### Plots
+
+- `\alpha`, `x_1`, `m/s^2`, `\bf` and `\it` work in titles, labels, legends, texts and tick
+  labels, on screen and in saved figures. `'Interpreter'` takes `'tex'`, `'latex'` and
+  `'none'`.
+- `ngrid`, `sgrid`, `zgrid` and `grid on` draw the grid of a Nichols, Nyquist, root locus or
+  pole-zero plot on screen; they only reached some of the saved figures.
+- A root locus marks the open-loop poles and zeros and is smooth where branches meet.
+- A Nyquist diagram of a loop with an integrator shows the part around -1, in the console
+  and on Analyse.
+- `legend` honours every `'Location'`, and `[az, el] = view` reads the angle you turned a
+  3-D plot to.
+- Long curves are thinned to the screen while they are drawn, so they move faster.
+
+### Model
+
+- Tab picks a block, the arrows move it and Enter opens it.
+- Block search knows Simulink's names, and blocks added one after the other stand side by
+  side.
+- An empty or damaged model file is described in words.
+
+### Console
+
+- `routh`, `jury`, `zn` and `errconst` print as a table or a structure.
+- Loops over plain numbers are 3 to 7 times faster.
+- A wrong closing bracket is an error at once, and scripts saved as UTF-16 open.
+
+### Cedric
+
+- He is told which commands Evans has for your question and how to change what is on screen.
+
+### Help
+
+- 75 pages for commands that had none, from `sin` to `odeset`.
+- Five guides: enter a plant, read the margins, tune a PID, build a diagram, and get a
+  figure into a report.
+- Plots, the console and the diagram have names a screen reader can read out.
+
+### Analysis
+
+- When stability or a prefilter gain cannot be computed, Evans says so instead of guessing.
+
 ## 1.0.3 - 2026-12-27
 
 Cedric connects with one button, an error in a model points at the right block, and a

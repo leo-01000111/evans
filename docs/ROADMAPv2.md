@@ -99,7 +99,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
-| Phase 5, plotting | 3 | 5.1, TeX text in labels |
+| Phase 5, plotting | 0 | |
 | Phase 6, platform and distribution | 12 | 6.1, when SignPath answers |
 | Phase 7, hardware, identification, symbolic | 5 | 7.1, `tfest`; then 7.3, `serialport` |
 | Phase 8, scope bets | 3 | 8.4, code-first models, once 4.6 exists |
@@ -554,7 +554,7 @@ subsystems exist (`sim/blocks/subsystem.py`, `compile.flatten`).
 - [ ] **4.24 Scope to console:** send the plotted channels to the workspace as a
       `timeseries` or struct, and *Open as figure* to go on with plot commands. **S–M**
 
-## Phase 5 — Plotting **3 open**
+## Phase 5 — Plotting **0 open**
 
 Plots are where a lab report is judged, so labels must come out as MATLAB draws them.
 2-D figures are drawn by pyqtgraph (`ui/console/figure_view.py`); 3-D, pies, PDF and EPS
@@ -563,15 +563,8 @@ by matplotlib (`console/figure_mpl.py`).
 **Done when** a course's plotting script, labels and legends included, gives the same
 figure as MATLAB.
 
-- [ ] **5.1 TeX text in labels.** MATLAB's default interpreter is `'tex'`, so
-      `ylabel('\alpha (rad)')` shows α and `legend('\alpha_c')` a subscript. Evans
-      prints the string as typed, in saved figures (`figure_mpl.py`: titles, labels,
-      legend, `_Painter._text`) and probably on screen (not yet checked). One TeX
-      subset to mathtext translator (`\alpha`…, `_x`, `^x`, `\it`, `\bf`) shared by both
-      paths, and the `'Interpreter'` option (`'tex'`, `'latex'`, `'none'`). Found
-      2026-11-24 by the lab-report session. **M**
-- [ ] **5.2 `legend` honours every `'Location'`,** not only the four corners. **S**
-- [ ] **5.3 `[az, el] = view` reads back the angle** the mouse set on 3-D axes. **S**
+Nothing open: 5.1 (TeX in labels), 5.2 (`legend` locations) and 5.3 (`view` after the
+mouse) were done on 2026-12-27; see `HISTORY.md`.
 
 ## Phase 6 — Platform and distribution **12 open**
 
@@ -702,7 +695,7 @@ and the site's patch notes.
 
 - **1.1, fewer known limitations.** Items 1.1 to 1.6 (the wrong results and the probe's
   list), 2.17, 2.1 (MIMO plots), 2.2 (time delays), 2.3 (Lyapunov, Riccati and the rest),
-  2.4, 5.1 (TeX labels), 5.2. Afterwards the *Known limitations*
+  2.4. Afterwards the *Known limitations*
   list should hold only the language gaps of Phase 3.
 - **1.2, Simulink speed and clearer errors.** Items 4.1, 4.2, 4.4, 4.5, 4.9, 4.10, 4.13, and
   the scope items 4.22 to 4.24.
@@ -847,9 +840,9 @@ row 74, was kept as 2.18.
 | 36 | Handle graphics | Phase 3 | done | 2026-12-23 |
 | 37 | `imread` | Phase 3 | done | 2026-12-23 |
 | 38 | Nichols K sweep and M-circles | Phase 3 | 2.8 | the already-drawn M-contours noted; teaching, not plotting |
-| 39 | `[az, el] = view` readback | Phase 3 | 5.3 | |
-| 40 | `legend` `'Location'` corners only | Phase 3 | 5.2 | |
-| 41 | TeX text in labels | Phase 3 | 5.1 | the 2026-11-26 hold has lapsed |
+| 39 | `[az, el] = view` readback | Phase 3 | done | 2026-12-27 |
+| 40 | `legend` `'Location'` corners only | Phase 3 | done | 2026-12-27 |
+| 41 | TeX text in labels | Phase 3 | done | 2026-12-27 |
 | 42 | `eval`/`evalin` in functions | Phase 4 | 3.1 | merged with the caller-frame part |
 | 43 | Integer types (Map keys, N-D) | Phase 4 | 3.7 | merged with `containers.Map` |
 | 44 | `containers.Map` gaps | Phase 4 | 3.7 | merged with integer types |

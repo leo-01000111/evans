@@ -19,8 +19,11 @@ is kept and read back.
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
+from . import tex_text
 from .figures import FigureSpec, Trace
 from .lib_dates import _Vec
 from .lib_plot import (
@@ -28,6 +31,7 @@ from .lib_plot import (
     _colormap,
     _colour,
     _grid_cells,
+    _interpreter,
     _label_text,
     _set_prop,
 )
@@ -113,8 +117,23 @@ def _numbers(value) -> np.ndarray:
     return np.asarray(value, float).reshape(-1)
 
 
+def _as_typed(value):
+    """A label as the script gave it: a plain text, or a cell of them."""
+    if isinstance(value, tex_text.Label):
+        return str(value)
+    if type(value) is Cell and any(
+            isinstance(v, tex_text.Label) for v in value):
+        value = copy.copy(value)
+        value[:] = [_as_typed(v) for v in value]
+    return value
+
+
 def _words(value) -> list[str]:
     """Tick labels: a cell, strings, a char matrix, numbers or one text."""
+    return [tex_text.Label(w) for w in _word_list(value)]
+
+
+def _word_list(value) -> list[str]:
     if isinstance(value, (Cell, StrArray, CharMatrix)):
         items = value.rows if isinstance(value, CharMatrix) and isinstance(
             value.rows, (list, tuple)) else list(value)
@@ -166,7 +185,7 @@ class Item:
             return _onoff(not self.alive)
         found = self.read(rt, low)
         if found is not None:
-            return found
+            return _as_typed(found)
         kept = self.store
         if low in kept:
             return kept[low]
@@ -577,6 +596,11 @@ class Entry(Item):
         if low == "string":
             e["string"] = _label_text(value)
             return True
+        if low == "interpreter":            # kept too, for get
+            for key in ("string", "label"):
+                if key in e:
+                    e[key] = tex_text.relabel(e[key], _interpreter(value))
+            return False
         if low == "value":
             e["value"] = float(_scalar_of(value))
             return True
@@ -670,6 +694,8 @@ class Label(Item):
         if low in ("color", "fontsize", "fontweight"):
             _set_prop(self.style, low, value)
             return True
+        if low == "interpreter":            # kept too, for get
+            self.text = tex_text.relabel(self.text, _interpreter(value))
         return False
 
 
@@ -723,6 +749,11 @@ class Legend(Item):
         if low == "title":
             spec.extra["legend_title"] = _label_text(value)
             return True
+        if low == "interpreter":            # kept too, for get
+            for trace in spec.traces:
+                if trace.label:
+                    trace.label = tex_text.relabel(trace.label,
+                                                   _interpreter(value))
         return False
 
 
@@ -896,7 +927,7 @@ def axes_get(rt, ax: Graphic, name: str):
             elif words is None:
                 words = [_word(v) for v in np.atleast_1d(
                     axes_get(rt, ax, axis + "tick"))]
-            return Cell(words, rows=max(len(words), 1))
+            return Cell([str(w) for w in words], rows=max(len(words), 1))
         if rest == "ticklabelrotation":
             return float(extra.get(axis + "tickangle", 0.0))
         if rest == "scale":

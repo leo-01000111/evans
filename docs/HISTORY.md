@@ -3941,3 +3941,9 @@ What is missing is what ties it together:
       MATLAB's histogram bins, data files found on the path, and `clear v`, which emptied
       the workspace. The tests are in `tests/golden/test_course_fixes.py`; what is left is
       v2 items 3.19 and 7.5.
+
+- [x] **Plotting, phase 5 of v2** (2026-12-27, 1.0.4). **M** 5.1, TeX in labels: a script's own
+      text is a `tex_text.Label`, turned into HTML on screen and mathtext in exports, with
+      `'Interpreter'`; text Evans writes itself is never read as TeX. 5.2, every `legend`
+      location. 5.3, `[az, el] = view` after turning a plot with the mouse. The control
+      charts' grids are drawn by both renderers (`console/chart_grids.py`).
