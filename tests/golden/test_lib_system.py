@@ -322,7 +322,8 @@ def test_datestr_formats(it):
     assert val(it, "f") == "2026-10-28 14:05:09"
     # 28 Oct 2026 is a Wednesday (datetime's weekday is independent).
     assert dt.date(2026, 10, 28).strftime("%A") == "Wednesday"
-    assert val(it, "g") == "Wednesday Oct 28, 02:05 PM"
+    # No leading zero with AM or PM: ' 5:32 AM' in the documentation.
+    assert val(it, "g") == "Wednesday Oct 28,  2:05 PM"
     assert val(it, "h") == "2026-10-28"
     assert val(it, "k") == "01-Jan-2000 12:00:00"
     assert "char matrix" in error_of(it, "datestr([730486 730487])")

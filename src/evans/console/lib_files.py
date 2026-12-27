@@ -566,6 +566,10 @@ _SCAN_SPEC = re.compile(
     r"(?P<size>l|h|8|16|32|64)?"
     r"(?P<conv>\[\^?\]?[^\]]*\]|[diouxXfeEgGscnq%]|f32|f64|d8|d16|d32|d64|"
     r"u8|u16|u32|u64)")
+#: ``textscan`` alone knows ``%d8``, ``%u16`` and ``%f32``: the size comes last.
+_SIZED_SPEC = re.compile(
+    r"%(?P<skip>\*)?(?P<width>\d+)?(?:\.(?P<prec>\d+))?"
+    r"(?P<conv>f32|f64|[du](?:8|16|32|64))")
 _INT_RE = re.compile(r"[+-]?\d+")
 _FLOAT_RE = re.compile(
     r"[+-]?(?:(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?|[Ii]nf(?:inity)?|NaN)")
@@ -583,7 +587,8 @@ def _scan_format(fmt: str, fn: str) -> list[tuple]:
             items.append(("ws",))
             continue
         if ch == "%":
-            m = _SCAN_SPEC.match(fmt, pos)
+            m = (fn == "textscan" and _SIZED_SPEC.match(fmt, pos)
+                 or _SCAN_SPEC.match(fmt, pos))
             if not m:
                 raise MatlabError(f"{fn}: the format '{fmt[pos:pos + 4]}' is "
                                   f"not one Evans understands.")
@@ -1567,7 +1572,11 @@ class FileLibrary:
             if c in ("s", "q", "c") or c.startswith("["):
                 kinds.append("text")
             elif c in "diuneEgGf" or c[0] in "fdu":
-                kinds.append("num")
+                # %d is int32, %u8 uint8, %f32 single; %f and %n are double.
+                bits = c[1:] or "32"
+                kinds.append({"d": f"int{bits}", "i": "int32",
+                              "u": f"uint{bits}"}.get(
+                                  c[0], "single" if c == "f32" else "num"))
             else:
                 raise MatlabError(f"textscan: '%{c}' is not supported in "
                                   f"Evans.")
@@ -1650,6 +1659,8 @@ class FileLibrary:
                         done = True
                         break
                     value, end = _real(mm.group()), mm.end()
+                    if conv[0] in "diu":
+                        value = int(mm.group())
                 pos, last_delim = after_field(end)
                 if not m.group("skip"):
                     columns[col].append(value)
@@ -1664,6 +1675,14 @@ class FileLibrary:
             if kind == "num":
                 a = np.array(values, dtype=float).reshape(-1, 1)
                 out.append(a if a.size != 1 else _scalar(a[0, 0]))
+            elif kind == "single":
+                out.append(np.array(values, np.float32).reshape(-1, 1))
+            elif kind != "text":
+                kind = np.dtype(kind)
+                lim = np.iinfo(kind)
+                out.append(np.array(
+                    [0 if v != v else int(min(max(v, lim.min), lim.max))
+                     for v in values], kind).reshape(-1, 1))
             else:
                 out.append(Cell(values, rows=len(values)))
         if _truth(opts.get("CollectOutput", False)):
@@ -1795,8 +1814,8 @@ def _collect(out: list, kinds: list[str]) -> list:
         group = out[k:j + 1]
         if len(group) == 1:
             merged.append(group[0])
-        elif kinds[k] == "num":
-            cols = [np.asarray(g, float).reshape(-1, 1) for g in group]
+        elif kinds[k] != "text":
+            cols = [np.asarray(g).reshape(-1, 1) for g in group]
             if len({c.shape[0] for c in cols}) > 1:
                 merged.extend(group)
             else:

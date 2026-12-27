@@ -422,7 +422,9 @@ def main() -> int:
             if name in known and kind in ("different", "octave_only"):
                 kind = "known"
             counts[kind] += 1
-            if kind == "same" and ":" in name and name not in known:
+            # A path has the separator of the machine that recorded it.
+            if (kind == "same" and ":" in name and name not in known
+                    and "fullfile" not in source):
                 shared = [packed(v) for n, v in ovars.items()
                           if n in evars and v["kind"]]
                 if shared:

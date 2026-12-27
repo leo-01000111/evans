@@ -1005,7 +1005,7 @@ def _format_date(dn: float, fmt: str) -> str:
         "YY": f"{y % 100:02d}", "mmmm": _MONTHS[mo - 1],
         "mmm": _MONTHS[mo - 1][:3], "mm": f"{mo:02d}",
         "m": _MONTHS[mo - 1][0], "dddd": _DAYS[wd], "ddd": _DAYS[wd][:3],
-        "dd": f"{d:02d}", "d": _DAYS[wd][0], "HH": f"{hh:02d}",
+        "dd": f"{d:02d}", "d": _DAYS[wd][0], "HH": f"{hh:2d}" if twelve else f"{h:02d}",
         "MM": f"{mi:02d}", "SS": f"{s:02d}", "FFF": f"{f:03d}",
         "AM": "AM" if h < 12 else "PM", "PM": "AM" if h < 12 else "PM",
         "QQ": f"Q{(mo - 1) // 3 + 1}",

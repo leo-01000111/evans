@@ -25,13 +25,19 @@ building a large open model from the console is quick.
   (`sum(zeros(0, 3, 2))` is 1-by-3-by-2), and `zeros(0, 1)'` is 1-by-0.
 - `interp2` and `griddedInterpolant` with `'nearest'` take the next point when the query is
   half-way, as `interp1` does (took the one before).
+- `etime(t2, t1)` is `t2 - t1`, so `etime(clock, t0)` is positive (had the sign turned).
+- `textscan` gives `int32` for `%d` and `uint32` for `%u` (gave doubles), and reads `%d8` to
+  `%u64` and `%f32`.
+- `tfdata` pads the denominator of an improper model to the numerator's length.
+- `datestr` writes ` 6:00 PM` for `'HH:MM PM'` (was `06:00 PM`); `fullfile` uses `\` alone on
+  Windows; `isobject` of a `containers.Map` is true.
 - `series` and `parallel` with index vectors stop with an error (took the indices for gains).
 
 ### Fixed
 
 - Arithmetic on large arrays of 64-bit integers is about 20 times faster.
 - `validateattributes` accepts the integer classes and `single`.
-- Twenty help pages said Evans could not do things it can.
+- Several help pages said Evans could not do things it can.
 - `add_block` and the other model commands no longer slow down a large open model: it is
   drawn once for each command or script, which is one step for Undo (100 blocks took 9 s,
   now 0.2 s).

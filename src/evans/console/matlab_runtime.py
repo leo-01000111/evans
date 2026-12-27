@@ -7193,7 +7193,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return Cell([self.f_fullfile(*(
                 (p[k if len(p) > 1 else 0]) if isinstance(p, Cell) else p
                 for p in parts)) for k in range(len(big))], rows=big.rows)
-        return os.path.join(*(_as_text(p) for p in parts)) if parts else ""
+        path = os.path.join(*(_as_text(p) for p in parts)) if parts else ""
+        if os.name == "nt" and "://" not in path:
+            path = re.sub(r"(?<!^)\\+", r"\\", path.replace("/", "\\"))
+        return path
 
     @_nargout
     def f_fileparts(self, name, nargout=1):
@@ -10166,12 +10169,11 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                               "single-input, single-output model.")
 
         def padded(i, j):
-            # MATLAB pads each numerator with leading zeros to its
-            # denominator's length.
-            num, den = G.num[i][j], G.den[i][j]
-            num = np.concatenate([np.zeros(max(len(den) - len(num), 0)),
-                                  num])
-            return np.asarray(num, float), np.asarray(den, float)
+            # MATLAB pads the shorter of the two with leading zeros.
+            num, den = (np.asarray(p[i][j], float) for p in (G.num, G.den))
+            n = max(len(num), len(den))
+            return tuple(np.concatenate([np.zeros(n - len(p)), p])
+                         for p in (num, den))
 
         if form == "v":
             out = padded(0, 0)

@@ -1378,10 +1378,10 @@ class MathLibrary:
         import time
         return time.process_time()
 
-    def f_etime(self, t1, t0):
+    def f_etime(self, t2, t1):
+        """``etime(clock, t0)``: the later time comes first."""
         from datetime import datetime
-        a, b = (_flat(t).real for t in (t0, t1))
-
+        a, b = (_flat(t).real for t in (t2, t1))
         if a.size != 6 or b.size != 6:
             raise MatlabError("Input arguments must be date vectors of six "
                               "elements.")

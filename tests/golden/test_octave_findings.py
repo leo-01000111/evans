@@ -92,6 +92,31 @@ def test_estim_with_a_column_of_poles_warns():
     assert np.allclose(it.variables()["q"], it.variables()["r"])
 
 
+def test_etime_takes_the_later_time_first():
+    assert value("t0 = clock; pause(0.01); q = etime(clock, t0) > 0;") is True
+    assert value("q = etime([2016 1 1 0 1 0], [2016 1 1 0 0 0]);") == 60
+
+
+def test_textscan_gives_the_class_of_its_conversion():
+    assert value("c = textscan('a 1 b 2', '%s %d'); q = class(c{2});") == "int32"
+    assert value("c = textscan('1 2 3', '%d8 %u16 %f32'); "
+                 "q = [class(c{1}) class(c{2}) class(c{3})];") == "int8uint16single"
+    assert value("c = textscan('9007199254740993', '%d64'); "
+                 "q = c{1} == int64(9007199254740993);") == 1
+    assert value("c = textscan('1,2', '%d %d', 'Delimiter', ',', 'CollectOutput', 1); "
+                 "q = isequal(c{1}, int32([1 2]));") is True
+
+
+def test_tfdata_pads_the_shorter_one():
+    assert value("[n, d] = tfdata(1 / tf(1, [1 1]), 'v'); q = [n; d];").tolist() \
+        == [[1, 1], [0, 1]]
+
+
+def test_small_ones():
+    assert value("q = isobject(containers.Map());") is True
+    assert value("q = datestr(736330.75, 'HH:MM PM');") == " 6:00 PM"
+
+
 def test_nearest_goes_up_half_way():
     assert value("q = interp2(1:3, 1:2, [1 2 3; 4 5 6], 2.5, 1.5, 'nearest');") == 6
     assert value("q = interp2([1 2; 3 4], [1.4 1.5 2], [1 1 1], 'nearest');").tolist() \

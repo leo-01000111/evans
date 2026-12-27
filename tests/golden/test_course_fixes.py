@@ -636,7 +636,8 @@ def test_coordinates_go_there_and_back():
 
 
 def test_etime():
-    check("x = etime([2024 2 28 23 59 58], [2024 3 1 0 0 1.5]);",
+    # The later time comes first, as in etime(clock, t0).
+    check("x = etime([2024 3 1 0 0 1.5], [2024 2 28 23 59 58]);",
           86400 + 3.5)
 
 

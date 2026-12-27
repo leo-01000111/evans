@@ -70,7 +70,7 @@ class ClassLibrary:
         return p is not None and not p.hidden
 
     def f_isobject(self, x):
-        return isinstance(x, ClassObject)
+        return isinstance(x, (ClassObject, _mr.MapObject))
 
     def f_isvalid(self, x):
         if hasattr(x, "_ml_graphic"):
