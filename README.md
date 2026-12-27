@@ -420,10 +420,10 @@ there would set an exit code and print nothing.
 ## Known limitations
 
 These are known and written down. A missing feature stops with an error. The first four
-can differ from MATLAB without one. They are fixed in
-1.x releases, not before 1.0, unless 2.0 is named. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
+can give an answer that differs from MATLAB's without one; smaller differences are
+further down and in the roadmap. They are fixed in 1.x releases, unless 2.0 is named. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
 
-- **`randi` after `rng(0)`** does not draw MATLAB's numbers. `rand` does.
+- **`randi` and `randn` after `rng(0)`** do not draw MATLAB's numbers. `rand` does.
 - **`dcgain` of a plant with five or more slow poles sampled very fast** (0.1 ms) can be
   `Inf`: its coefficients no longer hold the answer. Use a state-space model.
 - **`minreal` of a badly scaled state-space model** can keep a state too many. The

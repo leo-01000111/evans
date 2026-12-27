@@ -50,24 +50,26 @@ ARROW = ('<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g trans
 #: (file, nav label, page title, description, source). A source is a fragment
 #: in pages/ or the name of a generator in reference.py.
 PAGES = [
-    ("index.html", "Home", "A control-systems workbench",
-     "Classical and modern control, a block-diagram simulator and a MATLAB-shaped "
-     "command window in one desktop app. Free for Windows and Apple Silicon Macs, "
-     "or run it from source.",
+    ("index.html", "Home", "Free control-systems software: Bode, root locus, block diagrams",
+     "Type a transfer function and see its step response, Bode plot and root locus. "
+     "Drag a pole, draw block diagrams, run MATLAB scripts. Free, for Windows and Mac.",
      "home.html"),
-    ("install.html", "Install", "Install Evans",
-     "Download the Windows or Mac build, get past SmartScreen or Gatekeeper, or run "
-     "Evans from source.",
+    ("install.html", "Install", "Download for Windows and Mac, or run from source on Linux",
+     "Download the Windows or Mac build, what to do about the first-run warning, and "
+     "how to run Evans from source on Linux.",
      "install.html"),
-    ("tour.html", "Tour", "A tour of Evans",
-     "The workspaces, the pane grid, the console, scripts, figures, the simulator, "
-     "the design apps and snapshots.", "tour.html"),
-    ("commands.html", "Commands", "Console commands",
-     "Every console command, generated from the code.", "commands_page"),
-    ("blocks.html", "Blocks", "Simulator blocks",
-     "Every simulator block and its parameters, generated from the code.", "blocks_page"),
-    ("compatibility.html", "MATLAB scripts", "MATLAB compatibility",
-     "What a MATLAB script or live script can use in Evans.", "compatibility.html"),
+    ("tour.html", "Tour", "A tour: plots, root locus, simulator and console",
+     "What each part of Evans does, with pictures: linked plots, pole dragging, PID "
+     "tuning, block diagrams, scripts and figures.", "tour.html"),
+    ("commands.html", "Commands", "Control commands: tf, bode, rlocus, margin, lqr",
+     "Every control command in the Evans console, with its arguments and an example, "
+     "and a picture of the plot where it draws one.", "commands_page"),
+    ("blocks.html", "Blocks", "Block-diagram simulator: every block",
+     "Every block of the Evans simulator with its parameters: sources, transfer functions, "
+     "PID, saturation, logic, scopes and more.", "blocks_page"),
+    ("compatibility.html", "MATLAB scripts", "Run MATLAB .m and .mlx files in Evans",
+     "What a MATLAB script or live script can use in Evans, how to run one, and what "
+     "is missing.", "compatibility.html"),
     ("patch-notes.html", "Patch notes", "Patch notes",
      "Every change to Evans since the first build.",
      "patch-notes.html"),
@@ -166,14 +168,14 @@ set(out&&d<0&&!h.classList.contains("nav-open"));}},{{passive:true}});}})();
   <footer class="site-footer" aria-label="Site footer">
     <div role="separator"><svg class="hp-marking" width="100%" height="28" aria-hidden="true" focusable="false"><defs><pattern id="hp-mk-evans" width="36" height="28" patternUnits="userSpaceOnUse"><rect class="edge" x="0.5" y="11.5" width="20" height="5" fill="currentColor" stroke-width="1"></rect></pattern></defs><rect x="0" y="0" width="100%" height="28" fill="url(#hp-mk-evans)"></rect></svg></div>
     <div class="site-footer__row">
-      <p class="site-footer__copy data">Evans {version} · GPL v3 licence · © Leon Górecki</p>
+      <p class="site-footer__copy data">Evans {version} · <a href="https://github.com/leo-01000111/evans/blob/main/LICENSE">GPL v3 licence</a>, Cedric under <a href="https://github.com/leo-01000111/evans/blob/main/LICENSE-CEDRIC">his own</a> · © Leon Górecki</p>
       <p class="site-footer__links data"><a href="{repo}">GitHub</a> · <a href="{releases}">Releases</a> · <a href="patch-notes.html">Patch notes</a> · <a href="issues.html">Known issues</a> · <a href="issues.html#report">Report an issue</a> · <a href="privacy.html">Privacy and legal</a> · <a href="{kofi}">Buy me a coffee</a> · <a href="{home}">leongorecki.eu</a></p>
     </div>
     <p class="site-footer__note">MATLAB and Simulink are registered trademarks of The MathWorks, Inc. Evans is an independent project, not affiliated with or endorsed by MathWorks.</p>
   </footer>
   <script>
 (function(){{var l=location;if(l.hostname==="localhost"||l.hostname==="127.0.0.1")return;
-var u="https://stats.leongorecki.eu/e",o={{p:l.pathname,r:document.referrer,h:l.hostname}};if(/(?:^|; )lg_me=1/.test(document.cookie))o.m=1;var b=JSON.stringify(o);
+var u="https://stats.leongorecki.eu/e",o={{p:l.pathname,r:document.referrer.split("?")[0],h:l.hostname}};if(/(?:^|; )lg_me=1/.test(document.cookie))o.m=1;var b=JSON.stringify(o);
 try{{if(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{{type:"text/plain"}})))return}}catch(e){{}}
 try{{fetch(u,{{method:"POST",body:b,keepalive:true,mode:"cors",headers:{{"content-type":"text/plain"}}}})}}catch(e){{}}}})();
   </script>
@@ -196,6 +198,8 @@ def nav(current: str) -> str:
 
 #: Screenshots a page can show with ``@@shot:name@@``, and what each shows.
 SHOTS = {
+    "theme": "Four panes over one loop: step response, Bode plot, root locus and "
+             "step metrics.",
     "model": "The Model workspace: a block diagram with two PI loops around a "
              "saturating actuator, and a scope comparing their step responses with "
              "and without anti-windup.",
@@ -208,28 +212,56 @@ SHOTS = {
 _SHOT = re.compile(r"@@shot:(\w+)@@")
 
 
+#: The same subjects on a phone, where a whole window is too small to read:
+#: what each picture shows, and its height at a width of 800.
+PHONE_SHOTS = {
+    "theme": ("A closed-loop step response marked with its rise time, overshoot, "
+              "settling time and final value.", 600),
+    "model": ("Part of a block diagram, a PI controller built from two gains and an "
+              "integrator, and the scope comparing the step responses with and "
+              "without anti-windup.", 900),
+    "console": ("The Console: stepinfo printed for a second-order system.", 680),
+    "design": ("The Design tab: the gain, the damping and overshoot to aim for, the "
+               "margins, and the root locus with a pole to drag.", 1280),
+}
+
+
 def themed_shot(name: str) -> str:
-    """A screenshot in the theme the page is in: the other one is not loaded."""
-    alt = reference.esc(SHOTS[name])
+    """A screenshot in the theme the page is in, and on a phone the part of it
+    that can be read there. The browser loads only the one it shows."""
+    phone, height = PHONE_SHOTS[name]
     return '<figure class="shot">' + "".join(
-        f'<img class="shot__{mode}" src="assets/shots/{name}-{mode}.png" width="1800" '
-        f'height="1075" loading="lazy" alt="{alt}" />'
+        f'<img class="shot__{mode} shot--{where}" src="assets/shots/{file}-{mode}.webp" '
+        f'width="{w}" height="{h}" loading="lazy" alt="{reference.esc(alt)}" />'
+        for where, file, w, h, alt in (
+            ("wide", name, 1800, 1075, SHOTS[name]),
+            ("phone", f"phone-{name}", 800, height, phone))
         for mode in ("day", "night")) + "</figure>"
+
+
+def smaller(picture: Path, target: Path) -> None:
+    """A screenshot as lossless WebP, about half the size of its PNG."""
+    from PIL import Image
+    with Image.open(picture) as image:
+        image.convert("RGB").save(target, "WEBP", lossless=True, method=6)
 
 
 def build(out: Path) -> dict:
     if out.exists():
+        # .nojekyll is written last: an earlier build has it, a folder named by
+        # mistake does not.
+        if any(out.iterdir()) and out != SITE / "_build" and not (out / ".nojekyll").exists():
+            raise SystemExit(f"{out} holds something other than a built site; not replacing it")
         shutil.rmtree(out)
     # assets/blocks/ is inlined into blocks.html, not served.
     shutil.copytree(SITE / "assets", out / "assets", ignore=shutil.ignore_patterns("blocks"))
     shutil.copy(ROOT / "src/evans/ui/icons/app.svg", out / "assets/evans.svg")
     (out / "assets/shots").mkdir()
-    for shot in ("theme-day.png", "theme-night.png"):
-        shutil.copy(ROOT / "docs" / shot, out / "assets/shots" / shot)
-    for shot in SHOTS:
-        for mode in ("day", "night"):
-            shutil.copy(ROOT / "docs/screenshots" / f"{shot}-{mode}.png",
-                        out / "assets/shots" / f"{shot}-{mode}.png")
+    for mode in ("day", "night"):
+        for shot in [*SHOTS, *(f"phone-{s}" for s in PHONE_SHOTS)]:
+            folder = "docs" if shot == "theme" else "docs/screenshots"
+            smaller(ROOT / folder / f"{shot}-{mode}.png",
+                    out / f"assets/shots/{shot}-{mode}.webp")
 
     generated: dict[str, tuple[str, dict]] = {}
     stats: dict = {}

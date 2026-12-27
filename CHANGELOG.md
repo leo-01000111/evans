@@ -7,6 +7,12 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Examples
+
+- The PID saturation example is laid out so that no wire runs behind a block.
+
 ## 1.0.2 - 2026-12-26
 
 Clearer plots and controls, help when something goes wrong, a safer Cedric, and wrong

@@ -15,7 +15,8 @@ routes = [
   { pattern = "www.leongorecki.eu/evans/dl/*", zone_name = "leongorecki.eu" },
 ]
 
-# count:windows and count:mac hold the totals; seen:* the day's visitor hashes.
+# count:windows and count:mac hold the totals, count:visit:* and
+# count:download:* those of each channel; seen:* the day's visitor hashes.
 kv_namespaces = [
   { binding = "DL", id = "f1fe87738c1d40bda4580c088578cf5c" },
 ]

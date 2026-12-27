@@ -58,13 +58,22 @@ addEventListener("hashchange",function(){var t=document.getElementById(location.
         </ol>
         <p>Both downloads include <code>Evans-check.exe</code>, a self-test to run from a terminal. Its exit code is the number of failures.</p>
 
-        <h3 id="smartscreen">The SmartScreen warning</h3>
-        <p>The Windows build is not code-signed yet, so on the first run SmartScreen may show a blue <strong>Windows protected your PC</strong> window. Windows shows it for unsigned programs.</p>
+        <h3 id="smartscreen">The warnings on the way</h3>
+        <p>The Windows build is not code-signed yet, so Windows does not know who made it and asks first.</p>
         <ol>
-          <li>Click <strong>More info</strong>.</li>
-          <li>Check that the app is <code>Evans.exe</code>, then click <strong>Run anyway</strong>.</li>
+          <li>Your browser may hold the file back. In Edge, open the downloads list, click <strong>…</strong> next to the file, then <strong>Keep</strong>, <strong>Show more</strong> and <strong>Keep anyway</strong>.</li>
+          <li>When you open the file, a blue <strong>Windows protected your PC</strong> window may appear. Click <strong>More info</strong>.</li>
+          <li>Check that the app is <code>Evans-Setup-@@version@@.exe</code> (or <code>Evans.exe</code> from the zip) and that you downloaded it from this site or its GitHub page; you can also <a href="#verify">check the file</a>. The publisher shows as unknown. Then click <strong>Run anyway</strong>.</li>
         </ol>
-        <p>Windows remembers the choice.</p>
+        <p>Windows may ask again for a new version.</p>
+
+        <h3 id="blocked">No <em>Run anyway</em> button?</h3>
+        <p>Then this PC blocks programs it does not recognise, and probably both the installer and the zip. There are two usual reasons:</p>
+        <ul>
+          <li><strong>Smart App Control</strong>, a protection some Windows 11 PCs have switched on. It has no exception for a single app.</li>
+          <li><strong>A school or company PC</strong>, where the administrator decides what may run.</li>
+        </ul>
+        <p>Please leave the protection on. If you may use Python on that PC, you can try Evans <a href="#source">from source</a>, though Smart App Control can block parts of Python packages too. Otherwise use another computer.</p>
       </div>
 
       <div class="card prose" id="macos">
@@ -116,7 +125,7 @@ addEventListener("hashchange",function(){var t=document.getElementById(location.
           <tbody>
             <tr><th scope="row">System</th><td>Windows 10 or 11, 64-bit</td><td>macOS 13 Ventura or newer</td><td>glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35 or later</td></tr>
             <tr><th scope="row">Processor</th><td>64-bit Intel or AMD</td><td>Apple Silicon (M1 or later). Intel Macs: from source</td><td>x86-64; ARM64 needs glibc 2.39 (Ubuntu 24.04)</td></tr>
-            <tr><th scope="row">Disk space</th><td>About 300 MB</td><td>About 300 MB</td><td>About 1 GB with Python’s packages, most of it Qt</td></tr>
+            <tr><th scope="row">Disk space</th><td>About 350 MB</td><td>About 300 MB</td><td>About 1 GB with Python’s packages, most of it Qt</td></tr>
             <tr><th scope="row">Screen</th><td colspan="3">1280 × 720 or larger; comfortable at 1920 × 1080</td></tr>
             <tr><th scope="row">Python</th><td colspan="2">Not needed: the app brings its own</td><td>3.12 or newer</td></tr>
             <tr><th scope="row">Internet</th><td colspan="3">Not needed to run. Evans goes online to check for a newer release once a day, which you can turn off in Preferences (Ctrl+, or ⌘, on a Mac). Cedric, once you set up a key, also goes online: each question sends the code, loop or model in view to OpenRouter</td></tr>

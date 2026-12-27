@@ -152,9 +152,11 @@ def pid_saturation() -> SimModel:
     # Anti-windup: Kp·e + Ki·∫e, the integral limited to the clip's range.
     y = 300
     m.add("Sum", "e_a", x=-STEP, y=y, signs="+-")
-    m.add("Gain", "Kp_a", x=0, y=y - 60, gain=2.0)
-    m.add("Gain", "Ki_a", x=0, y=y + 60, gain=4.0)
-    m.add("Integrator", "I_a", x=STEP, y=y + 60, limit=True, upper=1.5,
+    # The integral path is above the straight one, so that no wire passes
+    # behind a block and the feedback runs below everything.
+    m.add("Gain", "Kp_a", x=0, y=y, gain=2.0)
+    m.add("Gain", "Ki_a", x=0, y=y - 100, gain=4.0)
+    m.add("Integrator", "I_a", x=STEP, y=y - 100, limit=True, upper=1.5,
           lower=-1.5)
     m.add("Sum", "pi_a", x=2 * STEP, y=y, signs="++")
     m.add("Saturation", "u_a", x=3 * STEP, y=y, upper=1.5, lower=-1.5)
@@ -163,8 +165,8 @@ def pid_saturation() -> SimModel:
     m.connect("e_a", "Kp_a")
     m.connect("e_a", "Ki_a")
     m.connect("Ki_a", "I_a")
-    m.connect("Kp_a", "pi_a.in1")
-    m.connect("I_a", "pi_a.in2")
+    m.connect("I_a", "pi_a.in1")
+    m.connect("Kp_a", "pi_a.in2")
     m.connect("pi_a", "u_a")
     m.connect("u_a", "G_a")
     m.connect("G_a", "e_a.in2")

@@ -25,6 +25,8 @@ Scenes and where they go (``--out DIR`` writes every file flat into DIR instead)
     console   docs/screenshots/console-{day,night}.png
     design    docs/screenshots/design-{day,night}.png    (these last three are on
               the site too)
+    phone-*   docs/screenshots/phone-*-{day,night}.png   (one part of Evans at
+              twice its size, for the site on a phone)
 
 The size is 1800x1075 by default, the size of the two theme pictures the README
 and the site already use (their ``width`` and ``height``); change it with
@@ -74,6 +76,9 @@ class Scene:
     summary: str
     #: Puts the window in the scene's state; see the ``_scene_*`` functions.
     prepare: Callable[..., None]
+    #: For a phone picture: given the window, the widgets to show, one above
+    #: the other. None saves the whole window.
+    parts: Callable[..., list] | None = None
 
     def filename(self, mode: str) -> str:
         return self.pattern.format(mode=mode)
@@ -217,6 +222,68 @@ def _scene_design(win, workdir: Path) -> None:
     _settle(2500)
 
 
+# ── Phone pictures: one part of Evans, large enough to read ───────────────
+
+#: Width of a phone picture in Evans's own pixels; it is saved at twice that.
+PHONE_WIDTH = 400
+
+
+def _alone(widget, height: int):
+    """``widget`` taken out of the window and given a phone's width."""
+    from PySide6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+    home = widget.parentWidget()
+    if home and isinstance(home.parentWidget(), QScrollArea):
+        home.parentWidget().takeWidget()       # or it keeps forcing its size
+    box = QWidget()
+    row = QVBoxLayout(box)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addWidget(widget)
+    box.resize(PHONE_WIDTH, height)
+    box.show()
+    widget.show()
+    _settle(500)
+    return box
+
+
+def _phone_analyse(win) -> list:
+    return [_alone(win._grid.plot_panes()[0]._content, 300)]
+
+
+def _phone_model(win) -> list:
+    """The controller of the lower loop, and the scope under it."""
+    import pyqtgraph as pg
+    from PySide6.QtCore import QRectF, Qt
+    tab = win._sim_tab
+    scope = next(iter(tab.docked_scopes().values())).findChildren(pg.PlotWidget)[0]
+    canvas = tab._canvas
+    canvas.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    canvas.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    boxes = [_alone(canvas, 170), _alone(scope, 280)]
+    canvas.fitInView(QRectF(-110, 140, 660, 250), Qt.KeepAspectRatio)
+    _settle(400)
+    return boxes
+
+
+def _scene_metrics(win, workdir: Path) -> None:
+    from evans.ui.workspace import Workspace
+    win.show_workspace(Workspace.CONSOLE)
+    win._console.execute("G = tf(4,[1 2 4]);")
+    win._console.execute("stepinfo(G)")
+    _settle(800)
+
+
+def _phone_console(win) -> list:
+    return [_alone(win._console.console, 340)]
+
+
+def _phone_design(win) -> list:
+    box = _alone(win.show_design("gain").designer, 640)
+    if box.focusWidget():
+        box.focusWidget().clearFocus()
+        _settle(100)
+    return [box]
+
+
 SCENES: tuple[Scene, ...] = (
     Scene("analyse", "docs", "theme-{mode}.png",
           "Analyse, 2x2 grid, G = 4/(s^2+2s+4)", _scene_analyse),
@@ -228,6 +295,14 @@ SCENES: tuple[Scene, ...] = (
           "the Console with step metrics and two figures", _scene_console),
     Scene("design", "docs/screenshots", "design-{mode}.png",
           "Analyse, the step response and the root locus to drag", _scene_design),
+    Scene("phone-theme", "docs/screenshots", "phone-theme-{mode}.png",
+          "the step response alone", _scene_analyse, _phone_analyse),
+    Scene("phone-model", "docs/screenshots", "phone-model-{mode}.png",
+          "part of the PID diagram, and the scope", _scene_model, _phone_model),
+    Scene("phone-console", "docs/screenshots", "phone-console-{mode}.png",
+          "stepinfo in the console", _scene_metrics, _phone_console),
+    Scene("phone-design", "docs/screenshots", "phone-design-{mode}.png",
+          "the gain panel", _scene_design, _phone_design),
 )
 
 
@@ -331,6 +406,37 @@ def _make_window(size: tuple[int, int]):
     return win
 
 
+def _unfocus(win) -> None:
+    """Take the focus frame off a button: beside the current workspace's own
+    mark it reads as a second selection. The console's prompt keeps it."""
+    from PySide6.QtWidgets import QAbstractButton
+    focused = win.focusWidget()
+    if isinstance(focused, QAbstractButton):
+        focused.clearFocus()
+        _settle(100)
+
+
+def _photograph(boxes: list, path: Path) -> None:
+    """The boxes one above the other, at twice their size."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QPainter, QPixmap
+    picture = QPixmap(2 * PHONE_WIDTH, 2 * sum(b.height() for b in boxes))
+    y = 0
+    for box in boxes:
+        part = QPixmap(2 * box.width(), 2 * box.height())
+        part.setDevicePixelRatio(2)
+        part.fill()
+        box.render(part)
+        part.setDevicePixelRatio(1)
+        painter = QPainter(picture)
+        painter.drawPixmap(QPoint(0, y), part)
+        painter.end()
+        y += part.height()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not picture.save(str(path), "PNG"):
+        raise RuntimeError(f"could not write {path}")
+
+
 def _save(win, path: Path, size: tuple[int, int]) -> None:
     from PySide6.QtCore import Qt
     pixmap = win.grab()
@@ -359,7 +465,11 @@ def capture(args: argparse.Namespace) -> list[Path]:
                 try:
                     scene.prepare(win, settings_dir)
                     path = scene.destination(mode, args.out)
-                    _save(win, path, args.size)
+                    if scene.parts:
+                        _photograph(scene.parts(win), path)
+                    else:
+                        _unfocus(win)
+                        _save(win, path, args.size)
                     written.append(path)
                     print(f"{scene.name:8s} {mode:6s} -> {path}")
                 finally:

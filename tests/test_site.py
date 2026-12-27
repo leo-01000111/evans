@@ -102,8 +102,9 @@ def test_shared_links_have_a_picture_and_the_tour_shows_the_app(tmp_path):
     tour = (tmp_path / "tour.html").read_text(encoding="utf-8")
     for name in build.SHOTS:
         for mode in ("day", "night"):
-            assert (tmp_path / f"assets/shots/{name}-{mode}.png").is_file()
-            assert f"assets/shots/{name}-{mode}.png" in tour
+            for shot in (name, f"phone-{name}"):        # a phone gets a part, readable
+                assert (tmp_path / f"assets/shots/{shot}-{mode}.webp").is_file()
+                assert f"assets/shots/{shot}-{mode}.webp" in tour
 
 
 def test_a_phone_gets_one_install_screen_with_a_way_to_the_whole_page(tmp_path):
@@ -124,3 +125,34 @@ def test_styles_and_scripts_change_address_with_their_content(tmp_path):
         text = page.read_text(encoding="utf-8")
         assert re.search(r'"assets/site\.css\?v=[0-9a-f]{8}"', text), page.name
         assert not re.search(r'"assets/[\w.-]+\.(css|js)"', text), page.name
+
+
+def test_the_home_page_opens_on_the_app_moving_in_both_themes(tmp_path):
+    build = _build_module()
+    build.build(tmp_path)
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    top = home.split("data-loop")[1].split("</figure>")[0]
+    for mode in ("day", "night"):
+        for kind in ("mp4", "webp"):
+            assert (tmp_path / f"assets/video/drag-{mode}.{kind}").is_file()
+            assert f"assets/video/drag-{mode}.{kind}" in top
+    assert "<button" in top, "a picture that moves by itself needs a pause button"
+
+
+def test_the_channels_of_the_counter_are_words_the_site_passes_on():
+    import re
+
+    worker = (ROOT / "worker/src/index.js").read_text(encoding="utf-8")
+    script = (ROOT / "site/assets/download.js").read_text(encoding="utf-8")
+    names = re.findall(r'"(\w+)"', re.search(r"CHANNELS = \[(.*?)\]", worker)[1])
+    accepted = re.search(r"from=\((\[a-z\]\{\d+,\d+\})\)", script)[1]
+    assert names and all(re.fullmatch(accepted, name) for name in names)
+
+
+def test_the_build_does_not_empty_a_folder_that_is_not_a_built_site(tmp_path):
+    import pytest
+
+    (tmp_path / "thesis.txt").write_text("mine", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        _build_module().build(tmp_path)
+    assert (tmp_path / "thesis.txt").read_text(encoding="utf-8") == "mine"

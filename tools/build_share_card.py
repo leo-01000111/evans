@@ -57,8 +57,8 @@ def main() -> None:
 
     text(182, 110, 92, QFont.Black, "#f5f5f2", "Evans")
     text(304, 170, 34, QFont.DemiBold, "#f5f5f2",
-         "Control analysis, block diagrams and MATLAB scripts in one app")
-    text(476, 50, 28, QFont.Bold, "#f5c518", "Free, with open code")
+         "Free software for control systems")
+    text(420, 90, 26, QFont.Bold, "#f5c518", "Bode, root locus, block diagrams, MATLAB scripts")
     text(520, 50, 24, QFont.Medium, "#a4a7ad", "Windows and Mac")
     p.end()
     if not card.save(str(OUT), "PNG"):

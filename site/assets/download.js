@@ -166,6 +166,21 @@
   function direct(b) { return b.hasAttribute("data-download-direct"); }
   function sent(b) { return b.hasAttribute("data-download-source"); }
 
+  // ── where the visitor came from ──
+
+  /* A link given to one place (dl/from/ig, see worker/src/index.js) opens the
+     site with ?from=ig. The word goes along from page to page and to the
+     download link, in the address only: nothing is stored. */
+  var from = (/[?&]from=([a-z]{2,10})(?:&|$)/.exec(location.search) || [])[1];
+  function tagged(url) { return from ? url + "?from=" + from : url; }
+  if (from) ["click", "auxclick"].forEach(function (event) {
+    document.addEventListener(event, function (e) {
+      var a = e.target.closest && e.target.closest("a[href]");
+      var page = a && /^([\w-]+\.html)(#.*)?$/.exec(a.getAttribute("href"));
+      if (page) a.setAttribute("href", tagged(page[1]) + (page[2] || ""));
+    }, true);
+  });
+
   // ── the latest release ──
 
   var release = null;
@@ -219,7 +234,7 @@
     buttons.forEach(function (b) {
       if (!direct(b) || sent(b)) return;
       b.setAttribute("data-download-fallback", b.getAttribute("href"));
-      b.href = COUNTER + slug;
+      b.href = tagged(COUNTER + slug);
     });
     Promise.all([latest(), counter()]).then(function (got) {
       var rel = got[0], counted = !!got[1];
@@ -234,7 +249,7 @@
           line(b, "size", counted ? kind : "All downloads on GitHub");
           return;
         }
-        b.href = counted ? COUNTER + slug : f.browser_download_url;
+        b.href = counted ? tagged(COUNTER + slug) : f.browser_download_url;
         b.setAttribute("title", f.name);
         b.setAttribute("data-download-release", rel.html_url);
         line(b, "size", kind + " size: " + Math.round(f.size / 1048576) +
@@ -248,7 +263,8 @@
 
   function windows(buttons) {
     var steps = [
-      "Open the downloaded <code>Evans-Setup</code> file.",
+      "Open the downloaded <code>Evans-Setup</code> file. If the browser holds " +
+        "it back, choose <strong>Keep</strong>.",
       "If Windows says <em>Windows protected your PC</em>, click " +
         "<strong>More info</strong>, then <strong>Run anyway</strong>. " +
         '<a href="#smartscreen">Why</a>',
@@ -259,8 +275,8 @@
       label(b, b.hasAttribute("data-download-short") ? "Download"
                                                      : "Download for Windows");
       if (direct(b)) b.addEventListener("click", function () {
-        started(b, steps, 'No installing allowed on this PC? ' +
-                '<a href="#windows">Take the portable zip</a>.');
+        started(b, steps, 'No <em>Run anyway</em> button? ' +
+                '<a href="#blocked">What that means</a>.');
       });
     });
     file(buttons, INSTALLER, "Installer", "windows");
@@ -326,7 +342,7 @@
    * messages, notes), or the link on the clipboard where there is none.
    */
   function send() {
-    var url = "https://evans.leongorecki.eu/install.html";
+    var url = tagged("https://evans.leongorecki.eu/install.html");
     var canShare = !!navigator.share;
     if (!canShare && !navigator.clipboard) return;
     Array.prototype.forEach.call(document.querySelectorAll("[data-send]"), function (b) {

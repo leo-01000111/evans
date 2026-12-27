@@ -38,9 +38,9 @@
     <section class="proj-section" id="limitations">
       <div class="card prose notes">
         <h2>Known limitations</h2>
-        <p>Known and written down. A missing feature stops with an error. The first four can differ from MATLAB without one. They are fixed in 1.x releases, unless 2.0 is named.</p>
+        <p>Known and written down. A missing feature stops with an error. The first four can give an answer that differs from MATLAB's without one; smaller differences are further down and in the <a href="https://github.com/leo-01000111/evans/blob/main/docs/ROADMAPv2.md">roadmap</a>. They are fixed in 1.x releases, unless 2.0 is named.</p>
         <ul>
-          <li><code>randi</code> after <code>rng(0)</code> does not draw MATLAB's numbers. <code>rand</code> does.</li>
+          <li><code>randi</code> and <code>randn</code> after <code>rng(0)</code> do not draw MATLAB's numbers. <code>rand</code> does.</li>
           <li><code>dcgain</code> of a plant with five or more slow poles sampled very fast (0.1 ms) can be <code>Inf</code>: its coefficients no longer hold the answer. Use a state-space model.</li>
           <li><code>minreal</code> of a badly scaled state-space model can keep a state too many. The response is right.</li>
           <li><code>zn</code> treats a sampled plant as a continuous one.</li>
