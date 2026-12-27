@@ -17,7 +17,7 @@ State-space model from the matrices A, B, C and D, or a state-space realisation 
 
 `sys = ss(D)` is a static gain: a model with no states and `y = D u`, one output per row of `D` and one input per column.
 
-`sys = ss(G)` returns a state-space realisation of the transfer function `G`, the same one [tf2ss](tf2ss) gives.
+`sys = ss(G)` returns a state-space realisation of the transfer function `G`, the same one [tf2ss](tf2ss) gives. A matrix of transfer functions becomes one model with as few states as possible.
 
 The matrices are shown when the model is displayed. To get them back as variables, use [ssdata](ssdata).
 

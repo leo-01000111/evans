@@ -25,6 +25,7 @@ import numpy as np
 
 from ..core import discrete as _discrete
 from ..core import freqresp as _freq
+from ..core import interconnect as _ic
 from ..core import margins as _margins
 from ..core import minphase as _minphase
 from ..core import observers as _obs
@@ -77,9 +78,19 @@ def ss(A, B=None, C=None, D=None, dt=None):
     if dt is not None:
         _sample_time(dt)                  # a scalar, or an error
     if B is None:
+        if _ic.is_transfer_matrix(A):
+            return _realised(A)
         return _to_ss(A) if isinstance(A, ctl.TransferFunction) else A
     sys = _ss.state_space(A, B, C, D)
     return ctl.ss(sys.A, sys.B, sys.C, sys.D, _sample_time(dt)) if dt         else sys
+
+
+def _realised(sys):
+    """A transfer matrix in state space; any other model as it is."""
+    try:
+        return _ic.realised(sys)
+    except ValueError as exc:
+        raise _matlab_error(str(exc)[0].upper() + str(exc)[1:]) from None
 
 
 def _sample_time(dt):
@@ -243,7 +254,24 @@ def feedback(forward, back=1, sign=-1):
                           "feedback) or -1 (negative feedback).")
     forward = _real_gain(forward, "feedback")
     back = _real_gain(back, "feedback")
-    forward, back = _rank_up(forward, back)
+    ny, nu = forward.noutputs, forward.ninputs
+    size = ((back.noutputs, back.ninputs) if isinstance(back, ctl.LTI)
+            else np.atleast_2d(back).shape)
+    if size != (nu, ny):
+        raise _matlab_error(
+            f"feedback: the feedback path must be {nu} by {ny} here (outputs "
+            f"by inputs), and it is {size[0]} by {size[1]}."
+            + (f" For unit feedback of every output write "
+               f"feedback(G, eye({ny}))." if ny == nu else ""))
+    if ny * nu > 1 and isinstance(forward, ctl.TransferFunction) \
+            and not isinstance(back, ctl.StateSpace):
+        closed = ctl.feedback(_realised(forward), _ic.to_state_space(
+            back, forward.dt), sign=int(np.real(sign)))
+        out = _ic.transfer_matrix(closed)
+        out.input_labels, out.output_labels = (list(forward.input_labels),
+                                               list(forward.output_labels))
+        return out
+    forward, back = (_realised(g) for g in _rank_up(forward, back))
     return ctl.feedback(forward, back, sign=int(np.real(sign)))
 
 
@@ -260,8 +288,7 @@ def minreal(sys, tol=None):
     if isinstance(sys, ctl.TransferFunction):
         if sys.ninputs == sys.noutputs == 1:
             return _ss.cancel_common(sys, tol)
-        sys = _to_ss(sys)
-        return _tfu.ss_to_tf(_ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol))
+        return _ic.each_entry(lambda g: _ss.cancel_common(g, tol), sys)
     return _ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol)
 
 
@@ -276,7 +303,7 @@ def pole(sys):
 
 def zero(sys):
     """Zeros of a system, as an array."""
-    found = np.real_if_close(_ss.zeros_of(sys))
+    found = np.real_if_close(_ss.zeros_of(_realised(sys)))
     return found if found.size else np.zeros((0, 1))     # none: 0×1
 
 
@@ -1291,6 +1318,8 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None, *more):
             from .matlab_runtime import MatlabError
             raise MatlabError("c2d: PrewarpFrequency needs the 'tustin' "
                               "method.")
+    if _ic.is_transfer_matrix(sys):
+        return _ic.each_entry(lambda g: _discrete.c2d(g, dt, method, prewarp), sys)
     out = _discrete.c2d(sys, dt, method, prewarp)
     if hasattr(sys, "Kp") and prewarp is None:
         _discretised_gains(out, sys, float(dt), str(method).lower())
@@ -1334,6 +1363,8 @@ def d2c(sys, method: str = "zoh"):
     a transfer function — so ``d2c(c2d(G, Ts))`` round-trips to something you
     can compare with ``G`` directly.
     """
+    if _ic.is_transfer_matrix(sys):
+        return _ic.each_entry(lambda g: d2c(g, method), sys)
     recovered = _discrete.d2c(sys, method)
     if isinstance(sys, ctl.TransferFunction):
         G = _tfu.ss_to_tf(recovered)

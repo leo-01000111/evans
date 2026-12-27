@@ -16,7 +16,7 @@ Closed-loop system of a forward path with a feedback path, negative feedback unl
 
 `T = feedback(G, H, sign)` sets the sign at the summing junction: `-1` (the default) for negative feedback, `+1` for positive feedback, which gives `G/(1 - G*H)`.
 
-With a controller `C` and plant `G` in the forward path, write `feedback(C*G, 1)`. `G` and `H` can be transfer functions or state-space models, and a number acts as a gain. The result is not reduced: a pole and zero that cancel stay in it until you call [minreal](minreal).
+With a controller `C` and plant `G` in the forward path, write `feedback(C*G, 1)`. `G` and `H` can be transfer functions or state-space models, and a number acts as a gain. With several inputs and outputs `H` has one row per input of `G` and one column per output, so unity feedback is `feedback(G, eye(n))`. For one input and one output the result is not reduced: a pole and zero that cancel stay in it until you call [minreal](minreal).
 
 ## Example
 

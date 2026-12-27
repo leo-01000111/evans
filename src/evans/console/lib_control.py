@@ -367,9 +367,9 @@ class ControlLibrary:
         systems, labels, rest, _ = self._systems(args, names)
         _mr._need_system("bodemag", args, systems)
         if any(self._is_mimo(g) for g in systems):
-            raise MatlabError("bodemag: plotting a MIMO model is not supported "
-                              "in Evans; sigma(G) draws its largest and "
-                              "smallest gains.")
+            self._frequency_panels(self.f_bodemag, "Bode Diagram", systems,
+                                   labels, self._freq_grid(rest), None)
+            return None
         w = self._freq_grid(rest)
         grids = [_mr.api.bode(g, w=w, plot=False) for g in systems]
         if w is None and len(systems) > 1:

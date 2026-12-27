@@ -262,8 +262,6 @@ def test_cell_display_shows_sizes_and_handles(it):
 # The raw errors: MATLAB-style words, no Python class names
 MIMO = "G=tf({1 2;3 4},{[1 1] [1 2];[1 3] [1 4]}); "
 RAW_CASES = [
-    (MIMO + "feedback(G,eye(2))", "MIMO"),
-    (MIMO + "zero(G)", "MIMO"),
     (MIMO + "margin(G)", "MIMO"),
     (MIMO + "bandwidth(G)", "MIMO"),
     ("H=ss([-1 0;0 -2],[1 0;0 1],eye(2),zeros(2)); margin(H)", "MIMO"),

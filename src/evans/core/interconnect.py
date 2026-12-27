@@ -239,3 +239,74 @@ def sum_block(formula: str) -> ctl.StateSpace:
     gain = [[-1.0 if sign == "-" else 1.0 for sign, _ in terms]]
     return _named(ctl.StateSpace([], [], [], gain, None),
                   [n for _, n in terms], [left.strip()])
+
+
+# ──────────────────────────────────────────────────────────────
+#  Matrices of transfer functions
+# ──────────────────────────────────────────────────────────────
+
+def is_transfer_matrix(sys) -> bool:
+    return isinstance(sys, ctl.TransferFunction) and sys.ninputs * sys.noutputs > 1
+
+
+def realised(sys):
+    """A transfer matrix as its smallest state-space model, in which its
+    poles and zeros have their true multiplicity. Anything else as it is."""
+    from .statespace import minimal
+    if not is_transfer_matrix(sys):
+        return sys
+    states = to_state_space(sys)
+    return _named(minimal(states), sys.input_labels, sys.output_labels)
+
+
+def each_entry(change, sys) -> ctl.TransferFunction:
+    """The transfer matrix whose entries are ``change(entry)``."""
+    rows = [[change(sys[i, j]) for j in range(sys.ninputs)]
+            for i in range(sys.noutputs)]
+    out = ctl.tf([[np.asarray(g.num[0][0], float) for g in row] for row in rows],
+                 [[np.asarray(g.den[0][0], float) for g in row] for row in rows],
+                 rows[0][0].dt)
+    return _named(out, sys.input_labels, sys.output_labels)
+
+
+def transfer_matrix(sys: ctl.StateSpace) -> ctl.TransferFunction:
+    """A state-space model as transfer functions, each of its own order."""
+    from .statespace import minimal
+    from .tf_utils import ss_to_tf
+    rows = [[ss_to_tf(minimal(sys[i, j])) for j in range(sys.ninputs)]
+            for i in range(sys.noutputs)]
+    out = ctl.tf([[g.num[0][0] for g in row] for row in rows],
+                 [[g.den[0][0] for g in row] for row in rows], sys.dt)
+    return _named(out, sys.input_labels, sys.output_labels)
+
+
+def inverse(sys: ctl.TransferFunction) -> ctl.TransferFunction:
+    """The inverse of a square transfer matrix, by cofactors: the inverse of
+    a strictly proper one has more zeros than poles, which state space cannot
+    hold."""
+    from .statespace import cancel_common
+    n = sys.ninputs
+    entry = [[sys[i, j] for j in range(n)] for i in range(n)]
+
+    def tidy(g):
+        return cancel_common(g) if np.any(g.num[0][0]) else ctl.tf([0.0], [1.0], sys.dt)
+
+    def det(m):
+        if len(m) == 1:
+            return m[0][0]
+        total = ctl.tf([0.0], [1.0], sys.dt)
+        for j, g in enumerate(m[0]):
+            if np.any(g.num[0][0]):
+                minor = [[row[k] for k in range(len(m)) if k != j] for row in m[1:]]
+                total = tidy(total + (-1) ** j * g * det(minor))
+        return total
+
+    whole = det(entry)
+    if not np.any(whole.num[0][0]):
+        raise ValueError("the determinant of the model is zero.")
+    rows = [[tidy((-1) ** (i + j) * det(
+        [[entry[r][c] for c in range(n) if c != i] for r in range(n) if r != j]) / whole)
+        for j in range(n)] for i in range(n)] if n > 1 else [[1 / whole]]
+    out = ctl.tf([[g.num[0][0] for g in row] for row in rows],
+                 [[g.den[0][0] for g in row] for row in rows], sys.dt)
+    return _named(out, sys.output_labels, sys.input_labels)

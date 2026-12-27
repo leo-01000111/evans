@@ -1181,10 +1181,8 @@ def test_frequency_outputs_of_a_mimo_model_are_ny_nu_n(it, fn):
 
 
 @pytest.mark.parametrize("fn", ["bode", "nyquist", "nichols"])
-def test_plotting_a_mimo_frequency_response_is_refused_clearly(it, fn):
+def test_a_mimo_frequency_response_without_frequencies(it, fn):
     run(it, "G = ss([-1 0; 0 -2], eye(2), eye(2), 0);")
-    msg = error_of(it, f"{fn}(G)")
-    assert "MIMO" in msg and "not supported" in msg
     run(it, f"[m, p, w] = {fn}(G); sm = size(m);")     # no automatic grid
     assert _numbers(val(it, "sm")).tolist()[:2] == [2, 2]
 

@@ -439,15 +439,11 @@ further down and in the roadmap. They are fixed in 1.x releases, unless 2.0 is n
 - **`minreal` of a badly scaled state-space model** can keep a state too many. The
   response is right.
 - **`zn`** treats a sampled plant as a continuous one.
-- **MIMO transfer functions** have no `feedback`, `zero` or
-  conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
 - **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
 - **Three answers can differ slightly from MATLAB's**, because they are found
   numerically: `ode45` steps, `margin` and `allmargin` (Evans solves for the exact
   crossing), and `stepinfo` (read off a sampled response).
-- **MIMO `bode`, `nyquist` and `nichols` are not drawn.** Their numbers work
-  (`[m, p, w] = bode(G, w)` is `ny×nu×N`); only the grid of panels is missing.
 - **`classdef`** has no arrays of objects, `subsref`/`subsasgn`, property
   validation, `dynamicprops` or `@Class` folders.
 - **Symbolic functions** (`syms y(t)`, `f(x) = x^2`) and `dsolve` are not supported.

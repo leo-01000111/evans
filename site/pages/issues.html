@@ -43,10 +43,8 @@
           <li><code>dcgain</code> of a plant with five or more slow poles sampled very fast (0.1 ms) can be <code>Inf</code>: its coefficients no longer hold the answer. Use a state-space model.</li>
           <li><code>minreal</code> of a badly scaled state-space model can keep a state too many. The response is right.</li>
           <li><code>zn</code> treats a sampled plant as a continuous one.</li>
-          <li>MIMO transfer functions have no <code>feedback</code>, <code>zero</code> or conversion to <code>ss</code>, among others. <code>margin</code> works on no MIMO model. Each stops with an error.</li>
           <li>The <code>'InputDelay'</code> and <code>'OutputDelay'</code> time delays of a model are not supported.</li>
           <li>Three answers can differ slightly from MATLAB's, because they are found numerically: <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans solves for the exact crossing), and <code>stepinfo</code> (read off a sampled response).</li>
-          <li>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn. Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
           <li><code>classdef</code>: no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code> or <code>@Class</code> folders.</li>
           <li>Slow loops: a script that fills a grid point by point can take minutes; vectorised code does not. Planned for 2.0.</li>
           <li><code>eval</code> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>

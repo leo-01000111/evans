@@ -6677,6 +6677,7 @@ def _lti_norm(sys, p) -> float:
     if p != 2 and p != math.inf:
         raise MatlabError("The second input of the \"norm\" command must be "
                           "2 or Inf.")
+    sys = api._realised(sys)
     poles = np.asarray(ctl.poles(sys))
     unstable = (np.any(np.abs(poles) >= 1 - 1e-12) if sys.isdtime()
                 else np.any(poles.real >= -1e-12 * min(
@@ -6718,7 +6719,13 @@ def _lti_inverse(sys):
                           "outputs.")
     if isinstance(sys, ctl.TransferFunction) and sys.ninputs == 1:
         return 1 / sys
-    ss = sys if isinstance(sys, ctl.StateSpace) else to_ss(sys)
+    if isinstance(sys, ctl.TransferFunction):
+        from ..core.interconnect import inverse
+        try:
+            return inverse(sys)
+        except ValueError as exc:
+            raise MatlabError(f"inv: {exc}") from None
+    ss = sys
     d = np.asarray(ss.D, dtype=float)
     if np.linalg.matrix_rank(d) < d.shape[0]:
         raise MatlabError("The D matrix of the model must be invertible "
@@ -6726,7 +6733,7 @@ def _lti_inverse(sys):
     di = np.linalg.inv(d)
     a, b, c = (np.asarray(m, dtype=float) for m in (ss.A, ss.B, ss.C))
     out = ctl.StateSpace(a - b @ di @ c, b @ di, -di @ c, di, ss.dt)
-    return out if isinstance(sys, ctl.StateSpace) else ctl.tf(out)
+    return out
 
 
 def _text_to_double(x):
@@ -10848,6 +10855,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             dt = 1.0 if dt is True else float(dt)
             n = np.size(u) if np.ndim(u) < 2 or sys.ninputs == 1                 else np.shape(u)[0]
             t = np.arange(n) * dt
+        sys = api._realised(sys)
         try:
             out = api.lsim(sys, u, t, x0=x0, plot=(nargout == 0),
                            method=method)
@@ -10917,13 +10925,43 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def _is_mimo(sys) -> bool:
         return getattr(sys, "ninputs", 1) * getattr(sys, "noutputs", 1) != 1
 
+    def _frequency_panels(self, plot, title, systems, labels, w,
+                          options) -> None:
+        """One Bode, Nyquist or Nichols plot for each input and output."""
+        if w is None:
+            # The same frequencies in every panel: all that any of them needs.
+            grids = [np.asarray(api.bode(g[i, j], plot=False)[2])
+                     for g in systems for i in range(g.noutputs)
+                     for j in range(g.ninputs) if self._answers(g, i, j)]
+            if grids:
+                w = np.logspace(math.log10(min(float(g[0]) for g in grids)),
+                                math.log10(max(float(g[-1]) for g in grids)), 800)
+
+        def draw(channels, i, j):
+            extra = ([] if w is None else [w]) + ([options] if options else [])
+            plot(*channels, *extra, nargout=0)
+            spec = self.rt.figures.current
+            # One channel says nothing about the stability of the whole loop.
+            spec.extra.pop("counts", None)
+            if not any(self._answers(g, i, j) for g in systems):
+                spec.traces.clear()        # nothing gets through: an empty panel
+                spec.extra.pop("phase", None)
+        self._channel_panels(plot.__name__.removeprefix("f_"), title, systems,
+                             labels, draw)
+
     @staticmethod
-    def _no_mimo_plot(name, systems) -> None:
-        if any(_Library._is_mimo(g) for g in systems):
-            raise MatlabError(f"{name}: plotting a MIMO model is not "
-                              f"supported in Evans; ask for the outputs "
-                              f"([mag, phase] = {name}(G, w)) or use a "
-                              f"SISO model.")
+    def _answers(sys, i, j) -> bool:
+        """Whether output i hears input j at all."""
+        if isinstance(sys, ctl.TransferFunction):
+            return bool(np.any(sys.num[i][j]))
+        A, b, c = (np.asarray(m, float) for m in (sys.A, sys.B[:, j], sys.C[i, :]))
+        if sys.D[i, j]:
+            return True
+        for _ in range(sys.nstates):
+            if abs(c @ b) > 1e-12 * np.linalg.norm(c) * np.linalg.norm(b):
+                return True
+            b = A @ b
+        return False
 
     @staticmethod
     def _mimo_freq(sys, w, fetch):
@@ -10958,7 +10996,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("bode needs a system.")
         w = self._freq_grid(rest)
         if nargout == 0:
-            self._no_mimo_plot("bode", systems)
+            if any(self._is_mimo(g) for g in systems):
+                self._frequency_panels(self.f_bode, "Bode Diagram", systems,
+                                       labels, w, options)
+                return None
             if w is None and len(systems) > 1:
                 # One frequency axis spanning every system's own range.
                 grids = [np.asarray(api.bode(g, plot=False)[2])
@@ -11018,7 +11059,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         _need_system("nyquist", args, systems)
         w = self._freq_grid(rest)
         if nargout == 0:
-            self._no_mimo_plot("nyquist", systems)
+            if any(self._is_mimo(g) for g in systems):
+                self._frequency_panels(self.f_nyquist, "Nyquist Diagram",
+                                       systems, labels, w, options)
+                return None
             api.nyquist(*systems, w=w)
             spec = self.rt.figures.current
             if spec is not None:
@@ -11048,7 +11092,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         systems, labels, rest, _ = self._systems(args, names)
         _need_system("nichols", args, systems)
         if nargout == 0:
-            self._no_mimo_plot("nichols", systems)
+            if any(self._is_mimo(g) for g in systems):
+                self._frequency_panels(self.f_nichols, "Nichols Chart", systems,
+                                       labels, self._freq_grid(rest), None)
+                return None
         elif self._is_mimo(systems[0]):
             def one(g, grid):
                 d = api.nichols(g, w=grid, plot=False)
