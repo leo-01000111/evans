@@ -160,3 +160,9 @@ def test_sort_down_keeps_equal_values_in_order():
     assert list(np.ravel(v["p"])) == [4, 2, 3, 1]
     assert np.asarray(v["q"]).tolist() == [[2, 1], [2, 1]]
     assert list(np.ravel(v["k"])) == [1, 0, 1, 1]
+
+
+@pytest.mark.parametrize("x", ["datetime(2024, [3 1 3], 1)", "seconds([3 1 3])"])
+def test_dates_sorted_down_keep_equal_ones_in_order(x):
+    v = run(f"[t, p] = sort({x}, 'descend');")
+    assert list(np.ravel(v["p"])) == [1, 3, 2]

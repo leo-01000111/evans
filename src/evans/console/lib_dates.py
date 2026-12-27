@@ -468,12 +468,11 @@ class Datetime(_Vec):
         f = self.flat()
         key = np.where(np.isnat(f), np.iinfo(np.int64).max,
                        f.astype("datetime64[us]").astype(np.int64))
-        order = np.argsort(key, kind="stable")
-        if descend:
+        if descend:             # NaT first; equal dates keep their order
             nat = np.isnat(f)
-            order = np.concatenate([np.nonzero(nat)[0],
-                                    order[~nat[order]][::-1]])
-        return order
+            order = np.argsort(-key, kind="stable")
+            return np.concatenate([np.nonzero(nat)[0], order[~nat[order]]])
+        return np.argsort(key, kind="stable")
 
     def keys(self) -> np.ndarray:
         f = self.flat()
@@ -761,8 +760,8 @@ class Duration(_Vec):
         order = np.argsort(f, kind="stable")
         if str(mode).lower() == "descend":
             nat = np.isnan(f)
-            order = np.concatenate([np.nonzero(nat)[0],
-                                    order[~nat[order]][::-1]])
+            order = np.argsort(-f, kind="stable")
+            order = np.concatenate([np.nonzero(nat)[0], order[~nat[order]]])
         out = self._new(f[order].reshape(self.a.shape
                         if self.a.shape[0] == 1 else (-1, 1)))
         return (out, _num((order + 1.0).reshape(out.a.shape))) \

@@ -630,7 +630,9 @@ def blkdiag(rt, *blocks):
 
 def _pattern(test):
     """A question about where the zeros are, or which entries are the same."""
-    def ask(rt, x):
+    def ask(rt, x, *more):
+        if more:
+            raise MatlabError("With symbols, Evans takes only the matrix here.")
         m = to_sym(x).matrix()
         return all(sp.simplify(e) == 0 for e in test(m))
     return ask
