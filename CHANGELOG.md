@@ -14,13 +14,10 @@ nanoseconds or for days.
 
 ### Changed results (old → new)
 
-- `norm`, `getPeakGain`, `hsvd` and `balred` are right for very fast and very slow plants: at
-  1e7 rad/s, `norm(G, Inf)` could come out a thousand times too small.
-- `c2d` of a transfer function with a very large or very small gain keeps its digits: with
-  0.1 s samples, `1e-14/(s^2 + 3s + 2)` came out with a DC gain 29 % too large.
-- `norm`, `getPeakGain`, `hsvd` and `balred` are right for a discrete transfer function sampled
-  fast: with 1 ms samples, `norm(M, Inf)` of `12/((s+1)(s+2)(s+3))` gave 0.19, not 2.
-- `step` and `impulse` of a discrete model draw up to 200,000 samples (stopped at 20,000, before
+- `norm`, `getPeakGain`, `hsvd` and `balred` of a discrete transfer function whose poles crowd
+  near 1: with 1 ms samples, `norm(M, Inf)` of `12/((s+1)(s+2)(s+3))` gave 0.19, not 2.
+- `norm(M, Inf)` and `getPeakGain` take a discrete model with a pole at 0 (stopped with an error).
+- `step` and `impulse` of a discrete model draw up to 100,000 samples (stopped at 20,000, before
   such a model had settled).
 - `zero` of a state-space model no longer lists a zero near infinity (about 1e15) that the
   model does not have.

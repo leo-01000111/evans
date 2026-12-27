@@ -59,8 +59,6 @@ def to_ss_response(sys) -> ctl.StateSpace:
     if n < 2 or not len(num) or len(num) > n + 1:
         return to_ss(sys)
     h = power_of_two(np.abs(np.roots(den) - 1).max())
-    if h > 0.25:
-        return to_ss(sys)
     den, num = (_about_one(p, h) for p in (den, np.pad(num, (n + 1 - len(num), 0))))
     num, den = num / den[0], den / den[0]
     A = np.eye(n, k=-1)
@@ -98,14 +96,65 @@ def own_units(sys: ctl.StateSpace):
     A, B, C, D = (np.array(M, dtype=float) for M in (sys.A, sys.B, sys.C, sys.D))
     if not len(A):
         return sys, 1.0, 1.0, np.ones(0)
-    pace = 1.0
-    if not ctl.isdtime(sys, strict=True):
-        pace = power_of_two(np.abs(np.linalg.eigvals(A)).max())
-    A, (size, _) = matrix_balance(A / pace, permute=False, separate=True)
+    if ctl.isdtime(sys, strict=True):
+        # What moves the states is A - 1: sampled fast, that is what is small.
+        pace, still = 1.0, np.eye(len(A))
+    else:
+        pace, still = power_of_two(np.abs(np.linalg.eigvals(A)).max()), 0.0
+    A, (size, _) = matrix_balance(A / pace - still, permute=False, separate=True)
+    A = A + still
     B, C = B / size[:, None] / pace, C * size
     b, c = (power_of_two(np.linalg.norm(M)) for M in (B, C))
     gain = b * c
     return (ctl.ss(A, B / b, C / c, D / gain, sys.dt), pace, gain, size * b)
+
+
+def as_continuous(sys: ctl.StateSpace) -> ctl.StateSpace:
+    """
+    A continuous model with the frequency response of the discrete ``sys``,
+    the whole circle ``z = (1 + s)/(1 - s)`` laid along the ``s`` axis. The
+    largest gain is the same, and poles near ``z = 1`` or at 0 are no trouble.
+    """
+    n = sys.nstates
+    A, B, C, D = (np.array(M, dtype=float) for M in (sys.A, sys.B, sys.C, sys.D))
+    back = np.linalg.inv(A + np.eye(n))
+    return ctl.ss(back @ (A - np.eye(n)), 2 * back @ B, C @ back,
+                  D - C @ back @ B)
+
+
+def response_peak(sys: ctl.StateSpace) -> float:
+    """
+    The largest gain seen along the frequency axis, looked for around every
+    pole. A lower bound of the peak gain that needs no equation solved, so it
+    holds where a solver loses its digits.
+    """
+    A, B, C, D = (np.array(M, dtype=float) for M in (sys.A, sys.B, sys.C, sys.D))
+    discrete = ctl.isdtime(sys, strict=True)
+    poles = np.linalg.eigvals(A).astype(complex)
+    if discrete:
+        poles = np.log(np.where(np.abs(poles) > 1e-9, poles, 1e-9))
+    size = np.abs(poles[poles != 0])
+    if not len(size):
+        return float(np.linalg.norm(D, 2))
+    top = np.pi if discrete else size.max() * 100
+
+    def gain(w):
+        x = np.exp(1j * w) if discrete else 1j * w
+        inner = x[:, None, None] * np.eye(len(A)) - A
+        return np.linalg.norm(D + C @ np.linalg.solve(inner, B[None] + 0j), 2,
+                              axis=(1, 2))
+
+    w = np.unique(np.minimum(np.concatenate([
+        [0.0, top], np.geomspace(size.min() / 100, top, 200), size,
+        np.abs(poles.imag),
+        *(np.abs(p.imag) + p.real * np.linspace(-3, 3, 13) for p in poles)]), top))
+    w = w[w >= 0]
+    found = gain(w)
+    for _ in range(6):
+        k = int(found.argmax())
+        w = np.linspace(w[max(k - 1, 0)], w[min(k + 1, len(w) - 1)], 21)
+        found, best = gain(w), found[k]
+    return float(max(best, found.max()))
 
 
 def power_of_two(size: float) -> float:

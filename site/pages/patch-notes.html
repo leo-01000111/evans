@@ -23,10 +23,9 @@
         <p>Wrong answers in state-space commands, symbolic integrals with steps, and models that run for nanoseconds or for days.</p>
         <h3>Changed results (old → new)</h3>
         <ul>
-          <li><code>norm</code>, <code>getPeakGain</code>, <code>hsvd</code> and <code>balred</code> are right for very fast and very slow plants: at 1e7 rad/s, <code>norm(G, Inf)</code> could come out a thousand times too small.</li>
-          <li><code>c2d</code> of a transfer function with a very large or very small gain keeps its digits: with 0.1 s samples, <code>1e-14/(s^2 + 3s + 2)</code> came out with a DC gain 29 % too large.</li>
-          <li><code>norm</code>, <code>getPeakGain</code>, <code>hsvd</code> and <code>balred</code> are right for a discrete transfer function sampled fast: with 1 ms samples, <code>norm(M, Inf)</code> of <code>12/((s+1)(s+2)(s+3))</code> gave 0.19, not 2.</li>
-          <li><code>step</code> and <code>impulse</code> of a discrete model draw up to 200,000 samples (stopped at 20,000, before such a model had settled).</li>
+          <li><code>norm</code>, <code>getPeakGain</code>, <code>hsvd</code> and <code>balred</code> of a discrete transfer function whose poles crowd near 1: with 1 ms samples, <code>norm(M, Inf)</code> of <code>12/((s+1)(s+2)(s+3))</code> gave 0.19, not 2.</li>
+          <li><code>norm(M, Inf)</code> and <code>getPeakGain</code> take a discrete model with a pole at 0 (stopped with an error).</li>
+          <li><code>step</code> and <code>impulse</code> of a discrete model draw up to 100,000 samples (stopped at 20,000, before such a model had settled).</li>
           <li><code>zero</code> of a state-space model no longer lists a zero near infinity (about 1e15) that the model does not have.</li>
           <li><code>place</code>, <code>acker</code> and <code>estim</code> work on very fast plants. A third-order transfer function at 1e7 rad/s, turned into state space, stopped them with "not controllable" or "not observable".</li>
           <li><code>canon</code> of a third-order transfer function turned into state space works at 1e4 rad/s and up (stopped with an error). So do <code>balreal</code> at 1e7 rad/s, and <code>minreal</code> (missed a cancellation) and <code>d2c</code> (a few percent off) at 1e-7 rad/s.</li>

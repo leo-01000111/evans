@@ -392,3 +392,23 @@ def test_a_model_sampled_fast_has_the_figures_of_the_continuous_one(period):
     np.testing.assert_allclose(found["b"], found["a"], rtol=max(4 * period, 2e-4))
     np.testing.assert_allclose(found["d"], found["c"], rtol=max(period, 2e-4))
     assert found["p"] > 1.95            # the whole response, not its start
+
+
+@pytest.mark.parametrize("poles, period", [
+    ([-1, -2, -3, -100], 0.005), ([-1, -2, -3, -700], 0.002),
+    ([-1, -2, -3, -700], 0.001), ([-1, -2, -3], 0.005), ([-1, -2, -3, -5], 0.02)])
+def test_the_peak_gain_of_a_sampled_plant_with_one_fast_pole(poles, period):
+    """Its largest gain is the one at rest, 2."""
+    it = Interpreter()
+    results = list(it.run_matlab(
+        f"d = poly({poles}); M = c2d(tf(2*d(end), d), {period});"
+        "a = [norm(M,inf) getPeakGain(M) norm(ss(M),inf) dcgain(M)];"))
+    assert all(r.ok for r in results), results[-1].error
+    np.testing.assert_allclose(np.ravel(it.variables()["a"]), 2, rtol=1e-3)
+
+
+def test_the_peak_gain_of_a_model_with_a_delay_step():
+    it = Interpreter()
+    (r,) = it.run_matlab("a = [norm(tf(1,[1 -.5 0],1),inf) norm(tf(1,[1 0 0],1),inf)];")
+    assert r.ok, r.error
+    np.testing.assert_allclose(np.ravel(it.variables()["a"]), [2, 1], rtol=1e-6)

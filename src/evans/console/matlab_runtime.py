@@ -51,7 +51,14 @@ import control as ctl
 import numpy as np
 
 from ..files import replacing
-from ..numerics import own_units, round_half_away, to_ss, to_ss_response
+from ..numerics import (
+    as_continuous,
+    own_units,
+    response_peak,
+    round_half_away,
+    to_ss,
+    to_ss_response,
+)
 from . import api
 from . import chars as _chars
 from . import numtypes as _nt
@@ -6668,7 +6675,10 @@ def _lti_norm(sys, p) -> float:
         small, pace, gain, _ = own_units(to_ss_response(sys))
         if p == 2:
             return float(ctl.norm(small, 2)) * gain * math.sqrt(pace)
-        return float(ctl.norm(small, "inf")) * gain
+        seen = response_peak(small)
+        if small.nstates and ctl.isdtime(small, strict=True):
+            small = as_continuous(small)
+        return max(float(ctl.norm(small, "inf")), seen) * gain
 
 
 def _lti_inverse(sys):

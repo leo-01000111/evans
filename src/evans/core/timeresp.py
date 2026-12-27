@@ -95,7 +95,7 @@ def _auto_tspan(tf: ctl.TransferFunction, n_pts: int = 2000) -> np.ndarray:
             poles = np.array([np.log(complex(z)) / dt for z in poles
                               if abs(z) > 1e-12], dtype=complex)
         t_end = _window_end(poles)
-        steps = int(np.clip(np.ceil(t_end / dt), 10, 200_000))
+        steps = int(np.clip(np.ceil(t_end / dt), 10, 100_000))
         return np.arange(steps + 1) * dt
     if len(poles) == 0:
         return np.linspace(0.0, 10.0, n_pts)
