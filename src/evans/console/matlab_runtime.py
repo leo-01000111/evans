@@ -51,6 +51,7 @@ import numpy as np
 from ..files import replacing
 from . import api
 from . import numtypes as _nt
+from . import records as _records
 from .figures import FigureSpec, check_windows
 from .mfile import read_m
 
@@ -2026,6 +2027,8 @@ def display(value) -> str:
         return _symbolic.text(value)
     if _is_function(value) and getattr(value, "_ml_text", None):
         return value._ml_text
+    if _records.is_record(value):
+        return _records.record_text(value)
     return repr(value) if not _is_lti(value) else _system_text(value)
 
 

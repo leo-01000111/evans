@@ -21,7 +21,7 @@ The result is a record with these fields:
 - `n_outside`: how many roots lie on or outside the unit circle, computed from the roots as a cross-check.
 - `notes`: a warning when the conditions and the roots disagree, which happens when a root sits very close to the unit circle.
 
-At the prompt the whole record prints on one line. `jury` is not a MATLAB function.
+At the prompt the result prints as the table, the conditions and a verdict. `jury` is not a MATLAB function.
 
 ## Example
 

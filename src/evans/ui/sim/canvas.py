@@ -378,13 +378,29 @@ class SimCanvas(QGraphicsView):
         if self.locked:
             self.refuse_edit()
             return
-        where = pos or self._free_spot()
+        where = self._clear_of_blocks(pos or self._free_spot())
         self.undo_stack.push(
             cmd.AddBlock(self, type_name, snap(where.x()), snap(where.y())))
 
     def _free_spot(self) -> QPointF:
         centre = self.mapToScene(self.viewport().rect().center())
         return QPointF(snap(centre.x()), snap(centre.y()))
+
+    def _clear_of_blocks(self, point: QPointF) -> QPointF:
+        """
+        ``point``, or the first spot to its right (then a row below) where no
+        block stands already: blocks added one after the other with the mouse
+        at rest used to lie on top of each other.
+        """
+        taken = [self.model.placement(b) for b in self.model.blocks]
+        x0, y0 = snap(point.x()), snap(point.y())
+        for row in range(20):
+            for column in range(6):
+                x, y = x0 + column * 120, y0 + row * 100
+                if not any(abs(p.x - x) < 40 and abs(p.y - y) < 40
+                           for p in taken):
+                    return QPointF(x, y)
+        return point
 
     def _on_block_moved(self, block_id: str, x: float, y: float) -> None:
         place = self.model.placement(block_id)

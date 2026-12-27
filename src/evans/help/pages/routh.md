@@ -22,7 +22,7 @@ The result is a record with these fields, which you read with a dot:
 - `n_jw_poles`: the number of roots on the imaginary axis (the origin included), found from a row of zeros.
 - `poly_coeffs`: the polynomial that was analysed.
 
-At the prompt the whole record prints on one line. Repeated poles on the imaginary axis are reported as unstable. `routh` is not a MATLAB function.
+At the prompt the result prints as the table and a verdict, with the range of the gain when one is symbolic. Repeated poles on the imaginary axis are reported as unstable. `routh` is not a MATLAB function.
 
 A whole row of zeros means the polynomial has roots placed symmetrically about the origin, such as `s^3 + s^2 + s + 1 = (s + 1)(s^2 + 1)`, with roots at `±j`. The row above is then an auxiliary polynomial that divides the characteristic one; Evans replaces the zero row with its derivative, as the textbook method does, and continues. The roots of the auxiliary polynomial that lie on the imaginary axis are counted in `n_jw_poles`, and `stable` is false (0): such a loop is only marginally stable and oscillates.
 

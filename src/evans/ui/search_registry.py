@@ -213,12 +213,13 @@ def collect(window, *, for_sheet: bool = False) -> list[Entry]:
     # ── Model ──
     sim = window._sim_tab
     from ..sim.block import by_category
+    from ..sim.names import search_words
     for category, blocks in by_category().items():
         for cls in blocks:
             add(f"block.{cls.type_name}", f"Add block: {cls.type_name}",
                 "Blocks", Workspace.MODEL,
                 lambda t=cls.type_name: sim._canvas.add_block(t),
-                keywords=(category,))
+                keywords=(category, *search_words(cls.type_name)))
     add("model.run", "Run simulation", "Model", Workspace.MODEL,
         sim.run_simulation, shortcut="Ctrl+R", keywords=("simulate", "start"))
     if sim._stop_btn.isEnabled():

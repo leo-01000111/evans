@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...sim.block import by_category, create
+from ...sim.names import called
 from .. import theme
 from ..design import NORMAL, TIGHT
 from ..search import Entry, _best
@@ -85,6 +86,9 @@ def rank(query: str, need: str | None = None, limit: int = ROWS) -> list[str]:
         # The command palette's matcher, so "gai" lists Gain and not every
         # type whose letters g, a, i appear somewhere in order.
         value = _best(Entry(name, name, "Blocks", keywords=(category,)), query)
+        other = called(name, query)     # "zero-order hold", "divide"
+        if other:
+            value = max(value or 0.0, other)
         if value is None:
             continue
         scored.append((-value, name))

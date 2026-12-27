@@ -34,9 +34,14 @@ def _is_binary(raw: bytes) -> bool:
 
 def decode_m(raw: bytes) -> str:
     """
-    The text of an ``.m`` file: UTF-8, with or without a BOM, else cp1252,
+    The text of an ``.m`` file: UTF-8, with or without a BOM, UTF-16 with
+    one, else cp1252,
     with ``\\n`` newlines. A binary file raises :class:`UnicodeDecodeError`.
     """
+    if raw[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+        # Windows tools write these ("Unicode" in Notepad); the mark says
+        # which way round, so nothing is guessed.
+        return raw.decode("utf-16").replace("\r\n", "\n").replace("\r", "\n")
     if _is_binary(raw):
         raise UnicodeDecodeError("utf-8", raw, 0, 1, "not a text file")
     try:

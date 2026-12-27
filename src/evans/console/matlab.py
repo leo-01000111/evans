@@ -598,7 +598,12 @@ class _Lexer:
             elif op in ")]}":
                 if not self.stack:
                     self._error(f"unbalanced {op!r}")
-                if self.stack.pop() == "(@":
+                opened = self.stack.pop()
+                closer = {"(": ")", "[": "]", "{": "}"}[opened[0]]
+                if op != closer:            # no later line can repair it
+                    self._error(f"'{opened[0]}' is closed by '{op}'; "
+                                f"it needs '{closer}'")
+                if opened == "(@":
                     self._anon_close.add(len(self.out))
             if op in (",", ";") and not self.stack:
                 self._emit("sep", op)

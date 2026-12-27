@@ -708,7 +708,7 @@ class SimModel:
     @classmethod
     def load(cls, path: str | Path) -> SimModel:
         data = Path(path).read_bytes()
-        model = cls.from_dict(json.loads(data.decode("utf-8")))
+        model = cls.from_dict(_parsed(data, Path(path).name))
         model.name = Path(path).stem
         model.path = Path(path)
         model.file_digest = hashlib.sha256(data).hexdigest()
@@ -719,6 +719,19 @@ class SimModel:
         model.path = self.path
         model.file_digest = self.file_digest
         return model
+
+
+def _parsed(data: bytes, name: str) -> dict:
+    """The JSON of a model file, or what is wrong with the file."""
+    if not data.strip():
+        raise ModelError(f"{name} is empty: there is no model in it.")
+    try:
+        held = json.loads(data.decode("utf-8-sig"))
+    except ValueError:              # not UTF-8, or not JSON
+        held = None
+    if not isinstance(held, dict):
+        raise ModelError(f"{name} is damaged, or is not an Evans model.")
+    return held
 
 
 def _jsonable(params: dict[str, Any]) -> dict[str, Any]:

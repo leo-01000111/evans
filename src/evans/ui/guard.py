@@ -76,7 +76,10 @@ class ErrorBanner(QFrame):
         self.hide()
 
     def show_error(self, where: str, exc: BaseException) -> None:
-        self._summary = f"⚠  {where} failed — {type(exc).__name__}: {exc}"
+        # Evans's own errors say what is wrong; Python's need their name.
+        own = type(exc).__module__.startswith("evans.") and str(exc)
+        said = str(exc) if own else f"{type(exc).__name__}: {exc}"
+        self._summary = f"⚠  {where} failed — {said}"
         self._detail = "".join(
             traceback.format_exception(type(exc), exc, exc.__traceback__)
         )

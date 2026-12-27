@@ -85,6 +85,19 @@ from ..plots import (
 )
 
 
+#: Curves longer than this are thinned to the screen while they are drawn.
+THIN_FROM = 50_000
+
+
+def _thins(x, y) -> bool:
+    """Whether pyqtgraph may thin the curve: long, without gaps, and with x
+    growing (a phase portrait turns back, and would lose its shape)."""
+    if len(x) < THIN_FROM or np.iscomplexobj(y):
+        return False
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    return bool(np.all(np.isfinite(y)) and np.all(np.diff(x) > 0))
+
+
 class FigureView(QWidget):
     """One figure: the widget a ``step`` or ``bode`` call produces."""
 
@@ -865,6 +878,11 @@ class _Axes2D:
                       symbolBrush=self._marker_brush(trace, colour))
         item = pg.PlotDataItem(x, y, pen=pen, name=trace.label or None, **kw)
         self.add(target, item, trace.label)
+        if not marker and not self.logx and _thins(x, y):
+            # The highest and the lowest point of every pixel, so no spike
+            # is lost. Once it is in the plot, which sets its own on adding.
+            item.setDownsampling(auto=True, method="peak")
+            item.setClipToView(True)
         if target is self.plot and not self.logy:
             self.hover.model.add_curve(x, y, quantity=self.quantity,
                                        name=trace.label, colour=colour,

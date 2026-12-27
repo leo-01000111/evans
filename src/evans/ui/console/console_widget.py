@@ -46,6 +46,11 @@ CONTINUATION = ".. "
 #: The prompt while the debugger is paused, as MATLAB writes it.
 DEBUG_PROMPT = "K>> "
 
+#: What the empty input line says, and what it says inside an open bracket
+#: or block.
+HINT = "G = tf(1, [1 2 1])       — help lists the commands"
+HINT_UNFINISHED = "Not finished yet: close it, or press Esc to cancel"
+
 
 def _interrupts(event: QKeyEvent) -> bool:
     """
@@ -166,8 +171,7 @@ class ConsoleWidget(QWidget):
         row.addWidget(self._prompt)
         self._input = _InputLine()
         self._input.setFont(theme.data_font(10))
-        self._input.setPlaceholderText(
-            "G = tf(1, [1 2 1])       — help lists the commands")
+        self._input.setPlaceholderText(HINT)
         self._input.submitted.connect(self._submit)
         self._input.continued.connect(self._extend)
         self._input.history_move.connect(self._recall)
@@ -317,9 +321,11 @@ class ConsoleWidget(QWidget):
         self._pending.append(text)
         self._input.clear()
         self._prompt.setText(CONTINUATION)
+        self._input.setPlaceholderText(HINT_UNFINISHED)
 
     def _end_block(self) -> None:
         self._pending = []
+        self._input.setPlaceholderText(HINT)
         self._prompt.setText(DEBUG_PROMPT if self.interpreter.tracer.paused
                              else PROMPT)
 

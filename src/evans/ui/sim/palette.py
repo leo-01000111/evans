@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...sim.block import by_category
+from ...sim.names import called
 from .. import theme
 from .canvas import MIME_TYPE
 
@@ -85,7 +86,8 @@ class BlockPalette(QWidget):
                 child = group.child(j)
                 haystack = " ".join([
                     child.text(0), group.text(0), child.toolTip(0)]).lower()
-                match = needle in haystack
+                match = (needle in haystack
+                         or called(child.data(0, _ROLE), text) > 0)
                 child.setHidden(not match)
                 shown += int(match)
             group.setHidden(shown == 0)

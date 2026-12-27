@@ -44,6 +44,7 @@ import re
 
 import numpy as np
 
+from ..sim.names import BLOCK_NAMES
 from ..sim.scripts import CALLBACKS, callback_text, set_callback
 from . import matlab_runtime as _mr  # noqa: F401
 from .matlab_runtime import Cell, MatlabError, Struct, _as_text, _nargout
@@ -152,75 +153,6 @@ _TYPE_ALIASES: dict[tuple[str, str], str] = {
 _LOOKS: set[tuple[str, str]] = {
     ("Sum", "iconshape"),
     *(("XYGraph", name) for name in ("xmin", "xmax", "ymin", "ymax")),
-}
-
-#: Simulink's library names for blocks whose Evans name differs (after
-#: dropping spaces and case): what ``add_block`` accepts as a source.
-_BLOCK_NAMES: dict[str, str] = {
-    "transferfcn": "TransferFcn",
-    "transferfunction": "TransferFcn",
-    "statespace": "StateSpace",
-    "zeropole": "ZeroPole",
-    "pidcontroller": "PID",
-    "discretepidcontroller": "DiscretePID",
-    "discretetransferfcn": "DiscreteTF",
-    "discretestatespace": "DiscreteSS",
-    "zeroorderhold": "ZeroOrderHold",
-    "sinewave": "Sine",
-    "pulsegenerator": "Pulse",
-    "bandlimitedwhitenoise": "Noise",
-    "randomnumber": "Noise",
-    "transportdelay": "TransportDelay",
-    "1dlookuptable": "Lookup1D",
-    "1-dlookuptable": "Lookup1D",
-    "lookuptable": "Lookup1D",
-    "2dlookuptable": "Lookup2D",
-    "2-dlookuptable": "Lookup2D",
-    "nlookuptable": "Lookup1D",
-    "deadzone": "DeadZone",
-    "ratelimiter": "RateLimiter",
-    "coulombandviscousfriction": "CoulombFriction",
-    "coulombviscousfriction": "CoulombFriction",
-    "chirpsignal": "Chirp",
-    "mathfunction": "MathFunction",
-    "trigonometricfunction": "Trig",
-    "minmax": "MinMax",
-    "add": "Sum",
-    "subtract": "Sum",
-    "sumofelements": "Sum",
-    "divide": "Product",
-    "toworkspace": "ToWorkspace",
-    "fromworkspace": "FromWorkspace",
-    "stopsimulation": "StopSimulation",
-    "in1": "Inport",
-    "out1": "Outport",
-    "subsystem": "Subsystem",
-    "matlabfunction": "MATLABFunction",
-    "fcn": "Fcn",
-    "relationaloperator": "RelationalOperator",
-    "logicaloperator": "LogicalOperator",
-    "comparetoconstant": "CompareToConstant",
-    "comparetozero": "CompareToZero",
-    "bitwiseoperator": "BitwiseOperator",
-    "discretetimeintegrator": "DiscreteIntegrator",
-    "discretefirfilter": "DiscreteFIR",
-    "discretefilter": "DiscreteFilter",
-    "repeatingsequence": "RepeatingSequence",
-    "signalbuilder": "SignalBuilder",
-    "counterlimited": "Counter",
-    "counterfreerunning": "Counter",
-    "datastoreread": "DataStoreRead",
-    "datastorewrite": "DataStoreWrite",
-    "datastorememory": "DataStoreMemory",
-    "xygraph": "XYGraph",
-    "prelookup": "Prelookup",
-    "enable": "Enable",
-    "trigger": "Trigger",
-    "goto": "Goto",
-    "from": "From",
-    "ifactionsubsystem": "Subsystem",
-    "enabledsubsystem": "Subsystem",
-    "triggeredsubsystem": "Subsystem",
 }
 
 #: Simulink's blocks that are one of Evans's with a setting of their own.
@@ -1104,8 +1036,8 @@ def _block_type(name: str) -> str:
     for type_name in types:
         if _norm(type_name) == key:
             return type_name
-    if key in _BLOCK_NAMES and _BLOCK_NAMES[key] in types:
-        return _BLOCK_NAMES[key]
+    if key in BLOCK_NAMES and BLOCK_NAMES[key] in types:
+        return BLOCK_NAMES[key]
     raise MatlabError(
         f"There is no block '{name}' in Evans's library. Its blocks are: "
         f"{', '.join(sorted(types))}.")
