@@ -1173,13 +1173,11 @@ class FileLibrary:
         if names != raw:
             descriptions = [h if h != n else "" for h, n in zip(raw, names, strict=False)]
             if heads is not None:
-                print("Warning: Column headers from the file were modified "
-                      "to make them valid MATLAB identifiers before creating "
-                      "variable names for the table. The original column "
-                      "headers are saved in the VariableDescriptions "
-                      "property.\nSet 'VariableNamingRule' to 'preserve' to "
-                      "use the original column headers as table variable "
-                      "names.")
+                print("Warning: some headers in the file cannot be variable "
+                      "names, so they were changed. The table keeps the "
+                      "originals in Properties.VariableDescriptions; read "
+                      "with 'VariableNamingRule', 'preserve' to use them as "
+                      "they are.")
         data = []
         for k in range(width):
             fields = [r[k] for r in rows]

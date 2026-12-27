@@ -9374,6 +9374,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             z, p, k = out
             return z.reshape(-1, 1), p.reshape(-1, 1), float(k)
         b, a = (np.real_if_close(np.asarray(c)) for c in out)
+        # b as long as a: an analog low-pass has zeros in front, which scipy drops.
+        b = np.concatenate([np.zeros(max(len(a) - len(b), 0)), b])
         return (b, a) if nargout >= 2 else b
 
     @_nargout
@@ -9917,10 +9919,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return finish(b, fb, 1, f"Zero found in the interval "
                           f"[{save[0]:g}, {save[1]:g}]", intervals, iters)
         return finish(b, fb, -5, (
-            "Current point x may be near a singular point. The interval "
-            f"[{save[0]:g}, {save[1]:g}] reduced to the requested tolerance "
-            "and the function changes sign in the interval, but f(x) "
-            "increased in magnitude as the interval reduced."),
+            f"The function changes sign between {save[0]:g} and "
+            f"{save[1]:g}, but it grows there instead of passing through "
+            "zero. It probably jumps to infinity."),
             intervals, iters)
 
     @_nargout

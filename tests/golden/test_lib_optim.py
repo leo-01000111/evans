@@ -115,14 +115,14 @@ def test_fsolve_reports_no_solution(it):
     assert val(it, "fv") >= 1 - 1e-9
 
 
-def test_fsolve_prints_matlab_message(it):
-    """MATLAB's default Display 'final' prints 'Equation solved.'"""
+def test_fsolve_says_how_it_ended(it):
+    """In Evans' own words, and not with Display 'off'."""
     results = run(it, "x = fsolve(@(x) x - 2, 0);")
     text = "".join(r.output or "" for r in results)
-    assert "Equation solved." in text
+    assert "solution found" in text
     results = run(it, "x = fsolve(@(x) x - 2, 0, "
                       "optimoptions('fsolve', 'Display', 'off'));")
-    assert "Equation solved." not in "".join(r.output or "" for r in results)
+    assert "solution found" not in "".join(r.output or "" for r in results)
 
 # ──────────────────────────────────────────────────────────────
 #  Minimisation

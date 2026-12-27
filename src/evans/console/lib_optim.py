@@ -14,7 +14,7 @@ Conventions
 -----------
 * ``x`` comes back shaped like ``x0`` (a scalar for a scalar ``x0``); the
   handle is called with an argument of that shape.
-* The solvers print MATLAB's short exit message (``Local minimum found.``)
+* The solvers print a line on how they ended, in Evans' own words,
   unless ``Display`` is ``'off'``; ``'iter'`` is treated as ``'final'``.
 * Tolerances default tighter than MATLAB's, so answers sit at least as close
   to the true optimum as MATLAB's do. Options that only steer the path
@@ -310,16 +310,13 @@ def _gk_adapt(g, abstol, reltol, maxint=650, who="integral"):
         if not lo.size:
             return Q, E
         if 2 * lo.size > maxint:
-            print(f"Warning: Reached the limit on the maximum number of "
-                  f"intervals in use. Approximate bound on error is "
-                  f"{float(np.max(E)):9.1e}. The integral may not exist, or "
-                  f"it may be difficult to approximate numerically to the "
-                  f"requested accuracy.")
+            print(f"Warning: the integral did not settle after {maxint} "
+                  f"pieces. The error could be up to about "
+                  f"{float(np.max(E)):.1e}, or the integral is infinite.")
             return Q, E
         if np.min(hi - lo) < 100 * _EPS:
-            print(f"Warning: Minimum step size reached near x = "
-                  f"{float(mid[0]):g}. There may be a singularity, or the "
-                  f"tolerances may be too tight for this problem.")
+            print(f"Warning: the integral does not settle near x = "
+                  f"{float(mid[0]):g}. The function may be infinite there.")
             return Q, E
         lo, hi = np.concatenate([lo, mid]), np.concatenate([mid, hi])
 
@@ -651,17 +648,14 @@ class OptimLibrary:
         flag = {1: 1, 2: 3, 3: 2, 4: 3, 0: 0}.get(res.status, -2)
         resnorm = float(np.sum(res.fun ** 2))
         messages = {
-            1: "\nLocal minimum found.\n\nOptimization completed because the "
-               "size of the gradient is less than\nthe value of the "
-               "optimality tolerance.\n",
-            2: f"\nLocal minimum possible.\n\n{who} stopped because the size "
-               "of the current step is less than\nthe value of the step size "
-               "tolerance.\n",
-            3: f"\nLocal minimum possible.\n\n{who} stopped because the final "
-               "change in the sum of squares relative to \nits initial value "
-               "is less than the value of the function tolerance.\n",
-            0: f"\nSolver stopped prematurely.\n\n{who} stopped because it "
-               "exceeded the function evaluation limit.\n"}
+            1: f"\n{who}: minimum found. The slope there is "
+               "practically zero.\n",
+            2: f"\n{who}: probably a minimum. The steps became too "
+               "small to go on.\n",
+            3: f"\n{who}: probably a minimum. The sum of squares "
+               "no longer changes.\n",
+            0: f"\n{who}: stopped at the limit on function "
+               "evaluations, before a minimum was found.\n"}
         self._op_say(o, messages.get(flag, f"\n{who} stopped: {res.message}\n"))
         output = Struct(firstorderopt=float(np.max(np.abs(res.grad)))
                         if res.grad.size else 0.0,
@@ -806,16 +800,11 @@ class OptimLibrary:
         resnorm = float(np.sum(fval ** 2))
         if resnorm <= tolfun and np.all(np.isfinite(fval)):
             flag = 1
-            self._op_say(o, "\nEquation solved.\n\nfsolve completed because the "
-                      "vector of function values is near zero\nas measured "
-                      "by the value of the function tolerance, and\nthe "
-                      "problem appears regular as measured by the gradient.\n")
+            self._op_say(o, "\nfsolve: solution found.\n")
         else:
             flag = -2
-            self._op_say(o, "\nNo solution found.\n\nfsolve stopped because the "
-                      "problem appears regular as measured by the gradient,\n"
-                      "but the vector of function values is not near zero as "
-                      "measured by the\nvalue of the function tolerance.\n")
+            self._op_say(o, "\nfsolve: no solution found from this start. "
+                      "The function is not zero where it stopped.\n")
         fv = fval.reshape(out_shape[0]) if out_shape else fval
         output = Struct(iterations=nfev, funcCount=nfev,
                         algorithm="trust-region-dogleg",
@@ -874,23 +863,20 @@ class OptimLibrary:
         small = np.max(np.abs(grad)) <= tol * max(1.0, g0)
         if res.fun < -1e20:
             flag = -3
-            self._op_say(o, "\nProblem appears unbounded.\n\nfminunc stopped "
-                      "because the objective function value is less than\n"
-                      "the value of the objective function limit.\n")
+            self._op_say(o, "\nfminunc: the function seems to fall without end, so "
+                      "there is no minimum.\n")
         elif res.success or small:
             flag = 1
-            self._op_say(o, "\nLocal minimum found.\n\nOptimization completed "
-                      "because the size of the gradient is less than\nthe "
-                      "value of the optimality tolerance.\n")
+            self._op_say(o, "\nfminunc: minimum found. The slope there is "
+                      "practically zero.\n")
         elif res.status == 1:
             flag = 0
-            self._op_say(o, "\nSolver stopped prematurely.\n\nfminunc stopped "
-                      "because it exceeded the iteration limit.\n")
+            self._op_say(o, "\nfminunc: stopped at the limit on iterations, before "
+                      "a minimum was found.\n")
         else:
             flag = 2
-            self._op_say(o, "\nLocal minimum possible.\n\nfminunc stopped because "
-                      "the size of the current step is less than\nthe value "
-                      "of the step size tolerance.\n")
+            self._op_say(o, "\nfminunc: probably a minimum. The steps became too "
+                      "small to go on.\n")
         output = Struct(iterations=int(res.nit), funcCount=int(res.nfev),
                         firstorderopt=float(np.max(np.abs(grad))),
                         algorithm="quasi-newton", message=str(res.message))
@@ -1001,29 +987,21 @@ class OptimLibrary:
         tolcon = self._op_num(o, "tolcon", 1e-6)
         if viol > tolcon:
             flag = -2
-            self._op_say(o, "\nNo feasible solution found.\n\nfmincon stopped "
-                      "because it could not find a point that satisfies\nthe "
-                      "constraints to within the value of the constraint "
-                      "tolerance.\n")
+            self._op_say(o, "\nfmincon: found no point that meets the "
+                      "constraints.\n")
         elif res.success:
             flag = 1
-            self._op_say(o, "\nLocal minimum found that satisfies the "
-                      "constraints.\n\nOptimization completed because the "
-                      "objective function is non-decreasing in \nfeasible "
-                      "directions, to within the value of the optimality "
-                      "tolerance,\nand constraints are satisfied to within "
-                      "the value of the constraint tolerance.\n")
+            self._op_say(o, "\nfmincon: minimum found, within the "
+                      "constraints.\n")
         elif res.status == 9:
             flag = 0
-            self._op_say(o, "\nSolver stopped prematurely.\n\nfmincon stopped "
-                      "because it exceeded the iteration limit.\n")
+            self._op_say(o, "\nfmincon: stopped at the limit on iterations, before "
+                      "a minimum was found.\n")
         else:
             flag = 2
-            self._op_say(o, "\nLocal minimum possible. Constraints satisfied."
-                      "\n\nfmincon stopped because the size of the current "
-                      "step is less than\nthe value of the step size "
-                      "tolerance and constraints are \nsatisfied to within "
-                      "the value of the constraint tolerance.\n")
+            self._op_say(o, "\nfmincon: probably a minimum, within the "
+                      "constraints. The steps became too "
+                      "small to go on.\n")
         output = Struct(iterations=int(res.nit), funcCount=int(res.nfev),
                         constrviolation=viol, algorithm="sqp",
                         message=str(res.message))
@@ -1072,14 +1050,12 @@ class OptimLibrary:
         res = linprog(c, A_ub=Ai, b_ub=bi, A_eq=Ae, b_eq=be,
                       bounds=list(zip(lo, hi, strict=True)), method=method)
         flag = {0: 1, 1: 0, 2: -2, 3: -3, 4: -4}.get(res.status, -4)
-        text = {1: "\nOptimal solution found.\n",
-                0: "\nSolver stopped prematurely.\n\nlinprog stopped because "
-                   "it exceeded the iteration limit.\n",
-                -2: "\nNo feasible solution found.\n\nLinprog stopped because "
-                    "no point satisfies the constraints.\n",
-                -3: "\nProblem is unbounded.\n\nLinprog stopped because the "
-                    "objective function is unbounded below.\n",
-                -4: "\nSolver stopped: numerical difficulties.\n"}[flag]
+        text = {1: "\nlinprog: optimal solution found.\n",
+                0: "\nlinprog: stopped at the limit on iterations.\n",
+                -2: "\nlinprog: no point meets all the constraints.\n",
+                -3: "\nlinprog: the objective falls without end, so there "
+                    "is no minimum.\n",
+                -4: "\nlinprog: stopped by numerical trouble.\n"}[flag]
         self._op_say(o, text)
         empty = np.zeros((0, 0))
         if flag in (1, 0) and res.x is not None:
@@ -1142,18 +1118,14 @@ class OptimLibrary:
             raise MatlabError(f"intlinprog failed: {res.message}")
         feasible = res.x is not None
         flag = {0: 1, 1: 2 if feasible else 0, 2: -2, 3: -3}[res.status]
-        text = {1: "\nOptimal solution found.\n\nIntlinprog stopped because "
-                   "the objective value is within a gap tolerance of the "
-                   "optimal value.\nThe intcon variables are integer within "
-                   "tolerance.\n",
-                2: "\nIntlinprog stopped with a feasible point that is not "
-                   "proven optimal (a limit was reached).\n",
-                0: "\nIntlinprog stopped: a limit was reached before any "
-                   "integer feasible point was found.\n",
-                -2: "\nNo feasible solution found.\n\nIntlinprog stopped "
-                    "because no point satisfies the constraints.\n",
-                -3: "\nProblem is unbounded.\n\nIntlinprog stopped because "
-                    "the root LP problem is unbounded.\n"}[flag]
+        text = {1: "\nintlinprog: optimal solution found.\n",
+                2: "\nintlinprog: stopped at a limit. The point is allowed, "
+                   "but perhaps not the best one.\n",
+                0: "\nintlinprog: stopped at a limit before it found an "
+                   "integer point.\n",
+                -2: "\nintlinprog: no point meets all the constraints.\n",
+                -3: "\nintlinprog: the objective falls without end, so there "
+                    "is no minimum.\n"}[flag]
         self._op_say(o, text)
         empty = np.zeros((0, 0))
         if feasible:
@@ -1226,9 +1198,8 @@ class OptimLibrary:
         eigs = np.linalg.eigvalsh(Hm) if n else np.zeros(0)
         scale = max(1.0, float(np.max(np.abs(eigs), initial=0)))
         if eigs.size and eigs[0] < -1e-10 * scale:
-            return finish(None, -6, "\nNon-convex problem detected.\n\n"
-                          "quadprog stopped because it detected a non-convex "
-                          "problem (H is not positive semidefinite).\n")
+            return finish(None, -6, "\nquadprog: H is not positive "
+                          "semidefinite, so the problem is not convex.\n")
         bnds = list(zip(lo, hi, strict=True))
         # Feasibility first, by an LP with no objective.
         constrained = Ai is not None or Ae is not None or np.any(
@@ -1238,8 +1209,7 @@ class OptimLibrary:
             lp = linprog(np.zeros(n), A_ub=Ai, b_ub=bi, A_eq=Ae, b_eq=be,
                          bounds=bnds, method="highs")
             if lp.status == 2:
-                return finish(None, -2, "\nNo feasible solution found.\n\n"
-                              "quadprog stopped because no point satisfies "
+                return finish(None, -2, "\nquadprog: no point meets all "
                               "the constraints.\n")
             start = lp.x
         # Unbounded: a recession direction d with H d = 0 and f'd < 0.
@@ -1256,9 +1226,8 @@ class OptimLibrary:
                          method="highs")
             if lp.status == 0 and lp.fun < -1e-9 * max(1.0, np.max(
                     np.abs(fv))):
-                return finish(None, -3, "\nProblem is unbounded.\n\nquadprog "
-                              "stopped because the objective function is "
-                              "unbounded below.\n")
+                return finish(None, -3, "\nquadprog: the objective falls "
+                              "without end, so there is no minimum.\n")
 
         def kkt(active_A, active_lo, active_hi):
             rows, rhs, kinds = [], [], []
@@ -1325,12 +1294,8 @@ class OptimLibrary:
                 x = xp
             else:
                 mu, kinds = [], []
-        return finish(x, 1, "\nMinimum found that satisfies the constraints."
-                      "\n\nOptimization completed because the objective "
-                      "function is non-decreasing in \nfeasible directions, "
-                      "to within the value of the optimality tolerance,\nand "
-                      "constraints are satisfied to within the value of the "
-                      "constraint tolerance.\n", multipliers(mu, kinds))
+        return finish(x, 1, "\nquadprog: minimum found, within the "
+                      "constraints.\n", multipliers(mu, kinds))
 
     # ── quadrature ──────────────────────────────────────────────
 

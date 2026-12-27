@@ -240,9 +240,8 @@ def _fir1(n: int, wn: np.ndarray, ftype: str | None, window, scale: bool):
         if False else ((nbands - 1) % 2 == 0) == first_pass
     L = n + 1
     if last_pass and L % 2 == 0:
-        print("Warning: Odd order symmetric FIR filters must have a gain of "
-              "zero at the Nyquist frequency. The order is being increased "
-              "by 1.")
+        print("Warning: a filter of odd order cannot pass the highest "
+              "frequency, so the order was raised by 1.")
         L += 1
     if window is None:
         win = _hamming(L)

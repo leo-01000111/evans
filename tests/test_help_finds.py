@@ -82,3 +82,10 @@ def test_values_do_not_show_the_attributes_python_gives_them(code):
 def test_a_model_name_and_pid_gains_in_any_case():
     v = run("G = tf(1,[1 1]); a = G.name; C = pid(1, 2, 3); b = C.kp; c = C.Kd;")
     assert v["a"] == "" and (v["b"], v["c"]) == (1, 3)
+
+
+def test_analog_filters_give_b_as_long_as_a():
+    v = run("[b, a] = butter(2, 10, 's'); [d, c] = butter(2, 10, 'high', 's');")
+    np.testing.assert_allclose(np.ravel(v["b"]), [0, 0, 100])
+    np.testing.assert_allclose(np.ravel(v["d"]), [1, 0, 0], atol=1e-12)
+    assert np.size(v["a"]) == np.size(v["c"]) == 3
