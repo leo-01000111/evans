@@ -48,6 +48,14 @@ _LEGACY = ("isempty", "islogical", "isreal", "length", "ndims", "prodofsize",
            "size", "isclass")
 
 
+def _option_name(a) -> str:
+    """``cellfun``'s option that ``a`` names, in full or by two letters or
+    more of its start; '' if none."""
+    given = str(a).lower() if isinstance(a, str) else ""
+    return next((full for full in ("uniformoutput", "errorhandler")
+                 if len(given) > 1 and full.startswith(given)), "")
+
+
 def _is_cellstr(x) -> bool:
     return isinstance(x, Cell) and all(isinstance(v, str) for v in x)
 
@@ -436,11 +444,16 @@ class CellLibrary:
 
     @staticmethod
     def _map_options(fn: str, args: tuple) -> tuple[list, bool]:
-        """Split cellfun's inputs from its trailing 'Name', value options."""
+        """
+        Split cellfun's inputs from its trailing 'Name', value options. A name
+        may be shortened, as in the common ``'uni', 0``; a short one counts only
+        after an input and with a value, since ``arrayfun`` takes char data too.
+        """
         inputs, uniform = list(args), True
         for k, a in enumerate(args):
-            if isinstance(a, str) and a.lower() in ("uniformoutput",
-                                                    "errorhandler"):
+            name = _option_name(a)
+            if name and (a.lower() == name
+                         or k > 0 and (len(args) - k) % 2 == 0):
                 inputs, options = list(args[:k]), args[k:]
                 break
         else:
@@ -448,7 +461,7 @@ class CellLibrary:
         if len(options) % 2:
             raise MatlabError(f"{fn}: every option name needs a value.")
         for name, value in zip(options[0::2], options[1::2], strict=False):
-            key = str(name).lower()
+            key = _option_name(name)
             if key == "uniformoutput":
                 uniform = bool(np.all(_as_array(value)))
             elif key == "errorhandler":

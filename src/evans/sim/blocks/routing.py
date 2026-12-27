@@ -152,7 +152,7 @@ def resolve_links(model):
             raise CompileError(
                 f"Goto blocks {gotos[key].block_id!r} and {block.block_id!r} "
                 f"both send the tag {tag!r} to the same From blocks; rename "
-                f"one of them")
+                f"one of them", gotos[key].block_id, block.block_id)
         gotos[key] = block
 
     source: dict[str, PortRef | None] = {}       # From/Read → what drives it
@@ -165,7 +165,8 @@ def resolve_links(model):
             if goto is None:
                 raise CompileError(
                     f"From {block.block_id!r} reads the tag {tag!r}, and no "
-                    f"Goto in its subsystem (or a global one) sends it")
+                    f"Goto in its subsystem (or a global one) sends it",
+                    block.block_id)
             source[block.block_id] = driver(goto)
 
     # ── data stores ──
@@ -179,7 +180,8 @@ def resolve_links(model):
                 raise CompileError(
                     f"Data store {name!r} is written by both "
                     f"{writers[name].block_id!r} and {block.block_id!r}; "
-                    f"Evans allows one writer per store")
+                    f"Evans allows one writer per store",
+                    writers[name].block_id, block.block_id)
             writers[name] = block
     for block in links:
         if block.type_name != "DataStoreRead":
@@ -188,7 +190,7 @@ def resolve_links(model):
         if name not in memories:
             raise CompileError(
                 f"DataStoreRead {block.block_id!r} reads {name!r}, which no "
-                f"Data Store Memory block declares")
+                f"Data Store Memory block declares", block.block_id)
         if name in writers:
             source[block.block_id] = driver(writers[name])
         else:

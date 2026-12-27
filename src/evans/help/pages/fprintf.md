@@ -26,7 +26,7 @@ Flags `-`, `+`, space, `0` and `#` work as in C. The escapes `\n` (new line), `\
 
 Vector and matrix arguments are taken apart element by element, in column order, and the format is reused until every value is printed. So `fprintf('%6.2f\n', [1 2 3])` prints three lines. A complex value prints its real part only.
 
-`fprintf(1, ...)` and `fprintf(2, ...)` print to the console as well. Evans has no `fopen`, so you cannot write to a file with `fprintf`. A width or precision given as `*` is not supported, and `fprintf` returns no byte count.
+`fprintf(1, ...)` and `fprintf(2, ...)` print to the console as well. To write to a file, open it with [fopen](fopen) and give its number first: `fprintf(fid, ...)`. A width or precision given as `*` is taken from the values, and `n = fprintf(...)` is the number of characters written.
 
 ## Example
 

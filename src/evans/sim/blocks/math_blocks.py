@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..block import Block, BlockError, ModeLatch, ParamSpec, as_array, register
+from ..block import (
+    Block,
+    BlockError,
+    ModeLatch,
+    ParamSpec,
+    as_array,
+    check_same_width,
+    register,
+)
 
 _MATH = "Math"
 _ROUTE = "Routing"
@@ -55,6 +63,9 @@ class Sum(Block):
         self._signs = np.array([1.0 if c == "+" else -1.0 for c in signs])
         self.inputs = [f"in{i + 1}" for i in range(len(signs))]
 
+    def validate_widths(self, input_widths):
+        check_same_width(self, input_widths)
+
     def output(self, t, x, xd, u):
         width = max((len(np.atleast_1d(v)) for v in u), default=1)
         total = np.zeros(width)
@@ -94,6 +105,9 @@ class Product(Block):
                 f"'/' (got {self.params['signs']!r})")
         self._signs = signs or "*" + str(self.params["operation"])
         self.inputs = [f"in{i + 1}" for i in range(len(self._signs))]
+
+    def validate_widths(self, input_widths):
+        check_same_width(self, input_widths)
 
     def output(self, t, x, xd, u):
         out = np.ones(1)
@@ -238,6 +252,9 @@ class MinMax(ModeLatch, Block):
         if len(input_widths) == 1:
             return [1]
         return super().output_widths(input_widths)
+
+    def validate_widths(self, input_widths):
+        check_same_width(self, input_widths)
 
     @staticmethod
     def _values(u) -> np.ndarray:

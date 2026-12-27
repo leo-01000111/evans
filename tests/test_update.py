@@ -441,3 +441,10 @@ def test_installers_of_past_updates_are_deleted(tmp_path, monkeypatch):
     assert update.clear_old_downloads(folder) == 0
     assert not folder.exists()
     assert update.clear_old_downloads(folder) == 0
+
+
+def test_a_download_github_gives_no_checksum_for_is_thrown_away(monkeypatch, tmp_path):
+    serve(monkeypatch, PAYLOAD)
+    with pytest.raises(UpdateError, match="no checksum"):
+        update.download(release(sha256=None), tmp_path)
+    assert list(tmp_path.iterdir()) == []

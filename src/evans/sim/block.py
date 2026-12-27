@@ -642,6 +642,16 @@ def _stand_in(spec: ParamSpec, text: str):
         return spec.default
 
 
+def check_same_width(block: Block, widths) -> None:
+    """Refuse inputs of different widths; a scalar goes with any."""
+    wide = [w for w in widths if w != 1]
+    if len(set(wide)) > 1:
+        shown = ", ".join(f"{port} has {w} value{'s' if w != 1 else ''}"
+                          for port, w in zip(block.inputs, widths, strict=True))
+        raise BlockError(f"{block.type_name} {block.block_id!r}: the inputs "
+                         f"have different sizes: {shown}.")
+
+
 def as_array(value, width: int = 1) -> np.ndarray:
     """Coerce a scalar or sequence to a 1-D array of the given width."""
     arr = np.atleast_1d(np.asarray(value, dtype=float)).ravel()

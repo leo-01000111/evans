@@ -72,7 +72,7 @@ class MathLibrary:
 
     def f_colon(self, a, b, c=None):
         """``colon(a, b)`` is ``a:b``; ``colon(a, d, b)`` is ``a:d:b``."""
-        return self.rt.colon(a, b) if c is None else self.rt.colon(a, b, c)
+        return self.rt.colon(a, 1.0, b) if c is None else self.rt.colon(a, b, c)
 
     def f_bsxfun(self, fun, a, b):
         return self.rt.call(fun, (a, b), nargout=1)
@@ -1278,8 +1278,9 @@ class MathLibrary:
     @_nargout
     def f_structfun(self, fun, s, *options, nargout=1):
         """``structfun(f, s)``: ``f`` of each field, in a column."""
+        from .lib_cells import _option_name
         uniform = True
-        if len(options) == 2 and str(options[0]).lower() == "uniformoutput":
+        if len(options) == 2 and _option_name(options[0]) == "uniformoutput":
             uniform = bool(_scalar_of(options[1]))
         got = {k: self.rt.call(fun, (v,), nargout=nargout)
                for k, v in s.items()}

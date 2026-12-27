@@ -986,8 +986,12 @@ def balred(sys, order: int):
 
 def place(sys_or_A, B=None, poles=None):
     """Pole placement, returning ``K``. Accepts a system or ``(A, B, poles)``."""
-    if B is None:
+    if B is None and poles is not None:
         return _fbk.place(sys_or_A, poles).K
+    if poles is None:
+        raise _matlab_error("place needs the matrices and the poles: "
+                            "place(A, B, p). For a model, take them from "
+                            "sys = ss(G): place(sys.A, sys.B, p).")
     return _fbk.place(_ss.state_space(sys_or_A, B, np.eye(
         np.atleast_2d(sys_or_A).shape[0])), poles).K
 
@@ -1334,6 +1338,12 @@ def _with_gains(C, params):
     return C
 
 
+def _check_corners(name: str, alpha, tau) -> None:
+    for label, value in (("alpha", alpha), ("tau", tau)):
+        if not np.isscalar(value) and np.size(value) != 1 or not np.real(value) > 0:
+            raise _matlab_error(f"{name}: {label} must be a positive number.")
+
+
 def lead(K=1.0, alpha=0.1, tau=1.0):
     """
     Lead compensator ``K·(τs + 1)/(ατs + 1)`` with ``alpha < 1``.
@@ -1341,6 +1351,10 @@ def lead(K=1.0, alpha=0.1, tau=1.0):
     Adds phase around ``ω = 1/(τ√α)``, as a PD does.
     """
     from ..core.tuning import LeadLagParams, lead_tf
+    _check_corners("lead", alpha, tau)
+    if alpha >= 1:
+        raise _matlab_error(f"lead: alpha must be below 1 (it is {alpha:g}). "
+                            f"For alpha > 1 use lag(K, alpha, tau).")
     return lead_tf(LeadLagParams(K=K, alpha=alpha, tau=tau, is_lead=True))
 
 
@@ -1352,6 +1366,10 @@ def lag(K=1.0, alpha=10.0, tau=1.0):
     almost untouched, as a PI does.
     """
     from ..core.tuning import LeadLagParams, lag_tf
+    _check_corners("lag", alpha, tau)
+    if alpha <= 1:
+        raise _matlab_error(f"lag: alpha must be above 1 (it is {alpha:g}). "
+                            f"For alpha < 1 use lead(K, alpha, tau).")
     return lag_tf(LeadLagParams(K=K, alpha=alpha, tau=tau, is_lead=False))
 
 

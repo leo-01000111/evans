@@ -1350,7 +1350,7 @@ class MainWindow(QMainWindow):
         # Weight and colour set outright: the variable sign font ignored a
         # plain <b>, and this is the one phrase the dialog exists to say.
         box.setText(f"Changing to the {name} theme requires "
-                    f'<span style="font-weight:800; color:{t.signal};">'
+                    f'<span style="font-weight:800; color:{t.ink};">'
                     f"an app restart</span>.")
         box.setInformativeText(
             "Evans will close and open again. Unsaved models, scripts and "

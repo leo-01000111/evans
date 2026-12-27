@@ -460,4 +460,4 @@ def link_gates(model) -> None:
                     f"{', '.join(continuous)}: a triggered subsystem runs "
                     f"only at its trigger's edges, so it cannot hold "
                     f"continuous states. Use discrete blocks inside it, or "
-                    f"an enabled subsystem.")
+                    f"an enabled subsystem.", *continuous)

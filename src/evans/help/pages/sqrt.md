@@ -12,7 +12,7 @@ Square root of each element, complex for negative inputs.
 
 Complex inputs give the principal square root, the one with a non-negative real part.
 
-`sqrt` is the element-wise root. Evans has no matrix square root (MATLAB's `sqrtm`).
+`sqrt` is the element-wise root. The matrix square root is `sqrtm`.
 
 ## Example
 

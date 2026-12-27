@@ -11,7 +11,7 @@ Check whether a variable, file, folder or function exists.
 
 `exist(name)` is `1` for a workspace variable, `2` for a file (an `.m` file on the path, or any file by its name), `5` for a built-in function, `7` for a folder and `0` otherwise. `type` (`'var'`, `'file'`, `'dir'` or `'builtin'`) checks only that kind. The console's preset values, such as `s`, don't count as variables.
 
-`exist(name, 'class')` isn't supported: Evans has no MATLAB classes.
+`exist(name, 'class')` isn't supported.
 
 ## Example
 

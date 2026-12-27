@@ -1,10 +1,10 @@
 """
 OpenRouter over HTTP: the free models, a streamed reply, today's allowance.
 
-The key is read from ``OPENROUTER_API_KEY`` at the moment it is needed and
-passed straight into a header. It is never stored in settings, never put in
-an exception message and never logged, so nothing Evans writes to disk or
-shows on screen can leak it. :class:`Client` keeps it in a private attribute
+The key comes from *Connect OpenRouter* (:mod:`.connect`, kept by
+:mod:`.keystore`) or from ``OPENROUTER_API_KEY``, and is passed straight into a
+header. It is never stored in settings, never put in an exception message and
+never logged, so no file Evans writes and nothing it shows on screen can leak it. :class:`Client` keeps it in a private attribute
 and leaves it out of its ``repr``.
 
 Free models are rate limited per account: 20 requests a minute, and 50 a day
@@ -141,7 +141,7 @@ class Client:
     def _auth(self) -> dict[str, str]:
         if not self._key:
             raise AssistantError(
-                f"No OpenRouter key: set {ENV_KEY} and restart Evans.", "no_key")
+                "Cedric is not connected to OpenRouter yet.", "no_key")
         return {"Authorization": f"Bearer {self._key}"}
 
     # ── the free models ───────────────────────────────────────
@@ -386,8 +386,9 @@ def _error_from(error: dict[str, Any] | Any, status: int, *,
         code = status
     raw = str(error.get("message") or "").strip()
     if code == 401:
-        return AssistantError(f"OpenRouter did not accept the key in {ENV_KEY}. "
-                              "Check it, then restart Evans.", "auth")
+        return AssistantError("OpenRouter did not accept the key. Disconnect "
+                              "and connect again, or correct "
+                              f"{ENV_KEY} if you set it yourself.", "auth")
     if code == 402:
         return AssistantError("OpenRouter says the account has no credit left "
                               "for this model.", "credits")

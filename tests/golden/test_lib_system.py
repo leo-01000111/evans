@@ -363,7 +363,6 @@ def test_base_conversions(it):
 
 
 def test_base_conversions_refuse(it):
-    assert "char matrix" in error_of(it, "dec2bin([1 2])")
     assert "non-negative integer" in error_of(it, "dec2bin(-1)")
     assert "0 and 1" in error_of(it, "bin2dec('102')")
     assert "0-9, a-f" in error_of(it, "hex2dec('0xG')")

@@ -28,7 +28,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
-from . import theme
+from . import persist, theme
 
 # ── the shape (design "Cedric", viewBox 152 51 923 658) ─────────────────────
 #
@@ -181,7 +181,7 @@ class CedricButton(QWidget):
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000 // self.FPS)
-        self._timer.timeout.connect(self.update)
+        self._timer.timeout.connect(self._tick)
         app = QApplication.instance()
         if app is not None:
             app.applicationStateChanged.connect(self._sync_timer)
@@ -209,7 +209,7 @@ class CedricButton(QWidget):
     def _sync_timer(self, *_args) -> None:
         app = QApplication.instance()
         active = app is None or app.applicationState() == Qt.ApplicationActive
-        if self.isVisible() and active:
+        if self.isVisible() and active and not persist.reduce_motion():
             if not self._timer.isActive():
                 self._timer.start()
         else:
@@ -223,6 +223,11 @@ class CedricButton(QWidget):
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
         self._timer.stop()
+
+    def _tick(self) -> None:
+        if persist.reduce_motion():      # turned on while he was moving
+            self._timer.stop()
+        self.update()
 
     def _now(self) -> float:
         return time.monotonic() - self._t0

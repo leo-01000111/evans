@@ -18,7 +18,7 @@ A `containers.Map` pairs keys, all text or all numbers, with values of any kind.
 - `keys(m)`, `values(m)`, `values(m, {k1, k2})`, `isKey(m, k)` and `remove(m, k)`, also written `m.keys()` and so on.
 - `containers.Map(keysCell, valuesCell)` builds one from a cell of keys and a cell (or numeric array) of values. A single key is `containers.Map('a', 1)`. `'UniformValues', false` forces `ValueType` `any`.
 
-Key types other than text and double (`int32` and so on) are stored as doubles, since Evans has no integer types yet.
+Keys of another numeric type (`int32` and so on) are stored as doubles, so `keys` returns doubles.
 
 ## Example
 

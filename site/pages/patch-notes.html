@@ -17,6 +17,47 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.0.3">
+      <div class="card prose notes">
+        <h2>1.0.3 &middot; 27 December 2026</h2>
+        <p>Cedric connects with one button, an error in a model points at the right block, and a seeded <code>rand</code> fills a matrix in MATLAB's order.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li>After <code>rng(0)</code>, <code>rand(2)</code> is <code>[0.8147 0.1270; 0.9058 0.9134]</code> (was <code>[0.8147 0.9058; 0.1270 0.9134]</code>): matrices are filled column by column. Vectors are unchanged.</li>
+          <li><code>dec2bin</code>, <code>dec2hex</code> and <code>dec2base</code> of several numbers give a char matrix (was an error), and <code>bin2dec</code> and its relatives read one.</li>
+          <li><code>isa(G, 'lti')</code> is true for a model (was false).</li>
+        </ul>
+        <h3>Cedric</h3>
+        <ul>
+          <li><em>Connect OpenRouter</em> opens OpenRouter in the browser and brings the key back, with no terminal. The key is kept in Windows Credential Manager or the Mac keychain, and <em>Disconnect</em> removes it. <code>OPENROUTER_API_KEY</code> still works and comes first.</li>
+          <li>With <em>Reduce motion</em> on he keeps still.</li>
+        </ul>
+        <h3>Model</h3>
+        <ul>
+          <li>An error marks only the block it is about. A block called <code>a</code> was marked for any message with an a in it.</li>
+          <li>Inputs of different sizes are found before the run, with the block and the sizes: "Sum 's': the inputs have different sizes: in1 has 3 values, in2 has 2 values."</li>
+          <li>The PID saturation example is laid out so that no wire runs behind a block.</li>
+        </ul>
+        <h3>Console</h3>
+        <ul>
+          <li><code>cellfun</code>, <code>arrayfun</code> and <code>structfun</code> take shortened option names, as in <code>'uni', 0</code>.</li>
+          <li><code>colon(1, 3)</code> works (always failed).</li>
+          <li>Deleting an element that is not there, <code>lead</code> and <code>lag</code> with the wrong <code>alpha</code>, and <code>place</code> without its matrices say what is wrong and what to write.</li>
+          <li><code>exp(-0.5*s)</code> points to <code>pade</code>.</li>
+        </ul>
+        <h3>Help</h3>
+        <ul>
+          <li>The <em>lead</em> and <em>lag</em> pages design a compensator step by step.</li>
+          <li>Several pages no longer say that Evans lacks something it has, such as <code>rng</code> or <code>expm</code>.</li>
+          <li>Headings in two panels and in the analysis report are shorter.</li>
+        </ul>
+        <h3>Updates</h3>
+        <ul>
+          <li>An update without a published checksum is refused (the check was skipped).</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.0.2">
       <div class="card prose notes">
         <h2>1.0.2 &middot; 26 December 2026</h2>

@@ -8,7 +8,7 @@ The current date and time as a vector.
 
 ## Description
 
-A row `[year month day hour minute seconds]`, with fractional seconds. MATLAB now recommends `datetime`, which Evans does not have yet.
+A row `[year month day hour minute seconds]`, with fractional seconds. New code can use `datetime` instead.
 
 ## Example
 

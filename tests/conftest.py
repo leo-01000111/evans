@@ -95,9 +95,11 @@ def _no_openrouter_key():
         panel = None
     if panel is not None:
         real, panel.windows_user_key = panel.windows_user_key, lambda: None
+        kept, panel.saved_key = panel.saved_key, lambda: None
     yield
     if panel is not None:
         panel.windows_user_key = real
+        panel.saved_key = kept
     if saved is not None:
         os.environ["OPENROUTER_API_KEY"] = saved
 

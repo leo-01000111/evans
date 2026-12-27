@@ -465,7 +465,7 @@ class ConsoleWidget(QWidget):
 
     def _banner(self) -> None:
         self._echo(
-            "Evans console — MATLAB. (Python works here too.)\n"
+            "Evans console: runs MATLAB code. (Python works here too.)\n"
             "help lists the commands.  's' is the Laplace variable.\n",
             "note")
 

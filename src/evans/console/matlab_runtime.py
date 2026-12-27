@@ -294,6 +294,10 @@ def _model_error(exc: BaseException) -> tuple[str, str] | None:
         name = frame.f_locals["name"] if frame is not None else (
             re.search(r"ufunc '(\w+)'", text) or [None, "this function"])[1]
         kind = "tf" if m.group(1) == "TransferFunction" else "ss"
+        if name == "exp":
+            return ("exp of a model is a time delay, and Evans has no exact "
+                    "ones. Use pade(T, 3) for exp(-T*s).",
+                    "MATLAB:UndefinedFunction")
         return (f"Undefined function '{name}' for input arguments of type "
                 f"'{kind}'.", "MATLAB:UndefinedFunction")
     m = re.match(r"bad operand type for (\w+)\(\): '(TransferFunction|"
@@ -4659,7 +4663,7 @@ class Runtime:
                             "dimension.") from None
                     raise
                 if delete:
-                    out = np.delete(flat, idx)
+                    out = _deleted(flat, idx)
                     if out.size == 0:        # every element: a 1×0 (A(:) 0×0)
                         return np.zeros((0, 0) if arg is COLON else (1, 0),
                                         dtype=a.dtype)
@@ -4683,7 +4687,7 @@ class Runtime:
                     idx = r.astype(int).reshape(-1) - 1 if r.ndim else \
                         int(r) - 1
             if delete:
-                out = np.delete(flat, idx)
+                out = _deleted(flat, idx)
                 if out.size == 0:
                     # Every element gone: 1×0, or 0×1 of a column; x(:) = []
                     # alone empties to 0×0.
@@ -4717,9 +4721,9 @@ class Runtime:
         cols = dim_index(c_arg, a2.shape[1], vc)
         if delete:
             if r_arg is COLON:
-                out = np.delete(a2, cols, axis=1)
+                out = _deleted(a2, cols, axis=1)
             elif c_arg is COLON:
-                out = np.delete(a2, rows, axis=0)
+                out = _deleted(a2, rows, axis=0)
             else:
                 raise MatlabError("A null assignment can delete only whole "
                                   "rows or columns.")
@@ -4761,7 +4765,7 @@ class Runtime:
                                   "non-colon index.")
             axis = keep[0]
             idx = np.atleast_1d(self._indices(key[axis], dims[axis]))
-            return _nd(np.delete(base, idx, axis=axis))
+            return _nd(_deleted(base, idx, axis=axis))
         vdims = _dims_of(v)
         vdims = vdims + (1,) * (k - len(vdims))
         idxs = []
@@ -6311,6 +6315,14 @@ _DATA_NO_TEXT = {
 _NAN_WORDS = ("omitnan", "includenan", "omitmissing", "includemissing")
 
 
+def _deleted(a: np.ndarray, idx, axis: int | None = None) -> np.ndarray:
+    """``a`` without the elements, rows or columns ``idx`` (``x(k) = []``)."""
+    try:
+        return np.delete(a, idx, axis=axis)
+    except IndexError:
+        raise MatlabError("Cannot delete: the index is past the end of the array.") from None
+
+
 def _data_args(lib, name: str, args: tuple) -> tuple:
     """The data arguments of a numeric function (see :data:`_DATA_ARGS`)."""
     count = _DATA_ARGS.get(name)
@@ -7565,7 +7577,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         cls = self.f_class(x)
         return cls == name or (name == "numeric" and cls in _NUMERIC_CLASSES) \
             or (name == "float" and cls in ("double", "single")) \
-            or (name == "integer" and cls in _nt.INTS)
+            or (name == "integer" and cls in _nt.INTS) \
+            or (name in ("lti", "DynamicSystem") and _is_lti(x))
 
     def f_isnumeric(self, x):
         return self.f_class(x) in _NUMERIC_CLASSES
@@ -7821,7 +7834,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     def f_rand(self, *dims):
         dims, cls = self._class_argument(dims)
-        out = self._filled(lambda s: np.random.rand(*s), dims)
+        # Column by column, as MATLAB: a seeded rand(2) is the same matrix.
+        out = self._filled(lambda s: np.random.rand(
+            math.prod(s)).reshape(s, order="F"), dims)
         out = float(out[0]) if np.size(out) == 1 else out
         return _nt.cast(out, cls) if cls in ("single",) else out
 

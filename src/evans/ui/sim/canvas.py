@@ -350,13 +350,13 @@ class SimCanvas(QGraphicsView):
             compiled = compile_model(self.root_model(), self.evaluator())
         except CompileError as exc:
             message = str(exc)
-            self._mark(message, message, prefix)
+            self._mark(exc.blocks, message, prefix)
             return message
 
         if compiled.has_algebraic_loop:
             from ...sim.compile import describe_algebraic_loop
             message = describe_algebraic_loop(compiled)
-            self._mark(" ".join(compiled.algebraic_loop), message, prefix)
+            self._mark(compiled.algebraic_loop, message, prefix)
             return message
         return ""
 
@@ -364,9 +364,12 @@ class SimCanvas(QGraphicsView):
         """How the blocks on screen are named once the model is flattened."""
         return "".join(f"{block_id}/" for _m, block_id, _s in self._stack)
 
-    def _mark(self, haystack: str, message: str, prefix: str) -> None:
+    def _mark(self, blocks, message: str, prefix: str) -> None:
+        """Mark the blocks on screen that are among ``blocks``, or that hold
+        one of them (a subsystem)."""
         for bid, item in self._blocks.items():
-            if prefix + bid in haystack or (not prefix and bid in haystack):
+            here = prefix + bid
+            if any(b == here or b.startswith(here + "/") for b in blocks):
                 item.set_error(message)
 
     # ── editing ─────────────────────────────────────────────────

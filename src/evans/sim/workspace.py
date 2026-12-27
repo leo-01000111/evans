@@ -199,7 +199,8 @@ def bind_code(flat_model, evaluate: Evaluator | None = None) -> None:
             block.bind(variables)
         except (BlockError, ValueError, TypeError) as exc:
             raise CompileError(
-                f"{block.type_name} {block.block_id!r}: {exc}") from exc
+                f"{block.type_name} {block.block_id!r}: {exc}",
+                block.block_id) from exc
 
 
 def has_code(model) -> bool:
@@ -289,13 +290,13 @@ def resolve_model(model, evaluate: Evaluator | None = None, _path: str = ""):
             except Exception as exc:                       # noqa: BLE001
                 raise CompileError(
                     f"{block.type_name} {where!r}: cannot evaluate "
-                    f"{spec.label} = {text}: {_message(exc)}") from exc
+                    f"{spec.label} = {text}: {_message(exc)}", where) from exc
             try:
                 values[name] = coerce(spec, raw)
             except BlockError as exc:
                 raise CompileError(
                     f"{block.type_name} {where!r}: {spec.label} = {text} "
-                    f"{exc}") from exc
+                    f"{exc}", where) from exc
         try:
             block.resolve(values)
         except (BlockError, ValueError, TypeError) as exc:
@@ -304,7 +305,7 @@ def resolve_model(model, evaluate: Evaluator | None = None, _path: str = ""):
                 or ", ".join(f"{block.spec(n).label} = {v}"
                              for n, v in values.items())
             raise CompileError(
-                f"{block.type_name} {where!r} ({shown}): {exc}") from exc
+                f"{block.type_name} {where!r} ({shown}): {exc}", where) from exc
     return resolved
 
 

@@ -2181,7 +2181,8 @@ def test_model_properties_read_like_matlabs(it):
 
 
 def test_a_model_is_no_argument_for_exp(it):
-    for fn in ("exp", "sin", "abs"):
+    assert "pade(T, 3)" in error_of(it, "exp(tf(1,[1 1]));")
+    for fn in ("sin", "abs"):
         message = error_of(it, f"{fn}(tf(1,[1 1]));")
         assert message.endswith(f"Undefined function '{fn}' for input "
                                 f"arguments of type 'tf'.")

@@ -15,8 +15,10 @@ if the code has changed since. A proposed command is shown with Run (emits
 :attr:`AssistantPanel.run_command`), Copy to console (emits
 :attr:`AssistantPanel.paste_command`) and Dismiss. Nothing runs by itself.
 
-Without ``OPENROUTER_API_KEY`` the panel shows how to get a free key; the
-key is only ever read from the environment, never typed in or saved.
+Without a key the panel offers *Connect OpenRouter*, which signs in through
+the browser and keeps the key in the system's password store
+(:mod:`evans.assistant.keystore`). ``OPENROUTER_API_KEY`` works too and comes
+first. The key is never typed in here and never in Evans's settings.
 """
 
 from __future__ import annotations
@@ -48,8 +50,9 @@ from shiboken6 import isValid
 
 from ...assistant import client as orc
 from ...assistant import context as ctx
-from ...assistant import protocol
+from ...assistant import keystore, protocol
 from ...assistant.client import AssistantError, Client, ModelInfo
+from ...assistant.connect import Connection
 from ...assistant.context import Context
 from ...assistant.protocol import Command, Edit, History, StaleEdit, Text
 from ...console.interpreter import BUSY, Result
@@ -65,6 +68,18 @@ from .sources import Source
 MODEL_KEY = "assistant/model"
 
 KEY_URL = "https://openrouter.ai/keys"
+
+
+#: Where the key is kept, as the setup card says it.
+KEPT = {"win32": "The key is kept in Windows Credential Manager.",
+        "darwin": "The key is kept in your Mac's keychain."}.get(
+            sys.platform, "The key lasts until you close Evans.")
+
+
+def saved_key() -> str | None:
+    """The key *Connect OpenRouter* saved. A function of its own so that the
+    tests never see the developer's."""
+    return keystore.load()
 
 
 def windows_user_key() -> str | None:
@@ -96,6 +111,8 @@ class _Bridge(QObject):
     done = Signal(int, object)         # request, Reply or AssistantError
     models = Signal(object)            # list[ModelInfo] or AssistantError
     allowance = Signal(object)         # Allowance, None or AssistantError
+    #: The Connection, and (key, whether it was saved), None or AssistantError.
+    connected = Signal(object, object)
 
 
 class AssistantPanel(QWidget):
@@ -108,7 +125,9 @@ class AssistantPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None, *,
                  client_factory: Callable[[str | None], Client] = Client,
-                 key_reader: Callable[[], str | None] = orc.api_key) -> None:
+                 key_reader: Callable[[], str | None] = orc.api_key,
+                 connector: Callable[[], Connection] = Connection,
+                 store=keystore) -> None:
         super().__init__(parent)
         #: Runs a proposed command and returns its ``Result``; the window
         #: sets it to the console's.
@@ -116,6 +135,11 @@ class AssistantPanel(QWidget):
         self._client_factory = client_factory
         self._key_reader = key_reader
         self._key: str | None = None
+        self._connector = connector
+        self._store = store
+        #: The attempt to connect in progress, and the key it brought.
+        self._connection: Connection | None = None
+        self._connected_key: str | None = None
         self._source: Source | None = None
         self._history = History()
         self._request = 0                  # the id of the request in flight
@@ -129,12 +153,14 @@ class AssistantPanel(QWidget):
         #: A context attached by *Ask…*, for the next question.
         self._pinned: tuple[Context, Source | None] | None = None
         self._loaded = False
+        self._looked = False               # in the Mac's keychain
 
         self._bridge = _Bridge(self)
         self._bridge.text.connect(self._on_text)
         self._bridge.done.connect(self._on_done)
         self._bridge.models.connect(self._on_models)
         self._bridge.allowance.connect(self._on_allowance)
+        self._bridge.connected.connect(self._on_connected)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -163,9 +189,17 @@ class AssistantPanel(QWidget):
         layout.addWidget(self._header)
 
         self._allowance = QLabel("")
+        self._allowance.setWordWrap(True)      # an error can be longer
         self._allowance.setFont(theme.label_font(8))
         self._allowance.setStyleSheet("color: palette(mid);")
-        layout.addWidget(self._allowance)
+        account = QHBoxLayout()
+        account.addWidget(self._allowance, stretch=1)
+        self._disconnect_button = QToolButton()
+        self._disconnect_button.setText("Disconnect")
+        self._disconnect_button.setToolTip("Forget the OpenRouter key")
+        self._disconnect_button.clicked.connect(self.disconnect_account)
+        account.addWidget(self._disconnect_button)
+        layout.addLayout(account)
 
         self._stack = QStackedWidget()
         self._setup = self._build_setup()
@@ -228,44 +262,121 @@ class AssistantPanel(QWidget):
         title = QLabel("Set up Cedric")
         title.setFont(theme.title_font(11))
         box.addWidget(title)
-        steps = QLabel(
-            f"<ol>"
-            f"<li>Get a free key at <a href='{KEY_URL}'>openrouter.ai/keys</a>.</li>"
-            f"<li>Set the environment variable <code>{orc.ENV_KEY}</code> "
-            f"to it — on Windows, <code>setx {orc.ENV_KEY} &lt;key&gt;</code> "
-            f"in a terminal; on a Mac, an <code>export</code> line in "
-            f"<code>~/.zshrc</code>.</li>"
-            f"<li>Press <b>Check again</b> (or restart Evans).</li></ol>"
-            f"<p>Cedric answers with a free model on OpenRouter. Evans never "
-            f"stores the key. Each question sends the selected code (or the "
-            f"current %% section or cell, or what is typed at the prompt), "
-            f"your variables' names, types and sizes, and the last error, to "
-            f"OpenRouter and the model's host. A question about a loop also "
-            f"sends its transfer functions, one about a model sends the "
-            f"diagram with its values, and one about console output sends "
-            f"what you selected. Some free models may train on what they "
-            f"get. Free models allow 50 questions a day.</p>")
-        steps.setWordWrap(True)
-        steps.setTextFormat(Qt.RichText)
-        steps.setOpenExternalLinks(True)
-        steps.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        box.addWidget(steps)
+        what = QLabel(
+            "<p>Cedric answers with a free model on OpenRouter, which needs a "
+            "free account there (18 or older, by its terms). Evans opens "
+            "OpenRouter in your browser: sign in, allow Evans and come back "
+            "here.</p>"
+            f"<p>{KEPT} Each question sends the selected code (or the "
+            "current %% section or cell, or what is typed at the prompt), "
+            "your variables' names, types and sizes, and the last error, to "
+            "OpenRouter and the model's host. A question about a loop also "
+            "sends its transfer functions, one about a model sends the "
+            "diagram with its values, and one about console output sends "
+            "what you selected. Some free models may train on what they "
+            "get. Free models allow 50 questions a day.</p>")
+        what.setWordWrap(True)
+        what.setTextFormat(Qt.RichText)
+        box.addWidget(what)
+        self._connect_button = QPushButton("Connect OpenRouter")
+        self._connect_button.setProperty("role", "primary")
+        self._connect_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self._connect_button.clicked.connect(self.connect_account)
+        box.addWidget(self._connect_button)
+        self._setup_note = QLabel("")
+        self._setup_note.setWordWrap(True)
+        self._setup_note.linkActivated.connect(open_link)
+        box.addWidget(self._setup_note)
+        own = QLabel(f"A key you already have can go in the environment "
+                     f"variable <code>{orc.ENV_KEY}</code> instead.")
+        own.setTextFormat(Qt.RichText)
+        own.setWordWrap(True)
+        box.addWidget(own)
         again = QPushButton("Check again")
         again.setProperty("role", "secondary")
         again.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         again.clicked.connect(self.check_key)
         box.addWidget(again)
-        self._setup_note = QLabel("")
-        self._setup_note.setWordWrap(True)
-        box.addWidget(self._setup_note)
         box.addStretch()
         return card
 
+    def connect_account(self) -> None:
+        """Connect OpenRouter through the browser; pressed again, give up."""
+        if self._connection is not None:
+            self._connection.cancel()
+            self._end_connecting("")
+            return
+        try:
+            connection = self._connector()
+        except AssistantError as exc:
+            self._setup_note.setText(html.escape(str(exc)))
+            return
+        if not open_link(connection.url):
+            connection.close()
+            self._setup_note.setText("Evans could not open your browser.")
+            return
+        self._connection = connection
+        self._connect_button.setText("Cancel")
+        self._setup_note.setText("Waiting for you in the browser…")
+
+        def work() -> None:
+            try:
+                key = connection.wait()
+                result = (key, self._store.save(key)) if key else None
+            except AssistantError as exc:
+                result = exc
+            if isValid(self._bridge):
+                self._bridge.connected.emit(connection, result)
+
+        self._in_background(work)
+
+    def _end_connecting(self, note: str) -> None:
+        self._connection = None
+        self._connect_button.setText("Connect OpenRouter")
+        self._setup_note.setText(note)
+
+    def _on_connected(self, connection: object, result: object) -> None:
+        if connection is not self._connection:
+            if isinstance(result, tuple):  # given up at the last moment
+                self._store.forget()
+            return
+        self._end_connecting(html.escape(str(result))
+                             if isinstance(result, AssistantError) else "")
+        if not isinstance(result, tuple):
+            return
+        self._connected_key, saved = result
+        self.check_key()
+        if not saved and keystore.available():
+            self._sends.setText("The key could not be saved, so it lasts until "
+                                "you close Evans.")
+
+    def disconnect_account(self) -> None:
+        """Forget the key that *Connect OpenRouter* brought."""
+        self.stop()
+        self._connected_key = None
+        gone = self._store.forget()
+        self._loaded = False
+        self.check_key()
+        self._setup_note.setText(
+            ("Evans has forgotten the key. " if gone else
+             "Evans could not remove the saved key. ")
+            + f"It still exists at <a href='{KEY_URL}'>openrouter.ai/keys</a>, "
+              "where you can delete it.")
+
     def check_key(self) -> bool:
         """Look for the key again; show the conversation if there is one."""
-        self._key = self._key_reader() or (
-            windows_user_key() if self._key_reader is orc.api_key else None)
+        own = self._key_reader is orc.api_key       # not a test's
+        self._key = self._key_reader() or (windows_user_key() if own else None)
+        yours = bool(self._key)
+        if not yours:
+            self._key = self._connected_key
+            # A locked keychain asks for its password, so on a Mac it is only
+            # opened once the panel is seen.
+            if self._key is None and own and (sys.platform != "darwin"
+                                              or self.isVisible()):
+                self._key = saved_key()
         have = bool(self._key)
+        self._disconnect_button.setVisible(have and not yours)
         self._stack.setCurrentIndex(1 if have else 0)
         self._input.setEnabled(have)
         self._send_button.setEnabled(have)
@@ -280,13 +391,16 @@ class AssistantPanel(QWidget):
         else:
             self._allowance.setText("")
             if self.sender() is not None:
-                self._setup_note.setText(f"{orc.ENV_KEY} is still not set.")
+                self._setup_note.setText(f"{orc.ENV_KEY} is not set.")
         return have
 
     def showEvent(self, event) -> None:            # noqa: N802 (Qt API)
         super().showEvent(event)
         if self._key:
             self._load()
+        elif sys.platform == "darwin" and not self._looked:
+            self._looked = True
+            self.check_key()
 
     def _load(self) -> None:
         """
@@ -595,7 +709,8 @@ class AssistantPanel(QWidget):
     def _on_allowance(self, result: object) -> None:
         if isinstance(result, orc.Allowance):
             self._allowance.setText(
-                f"{result.remaining} of {result.limit} free questions left today")
+                f"{result.remaining} of {result.limit} left today")
+            self._allowance.setToolTip("Questions to free models")
         elif isinstance(result, AssistantError) and result.kind == "auth":
             self._allowance.setText(str(result))
         else:

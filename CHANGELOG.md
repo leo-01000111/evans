@@ -7,11 +7,52 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.0.3 - 2026-12-27
 
-### Examples
+Cedric connects with one button, an error in a model points at the right block, and a
+seeded `rand` fills a matrix in MATLAB's order.
 
+### Changed results (old → new)
+
+- After `rng(0)`, `rand(2)` is `[0.8147 0.1270; 0.9058 0.9134]` (was
+  `[0.8147 0.9058; 0.1270 0.9134]`): matrices are filled column by column. Vectors are
+  unchanged.
+- `dec2bin`, `dec2hex` and `dec2base` of several numbers give a char matrix (was an
+  error), and `bin2dec` and its relatives read one.
+- `isa(G, 'lti')` is true for a model (was false).
+
+### Cedric
+
+- *Connect OpenRouter* opens OpenRouter in the browser and brings the key back, with no
+  terminal. The key is kept in Windows Credential Manager or the Mac keychain, and
+  *Disconnect* removes it. `OPENROUTER_API_KEY` still works and comes first.
+- With *Reduce motion* on he keeps still.
+
+### Model
+
+- An error marks only the block it is about. A block called `a` was marked for any
+  message with an a in it.
+- Inputs of different sizes are found before the run, with the block and the sizes:
+  "Sum 's': the inputs have different sizes: in1 has 3 values, in2 has 2 values."
 - The PID saturation example is laid out so that no wire runs behind a block.
+
+### Console
+
+- `cellfun`, `arrayfun` and `structfun` take shortened option names, as in `'uni', 0`.
+- `colon(1, 3)` works (always failed).
+- Deleting an element that is not there, `lead` and `lag` with the wrong `alpha`, and
+  `place` without its matrices say what is wrong and what to write.
+- `exp(-0.5*s)` points to `pade`.
+
+### Help
+
+- The *lead* and *lag* pages design a compensator step by step.
+- Several pages no longer say that Evans lacks something it has, such as `rng` or `expm`.
+- Headings in two panels and in the analysis report are shorter.
+
+### Updates
+
+- An update without a published checksum is refused (the check was skipped).
 
 ## 1.0.2 - 2026-12-26
 

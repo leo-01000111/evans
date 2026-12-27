@@ -33,7 +33,15 @@ from .model import Connection, ModelError, PortRef, SimModel
 
 
 class CompileError(ModelError):
-    """The model cannot be turned into an executable form."""
+    """
+    The model cannot be turned into an executable form. ``blocks`` are the ids
+    of the blocks at fault, as paths in the flattened model (``Plant/Gain``),
+    for the canvas to mark.
+    """
+
+    def __init__(self, message: str, *blocks: str) -> None:
+        super().__init__(message)
+        self.blocks = blocks
 
 
 # ──────────────────────────────────────────────────────────────
@@ -220,12 +228,16 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
     holds: list[tuple[str, PortRef]] = []       # hold block, what feeds it
 
     for sub in subsystems:
-        inner = flatten(sub.inner_model(), _depth + 1)
         prefix = f"{sub.block_id}/"
+        try:
+            inner = flatten(sub.inner_model(), _depth + 1)
+        except CompileError as exc:
+            exc.blocks = tuple(prefix + b for b in exc.blocks) or (sub.block_id,)
+            raise
         try:
             control = sub.control()
         except BlockError as exc:
-            raise CompileError(str(exc)) from exc
+            raise CompileError(str(exc), sub.block_id) from exc
         gate_id = f"{prefix}__gate" if control is not None else None
 
         for block in inner:
@@ -309,7 +321,7 @@ def flatten(model: SimModel, _depth: int = 0) -> SimModel:
             if ref in seen:
                 raise CompileError(
                     f"algebraic loop: {ref} is wired to itself through "
-                    f"subsystems with nothing between")
+                    f"subsystems with nothing between", ref.block)
             seen.add(ref)
             if ref in through:                  # out of the input it passes
                 ref = through[ref]
@@ -409,8 +421,7 @@ def _check_stray_ports(model: SimModel) -> None:
             f"{', '.join(stray)}: Inport, Enable, Trigger and Action Port "
             f"blocks define an input of a subsystem, so they only mean "
             f"something inside one. Put them in a Subsystem block, or drive "
-            f"the signal from a source such as From Workspace."
-        )
+            f"the signal from a source such as From Workspace.", *stray)
 
 
 # ── 1. widths ──────────────────────────────────────────────────
@@ -438,7 +449,8 @@ def _propagate_widths(model: SimModel,
                 out_widths = block.output_widths(in_widths)
             except BlockError as exc:
                 raise CompileError(
-                    f"{block.type_name} {block.block_id!r}: {exc}") from exc
+                    f"{block.type_name} {block.block_id!r}: {exc}",
+                    block.block_id) from exc
             for port, width in zip(block.outputs, out_widths, strict=True):
                 ref = PortRef(block.block_id, port)
                 if widths.get(ref) != width:
@@ -459,7 +471,7 @@ def _propagate_widths(model: SimModel,
         try:
             block.validate_widths(in_widths)
         except BlockError as exc:
-            raise CompileError(str(exc)) from exc
+            raise CompileError(str(exc), block.block_id) from exc
     return widths
 
 
@@ -495,7 +507,7 @@ def _inherit_sample_times(model: SimModel, given: SimModel) -> SimModel:
             raise CompileError(
                 f"{model.block(block_id).type_name} {block_id!r}: the sample "
                 f"time -1 (inherited) needs a discrete block driving it, and "
-                f"there is none; set a positive sample time")
+                f"there is none; set a positive sample time", block_id)
         rates[block_id] = min(found)
     if model is given:          # never write into the caller's model; one
         model = model.copy()    # that flattening built keeps its gate tags
@@ -674,7 +686,7 @@ def _make_loop(deps: dict[str, set[str]], comp: list[str]) -> AlgebraicLoop:
                        if not (d & relaxed.keys()))
         if not ready:                       # cannot happen: breakers form an FVS
             raise CompileError(
-                f"could not order the algebraic loop {' → '.join(cycle)}")
+                f"could not order the algebraic loop {' → '.join(cycle)}", *cycle)
         for bid in ready:
             members.append(bid)
             del relaxed[bid]

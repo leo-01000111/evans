@@ -13,7 +13,7 @@ Split text at delimiters into a column cell array.
 
 `split(str)` splits `str` at whitespace, treating a run of whitespace as one delimiter. `split(str, delimiter)` splits at `delimiter`, which may be a cell array of several delimiters. Pass `'CollapseDelimiters', false` to keep an empty piece between consecutive delimiters.
 
-MATLAB returns a string array; Evans has no string arrays yet, so `split` returns an N×1 cell array of character vectors with the same pieces. For an M×1 cell of text, each string becomes one row of an M×N cell, and every string must split into the same number of pieces. Evans does not split a row cell or a matrix of text.
+A string is split into an N×1 string array, and a character vector into an N×1 cell array of character vectors. For an M×1 cell of text, each string becomes one row of an M×N cell, and every string must split into the same number of pieces. Evans does not split a row cell or a matrix of text.
 
 ## Example
 

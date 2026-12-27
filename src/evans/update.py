@@ -174,7 +174,11 @@ def download(release: Release, dest: Path | None = None, *,
     if release.size and received != release.size:
         part.unlink(missing_ok=True)
         raise UpdateError("The download was incomplete.")
-    if release.sha256 and digest.hexdigest() != release.sha256:
+    if not release.sha256:
+        part.unlink(missing_ok=True)
+        raise UpdateError("GitHub gave no checksum for the download, so it "
+                          "was thrown away. Download it from the website.")
+    if digest.hexdigest() != release.sha256:
         part.unlink(missing_ok=True)
         raise UpdateError("The download did not match its checksum, "
                           "so it was thrown away.")

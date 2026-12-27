@@ -1199,18 +1199,22 @@ def _is_prime(n: int) -> bool:
     return True
 
 
-def _to_base(d, base: int, n, name: str) -> str:
+def _to_base(d, base: int, n, name: str):
+    """One number's digits as text; several are the rows of a char matrix, as
+    wide as the longest."""
     if isinstance(d, str):
         d = np.array([ord(c) for c in d], float)
     a = np.asarray(_float_array(d), float)
     if a.size == 0:
         return ""
-    if a.size > 1:
-        raise MatlabError(f"{name} of several numbers returns a char matrix, "
-                          f"which Evans doesn't have; call it on each "
-                          f"number, e.g. arrayfun(@{name}, d, "
-                          f"'UniformOutput', false).")
-    v = float(a.reshape(-1)[0])
+    rows = [_digits(float(v), base, name) for v in a.reshape(-1, order="F")]
+    width = max(0 if n is None else int(_mr._scalar_of(n)),
+                *(len(r) for r in rows))
+    rows = [r.rjust(width, "0") for r in rows]
+    return rows[0] if len(rows) == 1 else _mr.CharMatrix(rows)
+
+
+def _digits(v: float, base: int, name: str) -> str:
     if not math.isfinite(v) or v < 0 or v != int(v):
         raise MatlabError(f"{name} needs a non-negative integer; Evans "
                           f"doesn't convert negative or fractional values.")
@@ -1222,14 +1226,13 @@ def _to_base(d, base: int, n, name: str) -> str:
     while k:
         k, r = divmod(k, base)
         out = digits[r] + out
-    out = out or "0"
-    width = 0 if n is None else int(_mr._scalar_of(n))
-    return out.rjust(width, "0")
+    return out or "0"
 
 
 def _from_base(s, base: int, message: str):
-    if isinstance(s, Cell):
-        return np.array([_from_base(t, base, message) for t in s],
+    if isinstance(s, (Cell, _mr.CharMatrix)):
+        rows = s.rows if isinstance(s, _mr.CharMatrix) else s
+        return np.array([_from_base(t, base, message) for t in rows],
                         float).reshape(-1, 1)
     if not isinstance(s, str):
         raise MatlabError("Input must be a character vector or a cell array "

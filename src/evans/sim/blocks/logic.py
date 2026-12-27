@@ -16,7 +16,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..block import Block, BlockError, ModeLatch, ParamSpec, register
+from ..block import (
+    Block,
+    BlockError,
+    ModeLatch,
+    ParamSpec,
+    check_same_width,
+    register,
+)
 
 _CAT = "Logic and Bit Operations"
 
@@ -97,6 +104,9 @@ class RelationalOperator(_Comparison):
                   choices=_RELATIONS),
     )
 
+    def validate_widths(self, input_widths):
+        check_same_width(self, input_widths)
+
     def _operands(self, u):
         return _broadcast(u[0], u[1])
 
@@ -157,6 +167,9 @@ class LogicalOperator(Block):
         if n < 1:
             raise BlockError("Logical Operator needs at least one input")
         self.inputs = [f"in{i + 1}" for i in range(n)]
+
+    def validate_widths(self, input_widths):
+        check_same_width(self, input_widths)
 
     def output(self, t, x, xd, u):
         width = max((len(np.atleast_1d(v)) for v in u), default=1)
