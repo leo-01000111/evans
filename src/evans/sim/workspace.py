@@ -55,9 +55,34 @@ def is_plain(text) -> bool:
     text = str(text)
     if not _PLAIN_TEXT.match(text) or re.search(r"\.\s*[A-Za-z_]", text):
         return False
-    # An exponent's e belongs to its number.
-    bare = re.sub(r"(?<!\w)(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?", " ", text)
+    # An exponent's e and an imaginary i belong to their number.
+    bare = re.sub(r"(?<!\w)(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?(?:[ij]\b)?",
+                  " ", text)
     return all(name in _PLAIN_NAMES for name in _NAME.findall(bare))
+
+
+_REAL = r"(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+_COMPLEX = rf"[-+]?{_REAL}(?:[ij]|[-+]{_REAL}[ij])?"
+#: Two or more numbers typed out, some of them complex: ``-1+2i -1-2i``.
+_COMPLEX_LIST = re.compile(rf"^{_COMPLEX}(?:[\s,;]+{_COMPLEX})+$")
+
+
+def evaluate_field(text: str, evaluate: Evaluator) -> Any:
+    """
+    The value of the text in a block's field.
+
+    The brackets around a list may be left out, as with plain numbers:
+    ``-1+2i, -1-2i`` and ``a, 2*a`` are lists too.
+    """
+    if _COMPLEX_LIST.match(text.strip()):
+        return evaluate(f"[{text}]")
+    try:
+        return evaluate(text)
+    except Exception:
+        if not re.search(r"[,;]", text):
+            raise
+    # As a list; if that fails too, its message names the reason better.
+    return evaluate(f"[{text}]")
 
 
 class WorkspaceError(Exception):
@@ -286,7 +311,8 @@ def resolve_model(model, evaluate: Evaluator | None = None, _path: str = ""):
         for name, text in block.expressions.items():
             spec = block.spec(name)
             try:
-                raw = evaluate(text)
+                raw = (evaluate(text) if spec.kind == "data"
+                       else evaluate_field(text, evaluate))
             except Exception as exc:                       # noqa: BLE001
                 raise CompileError(
                     f"{block.type_name} {where!r}: cannot evaluate "

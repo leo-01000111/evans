@@ -22,11 +22,19 @@ is on `main` but not released yet goes under Unreleased.
   the text back as it was). `isspace`, `isletter`, `isstrprop`, `num2cell`, `strcat`,
   `rot90` and `unique(a, 'rows')` read such a table character by character.
 - `mat2str(zeros(2, 0))` is `zeros(2,0)` (was `[;]`).
+- `round` keeps odd whole numbers past 2^52 (they moved by one), and
+  `round(0.49999999999999994)` is 0 (was 1).
+- A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).
+- The Quantizer block rounds a value exactly half way away from zero, as `round` does
+  (rounded it to the even step).
 
 ### Fixed
 
 - `randi` makes arrays of the integer classes, `single` and `logical`.
 - `reshape`, `permute`, `circshift`, `sortrows` and `mat2str` take text with several rows.
+- A list typed into a block's field needs no brackets when it holds names, sums or complex
+  numbers: `-1+2i, -1-2i` and `a, 2*a` work, as `1, 2` did.
+- The Discrete PID's description named the wrong integration method; it is forward Euler.
 
 ## 1.0.6 - 2026-12-27
 

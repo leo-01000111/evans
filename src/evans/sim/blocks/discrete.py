@@ -201,7 +201,7 @@ class DiscreteTransferFcn(PerChannel, _DiscreteBase):
 class DiscretePID(PerChannel, _DiscreteBase):
     type_name = "DiscretePID"
     category = _CAT
-    description = "PID in a sampled loop, with backward-Euler integration."
+    description = "PID in a sampled loop, with forward-Euler integration."
     new_params = {"Ki": 1.0, "upper": float("inf"), "lower": float("-inf")}
     params_spec = (
         ParamSpec("Kp", "Kp", 1.0),

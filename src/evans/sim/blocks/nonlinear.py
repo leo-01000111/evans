@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ...rounding import round_half_away
 from ..block import (
     Block,
     BlockError,
@@ -247,7 +248,7 @@ class Quantizer(Block):
 
     def output(self, t, x, xd, u):
         q = self.params["interval"]
-        return [q * np.round(np.atleast_1d(u[0]) / q)]
+        return [q * round_half_away(np.atleast_1d(u[0]) / q)]
 
     def label(self):
         return "quant"

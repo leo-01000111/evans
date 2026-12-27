@@ -633,11 +633,17 @@ def _stand_in(spec: ParamSpec, text: str):
     anything past plain arithmetic: blocks are made while a file is read,
     and reading a file must not run what is in it.
     """
-    from .workspace import WorkspaceError, coerce, constant_value, is_plain
+    from .workspace import (
+        WorkspaceError,
+        coerce,
+        constant_value,
+        evaluate_field,
+        is_plain,
+    )
     if not is_plain(text):
         return spec.default
     try:
-        return coerce(spec, constant_value(text))
+        return coerce(spec, evaluate_field(text, constant_value))
     except (WorkspaceError, BlockError):
         return spec.default
 

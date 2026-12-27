@@ -51,6 +51,7 @@ import control as ctl
 import numpy as np
 
 from ..files import replacing
+from ..rounding import round_half_away
 from . import api
 from . import chars as _chars
 from . import numtypes as _nt
@@ -8308,7 +8309,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         scale = 10.0 ** int(digits)
 
         def half_away(v):
-            return np.sign(v) * np.floor(np.abs(v) * scale + 0.5) / scale
+            return round_half_away(v * scale) / scale
         out = (half_away(a.real) + 1j * half_away(a.imag)
                if np.iscomplexobj(a) else half_away(a))
         return _scalar(out) if out.ndim == 0 else out
