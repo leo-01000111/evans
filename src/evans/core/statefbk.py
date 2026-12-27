@@ -191,7 +191,8 @@ def lqr(sys: ctl.StateSpace, Q=None, R=None, N=None) -> FeedbackDesign:
             raise DesignError(f"N must be {n}x{m}, one row per state and one "
                               f"column per input.")
 
-    if np.any(np.linalg.eigvalsh(_sym(Q)) < -1e-9):
+    weights = np.linalg.eigvalsh(_sym(Q))
+    if np.any(weights < -1e-9 * np.abs(weights).max()):     # round-off passes
         raise DesignError("Q must be positive semi-definite")
     if np.any(np.linalg.eigvalsh(_sym(R)) <= 0):
         raise DesignError(

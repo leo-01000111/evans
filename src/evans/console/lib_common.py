@@ -118,6 +118,17 @@ def _abcd(sys, name: str) -> ctl.StateSpace:
     return sys if isinstance(sys, ctl.StateSpace) else to_ss(sys)
 
 
+def _lyapunov(solve, A, Q):
+    """``solve(A, Q)`` with the states of about one size, where ``A`` spans
+    many decades as a companion form at 1e-7 rad/s does."""
+    from scipy.linalg import matrix_balance
+    small, (size, _) = matrix_balance(A, permute=False, separate=True)
+    if Q.shape != A.shape or size.max() < 1e3 * size.min():
+        return solve(A, Q)
+    units = np.outer(size, size)
+    return solve(small, Q / units) * units
+
+
 def _riccati(solver: str, A, B, Q, R, S, E):
     """``(X, K, L)`` of a Riccati equation, continuous or discrete."""
     import scipy.linalg as la
@@ -425,15 +436,16 @@ class CommonLibrary:
         ``A*X + X*B + C = 0``."""
         from scipy import linalg as la
         if C is None:
-            return _out(la.solve_continuous_lyapunov(
-                _square(A, "lyap"), -_matrix(Q)))
+            return _out(_lyapunov(la.solve_continuous_lyapunov,
+                                  _square(A, "lyap"), -_matrix(Q)))
         return _out(la.solve_sylvester(_square(A, "lyap"),
                                        _square(Q, "lyap"), -_matrix(C)))
 
     def f_dlyap(self, A, Q):
         """``dlyap(A, Q)``: ``A*X*A' - X + Q = 0``."""
         from scipy.linalg import solve_discrete_lyapunov
-        return _out(solve_discrete_lyapunov(_square(A, "dlyap"), _matrix(Q)))
+        return _out(_lyapunov(solve_discrete_lyapunov, _square(A, "dlyap"),
+                              _matrix(Q)))
 
     @_nargout
     def f_care(self, A, B, Q, R=None, S=None, E=None, nargout=1):

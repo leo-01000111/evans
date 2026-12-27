@@ -329,3 +329,25 @@ def test_forms_of_a_transfer_function_in_state_space(pace):
     np.testing.assert_allclose(
         found["poles"], np.array([[-4, -2.5, -1.0]] * 4).T, rtol=1e-6)
     assert found["same"] < 1e-6 and found["flat"] < 1e-9
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1e4, 1e7])
+def test_lqr_and_lyap_of_a_transfer_function_in_state_space(pace):
+    def answers(a):
+        it = Interpreter()
+        results = list(it.run_matlab(
+            f"a = {a!r}; G = ss(tf(a^2*[1 2*a], poly([-1 -2.5 -4]*a)));"
+            "K = lqr(G, G.C'*G.C, 1); p = sort(eig(G.A - G.B*K))/a;"
+            "x = G.C*lyap(G.A, G.B*G.B')*G.C'/a;"
+            "D = c2d(G, 0.2/a); y = D.C*dlyap(D.A, D.B*D.B')*D.C';"))
+        assert all(r.ok for r in results), results[-1].error
+        found = it.variables()
+        return np.array([*np.ravel(found["p"]), found["x"], found["y"]])
+    np.testing.assert_allclose(answers(pace), answers(1.0), rtol=1e-6)
+
+
+def test_an_indefinite_weight_is_refused_at_any_size():
+    plant = ctl.ss([[0, 1], [-2, -3]], [[0], [1]], np.eye(2), 0)
+    for size in (1e-12, 1.0, 1e12):
+        with pytest.raises(statefbk.DesignError, match="semi-definite"):
+            statefbk.lqr(plant, np.diag([1, -1e-3]) * size)

@@ -28,6 +28,7 @@
           <li><code>zero</code> of a state-space model no longer lists a zero near infinity (about 1e15) that the model does not have.</li>
           <li><code>place</code>, <code>acker</code> and <code>estim</code> work on very fast plants. A third-order transfer function at 1e7 rad/s, turned into state space, stopped them with "not controllable" or "not observable".</li>
           <li><code>canon</code> of a third-order transfer function turned into state space works at 1e4 rad/s and up (stopped with an error). So do <code>balreal</code> at 1e7 rad/s, and <code>minreal</code> (missed a cancellation) and <code>d2c</code> (a few percent off) at 1e-7 rad/s.</li>
+          <li><code>lqr</code> no longer refuses <code>Q = C'*C</code> of some such models from 1e4 rad/s up (it said that <code>Q</code> is not positive semi-definite), and <code>lyap</code> keeps its digits at 1e-7 rad/s (could be 1 % off).</li>
           <li><code>estim(sys, L)</code> takes any column as the gain, as in MATLAB. One whose numbers were all negative was read as pole locations, with a warning. Poles go in a row.</li>
           <li><code>int</code> of a symbolic step over a range counts both sides of the step: <code>int(x*heaviside(x-2),x,-3,4)</code> gave 3.5, not 6.</li>
           <li><code>diff(abs(x))</code> is <code>sign(x)</code> and <code>int(abs(x),x)</code> has a closed form. Both came out in terms of <code>real(x)</code> and <code>imag(x)</code>, or not at all.</li>
