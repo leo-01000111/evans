@@ -51,7 +51,7 @@ import control as ctl
 import numpy as np
 
 from ..files import replacing
-from ..rounding import round_half_away
+from ..numerics import round_half_away, to_ss
 from . import api
 from . import chars as _chars
 from . import numtypes as _nt
@@ -2958,10 +2958,10 @@ def _promote_models(a, b):
             return _rank_up(a, b)
         if isinstance(a, ctl.StateSpace) and isinstance(
                 b, ctl.TransferFunction):
-            b = ctl.ss(b)
+            b = to_ss(b)
         elif isinstance(b, ctl.StateSpace) and isinstance(
                 a, ctl.TransferFunction):
-            a = ctl.ss(a)
+            a = to_ss(a)
     return a, b
 
 
@@ -6677,7 +6677,7 @@ def _lti_inverse(sys):
                           "outputs.")
     if isinstance(sys, ctl.TransferFunction) and sys.ninputs == 1:
         return 1 / sys
-    ss = sys if isinstance(sys, ctl.StateSpace) else ctl.ss(sys)
+    ss = sys if isinstance(sys, ctl.StateSpace) else to_ss(sys)
     d = np.asarray(ss.D, dtype=float)
     if np.linalg.matrix_rank(d) < d.shape[0]:
         raise MatlabError("The D matrix of the model must be invertible "
@@ -10256,7 +10256,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     @_nargout
     def f_ssdata(self, sys, nargout=1):
         _need_lti(self, "ssdata", sys)
-        S = ctl.ss(sys)
+        S = to_ss(sys)
         out = (np.asarray(S.A), np.asarray(S.B), np.asarray(S.C),
                np.asarray(S.D), _lti_property(sys, "Ts"))
         return tuple(_normalise(m) for m in out[:nargout]) if nargout >= 2 \

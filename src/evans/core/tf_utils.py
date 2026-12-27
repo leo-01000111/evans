@@ -463,6 +463,16 @@ def strip_origin(p: np.ndarray) -> np.ndarray:
     return p
 
 
+def origin_poles(tf) -> int:
+    """How many poles of a SISO model are at s = 0 but for round-off: a slow
+    pole, however slow, is not one."""
+    if isinstance(tf, ctl.StateSpace):
+        tf = ss_to_tf(tf)
+    den = np.trim_zeros(np.atleast_1d(np.asarray(tf.den[0][0], float)), "f")
+    den = strip_origin(den)
+    return len(den) - len(np.trim_zeros(den, "b"))
+
+
 def strip_root(p: list, at: int) -> tuple[list, int]:
     """
     ``p`` without its roots at ``at`` (1 or −1), and how many there were.
@@ -490,23 +500,23 @@ def pole_info(p: complex) -> PoleInfo:
     """Compute rich info for a single pole."""
     r, im = float(p.real), float(p.imag)
     wn = float(abs(p))
-    if wn < 1e-10:
+    if wn < 1e-14:
         zeta = float('nan')
         kind = "integrator"
     else:
         zeta = -r / wn
-        if abs(im) < 1e-8 * max(1.0, wn):
+        if abs(im) < 1e-8 * wn:
             kind = "real-stable" if r < 0 else "real-unstable"
         else:
             kind = "complex-stable" if r < 0 else "complex-unstable"
-        if abs(r) < 1e-10 and abs(im) > 1e-10:
+        if abs(r) < 1e-10 * min(1.0, wn) and im:
             kind = "oscillator"
 
-    tau = (-1.0 / r) if abs(r) > 1e-10 else float('inf')
+    tau = (-1.0 / r) if abs(r) > 1e-10 * min(1.0, wn) else float('inf')
     return PoleInfo(
         value=p, real=r, imag=im, wn=wn, zeta=zeta, tau=tau,
         stable=r < 0,
-        oscillatory=abs(im) > 1e-8 * max(1.0, wn),
+        oscillatory=abs(im) > 1e-8 * wn,
         kind=kind,
     )
 
@@ -576,8 +586,7 @@ def stability(tf: ctl.TransferFunction) -> str:
 
 def _count_zero_poles(tf: ctl.TransferFunction) -> int:
     """Count poles at s=0 (system type)."""
-    poles = ctl.poles(tf)
-    return sum(1 for p in poles if abs(p) < 1e-6)
+    return origin_poles(tf)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -673,8 +682,7 @@ def _clean_roots(roots, tol: float = 1e-4) -> list[complex]:
     cleaned: list[complex] = []
     for r in np.atleast_1d(roots):
         r = complex(r)
-        scale = max(1.0, abs(r))
-        if abs(r.imag) < tol * scale:
+        if abs(r.imag) < tol * abs(r):
             r = complex(r.real, 0.0)
         cleaned.append(r)
 
@@ -682,7 +690,7 @@ def _clean_roots(roots, tol: float = 1e-4) -> list[complex]:
     merged: list[complex] = []
     for r in cleaned:
         for seen in merged:
-            if abs(r - seen) < tol * max(1.0, abs(seen)):
+            if abs(r - seen) <= tol * abs(seen):
                 r = seen
                 break
         merged.append(r)

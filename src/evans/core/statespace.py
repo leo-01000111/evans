@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
+from ..numerics import to_ss
 from .tf_utils import PoleInfo, pole_info, ss_to_tf, strip_origin
 
 
@@ -71,7 +72,7 @@ def state_space(A, B, C, D=None) -> ctl.StateSpace:
 
 def from_tf(tf: ctl.TransferFunction) -> ctl.StateSpace:
     """Transfer function → state space, in controllable canonical form."""
-    return ctl.tf2ss(tf)
+    return to_ss(tf)
 
 
 def to_tf(sys: ctl.StateSpace) -> ctl.TransferFunction:

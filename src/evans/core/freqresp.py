@@ -620,18 +620,22 @@ def _auto_omega(tf: ctl.TransferFunction,
             poles = np.log(poles[np.abs(poles) > 1e-12]) / ts
             zeros = np.log(zeros[np.abs(zeros) > 1e-12]) / ts
             loop = np.log(loop[np.abs(loop) > 1e-12]) / ts
-    freqs = [abs(p) for p in poles if abs(p) > 1e-6] + \
-            [abs(z) for z in zeros if abs(z) > 1e-6]
+    sizes = np.abs(np.concatenate([poles, zeros]))
+    # A root at the origin comes back as round-off beside the others.
+    freqs = list(sizes[sizes > 1e-6 * min(1.0, sizes.max(initial=0.0))])
     if freqs:
         w_lo = min(freqs) / 10 ** decades_before
         w_hi = max(freqs) * 10 ** decades_after
     else:
         w_lo, w_hi = 1e-2, 1e3
-    w_lo = max(w_lo, 1e-4)
-    w_hi = min(max(w_hi, w_lo * 10), 1e6)
-    reach = [abs(p) for p in loop if 1e-6 < abs(p) < 1e8]
+    # The margins stop at 1e-4 and 1e6 rad/s, unless a feature is out there.
+    slowest, fastest = min(freqs, default=1.0), max(freqs, default=1.0)
+    w_lo = max(w_lo, min(1e-4, slowest / 10))
+    w_hi = min(max(w_hi, w_lo * 10), max(1e6, fastest * 10))
+    reach = [abs(p) for p in loop
+             if min(1e-6, slowest / 100) < abs(p) < max(1e8, fastest * 100)]
     if reach and min(reach) < 3 * w_lo:
-        w_lo = max(min(reach) / 10, 1e-6)
+        w_lo = max(min(reach) / 10, min(1e-6, slowest / 1000))
     if reach and max(reach) > w_hi / 3:
         w_hi = max(w_hi, max(reach) * 10)
     if w_nyquist is not None:
@@ -667,7 +671,7 @@ def _sharp_points(root: complex, zero: bool) -> list[float]:
     """Where to sample round a lightly damped pole or zero; none for a well
     damped one, which the even grid follows."""
     size, damping, w = abs(root), abs(root.real), abs(root.imag)
-    if not 1e-6 < size < 1e8 or damping >= 0.5 * size:
+    if not size or damping >= 0.5 * size:
         return []
     near = [w * (1 + k) for k in (-1e-2, -1e-4, 1e-4, 1e-2)]
     if damping <= 1e-9 * size:                 # on the axis itself

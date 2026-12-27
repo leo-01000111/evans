@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ...rounding import round_half_away
+from ...numerics import round_half_away
 from ..block import (
     Block,
     BlockError,

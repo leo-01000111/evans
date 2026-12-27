@@ -84,7 +84,7 @@ them (grep, go-to-definition), don't read them whole.**
 - **Files from someone else**: opening one runs nothing in it. `sim/workspace.py`
   `has_code` / `is_plain`, the question in `SimTab.code_allowed`, the canvas's
   `may_compile`, the live editor's `_own`; tests `tests/golden/test_untrusted_files.py`.
-- **Writing a user's file**: `evans/files.py` (whole or not at all). Halves away from zero: `evans/rounding.py`. Errors nothing caught
+- **Writing a user's file**: `evans/files.py` (whole or not at all). Halves away from zero: `evans/numerics.py`. Errors nothing caught
   are shown and logged by `ui/crashlog.py`, which also logs what the panels catch and one
   line of system details per start; tests `tests/golden/test_safe_start_and_save.py`. Help ▸
   Report a problem is `ui/report_dialog.py`; tests `tests/golden/test_report.py`.

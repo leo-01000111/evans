@@ -21,6 +21,7 @@ import warnings
 
 import numpy as np
 
+from ..numerics import to_ss
 from . import matlab_runtime as _mr  # noqa: F401
 from .matlab_runtime import (
     Cell,
@@ -1225,7 +1226,7 @@ class StatsLibrary:
         if not _mr._is_lti(sys):
             raise MatlabError("covar: the first input must be an LTI model.")
         import control as ctl
-        m = ctl.ss(sys)
+        m = to_ss(sys)
         A, B, C, D = (np.atleast_2d(np.asarray(v, float))
                       for v in (m.A, m.B, m.C, m.D))
         W = np.atleast_2d(np.asarray(w, float))

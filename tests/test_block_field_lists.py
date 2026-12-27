@@ -58,7 +58,7 @@ def test_the_quantizer_rounds_halves_away_from_zero():
 
 
 def test_round_at_its_edges():
-    from evans.rounding import round_half_away
+    from evans.numerics import round_half_away
     big = 2.0**52 + 1
     assert round_half_away([big, -big, 0.49999999999999994, 2.5, -2.5]).tolist() \
         == [big, -big, 0.0, 3.0, -3.0]

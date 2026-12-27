@@ -418,8 +418,15 @@ def plant_seen_by(model: SimModel, block_id: str) -> LoopPlant:
     den = np.atleast_1d(np.squeeze(np.asarray(tf.den[0][0], dtype=float)))
     # Central differences leave ~1e-10 dust on coefficients that are exactly
     # zero; left in, it becomes a spurious pole or zero a decade from anywhere.
+    # Weighed for s in units of the fastest pole too: 1 beside 1e10 is no dust
+    # when the poles are at 1e5.
+    fastest = float(np.abs(np.roots(den)).max(initial=0.0)) or 1.0
     for coeffs in (num, den):
-        coeffs[np.abs(coeffs) < 1e-8 * max(float(np.max(np.abs(coeffs))), 1.0)] = 0.0
+        size = np.abs(coeffs)
+        with np.errstate(under="ignore", over="ignore"):
+            weighed = size * fastest ** np.arange(len(size) - 1.0, -1.0, -1.0)
+        coeffs[(size < 1e-8 * max(float(size.max()), 1.0))
+               & (weighed < 1e-8 * float(weighed.max()))] = 0.0
     num = np.trim_zeros(num, "f")
     den = np.trim_zeros(den, "f")
     if not len(num):

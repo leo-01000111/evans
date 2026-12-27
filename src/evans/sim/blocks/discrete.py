@@ -17,6 +17,7 @@ from __future__ import annotations
 import control as ctl
 import numpy as np
 
+from ...numerics import to_ss
 from ..block import Block, BlockError, ParamSpec, PerChannel, as_array, register
 from .continuous import _parse_vector
 
@@ -162,7 +163,7 @@ class DiscreteTransferFcn(PerChannel, _DiscreteBase):
         ts = float(self.params["sample_time"])
         # -1 is filled in at compile time; the realisation does not use it.
         self.tf = ctl.TransferFunction(num, den, ts if ts > 0 else True)
-        ss = ctl.tf2ss(self.tf)
+        ss = to_ss(self.tf)
         self._A = np.atleast_2d(np.asarray(ss.A, dtype=float))
         self._B = np.atleast_2d(np.asarray(ss.B, dtype=float)).reshape(-1, 1)
         self._C = np.atleast_2d(np.asarray(ss.C, dtype=float)).reshape(1, -1)

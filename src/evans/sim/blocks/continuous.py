@@ -8,6 +8,7 @@ import re
 import control as ctl
 import numpy as np
 
+from ...numerics import to_ss
 from ..block import (
     Block,
     BlockError,
@@ -132,7 +133,7 @@ class TransferFcn(_StateSpaceBlock):
                 f"cannot be simulated; add poles or use a Derivative block."
             )
         self.tf = ctl.TransferFunction(num, den)
-        ss = ctl.tf2ss(self.tf)
+        ss = to_ss(self.tf)
         self._A = np.atleast_2d(np.asarray(ss.A, dtype=float))
         self._B = np.atleast_2d(np.asarray(ss.B, dtype=float)).reshape(-1, 1)
         self._C = np.atleast_2d(np.asarray(ss.C, dtype=float)).reshape(1, -1)
@@ -684,7 +685,7 @@ class ZeroPole(_StateSpaceBlock):
                     f"ZeroPole {self.block_id!r}: complex {what} must come "
                     f"in conjugate pairs.")
         self.tf = ctl.TransferFunction(np.real(num), np.real(den))
-        ss = ctl.tf2ss(self.tf)
+        ss = to_ss(self.tf)
         self._A = np.atleast_2d(np.asarray(ss.A, dtype=float))
         self._B = np.atleast_2d(np.asarray(ss.B, dtype=float)).reshape(-1, 1)
         self._C = np.atleast_2d(np.asarray(ss.C, dtype=float)).reshape(1, -1)

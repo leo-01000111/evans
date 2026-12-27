@@ -35,6 +35,7 @@ import control as ctl
 import numpy as np
 
 from .freqresp import bode, response
+from .tf_utils import origin_poles, strip_origin
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 from .tuning import PIDParams, discrete_pid_tf, pid_tf
 
@@ -165,10 +166,20 @@ def default_crossover(G: ctl.TransferFunction, pm_deg: float = 60.0,
     −180° everywhere — fall back to the geometric mean of their non-zero pole
     and zero magnitudes, which is where their dynamics actually live.
     """
-    top = 3.0
+    roots = np.concatenate([np.atleast_1d(ctl.poles(G)),
+                            np.atleast_1d(ctl.zeros(G))])
+    if ctl.isdtime(G, strict=True):
+        magnitudes = [abs(r) for r in roots if abs(r) > 1e-9]
+        low, top = -3.0, 3.0
+    else:                       # as far as the plant's own speeds reach
+        fastest = float(np.abs(roots).max(initial=0.0))
+        magnitudes = [abs(r) for r in roots if abs(r) > 1e-9 * fastest]
+        low = min(-3.0, float(np.log10(min(magnitudes, default=1.0))) - 1.0)
+        top = max(3.0, float(np.log10(max(magnitudes, default=1.0))) + 1.0)
     if ctl.isdtime(G, strict=True):     # nothing above the Nyquist frequency
         top = min(top, float(np.log10(0.999 * np.pi / _period(G))))
-    omega = np.logspace(min(-3.0, top - 3.0), top, 2000)
+    low = min(low, top - 3.0)
+    omega = np.logspace(low, top, int(np.ceil((top - low) / 6.0 * 2000)))
     _, phase = response(G, omega)
     phase_deg = np.degrees(np.unwrap(phase))
     target = -180.0 + float(pm_deg) - float(controller_phase_deg)
@@ -182,11 +193,9 @@ def default_crossover(G: ctl.TransferFunction, pm_deg: float = 60.0,
             return float(10 ** (x0 + (target - y0) * (x1 - x0) / (y1 - y0)))
         return float(omega[i])
 
-    roots = np.concatenate([np.atleast_1d(ctl.poles(G)),
-                            np.atleast_1d(ctl.zeros(G))])
-    magnitudes = [abs(r) for r in roots if abs(r) > 1e-9]
     if magnitudes:
-        return float(np.clip(np.exp(np.mean(np.log(magnitudes))), 1e-3, 1e3))
+        return float(np.clip(np.exp(np.mean(np.log(magnitudes))),
+                             10.0 ** low, 10.0 ** max(top, 3.0)))
     return 1.0
 
 
@@ -278,7 +287,7 @@ def _has_unstable_pole(G) -> bool:
     poles = np.atleast_1d(ctl.poles(G))
     if ctl.isdtime(G, strict=True):
         return bool(np.any(np.abs(poles) > 1 + 1e-7))
-    return bool(np.any(poles.real > 1e-7))
+    return bool(np.any(poles.real > 1e-7 * np.abs(poles)))
 
 
 def _tune_positive(G, kind: PIDKind, wc: float | None, pm_deg: float,
@@ -563,14 +572,16 @@ def _negative_gain(G) -> bool:
         den = np.atleast_1d(np.poly1d(den)(shift).coeffs)
 
     def lowest(c):
-        c = c[np.abs(c) > 1e-12 * max(1.0, float(np.abs(c).max()))]
+        c = np.trim_zeros(strip_origin(np.trim_zeros(c, "f")))
         return c[-1] if c.size else 0.0
 
     return bool(lowest(num) * lowest(den) < 0)
 
 
 def _has_integrator(G: ctl.TransferFunction) -> bool:
-    return bool(any(abs(p) < 1e-9 for p in np.atleast_1d(ctl.poles(G))))
+    if ctl.isdtime(G, strict=True):
+        return bool(any(abs(p) < 1e-9 for p in np.atleast_1d(ctl.poles(G))))
+    return origin_poles(G) > 0
 
 
 def _wrap(degrees: float) -> float:

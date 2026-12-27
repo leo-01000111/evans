@@ -14,6 +14,8 @@ from typing import Any
 import control as ctl
 import numpy as np
 
+from ..numerics import to_ss
+
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
 # ──────────────────────────────────────────────────────────────
@@ -184,9 +186,10 @@ def _window_end(poles) -> float:
     if len(poles) == 0:
         return 10.0
 
-    stable = [p for p in poles if p.real < -1e-9]
-    unstable = [p for p in poles if p.real > 1e-9]
-    integrators = [p for p in poles if abs(p.real) <= 1e-9]
+    edge = 1e-9 * min(1.0, max(abs(p) for p in poles))
+    stable = [p for p in poles if p.real < -edge]
+    unstable = [p for p in poles if p.real > edge]
+    integrators = [p for p in poles if abs(p.real) <= edge]
 
     if unstable:
         # Show a handful of doubling times of the fastest-growing mode.
@@ -214,7 +217,7 @@ def _window_end(poles) -> float:
     fastest_swing = max((abs(p.imag) for p in poles), default=0.0)
     if fastest_swing:
         t_end = min(t_end, max(1000.0, 4000.0 * np.pi / fastest_swing))
-    return float(np.clip(t_end, 1e-3, 1e12))
+    return float(np.clip(t_end, 1e-15, 1e15))
 
 
 def _final_time_grid(sys, t):
@@ -227,15 +230,43 @@ def _final_time_grid(sys, t):
 
 def _respond(kind: str, sys, t) -> tuple[np.ndarray, np.ndarray]:
     """``(t, y)`` of the unit ``"step"``, ``"impulse"`` or ``"ramp"``."""
+    if np.ndim(t) and not ctl.isdtime(sys, strict=True) \
+            and sys.ninputs == sys.noutputs == 1 and not _ordinary_speed(sys):
+        # In units of the fastest pole, where the matrices keep their digits.
+        pace = 2.0 ** np.round(np.log2(np.abs(ctl.poles(sys)).max()))
+        y = _respond_uneven(kind, _at_pace(sys, pace),
+                            np.asarray(t, float) * pace)
+        return np.asarray(t, float), y * {"impulse": pace, "step": 1.0,
+                                          "ramp": 1.0 / pace}[kind]
     simulate = ctl.impulse_response if kind == "impulse" else ctl.step_response
     if np.ndim(t) == 0 or ctl.isdtime(sys, strict=True) or (
             _is_even(t) and (len(t) <= 20_000      # it steps through them all
                              or sys.ninputs * sys.noutputs != 1)):
         if kind == "ramp":                     # a step through an integrator
             sys = sys * ctl.TransferFunction([1], [1, 0])
-        out = simulate(sys, T=t)
+        out = simulate(to_ss(sys) if sys.ninputs == sys.noutputs == 1 else sys,
+                       T=t)
         return out[0], out[1]
     return np.asarray(t, float), _respond_uneven(kind, sys, np.asarray(t, float))
+
+
+def _ordinary_speed(sys) -> bool:
+    """Whether every pole lies between 1e-4 and 1e5 rad/s (or at 0): past
+    that python-control's unscaled states cost digits in the response."""
+    size = np.abs(np.atleast_1d(ctl.poles(sys)))
+    size = size[size > 1e-9 * size.max(initial=0.0)]
+    return not size.size or bool(size.min() > 1e-4 and size.max() < 1e5)
+
+
+def _at_pace(sys, pace: float):
+    """``sys`` with time counted in units of ``1/pace``: ``s = pace·σ``."""
+    if isinstance(sys, ctl.StateSpace):
+        return ctl.ss(sys.A / pace, sys.B / pace, sys.C, sys.D)
+    num, den = (np.atleast_1d(np.asarray(p[0][0], dtype=float))
+                for p in (sys.num, sys.den))
+    n = len(den) - 1
+    return ctl.tf(num * pace ** (np.arange(len(num) - 1.0, -1.0, -1.0) - n),
+                  den * pace ** (np.arange(n, -1.0, -1.0) - n))
 
 
 def _is_even(t) -> bool:
@@ -253,7 +284,7 @@ def _respond_uneven(kind: str, sys, t: np.ndarray) -> np.ndarray:
     from scipy.linalg import expm
 
     from .statespace import _scaled_states
-    model = ctl.ss(sys)
+    model = to_ss(sys)
     A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
                   for M in (model.A, model.B, model.C, model.D))
     A, B, C = _scaled_states(A, B, C)
@@ -465,7 +496,7 @@ def ramp_response(
 def _simulate(tf: ctl.TransferFunction,
               t: np.ndarray, u: np.ndarray) -> np.ndarray:
     """Generic simulation via forced_response."""
-    t_out, y_out = ctl.forced_response(tf, T=t, U=u)
+    t_out, y_out = ctl.forced_response(to_ss(tf), T=t, U=u)
     return y_out
 
 
@@ -500,17 +531,20 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
         y_inf = float(np.mean(y[tail_start:])) if tail_start < len(y) \
             else float(y[-1])
     y_inf = float(y_inf)
-    dc_gain = y_inf / amp if abs(amp) > 1e-12 else float('nan')
+    dc_gain = y_inf / amp if amp else float('nan')
+    # A final value that is zero but for round-off, whatever the unit of y.
+    settles_at_zero = not abs(y_inf) > 1e-12 * float(
+        np.max(np.abs(y), initial=0.0))
 
     # A negative final value is measured on -y, the way the response goes:
     # overshoot is past y∞ away from zero, undershoot is the far side of zero.
-    sign = -1.0 if y_inf < -1e-12 else 1.0
+    sign = -1.0 if y_inf < 0 and not settles_at_zero else 1.0
     z, z_inf = sign * y, sign * y_inf
 
     # --- Overshoot ---
     peak_idx = int(np.argmax(z))
     y_max = float(y[peak_idx])
-    if abs(y_inf) > 1e-12:
+    if not settles_at_zero:
         Mp_pct = max(0.0, (float(z[peak_idx]) - z_inf) / z_inf * 100.0)
     else:
         Mp_pct = float('nan')
@@ -525,7 +559,7 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
     # --- Rise time tr 0→100% (first crossing of y_inf) ---
     # A continuous response crosses a level between two samples.
     between = bool(resp.metadata.get("continuous"))
-    if abs(y_inf) > 1e-12 and not np.isnan(y_inf):
+    if not settles_at_zero:
         crossings = np.where(np.diff(np.sign(y - y_inf)))[0]
         if not len(crossings):
             tr_0100 = float('nan')
@@ -537,7 +571,7 @@ def compute_step_metrics(resp: TimeResponse) -> StepMetrics:
         tr_0100 = float('nan')
 
     # --- Rise time tr 10→90% ---
-    if abs(y_inf) > 1e-12:
+    if not settles_at_zero:
         idx10 = _first_crossing(z, 0.10 * z_inf)
         idx90 = _first_crossing(z, 0.90 * z_inf)
         if idx10 is not None and idx90 is not None and between:
@@ -590,7 +624,7 @@ def _settling_time(t: np.ndarray, y: np.ndarray, y_inf: float, band: float,
     Time at which y enters ±band·|y_inf| and never leaves.
     Returns t[-1] (last time point) if not settled.
     """
-    if abs(y_inf) < 1e-12:
+    if not abs(y_inf) > 1e-12 * float(np.max(np.abs(y), initial=0.0)):
         return float('nan')
     tol = band * abs(y_inf)
     in_band = np.abs(y - y_inf) <= tol

@@ -18,6 +18,7 @@ import re
 import control as ctl
 import numpy as np
 
+from ..numerics import to_ss
 from .lib_maths import _flat, _int, _trim, _whole
 from .lib_stats import _matrix, _out, _square
 from .matlab_runtime import (
@@ -114,7 +115,7 @@ def _texts(x) -> list[str]:
 def _abcd(sys, name: str) -> ctl.StateSpace:
     if not _is_lti(sys):
         raise MatlabError(f"{name} needs a model.")
-    return sys if isinstance(sys, ctl.StateSpace) else ctl.ss(sys)
+    return sys if isinstance(sys, ctl.StateSpace) else to_ss(sys)
 
 
 def _riccati(solver: str, A, B, Q, R, S, E):

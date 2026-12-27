@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 import control as ctl
 import numpy as np
 
-from .tf_utils import _clean_roots
+from .tf_utils import _clean_roots, strip_origin
 
 #: Relative distance from the imaginary axis below which a zero counts as on it.
 AXIS_TOL = 1e-6
@@ -93,13 +93,12 @@ def minimum_phase_split(G) -> MinPhaseSplit:
         return MinPhaseSplit(one, G, [], [], True, explanation=(
             "G is identically zero: nothing to split (all-pass = 1)."))
     k = float(num[0])
-    zeros = _clean_roots(np.roots(num)) if num.size > 1 else []
+    zeros = _clean_roots(np.roots(strip_origin(num))) if num.size > 1 else []
     poles = np.atleast_1d(np.roots(den)) if den.size > 1 else np.array([])
 
     rhp, axis, lhp = [], [], []
     for z in zeros:
-        scale = max(1.0, abs(z))
-        if abs(z.real) <= AXIS_TOL * scale:
+        if abs(z.real) <= AXIS_TOL * abs(z):
             axis.append(complex(0.0, z.imag))           # snap onto the axis
         elif z.real > 0:
             rhp.append(z)
@@ -116,7 +115,7 @@ def minimum_phase_split(G) -> MinPhaseSplit:
     mp_num = k * np.convolve(n_minus, rest)
     minphase = ctl.TransferFunction(mp_num, den)
 
-    rhp_poles = [complex(p) for p in poles if p.real > AXIS_TOL]
+    rhp_poles = [complex(p) for p in poles if p.real > AXIS_TOL * abs(p)]
     return MinPhaseSplit(
         allpass=allpass, minphase=minphase,
         rhp_zeros=[complex(z) for z in rhp],

@@ -19,6 +19,7 @@ import control as ctl
 import numpy as np
 from scipy.linalg import logm
 
+from ..numerics import to_ss
 from .stability import inside_stable_region
 
 #: Discretisation methods ``c2d`` accepts.
@@ -92,7 +93,7 @@ def _matched_at_origin(sys, dt: float):
     gain /= dt ** (nz - np_)
     H = ctl.tf(np.real(gain * np.atleast_1d(np.poly(zd))),
                np.real(np.atleast_1d(np.poly(pd))), dt)
-    return H if isinstance(sys, ctl.TransferFunction) else ctl.tf2ss(H)
+    return H if isinstance(sys, ctl.TransferFunction) else to_ss(H)
 
 
 def d2c(sys, method: str = "zoh"):
@@ -124,7 +125,7 @@ def d2c(sys, method: str = "zoh"):
         raise DiscreteError(
             f"d2c supports 'zoh' and 'tustin'; got {method!r}")
 
-    ss = ctl.tf2ss(sys) if isinstance(sys, ctl.TransferFunction) else sys
+    ss = to_ss(sys) if isinstance(sys, ctl.TransferFunction) else sys
     Ad = np.atleast_2d(np.asarray(ss.A, dtype=float))
     Bd = np.atleast_2d(np.asarray(ss.B, dtype=float))
 
@@ -146,7 +147,7 @@ def d2c(sys, method: str = "zoh"):
 
 def _d2c_tustin(sys, dt: float):
     """Invert the bilinear map ``s = (2/T)(z−1)/(z+1)``."""
-    ss = ctl.tf2ss(sys) if isinstance(sys, ctl.TransferFunction) else sys
+    ss = to_ss(sys) if isinstance(sys, ctl.TransferFunction) else sys
     Ad = np.atleast_2d(np.asarray(ss.A, dtype=float))
     Bd = np.atleast_2d(np.asarray(ss.B, dtype=float))
     Cd = np.atleast_2d(np.asarray(ss.C, dtype=float))

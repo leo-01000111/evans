@@ -30,6 +30,15 @@ is on `main` but not released yet goes under Unreleased.
 - The Routh table and the limiting gain are right for very small and very large
   coefficients, as in a fast circuit (the table took coefficients under 1e-12 for zeros and
   counted unstable poles that are not there).
+- Very fast, very slow and very small models get the answers of ordinary ones. A slow pole
+  (1e-7 rad/s) is no longer taken for an integrator in the system type and the steady-state
+  errors; the automatic Bode range reaches the corners of a megahertz circuit (it stopped at
+  1e6 rad/s); overshoot, rise and settling time exist for final values under 1e-12 (were
+  NaN); and PID tuning finds its crossover above 1000 rad/s.
+- `ss`, `step` and the Transfer Fcn block keep every numerator coefficient: a leading one
+  under 1e-14 was dropped, so `ss(tf([4e-15 5e-15], [1 3 2]))` had lost its zero.
+- Tuning a PID block in a model sees a fast plant whole: `1e10/(s^2 + 2e5 s + 1e10)` was
+  read without its `s^2`.
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).

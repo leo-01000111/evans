@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import control as ctl
 import numpy as np
 
+from .tf_utils import origin_poles, strip_origin
+
 # ──────────────────────────────────────────────────────────────
 #  Dataclass
 # ──────────────────────────────────────────────────────────────
@@ -114,8 +116,7 @@ def closed_loop_stable(T: ctl.TransferFunction) -> bool:
 
 def _system_type(L: ctl.TransferFunction) -> int:
     """Number of poles of L at s=0."""
-    poles = ctl.poles(L)
-    return int(sum(1 for p in poles if abs(p) < 1e-6))
+    return origin_poles(L)
 
 
 def _lim_s0(L: ctl.TransferFunction, power: int) -> float:
@@ -129,8 +130,8 @@ def _lim_s0(L: ctl.TransferFunction, power: int) -> float:
     import sympy as sp
     s = sp.Symbol('s')
     try:
-        num_arr = L.num[0][0]
-        den_arr = L.den[0][0]
+        num_arr = strip_origin(L.num[0][0])
+        den_arr = strip_origin(L.den[0][0])
         num_sym = sp.Poly(num_arr.tolist(), s).as_expr()
         den_sym = sp.Poly(den_arr.tolist(), s).as_expr()
         # s^power * L(s) = s^power * num / den
@@ -168,7 +169,7 @@ def _ess_ramp(sys_type: int, Kv: float) -> float:
         return float('inf')
     if np.isinf(Kv):
         return 0.0
-    if abs(Kv) < 1e-12:
+    if Kv == 0:
         return float('inf')
     return 1.0 / Kv
 
@@ -180,7 +181,7 @@ def _ess_parabola(sys_type: int, Ka: float) -> float:
         return float('inf')
     if np.isinf(Ka):
         return 0.0
-    if abs(Ka) < 1e-12:
+    if Ka == 0:
         return float('inf')
     return 1.0 / Ka
 
@@ -193,7 +194,7 @@ def _dc_sensitivity(
     try:
         num_L = float(np.polyval(L.num[0][0], 0))
         den_L = float(np.polyval(L.den[0][0], 0))
-        if abs(den_L) < 1e-12:
+        if origin_poles(L):
             # Integrator in loop → S(0) ≈ 0
             return 0.0, 1.0
         L0 = num_L / den_L

@@ -35,6 +35,7 @@ from ..core import statespace as _ss
 from ..core import structural as _struct
 from ..core import tf_utils as _tfu
 from ..core import timeresp as _time
+from ..numerics import to_ss as _to_ss
 from .figures import FigureSpec, emit
 from .mfile import read_m
 
@@ -75,7 +76,7 @@ def ss(A, B=None, C=None, D=None, dt=None):
     if dt is not None:
         _sample_time(dt)                  # a scalar, or an error
     if B is None:
-        return ctl.tf2ss(A) if isinstance(A, ctl.TransferFunction) else A
+        return _to_ss(A) if isinstance(A, ctl.TransferFunction) else A
     sys = _ss.state_space(A, B, C, D)
     return ctl.ss(sys.A, sys.B, sys.C, sys.D, _sample_time(dt)) if dt         else sys
 
@@ -111,7 +112,7 @@ def tf2ss(sys, den=None):
     controller canonical form, the first row of ``A`` being ``-den(2:end)``.
     """
     if den is None:
-        return ctl.tf2ss(sys)
+        return _to_ss(sys)
     num = np.atleast_2d(np.asarray(sys, dtype=float))
     den = np.trim_zeros(np.asarray(den, dtype=float).reshape(-1), "f")
     if not den.size:
@@ -185,10 +186,10 @@ def _rank_up(a, b):
             y = ctl.tf(y)
             return (x, y) if x is a else (y, x)
     if isinstance(a, ctl.StateSpace) and isinstance(b, ctl.TransferFunction):
-        b = ctl.ss(b)
+        b = _to_ss(b)
     elif isinstance(b, ctl.StateSpace) and isinstance(
             a, ctl.TransferFunction):
-        a = ctl.ss(a)
+        a = _to_ss(a)
     return a, b
 
 
@@ -255,7 +256,7 @@ def minreal(sys, tol=None):
     if isinstance(sys, ctl.TransferFunction):
         if sys.ninputs == sys.noutputs == 1:
             return _ss.cancel_common(sys, tol)
-        sys = ctl.tf2ss(sys)
+        sys = _to_ss(sys)
         return _tfu.ss_to_tf(_ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol))
     return _ss.minimal(sys, _ss.SQRT_EPS if tol is None else tol)
 
@@ -406,14 +407,15 @@ def stepinfo(sys, t=None, **kwargs) -> dict[str, float]:
     t_raw = np.asarray(response.t, float).reshape(-1)
     m = _time.compute_step_metrics(response)
     y_inf = m.y_inf
-    if np.isfinite(y_inf) and abs(y_inf) > 1e-12 and y_inf < 0:
+    nothing = 1e-12 * float(np.max(np.abs(y_raw), initial=0.0))
+    if np.isfinite(y_inf) and y_inf < -nothing:
         # MATLAB works on the response normalised by its final value
         # (yinit = 0): a negative-gain system is measured on -y.
         flipped = _time.TimeResponse(
             t=response.t, y=-np.asarray(response.y), input_type="step",
             metadata={"y_inf_exact": -y_inf})
         m = _time.compute_step_metrics(flipped)
-    if np.isfinite(m.y_inf) and abs(m.y_inf) > 1e-12:
+    if np.isfinite(m.y_inf) and abs(m.y_inf) > nothing:
         scale = abs(m.y_inf)
         y_n = (y_raw * (1.0 if y_inf > 0 else -1.0)) / scale
         # Undershoot (percent): how far the normalised response dips below 0.
@@ -813,7 +815,7 @@ def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "auto"):
     else:
         # python-control rejects X0=None; MATLAB's default is a system at rest.
         t_out, y = ctl.forced_response(
-            sys, T=t, U=(rows[:, 0] if nu == 1 else rows.T),
+            sys if state is not None else _to_ss(sys), T=t, U=(rows[:, 0] if nu == 1 else rows.T),
             X0=0 if state is None else state, squeeze=False)[:2]
         y = np.asarray(y).reshape(sys.noutputs, -1).T
     if plot:
@@ -837,7 +839,7 @@ def _jumps(u) -> bool:
 def _lsim_zoh(sys, t, u, x0):
     """The response with the input held between samples: the model is
     discretised exactly at the sample step and run as a sequence."""
-    S = ctl.ss(sys)
+    S = _to_ss(sys)
     d = ctl.c2d(S, float(t[1] - t[0]), "zoh")
     A, B, C, D = (np.asarray(m, dtype=float) for m in (d.A, d.B, d.C, d.D))
     x = np.zeros(A.shape[0]) if x0 is None else x0
@@ -1015,7 +1017,7 @@ def _column(values):
 def hsvd(sys):
     """Hankel singular values; ``Inf`` for each unstable mode."""
     if isinstance(sys, ctl.TransferFunction):
-        sys = _ss.minimal(ctl.ss(minreal(sys)))
+        sys = _ss.minimal(_to_ss(minreal(sys)))
     return _column(_struct.hankel_values_any(sys))
 
 
@@ -1023,7 +1025,7 @@ def balred(sys, order: int):
     """Balanced truncation to ``order`` states. A transfer function gives a
     transfer function; states that do not show in the response go first."""
     if isinstance(sys, ctl.TransferFunction):
-        return ctl.tf(balred(ctl.ss(minreal(sys)), order))
+        return ctl.tf(balred(_to_ss(minreal(sys)), order))
     if isinstance(sys, ctl.StateSpace) and isinstance(order, (int, float)) \
             and 1 <= order <= sys.nstates:
         smallest = _ss.minimal(sys)
