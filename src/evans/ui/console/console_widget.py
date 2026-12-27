@@ -159,6 +159,7 @@ class ConsoleWidget(QWidget):
 
         self._transcript = QPlainTextEdit()
         self._transcript.setReadOnly(True)
+        self._transcript.setAccessibleName("Console output")
         self._transcript.setFont(theme.data_font(10))
         self._transcript.setMaximumBlockCount(5000)
         self._transcript.installEventFilter(
@@ -172,6 +173,7 @@ class ConsoleWidget(QWidget):
         self._input = _InputLine()
         self._input.setFont(theme.data_font(10))
         self._input.setPlaceholderText(HINT)
+        self._input.setAccessibleName("Command line")
         self._input.submitted.connect(self._submit)
         self._input.continued.connect(self._extend)
         self._input.history_move.connect(self._recall)

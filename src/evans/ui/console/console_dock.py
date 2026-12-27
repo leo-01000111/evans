@@ -548,6 +548,7 @@ class ConsolePanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self._tabs = QTabWidget()
+        self._tabs.setAccessibleName("Console, scripts and figures")
         self._tabs.setDocumentMode(True)
 
         self.console = ConsoleWidget(self.interpreter)

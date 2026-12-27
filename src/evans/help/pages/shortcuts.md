@@ -45,6 +45,9 @@ Every shortcut in the menus, and the few keys that belong to one widget. Press C
 ## Model canvas
 
 - Double-click: Add a block by name (or just start typing)
+- Tab: Pick the next block (Shift+Tab: the one before)
+- Arrows: Move the selected blocks
+- Enter: Open the selected block
 - Delete: Delete the selected blocks and lines
 - Esc: Leave the subsystem, or cancel what is in hand
 - Ctrl+drag a wire: Pull a branch out of the wire

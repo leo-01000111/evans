@@ -44,11 +44,13 @@ class BlockPalette(QWidget):
         self._filter = QLineEdit()
         self._filter.setPlaceholderText("Filter blocks…")
         self._filter.setClearButtonEnabled(True)
+        self._filter.setAccessibleName("Filter blocks")
         self._filter.textChanged.connect(self._apply_filter)
         layout.addWidget(self._filter)
 
         self._tree = _DraggableTree()
         self._tree.setHeaderHidden(True)
+        self._tree.setAccessibleName("Block library")
         self._tree.itemDoubleClicked.connect(self._on_double_click)
         layout.addWidget(self._tree, stretch=1)
 

@@ -199,6 +199,8 @@ class SimCanvas(QGraphicsView):
         self._quick_scene_pos = QPointF()
         self._quick_wire: tuple[str, str, bool] | None = None
         self.viewport().setToolTip(HINT)
+        self.setAccessibleName("Block diagram")
+        self.viewport().setAccessibleName("Block diagram")
 
         self._scene.selectionChanged.connect(self._on_selection)
         # Bound methods, not lambdas: Qt drops the connection when the
@@ -1124,12 +1126,57 @@ class SimCanvas(QGraphicsView):
             self.paste()
         elif event.matches(QKeySequence.SelectAll):
             self.select_all()
+        elif key in self._ARROWS and not event.modifiers() & ~Qt.KeypadModifier \
+                and self._nudge(*self._ARROWS[key]):
+            pass
+        elif key in (Qt.Key_Return, Qt.Key_Enter) and self._chosen() is not None:
+            chosen = self._chosen()
+            chosen.double_clicked.emit(chosen.block_id)
         elif self._starts_quick_insert(event):
             self.open_quick_insert(self._typing_point(), text=event.text())
         else:
             super().keyPressEvent(event)
             return
         event.accept()
+
+    _ARROWS = {Qt.Key_Left: (-GRID, 0.0), Qt.Key_Right: (GRID, 0.0),
+               Qt.Key_Up: (0.0, -GRID), Qt.Key_Down: (0.0, GRID)}
+
+    def _chosen(self) -> BlockItem | None:
+        """The one selected block, or None."""
+        items = self._scene.selectedItems()
+        return (items[0] if len(items) == 1
+                and isinstance(items[0], BlockItem) else None)
+
+    def _nudge(self, dx: float, dy: float) -> bool:
+        """Move the selected blocks one grid step; False with none selected."""
+        items = [i for i in self._scene.selectedItems()
+                 if isinstance(i, BlockItem)]
+        if not items:
+            return False
+        first = items[0]
+        place = self.model.placement(first.block_id)
+        self._on_block_moved(first.block_id, place.x + dx, place.y + dy)
+        return True
+
+    def focusNextPrevChild(self, forward: bool) -> bool:     # noqa: N802 (Qt API)
+        """
+        Tab goes from block to block, left to right, and Shift+Tab back. Past
+        the last one it leaves the diagram, so the keyboard is never stuck.
+        """
+        items = sorted(self._blocks.values(), key=lambda i: (i.x(), i.y()))
+        chosen = self._chosen()
+        at = items.index(chosen) if chosen in items else None
+        if at is None:
+            at = 0 if forward else len(items) - 1
+        else:
+            at += 1 if forward else -1
+        self._scene.clearSelection()
+        if 0 <= at < len(items):
+            items[at].setSelected(True)
+            self.ensureVisible(items[at])
+            return True
+        return super().focusNextPrevChild(forward)
 
     #: How much one wheel notch zooms.
     WHEEL_ZOOM = 1.15
@@ -1489,4 +1536,7 @@ class SimCanvas(QGraphicsView):
     def _on_selection(self) -> None:
         blocks = [i for i in self._scene.selectedItems()
                   if isinstance(i, BlockItem)]
+        self.setAccessibleDescription(
+            "Selected: " + ", ".join(b.block.block_id for b in blocks)
+            if blocks else "")
         self.selection_changed.emit(blocks[0] if len(blocks) == 1 else None)

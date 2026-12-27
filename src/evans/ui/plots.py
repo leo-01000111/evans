@@ -42,7 +42,9 @@ it obeys the same contract as the ``freq_*`` helpers.
 
 from __future__ import annotations
 
+import html
 import math
+import re
 import weakref
 from dataclasses import dataclass
 
@@ -148,6 +150,25 @@ def set_title(plot: PlotItem, title: str, **kwargs) -> None:
     label = getattr(plot, "titleLabel", None)
     if label is not None:
         label.setMaximumWidth(1)
+    _name(plot)
+
+
+def _name(plot: PlotItem) -> None:
+    """Name the plot's widget for a screen reader: its title, or its axes."""
+    view = plot.getViewWidget()
+    if view is None:
+        return
+    title = plot.titleLabel.text if plot.titleLabel.isVisible() else ""
+    axes = [plot.getAxis(side).labelText for side in ("left", "bottom")]
+    name = title or " against ".join(a for a in axes if a)
+    name = html.unescape(re.sub(r"<[^>]*>", "", name)).strip()
+    view.setAccessibleName(f"Plot: {name}" if name else "Plot")
+
+
+def _out_of_tab_order(widget: PlotWidget) -> None:
+    """A plot has nothing to do with the keyboard, so Tab passes it by."""
+    widget.setFocusPolicy(Qt.ClickFocus)
+    widget.viewport().setFocusPolicy(Qt.NoFocus)
 
 
 def _label_style(t: theme.Tokens) -> dict[str, str]:
@@ -237,6 +258,7 @@ def apply_theme(plot: PlotItem, title: str = "",
         plot.setLabel("bottom", xlabel, **style)
     if ylabel:
         plot.setLabel("left", ylabel, **style)
+    _name(plot)
     _wrap_legend(plot)
     _style_chrome(plot)
     _register(plot)
@@ -470,6 +492,7 @@ def make_plot(title: str = "", xlabel: str = "",
     if y_unit in _UNIT_AXES:
         axes["left"] = _UNIT_AXES[y_unit](orientation="left")
     pw = PlotWidget(axisItems=axes) if axes else PlotWidget()
+    _out_of_tab_order(pw)
     pw.setBackground(theme.tokens().surface)
     pi = pw.getPlotItem()
     apply_theme(pi, title, xlabel, ylabel)
@@ -663,6 +686,7 @@ def make_freq_plot(title: str = "", ylabel: str = "",
     if y_unit in _UNIT_AXES:
         axes["left"] = _UNIT_AXES[y_unit](orientation="left")
     pw = PlotWidget(axisItems=axes)
+    _out_of_tab_order(pw)
     pw.setBackground(theme.tokens().surface)
     pi = pw.getPlotItem()
     apply_theme(pi, title, xlabel, ylabel)

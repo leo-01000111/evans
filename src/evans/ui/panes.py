@@ -673,6 +673,7 @@ class AnalysisPane(QFrame):
                 scroll = QScrollArea()
                 scroll.setWidgetResizable(True)
                 scroll.setFrameShape(QFrame.NoFrame)
+                scroll.setFocusPolicy(Qt.NoFocus)
                 scroll.setWidget(self._content)
                 self._host.addWidget(scroll)
         self.refresh()

@@ -26,6 +26,9 @@ from .search import Entry
 EXTRA_KEYS: tuple[tuple[str, str, str], ...] = (
     ("Anywhere", "Ctrl+`", "Go to the command window"),
     ("Model canvas", "Double-click", "Add a block by name (or just start typing)"),
+    ("Model canvas", "Tab", "Pick the next block (Shift+Tab: the one before)"),
+    ("Model canvas", "Arrows", "Move the selected blocks"),
+    ("Model canvas", "Enter", "Open the selected block"),
     ("Model canvas", "Delete", "Delete the selected blocks and lines"),
     ("Model canvas", "Esc", "Leave the subsystem, or cancel what is in hand"),
     ("Model canvas", "Ctrl+drag a wire", "Pull a branch out of the wire"),

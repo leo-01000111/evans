@@ -118,6 +118,7 @@ class SidePanel(QWidget):
         scroll = QScrollArea()
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setWidgetResizable(True)
+        scroll.setFocusPolicy(Qt.NoFocus)
         scroll.setWidget(holder)
         index = self._keys.index(before) if before in self._keys             else len(self._keys)
         self._keys.insert(index, key)

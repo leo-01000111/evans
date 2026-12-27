@@ -39,6 +39,7 @@ class _FormArea(QScrollArea):
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding
                            if fills else QSizePolicy.Maximum)
         super().setWidget(widget)
+        self.setFocusPolicy(Qt.NoFocus)
         self.updateGeometry()
 
     def sizeHint(self) -> QSize:                    # noqa: N802 (Qt API)
