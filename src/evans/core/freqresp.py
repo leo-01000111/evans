@@ -433,6 +433,27 @@ def _count_roots(poly: np.ndarray, discrete: bool) -> tuple[int, int]:
     return unstable, boundary
 
 
+def nyquist_radius(curves) -> float | None:
+    """
+    How far from the origin to show the Nyquist ``curves``, a list of
+    ``(x, y)``, or None for all of it.
+
+    A loop with an integrator runs off to infinity, and showing all of the
+    curve squeezes what matters, the part near −1, into a point.
+    """
+    reach = [np.hypot(np.asarray(x, float), np.asarray(y, float))
+             for x, y in curves if len(x)]
+    if not reach:
+        return None
+    crossing = 1.0
+    for x, y in curves:
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        turns = np.flatnonzero((y[:-1] * y[1:] < 0) & (x[:-1] < 0))
+        crossing = max([crossing, *(r for r in np.abs(x[turns]) if r < 50)])
+    radius = 3.0 * crossing
+    return radius if max(np.nanmax(r) for r in reach) > 5 * radius else None
+
+
 def m_circle(M: float, n: int = 400) -> np.ndarray:
     """
     The locus ``|L/(1+L)| = M`` in the ``L``-plane.

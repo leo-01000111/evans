@@ -27,7 +27,14 @@ from PySide6.QtWidgets import (
 
 from ...core.architecture import CourseArchitecture
 from ...core.asymptotes import bode_asymptotes
-from ...core.freqresp import bode, nichols, nyquist, plottable_dB, response
+from ...core.freqresp import (
+    bode,
+    nichols,
+    nyquist,
+    nyquist_radius,
+    plottable_dB,
+    response,
+)
 from .. import theme
 from ..design import card_with
 from ..guard import GuardedPanel, guard
@@ -465,6 +472,13 @@ class FrequencyTab(QWidget, GuardedPanel):
         theta = np.linspace(0, 2 * np.pi, 200)
         pi.plot(np.cos(theta), np.sin(theta),
                 pen=pg.mkPen(role_colour("muted"), width=0.8, style=Qt.DotLine))
+
+        radius = nyquist_radius([(nd.H_pos.real, nd.H_pos.imag)])
+        if radius is not None:
+            pi.setRange(xRange=(-radius, radius), yRange=(-radius, radius),
+                        padding=0)
+        else:
+            pi.enableAutoRange()
 
         # The modulus margin, drawn as the shortest chord to −1.
         if np.isfinite(nd.w_modulus):

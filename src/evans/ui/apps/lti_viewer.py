@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from ...console.figures import FigureSpec
 from ...core.collection import SystemCollection
+from ...core.freqresp import nyquist_radius
 from ...core.viewer import (
     CHARACTERISTICS,
     Characteristic,
@@ -487,6 +488,10 @@ class LTIViewer(QWidget, GuardedPanel):
         self._fit_degenerate(plot, data)
         if data.kind is ResponseKind.NYQUIST:
             self._nyquist_furniture(plot, hover)
+            radius = nyquist_radius([(c.x, c.y) for c in data.curves_on("main")])
+            if radius is not None:
+                plot.setRange(xRange=(-radius, radius),
+                              yRange=(-radius, radius), padding=0)
         if nichols:
             self._nichols_furniture(plot, hover)
         if data.kind is ResponseKind.PZMAP:

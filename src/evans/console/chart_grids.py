@@ -62,26 +62,10 @@ def contours(spec: FigureSpec, xlim, ylim) -> list[Contour]:
 
 
 def nyquist_radius(spec: FigureSpec) -> float | None:
-    """
-    How far from the origin to show a Nyquist diagram, or None for all of it.
+    """See :func:`evans.core.freqresp.nyquist_radius`."""
+    from ..core.freqresp import nyquist_radius as radius
 
-    A loop with an integrator runs off to infinity, and showing all of the
-    curve squeezes what matters, the part near −1, into a point.
-    """
-    points = [np.hypot(np.asarray(t.x, float), np.asarray(t.y, float))
-              for t in spec.traces if len(t.x)]
-    if not points:
-        return None
-    biggest = max(float(np.nanmax(p)) for p in points)
-    crossing = 1.0
-    for trace in spec.traces:
-        x, y = np.asarray(trace.x, float), np.asarray(trace.y, float)
-        turns = np.flatnonzero((y[:-1] * y[1:] < 0) & (x[:-1] < 0))
-        near = np.abs(x[turns])
-        near = near[near < 50]
-        crossing = max([crossing, *near])
-    radius = 3.0 * crossing
-    return radius if biggest > 5 * radius else None
+    return radius([(t.x, t.y) for t in spec.traces])
 
 
 # ── the four grids ─────────────────────────────────────────────────

@@ -144,3 +144,19 @@ def test_the_limit_gain_of_a_sampled_loop_is_at_the_unit_circle(
 def test_sgrid_says_what_it_takes():
     result = Interpreter().run_script("sgrid(0.5)", "matlab")[-1]
     assert "sgrid(z, wn)" in result.error
+
+
+def test_analyse_shows_the_critical_point_too():
+    from evans.core.collection import SystemCollection
+    from evans.core.viewer import ResponseKind
+    from evans.ui.apps.lti_viewer import LTIViewer
+
+    QApplication.instance() or QApplication([])
+    systems = SystemCollection()
+    systems.add("L", ctl.tf([4], [1, 3, 2, 0]))
+    viewer = LTIViewer(systems, compact=True)
+    viewer.set_response(ResponseKind.NYQUIST)
+    viewer.resize(700, 500)
+    (plot,) = viewer.findChildren(pg.PlotWidget)
+    x, y = plot.getPlotItem().getViewBox().viewRange()
+    assert -10 < x[0] < -1 and max(map(abs, y)) < 10
