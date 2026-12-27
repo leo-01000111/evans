@@ -33,7 +33,8 @@ More commands of a first control course, and transfer functions with several inp
 
 - `[s, i] = sort(d, 'descend')` of dates and durations keeps equal ones in their order, as it does
   for numbers since 1.0.9.
-- `G.InputName = {'a', 'a'}` stops with an error. It kept one name, and the second signal was lost.
+- `G.InputName = {'a', 'a'}` stops with an error, and so do `OutputName` and `StateName`. Evans
+  kept one name and dropped the other.
 
 ## 1.0.9 - 2026-12-27
 

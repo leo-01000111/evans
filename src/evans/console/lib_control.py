@@ -54,9 +54,12 @@ def _positive(name: str, what: str, value) -> float:
     return float(x.reshape(-1)[0])
 
 
-def _no_dust(v: np.ndarray) -> np.ndarray:
-    """Rounding errors next to the other coefficients are zeros."""
-    return np.where(np.abs(v) < 1e-14 * np.abs(v).max(initial=0), 0, v)
+def _no_dust(v: np.ndarray, size: np.ndarray) -> np.ndarray:
+    """What is left of terms that cancel is zero: each coefficient is held
+    against ``size``, what it could be if nothing cancelled."""
+    v = np.asarray(v, complex)
+    re, im = (np.where(np.abs(x) <= 1e-14 * size, 0.0, x) for x in (v.real, v.imag))
+    return re + 1j * im if np.any(im) else re
 
 
 def _column(v) -> object:
@@ -131,7 +134,7 @@ def _grouped_roots(a: np.ndarray) -> list[tuple[complex, int]]:
 def _principal_part(b: np.ndarray, lead, pole, m: int, others) -> np.ndarray:
     """The residues at ``pole`` for the powers 1 to ``m``: the first terms of
     b/(the other factors), written in powers of t = s - pole."""
-    top, rest = np.zeros(m, complex), np.asarray(b, complex)
+    top, rest = np.zeros(m, complex), np.array(b, complex)
     for i in range(min(m, rest.size)):         # one synthetic division each
         for k in range(1, rest.size):
             rest[k] += pole * rest[k - 1]
@@ -176,10 +179,12 @@ def _back_together(r: np.ndarray, p: np.ndarray, k: np.ndarray):
     same = np.abs(p[:, None] - p[None, :]) <= 1e-9 * np.abs(p)
     a = np.atleast_1d(np.poly(p))
     b = np.convolve(k, a) if k.size else np.zeros(1)
+    size = np.convolve(np.abs(k), _size(p)) if k.size else np.zeros(1)
     for i in range(p.size):
-        drop = np.flatnonzero(same[i, :i + 1])
-        b = np.polyadd(b, r[i] * np.atleast_1d(np.poly(np.delete(p, drop))))
-    return np.atleast_1d(b), a
+        rest = np.delete(p, np.flatnonzero(same[i, :i + 1]))
+        b = np.polyadd(b, r[i] * np.atleast_1d(np.poly(rest)))
+        size = np.polyadd(size, abs(r[i]) * np.atleast_1d(_size(rest)))
+    return _no_dust(b, size), _no_dust(a, _size(p))
 
 
 class ControlLibrary:
@@ -204,8 +209,7 @@ class ControlLibrary:
         if r.size != p.size:
             raise MatlabError("residue: r and p must have the same length.")
         b, a = _back_together(r, p, k) if r.size else (k, np.ones(1))
-        out = tuple(_out(_no_dust(np.real_if_close(np.atleast_1d(v), 1e6))
-                         .reshape(1, -1)) for v in (b, a))
+        out = tuple(_out(np.atleast_1d(v).reshape(1, -1)) for v in (b, a))
         return out[:nargout] if nargout >= 2 else out[0]
 
     @_nargout
