@@ -168,16 +168,18 @@ def default_crossover(G: ctl.TransferFunction, pm_deg: float = 60.0,
     """
     roots = np.concatenate([np.atleast_1d(ctl.poles(G)),
                             np.atleast_1d(ctl.zeros(G))])
-    if ctl.isdtime(G, strict=True):
-        magnitudes = [abs(r) for r in roots if abs(r) > 1e-9]
-        low, top = -3.0, 3.0
-    else:                       # as far as the plant's own speeds reach
-        fastest = float(np.abs(roots).max(initial=0.0))
-        magnitudes = [abs(r) for r in roots if abs(r) > 1e-9 * fastest]
-        low = min(-3.0, float(np.log10(min(magnitudes, default=1.0))) - 1.0)
-        top = max(3.0, float(np.log10(max(magnitudes, default=1.0))) + 1.0)
-    if ctl.isdtime(G, strict=True):     # nothing above the Nyquist frequency
+    sampled = ctl.isdtime(G, strict=True)
+    if sampled:                 # each z is the sample of s = ln(z)/Ts
+        roots = np.log(roots[np.abs(roots) > 1e-9].astype(complex)) / _period(G)
+        roots = roots[np.abs(roots) * _period(G) > 1e-6]
+    # As far as the plant's own speeds reach.
+    fastest = float(np.abs(roots).max(initial=0.0))
+    magnitudes = [abs(r) for r in roots if abs(r) > 1e-9 * fastest]
+    low = min(-3.0, float(np.log10(min(magnitudes, default=1.0))) - 1.0)
+    top = max(3.0, float(np.log10(max(magnitudes, default=1.0))) + 1.0)
+    if sampled:                 # nothing above the Nyquist frequency
         top = min(top, float(np.log10(0.999 * np.pi / _period(G))))
+        low = max(low, top - 6.0)       # below that z is 1 to the last digits
     low = min(low, top - 3.0)
     omega = np.logspace(low, top, int(np.ceil((top - low) / 6.0 * 2000)))
     _, phase = response(G, omega)
@@ -195,7 +197,7 @@ def default_crossover(G: ctl.TransferFunction, pm_deg: float = 60.0,
 
     if magnitudes:
         return float(np.clip(np.exp(np.mean(np.log(magnitudes))),
-                             10.0 ** low, 10.0 ** max(top, 3.0)))
+                             10.0 ** low, 10.0 ** top))
     return 1.0
 
 

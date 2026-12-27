@@ -204,3 +204,13 @@ def test_state_space_tools_in_other_units(pace, gain):
     companion = statespace.controllable_form(other)
     np.testing.assert_array_equal(companion.A[1:], np.eye(3)[:-1])
     np.testing.assert_array_equal(companion.B, np.eye(3, 1))
+
+
+@pytest.mark.parametrize("ts", [1e-9, 1e-6, 1e-3, 1e2])
+def test_tuning_does_not_depend_on_the_sample_time(ts):
+    usual = ctl.sample_system(ctl.tf([2], [1, 3, 2]), 0.3, "zoh")
+    other = ctl.tf(usual.num, usual.den, ts)
+    a, b = (pidtune.tune(g, "PI") for g in (usual, other))
+    assert b.achieved_pm_deg == pytest.approx(60, abs=0.01)
+    assert b.params.Kp == pytest.approx(a.params.Kp, rel=1e-2)
+    assert b.params.Ki * ts == pytest.approx(a.params.Ki * 0.3, rel=1e-2)

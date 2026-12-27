@@ -7,6 +7,13 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- PID tuning of a sampled plant works at any sample time. Below about 1 µs it chose a crossover
+  far under the plant's speed, and gains to match.
+
 ## 1.0.7 - 2026-12-27
 
 The same model in other units, however fast, slow or small, gets the same answers, and text
