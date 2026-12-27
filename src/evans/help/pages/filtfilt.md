@@ -10,7 +10,7 @@ Zero-phase digital filtering: filter forwards, then backwards.
 
 ## Description
 
-`filtfilt` runs the filter `b/a` over `x`, then over the result reversed, so the output has no phase lag and the magnitude response is squared. It pads the ends as MATLAB does (an odd reflection of `3*(max(length(a), length(b)) - 1)` samples, with matching initial conditions), so the result agrees with MATLAB's to rounding. A matrix is filtered column by column.
+`filtfilt` runs the filter `b/a` over `x`, then over the result reversed, so the output has no phase lag and the magnitude response is squared. It pads each end with an odd reflection of `3*(max(length(a), length(b)) - 1)` samples, with matching initial conditions. A matrix is filtered column by column.
 
 A second-order-section matrix `sos` with gains `g`, and a filter `d` from `designfilt`, work too. The data must be longer than three times the filter order.
 

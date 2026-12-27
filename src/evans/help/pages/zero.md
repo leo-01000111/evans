@@ -6,6 +6,7 @@ Zeros of a dynamic system: the values of `s` (or `z`) where its transfer functio
 
     zero(sys)
     z = zero(sys)
+    [z, k] = zero(sys)
 
 ## Description
 
@@ -13,7 +14,7 @@ Zeros of a dynamic system: the values of `s` (or `z`) where its transfer functio
 
 The result is a column vector, real when every zero is real (`-2`, not `-2 + 0i`) and complex when some come in conjugate pairs. A system with no finite zeros returns an empty vector.
 
-Evans does not support the two-output form `[z, k] = zero(sys)`; it stops with "Too many output arguments". Read the gain from [zpkdata](zpkdata) instead.
+`[z, k] = zero(sys)` also returns the zero-pole-gain form's gain, for a model with one input and one output.
 
 A zero in the right half-plane makes a continuous system non-minimum phase: the step response starts off in the wrong direction, and the zero limits how fast a feedback loop can be made. [mpsplit](mpsplit) separates that part out.
 

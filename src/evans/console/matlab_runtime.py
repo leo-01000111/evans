@@ -9645,8 +9645,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         A root of ``f``: in the bracket ``[a b]``, or near ``x0`` — found
         by widening an interval around it by √2 each step until the sign
-        changes, then Brent's method, step for step as MATLAB's ``fzero``
-        does, so ``TolX``, ``exitflag`` and the counts in ``output`` match.
+        changes, then Brent's method.
         """
         f = _function_arg(self.rt, f)
         tol = float(_scalar_of(self._option(
@@ -10252,6 +10251,17 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """``pole(sys)``: a column, real when no pole has an imaginary part."""
         p = api.pole(sys).reshape(-1, 1)
         return np.real_if_close(p)
+
+    @_nargout
+    def f_zero(self, sys, nargout=1):
+        """``[z, gain] = zero(sys)``: the zeros as a column, as ``pole``'s."""
+        z = np.asarray(api.zero(sys)).reshape(-1, 1)
+        if nargout < 2:
+            return z
+        if self._is_mimo(sys):
+            raise MatlabError("zero: the gain is only for a model with one "
+                              "input and one output.")
+        return z, _zpk_gain(sys)
 
     def f_freqresp(self, sys, w):
         """The response at each frequency, ``ny × nu × numel(w)``: a SISO

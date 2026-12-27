@@ -15,7 +15,7 @@ Find a zero of a function of one variable.
 
 With a two-element second argument `[a b]`, `fzero` searches inside that bracket. `f(a)` and `f(b)` must have opposite signs, otherwise it stops with "The function values at the interval endpoints must differ in sign." Only the first two elements are used if you pass more.
 
-With a single starting value `x0`, `fzero` first widens an interval around `x0` by a factor of the square root of 2 at each step until `f` changes sign, then refines the zero with Brent's method (bisection, secant and inverse quadratic interpolation), step for step as MATLAB does. If `x0` is already a zero it is returned at once.
+With a single starting value `x0`, `fzero` first widens an interval around `x0` by a factor of the square root of 2 at each step until `f` changes sign, then refines the zero with Brent's method (bisection, secant and inverse quadratic interpolation). If `x0` is already a zero it is returned at once.
 
 If the search for a sign change fails, `fzero` does not stop with an error: it prints why and returns `x = NaN` and `fval = NaN`, with an `exitflag` that says what happened (below). `fzero(@(x) x^2+1, 1)`, which has no real zero, ends this way once `f` overflows to `Inf`.
 

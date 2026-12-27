@@ -1,6 +1,6 @@
 # errordlg
 
-Show a error message box.
+Show an error message box.
 
 ## Syntax
 

@@ -276,3 +276,19 @@ def test_a_theme_switch_recolours_a_mesh_without_redrawing(app, spec_of):
         view.close()
     finally:
         theme.set_mode(theme.Mode.DAY, persist=False)
+
+
+def test_the_title_of_a_bode_plot_shows_on_screen(app, spec_of):
+    """``title`` and what ``margin`` writes there reached saved figures only."""
+    from pyqtgraph import PlotWidget
+
+    from evans.ui.console.figure_view import FigureView
+
+    def titles(source):
+        view = FigureView(spec_of(source))
+        return " ".join(w.getPlotItem().titleLabel.text
+                        for w in view.findChildren(PlotWidget))
+
+    assert "My loop" in titles("bode(tf(1, [1 1])); title('My loop')")
+    assert "Gm = 15.5630 dB" in titles("margin(tf(10, [1 6 11 6]))")
+    assert "Magnitude" in titles("bode(tf(1, [1 1]))")

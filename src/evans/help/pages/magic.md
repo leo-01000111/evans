@@ -8,7 +8,7 @@ A magic square.
 
 ## Description
 
-`M` is an `n`-by-`n` matrix of the integers 1 to `n^2` whose rows, columns and both diagonals add to the same number. The values are MATLAB's own for every `n`.
+`M` is an `n`-by-`n` matrix of the integers 1 to `n^2` whose rows, columns and both diagonals add to the same number.
 
 ## Example
 

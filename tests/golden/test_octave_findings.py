@@ -90,3 +90,8 @@ def test_estim_with_a_column_of_poles_warns():
         PLANT + "q = estim(P, [-5; -6]); r = estim(P, [-5 -6]);"))
     assert out.count("Warning: estim read the column as pole locations") == 1
     assert np.allclose(it.variables()["q"], it.variables()["r"])
+
+
+def test_zeros_are_a_column():
+    assert value("q = isequal(size(zero(tf([1 2 3], [1 1 1 1]))), [2 1]);")
+    assert value("[z, q] = zero(tf([2 4], [1 1 1]));") == pytest.approx(2)

@@ -368,7 +368,9 @@ class FigureView(QWidget):
     def _bode(self, layout) -> None:
         """Magnitude over phase, sharing one frequency axis."""
         splitter = QSplitter(Qt.Vertical)
-        magnitude = make_freq_plot("Bode — Magnitude", "|G| (dB)")
+        own = self.spec.title not in ("", "Bode Diagram")   # title(...), margin
+        magnitude = make_freq_plot(html(self.spec.title) if own
+                                   else "Bode — Magnitude", "|G| (dB)")
         phase = make_freq_plot("Bode — Phase", "Phase (°)")
         magnitude.setXLink(phase)
         splitter.addWidget(magnitude)

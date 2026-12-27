@@ -13,7 +13,7 @@ Minimise a function subject to constraints.
 
 The constraints are `A*x <= b`, `Aeq*x = beq`, `lb <= x <= ub`, and `[c, ceq] = nonlcon(x)` with `c <= 0` and `ceq = 0`. Pass `[]` for any you don't use. `nonlcon` must be a function with two outputs.
 
-Evans solves with sequential quadratic programming, where MATLAB's default is interior-point; on a well-posed problem both reach the same local minimum. The `lambda`, `grad` and `hessian` outputs are not supported.
+Evans solves with sequential quadratic programming, where MATLAB's default is interior-point; the two can end in different local minima when there are several. The `lambda`, `grad` and `hessian` outputs are not supported.
 
 ## Example
 

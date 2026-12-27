@@ -1992,7 +1992,7 @@ def test_real_zeros_and_poles_are_real(it):
             "v = evalfr(tf(1,[1 1]),2); s = num2str(z);")
     for name in ("z", "zz", "pp", "p2", "z2"):
         assert not np.iscomplexobj(val(it, name)), name
-    assert val(it, "z").ravel().tolist() == [-2.0]
+    assert val(it, "z") == -2.0
     assert not isinstance(val(it, "v"), complex)
     assert val(it, "s") == "-2"
 
