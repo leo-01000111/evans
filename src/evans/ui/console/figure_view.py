@@ -84,7 +84,6 @@ from ..plots import (
     set_title,
 )
 
-
 #: Curves longer than this are thinned to the screen while they are drawn.
 THIN_FROM = 50_000
 

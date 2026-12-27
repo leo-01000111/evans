@@ -166,8 +166,28 @@ def cast(x, name: str):
     return out[()] if out.ndim == 0 else out
 
 
+#: Past this a double no longer holds every whole number.
+_FLINT = 2 ** 53
+
+
+def whole(x):
+    """
+    A computed whole number as the double it would be: a Python int stays
+    exact however large, so a factorial in a loop never reached Inf and
+    ``x + 1 == x`` was false at 2^53.
+    """
+    if type(x) is int and not -_FLINT <= x <= _FLINT:
+        try:
+            return float(x)
+        except OverflowError:
+            return float("inf") if x > 0 else float("-inf")
+    return x
+
+
 def plain(x):
     """What a library function leaked, back to a double."""
+    if type(x) is int:
+        return whole(x)
     if isinstance(x, np.generic):
         if x.dtype in _BY_DTYPE:
             return int(x)

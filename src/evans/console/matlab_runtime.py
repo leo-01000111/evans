@@ -40,7 +40,13 @@ import types
 import weakref
 from collections.abc import Callable, Mapping
 from operator import add as operator_add
+from operator import eq as operator_eq
+from operator import ge as operator_ge
+from operator import gt as operator_gt
+from operator import le as operator_le
+from operator import lt as operator_lt
 from operator import mul as operator_mul
+from operator import ne as operator_ne
 from operator import pow as operator_pow
 from operator import sub as operator_sub
 from typing import Any
@@ -2789,14 +2795,38 @@ class Graphic:
 #  The runtime
 # ──────────────────────────────────────────────────────────────
 
+#: The types two operands must have for :data:`_ON_NUMBERS`. Exactly these:
+#: a bool, a typed integer and a handle are subclasses with rules of their own.
+_PLAIN = frozenset((int, float))
+
+#: What each operator does to two plain numbers, the same as its method.
+_ON_NUMBERS = {
+    "plus": lambda a, b: _nt.whole(a + b),
+    "minus": lambda a, b: _nt.whole(a - b),
+    "times": lambda a, b: _nt.whole(a * b),
+    "mtimes": lambda a, b: _nt.whole(a * b),
+    "rdivide": lambda a, b: _divide(a, b),
+    "mrdivide": lambda a, b: _divide(a, b),
+    "power": lambda a, b: _real_if_zero_imag(_power(a, b)),
+    "mpower": lambda a, b: _real_if_zero_imag(_power(a, b)),
+    "eq": operator_eq, "ne": operator_ne, "lt": operator_lt,
+    "le": operator_le, "gt": operator_gt, "ge": operator_ge,
+}
+
+
 def _symbolic_aware(name: str):
     """
     Route an operator to :func:`.symbolic.binary` when either side is
-    symbolic; numbers never pay more than the two attribute tests.
+    symbolic. Two plain numbers, which is most of what a loop does, go
+    straight to Python: every test below asks about something they are not.
     """
+    fast = _ON_NUMBERS.get(name)
+
     def wrap(method):
         @functools.wraps(method)
         def operator(self, a, b):
+            if fast is not None and type(a) in _PLAIN and type(b) in _PLAIN:
+                return fast(a, b)
             if _is_sym(a) or _is_sym(b):
                 return _symbolic.binary(name, a, b)
             if isinstance(a, _cls.ClassObject) \
@@ -6251,8 +6281,11 @@ def _power(a, b):
     if _is_lti(a):
         return a ** int(b)
     if _is_number(a) and _is_number(b):
+        if type(a) is int and type(b) is int and b > 0 and abs(a) > 1 \
+                and b * math.log2(abs(a)) > 1025:
+            return math.inf if a > 0 or b % 2 == 0 else -math.inf
         try:
-            out = a ** b
+            out = _nt.whole(a ** b)
         except ZeroDivisionError:
             return math.inf
         except OverflowError:

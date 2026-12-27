@@ -172,3 +172,38 @@ def test_only_a_long_curve_with_growing_x_and_no_gaps_is_thinned():
     assert not _thins(np.sin(20 * t), y)            # a phase portrait
     y[7] = np.nan
     assert not _thins(t, y)
+
+
+# ── plain numbers ───────────────────────────────────────────────────
+
+def test_the_shortcut_for_plain_numbers_gives_what_the_long_way_gives(
+        monkeypatch):
+    from evans.console import matlab_runtime as rt
+    session = Interpreter()
+    session.run_script("x = 1;", "matlab")
+    runtime = session.namespace["__ml__"]
+    values = [0, 1, -3, 7, 2**53 + 1, 0.0, -0.0, 0.1, -2.5, 1e308, 5e-324,
+              float("inf"), float("-inf"), float("nan")]
+
+    def answers():
+        return {(name, repr(a), repr(b)): repr(getattr(runtime, name)(a, b))
+                for name in rt._ON_NUMBERS for a in values for b in values}
+
+    quick = answers()
+    monkeypatch.setattr(rt, "_PLAIN", frozenset())
+    assert answers() == quick
+
+
+@pytest.mark.parametrize("code", [
+    "f=1; for k=1:200, f=f*k; end, x = f == Inf;",
+    "f=1; for k=1:30, f=f*k; end, x = f == factorial(30);",
+    "a = 2^53; x = a + 1 == a;",
+    "x = mod(3^40, 7) == 6;",            # 3^40 rounded to a double
+    "x = 10^400 == Inf && (-10)^401 == -Inf && 7^(2^53) == Inf;",
+    "x = 2^1023 < Inf && 2^1024 == Inf;",
+])
+def test_a_whole_number_past_2_53_is_a_double(code):
+    session = Interpreter()
+    results = session.run_script(code, "matlab")
+    assert not [r.error for r in results if r.error]
+    assert session.namespace["x"] is True
