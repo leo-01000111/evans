@@ -355,6 +355,8 @@ class TypesLibrary:
             return x
         if isinstance(x, str):
             return Str(x)
+        if isinstance(x, _mr.CharMatrix):
+            return _strarray(list(x.rows), len(x.rows))
         if isinstance(x, Cell):
             if not all(isinstance(v, str) or np.isscalar(v) for v in x):
                 raise MatlabError("Conversion to string from cell is not "

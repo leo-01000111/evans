@@ -459,6 +459,9 @@ class TextLibrary:
         return _map(s, lambda t: t.strip(_TRIM), "strtrim")
 
     def f_deblank(self, s):
+        if isinstance(s, _mr.CharMatrix):
+            end = max(len(r.rstrip(_TRIM + _SIGNIFICANT)) for r in s.rows)
+            return _mr.CharMatrix([r[:end] for r in s.rows])
         return _map(s, lambda t: t.rstrip(_TRIM + _SIGNIFICANT), "deblank")
 
     def f_blanks(self, n):

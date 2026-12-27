@@ -7,6 +7,13 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+- `union`, `intersect`, `setdiff` and `setxor` take `'rows'`.
+- `setxor` gives its indices, keeps the order with `'stable'`, and answers two matrices with
+  a column (was a row).
+- `deblank` of a table of characters keeps its rows equally long, and `string` takes one.
+
 ## 1.0.8 - 2026-12-27
 
 Wrong answers in state-space commands, symbolic integrals with steps, and models that run for

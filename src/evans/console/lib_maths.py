@@ -17,6 +17,7 @@ import math
 
 import numpy as np
 
+from .lib_cells import _set_operation
 from .lib_stats import _axis_of, _columns, _matrix, _out, _square, _window
 from .matlab_runtime import (
     Cell,
@@ -26,6 +27,7 @@ from .matlab_runtime import (
     _nargout,
     _normalise,
     _numel,
+    _restring_like,
     _scalar_of,
     _shape,
     too_many_inputs,
@@ -487,13 +489,8 @@ class MathLibrary:
 
     @_nargout
     def f_setxor(self, a, b, *options, nargout=1):
-        ab = self.f_setdiff(a, b, *options)
-        ba = self.f_setdiff(b, a, *options)
-        if isinstance(ab, Cell) or isinstance(ba, Cell):
-            return self.f_union(ab, ba)
-        out = np.sort(np.concatenate([_flat(ab), _flat(ba)]))
-        column = _shape(a)[1] == 1 and _shape(b)[1] == 1 and _numel(a) != 1
-        return _out(out.reshape(-1, 1) if column else out.reshape(1, -1))
+        return _restring_like(_set_operation("setxor", a, b, options, nargout),
+                              a, b)
 
     @_nargout
     def f_ismembertol(self, a, b, tol=1e-12, *options, nargout=1):

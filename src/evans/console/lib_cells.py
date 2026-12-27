@@ -21,6 +21,7 @@ import numpy as np
 
 from . import matlab_runtime as _mr  # noqa: F401
 from . import numtypes as nt
+from .chars import to_chars
 from .matlab_runtime import (
     Cell,
     MatlabError,
@@ -226,7 +227,7 @@ def _set_items(x, fname: str) -> list:
 
 def _set_class(a, b):
     """The class of a set function's numeric result: 'char', or a dtype."""
-    if isinstance(a, str) and isinstance(b, str):
+    if all(isinstance(x, (str, _mr.CharMatrix)) for x in (a, b)):
         return "char"
     for x in (a, b):
         cls = nt.num_class(x)
@@ -237,7 +238,8 @@ def _set_class(a, b):
     if all(isinstance(x, (bool, np.bool_)) or (
             isinstance(x, np.ndarray) and x.dtype == bool) for x in (a, b)):
         return np.dtype(bool)
-    if any(np.iscomplexobj(x) for x in (a, b) if not isinstance(x, str)):
+    if any(np.iscomplexobj(x) for x in (a, b)
+           if not isinstance(x, (str, _mr.CharMatrix))):
         return np.dtype(complex)
     return np.dtype(float)
 
@@ -248,15 +250,21 @@ def _set_rowish(x) -> bool:
 
 
 def _set_operation(fname: str, a, b, options, nargout: int):
-    """MATLAB's set functions, without 'rows': ``[C, ia, ib]``."""
-    order = "sorted"
+    """MATLAB's set functions: ``[C, ia, ib]``. With ``'rows'`` the members
+    are the rows of the two matrices, as tuples."""
+    order, rows = "sorted", False
     for opt in options:
         o = opt.lower() if isinstance(opt, str) else None
-        if o not in ("sorted", "stable"):
+        if o == "rows":
+            rows = True
+        elif o in ("sorted", "stable"):
+            order = o
+        else:
             raise MatlabError(f"{fname}: option '{opt}' is not supported in "
-                              f"Evans; it takes 'sorted' or 'stable'.")
-        order = o
+                              f"Evans; it takes 'rows', 'sorted' or 'stable'.")
     text = isinstance(a, Cell) or isinstance(b, Cell)
+    if text and rows:
+        raise MatlabError(f"{fname}: 'rows' is not for cell arrays.")
     if text:
         xs, ys = _set_items(a, fname), _set_items(b, fname)
     else:
@@ -264,18 +272,30 @@ def _set_operation(fname: str, a, b, options, nargout: int):
         if xa is None or xb is None:
             raise MatlabError(f"{fname}: inputs must be numeric, logical, "
                               f"char or cell arrays of character vectors.")
-        xs = xa.reshape(-1, order="F").tolist()
-        ys = xb.reshape(-1, order="F").tolist()
+        if rows:
+            wide = {x.shape[1] for x in (xa, xb) if x.shape != (0, 0)}
+            if len(wide) > 1:
+                raise MatlabError("A and B must have the same number of "
+                                  "columns.")
+            xs = [tuple(r) for r in xa.tolist()]
+            ys = [tuple(r) for r in xb.tolist()]
+        else:
+            xs = xa.reshape(-1, order="F").tolist()
+            ys = xb.reshape(-1, order="F").tolist()
+
+    def lost(v) -> bool:
+        """NaN, or a row with one: equal to nothing, itself included."""
+        return any(e != e for e in v) if rows else v != v
 
     def firsts(values) -> dict:
         seen: dict = {}
         for k, v in enumerate(values, 1):
-            if v == v:                              # NaN is never equal
+            if not lost(v):
                 seen.setdefault(v, k)
         return seen
 
     def nans(values) -> list:
-        return [k for k, v in enumerate(values, 1) if v != v]
+        return [k for k, v in enumerate(values, 1) if lost(v)]
 
     fa, fb = firsts(xs), firsts(ys)
     # (value, index in A or 0, index in B or 0)
@@ -289,13 +309,13 @@ def _set_operation(fname: str, a, b, options, nargout: int):
     else:
         out = [(v, k, 0) for v, k in fa.items() if v not in fb] \
             + [(xs[k - 1], k, 0) for k in nans(xs)]
+        if fname == "setxor":
+            out += [(v, 0, k) for v, k in fb.items() if v not in fa] \
+                + [(ys[k - 1], 0, k) for k in nans(ys)]
     if order == "sorted":
-        def key(entry):
-            v = entry[0]
-            if isinstance(v, complex):
-                return (False, abs(v), np.angle(v))
-            return (v != v, v) if not text else (False, v)
-        out.sort(key=key)
+        one = _sort_key(text)
+        out.sort(key=lambda entry: tuple(map(one, entry[0])) if rows
+                 else one(entry[0]))
 
     row = _set_rowish(a) and (fname == "setdiff" or _set_rowish(b))
     values = [e[0] for e in out]
@@ -303,12 +323,12 @@ def _set_operation(fname: str, a, b, options, nargout: int):
         c = Cell(values, rows=1 if row else len(values))
     else:
         cls = _set_class(a, b)
-        if cls == "char" and row:
-            c = "".join(chr(int(v.real if isinstance(v, complex) else v))
-                        for v in values)
+        arr = np.array(values, dtype=float if cls == "char" else cls)
+        c = arr.reshape((len(values), max(xa.shape[1], xb.shape[1]))
+                        if rows else (1, -1) if row else (-1, 1))
+        if cls == "char":
+            c = to_chars(c)
         else:
-            arr = np.array(values, dtype=float if cls == "char" else cls)
-            c = arr.reshape((1, -1) if row else (-1, 1))
             c = _normalise(c) if c.size else c
 
     def where(col: int):
