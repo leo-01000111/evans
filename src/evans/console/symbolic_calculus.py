@@ -448,6 +448,7 @@ def eig(rt, A, *more, nargout=1):
     words = [str(w).lower() for w in more if isinstance(w, str)]
     others = [b for b in more if not isinstance(b, str)]
     m = _s._square(to_sym(A))
+    _no_words("eig", words, "vector", "matrix")
     if len(others) > 1 or nargout > 2:
         raise MatlabError("eig: with symbols, Evans takes eig(A), eig(A, B) "
                           "and one or two outputs.")
@@ -501,6 +502,44 @@ def _fix(e):
 #  Symbolic arrays: the shape and the arithmetic
 # ──────────────────────────────────────────────────────────────
 
+def _no_words(name: str, words, *known) -> None:
+    for word in words:
+        if isinstance(word, str) and word.lower() not in known:
+            raise MatlabError(f"{name}: '{word}' does not work with symbols in "
+                              "Evans.")
+
+
+def _side(name: str, dim) -> int | None:
+    """The dimension asked for, 1 or 2."""
+    if dim is None:
+        return None
+    _no_words(name, [dim])
+    if isinstance(dim, Sym) or np.size(dim) != 1 \
+            or float(_scalar_of(dim)) not in (1.0, 2.0):
+        raise MatlabError(f"{name}: with symbols, the dimension is 1 or 2.")
+    return int(_scalar_of(dim))
+
+
+def _toeplitz(rt, c, r=None):
+    col = list(to_sym(c).matrix().T)
+    if r is None:            # the row given, its conjugate down the side
+        row, col = col, [col[0], *map(sp.conjugate, col[1:])]
+    else:
+        _no_words("toeplitz", [r])
+        row = list(to_sym(r).matrix().T)
+    return Sym(sp.ImmutableMatrix(len(col), len(row), lambda i, j: (
+        col[i - j] if i >= j else row[j - i])))
+
+
+def _hankel(rt, c, r=None):
+    _no_words("hankel", [r])
+    col = list(to_sym(c).matrix().T)
+    row = [sp.S.Zero] * len(col) if r is None else list(to_sym(r).matrix().T)
+    line = col + row[1:]
+    return Sym(sp.ImmutableMatrix(len(col), len(row),
+                                  lambda i, j: line[i + j]))
+
+
 def _moves(name: str):
     """A command that only moves entries or puts zeros between them: it runs on
     the entries' numbers, and the symbols follow."""
@@ -521,11 +560,12 @@ def _moves(name: str):
     return moved
 
 
-def _lines(x, dim):
+def _lines(name: str, x, dim):
     """The columns of ``x``, or its rows for a row vector or ``dim`` 2, and
     whether they are rows."""
     m = to_sym(x).matrix()
-    rows = int(_scalar_of(dim)) == 2 if dim is not None else m.rows == 1
+    side = _side(name, dim)
+    rows = side == 2 if side else m.rows == 1
     return ([list(m.row(i)) for i in range(m.rows)] if rows else
             [list(m.col(j)) for j in range(m.cols)]), rows
 
@@ -535,25 +575,32 @@ def _from_lines(lines, rows: bool) -> Sym:
     return Sym(sp.ImmutableMatrix(m if rows else m.T))
 
 
-def _running(join):
-    def run(rt, x, dim=None):
-        lines, rows = _lines(x, dim)
+def _running(name: str, join):
+    def run(rt, x, dim=None, *more):
+        if more:
+            raise MatlabError(f"{name}: with symbols, Evans takes the array and "
+                              "a dimension.")
+        lines, rows = _lines(name, x, dim)
         return _from_lines([list(itertools.accumulate(line, join))
                             for line in lines], rows)
     return run
 
 
 def mean(rt, x, dim=None):
-    if isinstance(dim, str):
+    if isinstance(dim, str) and dim.lower() == "all":
         entries = list(to_sym(x).matrix())
         return Sym(sp.Add(*entries) / len(entries))
-    lines, rows = _lines(x, dim)
+    lines, rows = _lines("mean", x, dim)
     return _from_lines([[sp.Add(*line) / len(line)] for line in lines], rows)
 
 
-def trapz(rt, x, y=None):
+def trapz(rt, x, y=None, *more):
+    _no_words("trapz", [y])
+    if more:
+        raise MatlabError("trapz: with symbols, Evans takes trapz(y) and "
+                          "trapz(x, y).")
     given = x if y is None else y
-    lines, rows = _lines(given, None)
+    lines, rows = _lines("trapz", given, None)
     at = list(range(len(lines[0]))) if y is None else list(to_sym(x).matrix())
     if len(at) != len(lines[0]):
         raise MatlabError("trapz: x and y must have the same length.")
@@ -563,6 +610,9 @@ def trapz(rt, x, y=None):
 
 
 def polyval(rt, p, x):
+    if 1 not in to_sym(p).matrix().shape:
+        raise MatlabError("polyval: the first input must be a vector of "
+                          "coefficients.")
     coefficients = list(to_sym(p).matrix())
     return _map(to_sym(x), lambda e: sp.expand(functools.reduce(
         lambda total, c: total * e + c, coefficients, sp.S.Zero)))
@@ -580,7 +630,7 @@ def blkdiag(rt, *blocks):
 
 def _pattern(test):
     """A question about where the zeros are, or which entries are the same."""
-    def ask(rt, x, *_):
+    def ask(rt, x):
         m = to_sym(x).matrix()
         return all(sp.simplify(e) == 0 for e in test(m))
     return ask
@@ -630,8 +680,15 @@ def _ordered(name: str, entries) -> None:
 
 
 def _extreme(name: str, better):
-    def pick(rt, x, other=None, dim=None, nargout=1):
-        if other is not None and np.size(other):
+    def pick(rt, x, other=None, dim=None, *more, nargout=1):
+        _no_words(name, [other, dim, *more])
+        if more:
+            raise MatlabError(f"{name}: with symbols, Evans takes the array and "
+                              "a dimension.")
+        if other is not None and (isinstance(other, Sym) or np.size(other)):
+            if dim is not None:
+                raise MatlabError(f"{name}: with two arrays there is no "
+                                  "dimension.")
             if nargout > 1:
                 raise MatlabError(f"{name}: with two arrays there is one output.")
             a, b = to_sym(x).matrix(), to_sym(other).matrix()
@@ -641,7 +698,7 @@ def _extreme(name: str, better):
             size = a.shape if len(a) >= len(b) else b.shape
             return Sym(sp.ImmutableMatrix(*size, lambda i, j: better(
                 a[i, j] if len(a) > 1 else a[0], b[i, j] if len(b) > 1 else b[0])))
-        lines, rows = _lines(x, dim)
+        lines, rows = _lines(name, x, dim)
         found, where = [], []
         for line in lines:
             _ordered(name, line)
@@ -658,9 +715,10 @@ def _extreme(name: str, better):
 
 
 def sort(rt, x, *options, nargout=1):
+    _no_words("sort", options, "ascend", "descend")
     down = any(str(o).lower() == "descend" for o in options)
     dims = [o for o in options if not isinstance(o, str)]
-    lines, rows = _lines(x, dims[0] if dims else None)
+    lines, rows = _lines("sort", x, dims[0] if dims else None)
     order = []
     for line in lines:
         _ordered("sort", line)
@@ -682,17 +740,16 @@ def _reduce(name: str, start, join):
     def total(rt, x, dim=None):
         x = to_sym(x)
         m = x.matrix()
-        if isinstance(dim, str):
+        if isinstance(dim, str) and dim.lower() == "all":
             return Sym(functools.reduce(join, m, start))
-        axis = int(_scalar_of(dim)) - 1 if dim is not None else (
-            1 if m.rows == 1 else 0)
+        side = _side(name, dim)
+        axis = side - 1 if side else 1 if m.rows == 1 else 0
         if axis == 0:
             return Sym(sp.ImmutableMatrix([[functools.reduce(
                 join, m[:, j], start) for j in range(m.cols)]]))
         if axis == 1:
             return Sym(sp.ImmutableMatrix([[functools.reduce(
                 join, m[i, :], start)] for i in range(m.rows)]))
-        return x
     total.__name__ = name
     return total
 
@@ -714,7 +771,10 @@ def dot(rt, a, b, dim=None):
     if dim is not None:
         raise MatlabError("dot: Evans takes no dimension for symbolic "
                           "vectors.")
-    x, y = list(to_sym(a).matrix()), list(to_sym(b).matrix())
+    x, y = to_sym(a).matrix(), to_sym(b).matrix()
+    if 1 not in x.shape or 1 not in y.shape:
+        raise MatlabError("dot: with symbols, Evans takes two vectors.")
+    x, y = list(x), list(y)
     if len(x) != len(y):
         raise MatlabError("A and B must be same size.")
     return Sym(sum((sp.conjugate(p) * q for p, q in zip(x, y, strict=True)),
@@ -932,7 +992,7 @@ OVERLOADS = {
     "gradient": gradient, "eig": eig, "round": round_,
     **{name: _moves(name) for name in (
         "diag", "triu", "tril", "reshape", "fliplr", "flipud", "flip", "rot90",
-        "circshift", "repmat", "permute", "ipermute", "toeplitz", "hankel",
+        "circshift", "repmat", "permute", "ipermute",
         "fftshift", "ifftshift")},
     **{name: _on_numbers(name) for name in ("find", "logical", "any", "all")},
     **{name: _not_yet(name) for name in (
@@ -943,7 +1003,8 @@ OVERLOADS = {
     "istril": _pattern(lambda m: _outside(m, lambda i, j: i >= j)),
     "issymmetric": _pattern(_differences(lambda m: m.T)),
     "ishermitian": _pattern(_differences(lambda m: m.H)),
-    "cumsum": _running(sp.Add), "cumprod": _running(sp.Mul),
+    "toeplitz": _toeplitz, "hankel": _hankel,
+    "cumsum": _running("cumsum", sp.Add), "cumprod": _running("cumprod", sp.Mul),
     "mean": mean, "trapz": trapz, "polyval": polyval, "kron": kron,
     "blkdiag": blkdiag, "sort": sort,
     "max": _extreme("max", lambda a, b: a if a >= b else b),
@@ -961,7 +1022,8 @@ OVERLOADS = {
     "asinh": lambda rt, x: _map(to_sym(x), sp.asinh),
     "acosh": lambda rt, x: _map(to_sym(x), sp.acosh),
     "atanh": lambda rt, x: _map(to_sym(x), sp.atanh),
-    "atan2": lambda rt, y, x: Sym(sp.atan2(to_expr(y), to_expr(x))),
+    "atan2": lambda rt, y, x: Sym(_s._elementwise(
+        sp.atan2, to_sym(y).expr, to_sym(x).expr)),
     "sum": _reduce("sum", sp.Integer(0), lambda a, b: a + b),
     "prod": _reduce("prod", sp.Integer(1), lambda a, b: a * b),
     "trace": lambda rt, A: Sym(_s._square(A).trace()),

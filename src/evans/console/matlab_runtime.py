@@ -8769,6 +8769,10 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             axis = self._nd_axis(a, None)
         else:
             axis = -1 if a.ndim == 1 or a.shape[0] == 1 else 0
+        down = bool(modes) and modes[0].lower() == "descend"
+        given = a
+        if down:                   # sorted backwards, equal values keep their order
+            a = np.flip(a, axis=axis)
         if np.iscomplexobj(a):
             by_angle = np.argsort(np.angle(a), axis=axis, kind="stable")
             magnitude = np.take_along_axis(np.abs(a), by_angle, axis)
@@ -8777,9 +8781,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 axis)
         else:
             order = np.argsort(a, axis=axis, kind="stable")
-        if modes and modes[0].lower().startswith("desc"):
-            order = np.flip(order, axis=axis)
-        values = np.take_along_axis(a, order, axis)
+        if down:
+            order = a.shape[axis] - 1 - np.flip(order, axis=axis)
+        values = np.take_along_axis(given, order, axis)
         index = order + 1.0
         if was_row:
             values, index = values.reshape(-1), index.reshape(-1)

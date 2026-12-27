@@ -26,11 +26,16 @@ sampled models in state space.
 - `rat` of several numbers gives a row of text for each, and `rat(0.5)` is `1 + 1/(-2)`, not
   `0 + 1/(2)`.
 - `diag`, `fliplr`, `flipud`, `rot90`, `flip`, `permute`, `mean`, `trapz`, `polyval`, `max`,
-  `min`, `sort` and `factor` of symbolic arrays and numbers. They gave back their input, or a
-  zero: `diag([a b; b 2])` was the whole matrix. `median`, `range`, `cumtrapz`, `bounds`,
-  `compan`, `meshgrid` and `sortrows` of symbols did the same and now stop with an error.
-- `istriu`, `isdiag`, `issymmetric`, `find`, `any` and `all` look at every entry of a symbolic
+  `min` and `sort` of symbolic arrays. They gave back their input, or a zero: `diag([a b; b 2])`
+  was the whole matrix. `median`, `range`, `cumtrapz`, `bounds`, `compan`, `meshgrid` and
+  `sortrows` of symbols were wrong in the same way and now stop with an error.
+- `factor(sym(12))` is `[2 2 3]`, not `12`.
+- `istriu`, `isdiag`, `issymmetric`, `find` and `any` look at every entry of a symbolic
   array. `find(sym([0 1]))` came back empty. `log(sym(0))` is `-Inf`, not `Inf`.
+- `[s, i] = sort(x, 'descend')` keeps equal values in their order: `i` of `[1 2 2]` is `[2 3 1]`,
+  not `[3 2 1]`.
+- `issymmetric(A, 'skew')` and `ishermitian(A, 'skew')` test for a skew matrix. The word was
+  ignored.
 
 ### Changed
 

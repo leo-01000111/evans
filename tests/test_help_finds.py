@@ -122,7 +122,10 @@ SYMS = "syms a b; A = [a 1 b; 4 b a]; S = [a b; b 2]; "
     ("mean([a b])", "(a + b)/2"), ("mean(A)", "[(a + 4)/2 (b + 1)/2 (a + b)/2]"),
     ("trapz([a b])", "(a + b)/2"), ("polyval([a b], 2)", "2*a + b"),
     ("cumsum([a; b])", "[a; a + b]"), ("kron([1 a], [b 1])", "[b 1 a*b a]"),
-    ("blkdiag(a, [b 1])", "[a 0 0; 0 b 1]"), ("toeplitz([a b])", "[a b; b a]"),
+    ("blkdiag(a, [b 1])", "[a 0 0; 0 b 1]"), ("toeplitz([a b])", "[a b; conj(b) a]"),
+    ("toeplitz([a b], [1 2])", "[a 2; b a]"), ("hankel([a b], [1 2])", "[a b; b 2]"),
+    ("hankel([a b])", "[a b; b 0]"), ("atan2([sym(1) 0], [1 1])", "[sym(pi)/4 0]"), ("toeplitz(sym([1 2i]))", "[1 2i; -2i 1]"),
+    ("toeplitz([a b], [1 2 3])", "[a 2 3; b a 2]"),
     ("exp([log(sym(0)) log10(sym(0))])", "[0 0]"), ("max([sym(3) sym(7) sym(5)])", "sym(7)"), ("min(sym([4 2; 1 3]))", "sym([1 2])"),
     ("sort(sym([3 1 2]), 'descend')", "sym([3 2 1])"), ("factor(sym(12))", "sym([2 2 3])")])
 def test_symbolic_arrays_change_shape_and_add_up(code, wanted):
@@ -140,6 +143,20 @@ def test_questions_about_symbolic_arrays():
 
 
 @pytest.mark.parametrize("code", ["max([a b])", "sort([a b])", "median([a b])", "range([a b])",
-                                  "find([a 0])", "meshgrid([a b])", "compan([a b])"])
+                                  "find([a 0])", "meshgrid([a b])", "compan([a b])",
+                                  "mean([a b; 1 2], 3)", "cumsum([a b], 0)",
+                                  "sort(sym([1 2]), 'foo')", "mean([a b], 'omitnan')",
+                                  "max(sym([1 5; 7 2]), [], [1 2])", "sum([a b; 1 2], [1 2])",
+                                  "eig([a b; b a], 'foo')", "issymmetric([a b; b a], 'skew')",
+                                  "dot([a b; 1 2], [a b; 1 2])", "xor(sym([1 0]), 0)"])
 def test_what_symbols_cannot_answer_stops(code):
     assert not list(Interpreter().run_matlab(f"syms a b; {code}"))[-1].ok
+
+
+def test_sort_down_keeps_equal_values_in_order():
+    v = run("[t, p] = sort([1 2 2 NaN], 'descend'); [~, q] = sort([1 3; 1 3], 2, 'descend');"
+            "k = [issymmetric([0 1; -1 0], 'skew'), issymmetric([1 2; 2 1], 'skew'),"
+            "ishermitian([1i 2; -2 0], 'skew'), issymmetric([1 2; 2 1], 'nonskew')];")
+    assert list(np.ravel(v["p"])) == [4, 2, 3, 1]
+    assert np.asarray(v["q"]).tolist() == [[2, 1], [2, 1]]
+    assert list(np.ravel(v["k"])) == [1, 0, 1, 1]

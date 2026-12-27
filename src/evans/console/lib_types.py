@@ -26,6 +26,7 @@ from .matlab_runtime import (
     Struct,
     StructArray,
     _as_array,
+    _is_sym,
     _normalise,
     _number,
     _strarray,
@@ -288,6 +289,9 @@ class TypesLibrary:
     # ── logic, bytes and complex numbers ────────────────────────
 
     def f_xor(self, a, b):
+        if _is_sym(a) or _is_sym(b):
+            raise MatlabError("xor of a symbolic value isn't supported in Evans "
+                              "yet; use logical() first.")
         x, y = _truth_array(a, "xor"), _truth_array(b, "xor")
         try:
             out = np.logical_xor(x, y)

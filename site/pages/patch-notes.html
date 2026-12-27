@@ -28,8 +28,11 @@
           <li><code>G.z</code> of a transfer function is its zeros. It gave the transfer function <code>z</code>.</li>
           <li><code>a.T</code> of a matrix, <code>s.upper</code> of a text and similar stop with an error, as in MATLAB. They read values from Evans' own code: <code>a.T</code> came back as <code>a</code>.</li>
           <li><code>rat</code> of several numbers gives a row of text for each, and <code>rat(0.5)</code> is <code>1 + 1/(-2)</code>, not <code>0 + 1/(2)</code>.</li>
-          <li><code>diag</code>, <code>fliplr</code>, <code>flipud</code>, <code>rot90</code>, <code>flip</code>, <code>permute</code>, <code>mean</code>, <code>trapz</code>, <code>polyval</code>, <code>max</code>, <code>min</code>, <code>sort</code> and <code>factor</code> of symbolic arrays and numbers. They gave back their input, or a zero: <code>diag([a b; b 2])</code> was the whole matrix. <code>median</code>, <code>range</code>, <code>cumtrapz</code>, <code>bounds</code>, <code>compan</code>, <code>meshgrid</code> and <code>sortrows</code> of symbols did the same and now stop with an error.</li>
-          <li><code>istriu</code>, <code>isdiag</code>, <code>issymmetric</code>, <code>find</code>, <code>any</code> and <code>all</code> look at every entry of a symbolic array. <code>find(sym([0 1]))</code> came back empty. <code>log(sym(0))</code> is <code>-Inf</code>, not <code>Inf</code>.</li>
+          <li><code>diag</code>, <code>fliplr</code>, <code>flipud</code>, <code>rot90</code>, <code>flip</code>, <code>permute</code>, <code>mean</code>, <code>trapz</code>, <code>polyval</code>, <code>max</code>, <code>min</code> and <code>sort</code> of symbolic arrays. They gave back their input, or a zero: <code>diag([a b; b 2])</code> was the whole matrix. <code>median</code>, <code>range</code>, <code>cumtrapz</code>, <code>bounds</code>, <code>compan</code>, <code>meshgrid</code> and <code>sortrows</code> of symbols were wrong in the same way and now stop with an error.</li>
+          <li><code>factor(sym(12))</code> is <code>[2 2 3]</code>, not <code>12</code>.</li>
+          <li><code>istriu</code>, <code>isdiag</code>, <code>issymmetric</code>, <code>find</code> and <code>any</code> look at every entry of a symbolic array. <code>find(sym([0 1]))</code> came back empty. <code>log(sym(0))</code> is <code>-Inf</code>, not <code>Inf</code>.</li>
+          <li><code>[s, i] = sort(x, 'descend')</code> keeps equal values in their order: <code>i</code> of <code>[1 2 2]</code> is <code>[2 3 1]</code>, not <code>[3 2 1]</code>.</li>
+          <li><code>issymmetric(A, 'skew')</code> and <code>ishermitian(A, 'skew')</code> test for a skew matrix. The word was ignored.</li>
         </ul>
         <h3>Changed</h3>
         <ul>

@@ -26,6 +26,7 @@ from .matlab_runtime import (
     MatlabError,
     Struct,
     _as2d,
+    _is_sym,
     _nargout,
     _normalise,
     _numel,
@@ -1191,11 +1192,27 @@ class MathLibrary:
             i += 1
         return _out(A)
 
-    def f_issymmetric(self, A, *_):
+    def f_issymmetric(self, A, skew=None):
+        if skew is not None:
+            if str(skew).lower() not in ("skew", "nonskew"):
+                raise MatlabError("issymmetric: the second input is 'skew' or "
+                                  "'nonskew'.")
+            if str(skew).lower() == "skew":
+                A = _dense(A)
+                return bool(A.shape[0] == A.shape[1] and np.array_equal(
+                    A, -A.T))
         A = _dense(A)
         return bool(A.shape[0] == A.shape[1] and np.array_equal(A, A.T))
 
-    def f_ishermitian(self, A, *_):
+    def f_ishermitian(self, A, skew=None):
+        if skew is not None:
+            if str(skew).lower() not in ("skew", "nonskew"):
+                raise MatlabError("ishermitian: the second input is 'skew' or "
+                                  "'nonskew'.")
+            if str(skew).lower() == "skew":
+                A = _dense(A)
+                return bool(A.shape[0] == A.shape[1] and np.array_equal(
+                    A, -np.conj(A.T)))
         A = _dense(A)
         return bool(A.shape[0] == A.shape[1]
                     and np.array_equal(A, np.conj(A.T)))
@@ -1206,6 +1223,9 @@ class MathLibrary:
             A.shape[1] else not np.any(np.where(np.eye(*A.shape), 0, A))
 
     def f_isbanded(self, A, lower, upper):
+        if _is_sym(A):
+            raise MatlabError("isbanded of a symbolic value isn't supported in "
+                              "Evans yet; use double() first.")
         i, j = np.nonzero(_dense(A))
         return bool(np.all(i - j <= _scalar_of(lower))
                     and np.all(j - i <= _scalar_of(upper)))
