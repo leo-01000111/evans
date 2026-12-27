@@ -17,11 +17,21 @@ properties of zero-pole-gain models.
 - `norm`, `hsvd` and `balred` of `ss(M)`, with `M` a discrete transfer function
   whose poles crowd near 1: with 0.1 ms samples, `norm(ss(M))` of `12/((s+1)(s+2)(s+3))` gave
   0.00076, not 0.011.
+- `norm(G, Inf)` and `getPeakGain` of a model with several inputs and fewer outputs, or the other
+  way round: with 3 inputs and 1 output the answer could be more than twice too large, and most
+  such models stopped with an error.
 - `G.z` of a transfer function is its zeros. It gave the transfer function `z`.
 - `a.T` of a matrix, `s.upper` of a text and similar stop with an error, as in MATLAB. They
   read values from Evans' own code: `a.T` came back as `a`.
 - `rat` of several numbers gives a row of text for each, and `rat(0.5)` is `1 + 1/(-2)`, not
   `0 + 1/(2)`.
+- `[b, a] = butter(2, 10, 's')` and the other analog filters give a `b` as long as `a`, with
+  zeros in front.
+
+### Changed
+
+- `fsolve`, `fmincon`, `linprog` and the other solvers say how they ended in one short line of
+  Evans' own, and so do a few warnings of `readtable`, `quadgk`, `fzero` and `fir1`.
 
 ### Added
 
