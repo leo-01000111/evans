@@ -1563,7 +1563,7 @@ def is_alive(rt, value) -> np.ndarray:
     a = np.atleast_2d(np.asarray(value))
     if a.dtype.kind not in "fiu":
         return np.zeros(a.shape, bool)
-    return np.array([[rt.figures.find(int(v)) is not None
+    return np.array([[rt.figures.find(int(v)) is not None or v == rt.figures.pending
                       if np.isfinite(v) and v == int(v) else False
                       for v in row] for row in a], bool).reshape(a.shape)
 

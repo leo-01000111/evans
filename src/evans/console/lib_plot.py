@@ -497,6 +497,9 @@ class PlotLibrary:
         numbers = [int(n) for n in np.asarray(args[0], dtype=float).ravel()]
         for n in numbers:
             spec = figs.find(n)
+            if spec is None and n == figs.pending:
+                figs.pending = None         # opened, and nothing drawn in it
+                continue
             if spec is None:
                 raise MatlabError("Invalid figure handle.")
             figs.close_spec(spec)
@@ -530,6 +533,7 @@ class PlotLibrary:
             args = args[1:]
         else:
             figs.new()
+            figs.pending = figs.free_number()
         # A handle is the figure's number: the one its next plot will get.
         from .lib_handles import FigureNumber, figure_set
         fig = FigureNumber.of(self.rt, figs.figure())
@@ -540,7 +544,10 @@ class PlotLibrary:
     @_nargout
     def f_gcf(self, nargout=1):
         from .lib_handles import FigureNumber
-        return FigureNumber.of(self.rt, self.rt.figures.figure())
+        figs = self.rt.figures
+        if figs.figure() is None and figs.pending is None:
+            figs.pending = figs.free_number()       # it opens one
+        return FigureNumber.of(self.rt, figs.figure())
 
     @_nargout
     def f_gca(self, nargout=1):
@@ -1094,8 +1101,16 @@ class PlotLibrary:
 
     @_nargout
     def f_histcounts(self, x, bins=None, *rest, nargout=1):
+        """``[n, edges, bin] = histcounts(x, ...)``; ``bin`` says which bin
+        each value is in, 0 for none."""
         _data, edges, counts = self._hist_counts("histcounts", x, bins, rest)
-        return (counts, edges)[:nargout] if nargout >= 2 else counts
+        if nargout < 3:
+            return (counts, edges)[:nargout] if nargout >= 2 else counts
+        a, e = np.asarray(x, float), np.asarray(edges, float).reshape(-1)
+        which = np.searchsorted(e, a, side="right").astype(float)
+        which[a == e[-1]] = len(e) - 1
+        which[(which > len(e) - 1) | np.isnan(a)] = 0
+        return counts, edges, which
 
     @_nargout
     def f_hist(self, y, bins=10, *_, nargout=1):

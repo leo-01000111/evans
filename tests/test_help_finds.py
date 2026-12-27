@@ -45,3 +45,16 @@ def test_a_family_shares_one_page():
         assert pages.load(name).topic == topic
         (r,) = it.run_matlab(f"known = exist('{name}');")
         assert r.ok and it.variables()["known"], name
+
+
+def test_histcounts_says_which_bin_each_value_is_in():
+    v = run("[n, e, b] = histcounts([1 2 2 3 5 6 7 NaN -1], [0 2 4 6]);")
+    np.testing.assert_array_equal(np.ravel(v["n"]), [1, 3, 2])
+    np.testing.assert_array_equal(np.ravel(v["b"]), [1, 2, 2, 2, 3, 3, 0, 0, 0])
+
+
+def test_a_figure_with_nothing_in_it_can_be_asked_for_and_closed():
+    v = run("f = figure; a = isgraphics(f); close(f); b = isgraphics(f);"
+            "g = figure; plot(1:3); c = isgraphics(g); close(g); d = isgraphics(g);"
+            "e = isgraphics(gcf); h = isgraphics(77);")
+    assert [bool(v[k]) for k in "abcdeh"] == [True, False, True, False, True, False]
