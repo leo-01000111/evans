@@ -794,9 +794,13 @@ class _Painter:
             kw["bbox_to_anchor"] = _OUTSIDE[location]
         legend = self.ax.legend(handles, labels,
                                 title=extra.get("legend_title") or None, **kw)
-        legend.get_frame().set_facecolor(self.look.background)
-        for text in legend.get_texts():
-            text.set_color(self.look.ink)
+        _paint_legend(legend, self.look)
+
+
+def _paint_legend(legend, look: Look) -> None:
+    legend.get_frame().set_facecolor(look.background)
+    for text in (*legend.get_texts(), legend.get_title()):
+        text.set_color(look.ink)
 
 
 def colour_limits(spec: FigureSpec) -> tuple[float, float]:
@@ -884,7 +888,7 @@ def _bode(figure, slot, spec: FigureSpec, look: Look) -> list:
         ax.grid(True, color=look.grid, linewidth=0.6, alpha=0.8)
         ax.set_axisbelow(True)
     if any(t.label for t in spec.traces):
-        mag.legend(fontsize=8)
+        _paint_legend(mag.legend(fontsize=8), look)
     return [mag, phase]
 
 
@@ -929,7 +933,7 @@ def _pie(ax, spec: FigureSpec, look: Look) -> None:
         ax.set_title(spec.title, color=look.ink, fontsize=10)
     labelled = [t.label for t in spec.traces if t.label]
     if labelled and spec.extra.get("legend") != "off":
-        ax.legend(wedges, labelled, fontsize=8)
+        _paint_legend(ax.legend(wedges, labelled, fontsize=8), look)
 
 
 def _annotations(figure, spec: FigureSpec, look: Look) -> None:

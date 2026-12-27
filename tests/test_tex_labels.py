@@ -170,3 +170,21 @@ def test_view_reads_the_angle_the_mouse_left(figure_of):
     canvas.callbacks.process("button_release_event", MouseEvent(
         "button_release_event", canvas, 10, 10, 1))
     assert spec.extra["view"] == pytest.approx((30, 15))
+
+
+@pytest.mark.parametrize("code", ["bode(tf(10, [1 2 10]))",
+                                  "pie([1 2]); legend('a', 'b')",
+                                  "plot(1:3); lgd = legend('a'); title(lgd, 'Runs')"])
+def test_a_saved_legend_is_written_in_the_figure_s_ink(code):
+    drawn: list = []
+    previous = set_figure_sink(drawn.append)
+    try:
+        Interpreter().command(code)
+    finally:
+        set_figure_sink(previous)
+    look = figure_mpl.Look(background="#101112", ink="#f0f1f2", muted="#808182",
+                           grid="#303132", reference="#909192", danger="#ff0000", cycle=("#00ff00",))
+    figure = Figure()
+    figure_mpl.draw(figure, drawn[-1], look)
+    legend = next(ax.get_legend() for ax in figure.axes if ax.get_legend())
+    assert {t.get_color() for t in (*legend.get_texts(), legend.get_title())} == {look.ink}
