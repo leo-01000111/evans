@@ -24,7 +24,7 @@ Step response of a dynamic system: how its output moves after the input jumps fr
 
 With output arguments nothing is drawn. `y` is the response as a column vector and `t` the matching time column, so `plot(t, y)` draws the same curve. The times are evenly spaced, with as many as it takes to show a fast transient beside a slow one; only when 200 000 would not be enough are they closer together at the start. Ask for outputs one system at a time.
 
-For a model with several inputs or outputs `y` is `N`-by-`ny`-by-`nu`: `y(:, i, j)` is the response of output `i` to a step in input `j`. `[y, t, x] = step(sys)` also returns the states, one column per state, for a state-space model.
+A model with several inputs or outputs is drawn in one panel for each pair, inputs across and outputs down. With output arguments `y` is `N`-by-`ny`-by-`nu`: `y(:, i, j)` is the response of output `i` to a step in input `j`. `[y, t, x] = step(sys)` also returns the states, one column per state, for a state-space model.
 
 For the numbers that describe the curve (rise time, overshoot, settling time) use [stepinfo](stepinfo).
 

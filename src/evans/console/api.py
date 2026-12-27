@@ -428,10 +428,14 @@ def _settles(sys) -> bool:
     return bool(np.all(np.real(poles) < -1e-12))
 
 
-def _need_siso(sys) -> None:
+def _need_siso(sys, name: str) -> None:
+    """``name`` answers for one input and one output: with more it says so,
+    instead of a number that belongs to one of them or to none."""
     if isinstance(sys, ctl.LTI) and (sys.ninputs != 1 or sys.noutputs != 1):
-        from .matlab_runtime import MIMO_MESSAGE
-        raise _matlab_error(MIMO_MESSAGE)
+        raise _matlab_error(
+            f"{name}: this is a MIMO model ({sys.noutputs} by {sys.ninputs}), "
+            f"and {name} works on one input and one output. Pick them first, "
+            f"such as G(1, {min(2, sys.ninputs)}).")
 
 
 def margin(sys):
@@ -442,7 +446,7 @@ def margin(sys):
     margin's, which is the opposite of what the names suggest and a reliable
     source of confusion. ``allmargin`` below returns a labelled mapping.
     """
-    _need_siso(sys)
+    _need_siso(sys, "margin")
     found = _margins.loop_margins(sys)
     (gm, wpc), (pm, wgc) = found.gm, found.pm
     if not np.isfinite(wgc) and not ctl.isdtime(sys, strict=True):
@@ -464,7 +468,7 @@ def allmargin(sys) -> dict[str, float]:
     ``DelayMargin`` is in seconds, or in samples for a discrete loop, as
     MATLAB gives it.
     """
-    _need_siso(sys)
+    _need_siso(sys, "allmargin")
     pm, gm_dB, w180, wc, sm, wms = _freq.stability_margins(sys)
     delay, w_delay = _margins.loop_margins(sys).dm
     closed = ctl.feedback(sys, 1)
@@ -501,6 +505,7 @@ def bandwidth(sys, dbdrop: float = -3.0) -> float:
     infinite or zero (an integrator, a differentiator). For a closed-loop
     bandwidth, pass the closed loop: ``bandwidth(feedback(L, 1))``.
     """
+    _need_siso(sys, "bandwidth")
     dbdrop = float(dbdrop)
     if not dbdrop < 0:
         raise ValueError("bandwidth: dbdrop must be negative, e.g. -3.")
@@ -544,6 +549,7 @@ def bandwidth(sys, dbdrop: float = -3.0) -> float:
 
 def routh(sys_or_coeffs, K=None):
     """Routh table. Pass a symbol for ``K`` to keep it free."""
+    _need_siso(sys_or_coeffs, "routh")
     K = getattr(K, "expr", K)                  # a console symbol
     if getattr(sys_or_coeffs, "_ml_sym", False):
         sys_or_coeffs = list(sys_or_coeffs.matrix())
@@ -559,6 +565,7 @@ def routh(sys_or_coeffs, K=None):
 
 def jury(sys_or_coeffs):
     """Jury table — the discrete counterpart of Routh."""
+    _need_siso(sys_or_coeffs, "jury")
     if hasattr(sys_or_coeffs, "den"):
         return _discrete.jury_from_system(sys_or_coeffs)
     return _discrete.jury(sys_or_coeffs)
@@ -691,20 +698,42 @@ def offset_response(sys, offset: float):
     return y, x
 
 
+def _grid_of(sys, t, grid):
+    """
+    The times of one curve: ``t``, or else ``grid``, which several curves
+    share and :func:`~evans.core.timeresp.time_grid` spaced as they need. A
+    sampled model is drawn at its own samples up to the end of that grid.
+    """
+    if grid is None:
+        return t
+    if ctl.isdtime(sys, strict=True):
+        Ts = 1.0 if sys.dt is True else float(sys.dt)
+        return Ts * np.arange(max(2, int(np.floor(grid[-1] / Ts + 1e-9)) + 1))
+    return grid
+
+
+def _one_channel(name: str, systems, plot: bool) -> None:
+    """One axes holds one input and one output."""
+    if plot and any(g.ninputs * g.noutputs != 1 for g in systems):
+        raise _matlab_error(f"{name}: pick one input and output of the model "
+                            f"to draw, such as {name}(G[0, 0]).")
+
+
 def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
          offset: float = 0.0, grid=None):
     """Step response: ``step(G)``, ``step(G, t)`` or ``step(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
-    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Step Response", "Time (s)", "Amplitude")
     out = []
+    _one_channel("step", systems, plot)
     for i, sys in enumerate(systems):
         shift = offset_response(sys, offset)[0][0] if offset else 0.0
         if plot:
-            response = _time.step_response(sys, t=t)
+            response = _time.step_response(sys, t=_grid_of(sys, t, grid))
             spec.add(response.t, np.asarray(response.y).ravel() * amplitude
                      + shift, _name(sys, i))
-        response = _time.even_response(_time.step_response, sys, t)
+        response = _time.even_response(_time.step_response, sys,
+                                       _grid_of(sys, t, grid))
         out.append((response.t,
                     np.asarray(response.y).ravel() * amplitude + shift))
     if plot:
@@ -715,15 +744,16 @@ def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
 def impulse(*systems, t=None, plot: bool = True, grid=None):
     """Impulse response: ``impulse(G)``, ``impulse(G, t)`` or ``impulse(G, Tfinal)``."""
     systems, t = _split_trailing(systems, t, "t")
-    t = t if grid is None else grid       # from time_grid: need not be even
     spec = FigureSpec("time", "Impulse Response", "Time (s)", "Amplitude")
     out = []
+    _one_channel("impulse", systems, plot)
     for i, sys in enumerate(systems):
         if plot:
-            response = _time.impulse_response(sys, t=t)
+            response = _time.impulse_response(sys, t=_grid_of(sys, t, grid))
             spec.add(response.t, np.asarray(response.y).ravel(),
                      _name(sys, i))
-        response = _time.even_response(_time.impulse_response, sys, t)
+        response = _time.even_response(_time.impulse_response, sys,
+                                       _grid_of(sys, t, grid))
         out.append((response.t, np.asarray(response.y).ravel()))
     if plot:
         emit(spec)
@@ -824,6 +854,7 @@ def initial(sys, x0, t=None, plot: bool = True):
 
 def ramp(sys, t=None, slope: float = 1.0, plot: bool = True):
     """Ramp response — not in MATLAB, but control exercises ask for it often."""
+    _need_siso(sys, "ramp")
     response = _time.even_response(
         lambda g, t: _time.ramp_response(g, slope=slope, t=t), sys, t)
     y = np.asarray(response.y).ravel()
@@ -916,6 +947,7 @@ def pzmap(*systems, plot: bool = True):
 
 def rlocus(sys, kvect=None, plot: bool = True):
     """Root locus as gain varies; ``kvect`` gives the gains themselves."""
+    _need_siso(sys, "rlocus")
     data = _stab.root_locus(sys, K_values=kvect)
     spec = FigureSpec("rlocus", "Root Locus", "Re", "Im")
     for branch in range(data.roots.shape[1]):
@@ -1294,6 +1326,7 @@ def deadbeat(sys):
     State feedback placing every closed-loop eigenvalue of a discrete model
     at ``z = 0``, so the state reaches zero in ``n`` samples.
     """
+    _need_siso(sys, "deadbeat")
     return _discrete.deadbeat(sys)
 
 
@@ -1383,6 +1416,7 @@ def pade(T: float, order: int = 2):
 
 def zn(sys, method: str = "ultimate", controller: str = "PID"):
     """Ziegler–Nichols tuning: ``'ultimate'`` or ``'step'``."""
+    _need_siso(sys, "zn")
     from ..core.tuning import zn_gains, zn_step, zn_ultimate
     result = (zn_ultimate(sys) if method == "ultimate" else zn_step(sys))
     return zn_gains(result, controller, sys)
@@ -1397,6 +1431,7 @@ def errconst(sys) -> dict[str, float]:
     Writing ``z = w + 1`` turns those into the continuous limits at ``w = 0``,
     so the same analysis answers both once the scale ``Ts`` is put back.
     """
+    _need_siso(sys, "errconst")
     if not isinstance(sys, ctl.LTI):
         # Checked here: what python-control raises for a string, a cell or
         # a matrix differs between its versions.
@@ -1452,6 +1487,7 @@ def pidtune(sys, kind: str = "PI", wc: float | None = None,
     crossover, margin, overshoot, and *why* if the target was impossible) is
     attached as ``C.tuning``; print it with ``C.tuning.describe()``.
     """
+    _need_siso(sys, "pidtune")
     from ..core.pidtune import PIDKind, tune
     if isinstance(kind, ctl.LTI):              # a controller names the type
         kind, Tf = _controller_type(kind, Tf)
@@ -1511,6 +1547,7 @@ def mtune(sys, M: float, unit: str = "dB"):
     ``K = mtune(G, 2.3)`` (M in dB, as the contours are labelled), or
     ``mtune(G, 1.3, 'abs')`` for a linear |T| peak.
     """
+    _need_siso(sys, "mtune")
     from ..core.pidtune import tune_p_for_peak
     lin = float(M) if unit.lower() in ("abs", "lin", "linear")         else 10 ** (float(M) / 20)
     result = tune_p_for_peak(sys, lin)

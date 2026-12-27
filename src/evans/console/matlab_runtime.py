@@ -2404,6 +2404,9 @@ class Figures:
         the other primitives always are.
         """
         check_windows()
+        if (self.grid is not None and self.grid.extra.get("channels")
+                and not (self.hold or add)):
+            self.clear_current()    # step(G)'s panels are one plot together
         cur = self._current
         self.drawn += spec.traces
         if self.colororder and "colororder" not in spec.extra:
@@ -2550,6 +2553,7 @@ class Figures:
         if self.grid is not None and "tiles" in self.grid.extra:
             self.new()                     # subplot after tiledlayout
         self._ensure_grid()
+        self.grid.extra.pop("channels", None)
         for pane in self.grid.extra["panes"]:
             if (pane["rows"], pane["cols"], pane["cells"]) == (rows, cols,
                                                                cells):
@@ -10143,6 +10147,22 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
 
     @_nargout
     def f_zpkdata(self, sys, form=None, nargout=1):
+        if self._is_mimo(sys):
+            if form == "v":
+                raise MatlabError("zpkdata: 'v' is for a model with one input "
+                                  "and one output. Leave it out for cell "
+                                  "arrays.")
+            from ..core.statespace import minimal
+            parts = [[minimal(sys[i, j]) if isinstance(sys, ctl.StateSpace)
+                      else sys[i, j] for j in range(sys.ninputs)]
+                     for i in range(sys.noutputs)]
+            # Cells keep their items column by column.
+            across = [g for column in zip(*parts, strict=True) for g in column]
+            out = (*(Cell([np.asarray(f(g)).reshape(-1, 1) for g in across],
+                          rows=sys.noutputs) for f in (api.zero, api.pole)),
+                   np.array([[float(np.real(_zpk_gain(g))) for g in row]
+                             for row in parts]), _lti_property(sys, "Ts"))
+            return out[:nargout] if nargout >= 2 else out[0]
         z, p = api.zero(sys), api.pole(sys)
         k = _zpk_gain(sys)
         out = (z.reshape(-1, 1), p.reshape(-1, 1), k)
@@ -10266,6 +10286,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return G
 
     def f_stepinfo(self, sys, *args):
+        given = args
         args, options = _stepinfo_options(args)
         if isinstance(sys, np.ndarray) or (
                 _is_number(sys) and not _is_lti(sys)):
@@ -10274,6 +10295,14 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             raise MatlabError("stepinfo: after a model come only the options "
                               "'SettlingTimeThreshold' and "
                               "'RiseTimeLimits'.")
+        if self._is_mimo(sys):              # one struct for each channel
+            from ..core.statespace import minimal
+            channels = [sys[i, j] for j in range(sys.ninputs)
+                        for i in range(sys.noutputs)]
+            return StructArray(
+                [self.f_stepinfo(minimal(g) if isinstance(g, ctl.StateSpace)
+                                 else g, *given) for g in channels],
+                rows=sys.noutputs)
         if not api._settles(sys):
             return Struct(api.stepinfo(sys))       # NaN, Peak = Inf
         else:
@@ -10385,6 +10414,45 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             if k < len(labels) and labels[k]:
                 spec.extra["phase"][k] = (entry[0], entry[1], labels[k])
 
+    def _channel_panels(self, name, title, systems, labels, draw) -> None:
+        """
+        One panel for each output (row) and input (column) of the models.
+        ``draw(channels, i, j)`` plots output i from input j of each model
+        on the current axes.
+        """
+        ny, nu = systems[0].noutputs, systems[0].ninputs
+        if any((g.noutputs, g.ninputs) != (ny, nu) for g in systems):
+            raise MatlabError(f"{name}: models drawn together must have the "
+                              f"same number of inputs and of outputs.")
+        figs = self.rt.figures
+        ours = figs.grid is not None and figs.grid.extra.get("channels") == (ny, nu)
+        if figs.grid is not None and not ours and "channels" not in figs.grid.extra:
+            raise MatlabError(f"{name}: a model with several inputs or outputs "
+                              f"needs a figure of its own, not a subplot. "
+                              f"Type figure first.")
+        held = figs.hold and ours
+        if not held:
+            figs.clear_current()
+        inputs, outputs = (
+            [str(n) if not re.fullmatch(r"[uy]\[\d+\]", str(n))
+             else f"{letter}{k + 1}" for k, n in enumerate(found)]
+            for letter, found in (("u", systems[0].input_labels),
+                                  ("y", systems[0].output_labels)))
+        for i in range(ny):
+            for j in range(nu):
+                figs.subplot(ny, nu, (i * nu + j + 1,))
+                figs.hold = held
+                draw([g[i, j] for g in systems], i, j)
+                spec = figs.current
+                self._label(spec, labels)
+                spec.title = f"{inputs[j]} → {outputs[i]}"
+                if i < ny - 1:
+                    spec.xlabel = ""
+                if j:
+                    spec.ylabel = ""
+        figs.grid.title = title
+        figs.grid.extra["channels"] = (ny, nu)
+
     def _time_plot(self, fn, args, nargout, names, title):
         systems, labels, rest, options = self._systems(args, names)
         if not systems:
@@ -10396,6 +10464,25 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                         "offset": options.get("InputOffset")}
             options = None
         t = rest[0] if rest else None
+        if nargout == 0 and any(self._is_mimo(g) for g in systems):
+            if t is None:
+                from ..core.timeresp import time_grid
+                channels = [g[i, j] for g in systems
+                            for i in range(g.noutputs) for j in range(g.ninputs)]
+                end = max(float(fn(g, plot=False)[0][-1]) for g in channels)
+                data["grid"] = time_grid(channels, end)
+
+            def draw(channels, i, j):
+                level = data.get("offset", 0.0)
+                if level and systems[0].ninputs > 1:
+                    raise MatlabError("step: InputOffset is only drawn for a "
+                                      "model with one input.")
+                fn(*channels, t=t, **data)
+                if options is not None:
+                    _apply_options(self.rt.figures.current, options)
+            self._channel_panels(title.split()[0].lower(), title, systems,
+                                 labels, draw)
+            return None
         if nargout == 0:
             if t is None and len(systems) > 1:
                 from ..core.timeresp import time_grid
@@ -10411,11 +10498,41 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return None
         if len(systems) > 1:
             raise MatlabError("Ask for outputs one system at a time.")
+        if self._is_mimo(systems[0]) and nargout < 3 and isinstance(
+                systems[0], ctl.TransferFunction):
+            return self._channel_data(fn, systems[0], t, nargout, **data)
         if self._is_mimo(systems[0]) or nargout >= 3:
             return self._time_data(fn, systems[0], t, nargout, **data)
         t_out, y = fn(systems[0], t=t, plot=False, **data)
         y = np.asarray(y).reshape(-1, 1)
         t_col = np.asarray(t_out).reshape(-1, 1)
+        return (y, t_col)[:nargout] if nargout >= 2 else y
+
+    @staticmethod
+    def _channel_data(fn, sys, t, nargout, offset=0.0, **data):
+        """``[y, t] = step(sys)`` of a matrix of transfer functions, whose
+        channels are simulated one by one at the same times."""
+        if offset and sys.ninputs > 1:
+            raise MatlabError("step: InputOffset needs a state-space model "
+                              "here: use ss(sys).")
+        channels = [[sys[i, j] for j in range(sys.ninputs)]
+                    for i in range(sys.noutputs)]
+        if t is None:
+            # As far as the slowest goes, as finely as the fastest needs.
+            own = [np.asarray(fn(g, plot=False)[0], float)
+                   for row in channels for g in row]
+            end = max(o[-1] for o in own)
+            if ctl.isdtime(sys, strict=True):
+                t = float(end)
+            else:
+                step = min(o[1] - o[0] for o in own)
+                t = np.linspace(0.0, end, min(int(round(end / step)) + 1, 20_000))
+        runs = [[fn(g, t=t, plot=False, offset=offset, **data) if offset
+                 else fn(g, t=t, plot=False, **data) for g in row]
+                for row in channels]
+        t_col = np.asarray(runs[0][0][0], float).reshape(-1, 1)
+        y = _nd(np.transpose([[np.asarray(r[1], float).reshape(-1)
+                               for r in row] for row in runs], (2, 0, 1)))
         return (y, t_col)[:nargout] if nargout >= 2 else y
 
     def _time_data(self, fn, sys, t, nargout, amplitude=1.0, offset=0.0):

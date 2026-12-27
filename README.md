@@ -438,7 +438,7 @@ further down and in the roadmap. They are fixed in 1.x releases, unless 2.0 is n
 - **`minreal` of a badly scaled state-space model** can keep a state too many. The
   response is right.
 - **`zn`** treats a sampled plant as a continuous one.
-- **MIMO transfer functions** have no `step`, `impulse`, `feedback`, `zero` or
+- **MIMO transfer functions** have no `feedback`, `zero` or
   conversion to `ss`, among others. `margin` works on no MIMO model. Each stops with an error.
 
 - **`'InputDelay'` and `'OutputDelay'`** time delays on a model are not supported.
