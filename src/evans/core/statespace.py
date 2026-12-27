@@ -455,9 +455,10 @@ def zeros_of(sys) -> np.ndarray:
     system matrix ``[A − sI, B; C, D]`` loses rank.
 
     ``control.zeros`` finds them as a generalised eigenvalue problem, which
-    needs as many inputs as outputs, and refuses the rest.
+    needs as many inputs as outputs, and can turn a zero at infinity into a
+    finite one at 1e15.
     """
-    if isinstance(sys, ctl.StateSpace) and sys.ninputs != sys.noutputs:
+    if isinstance(sys, ctl.StateSpace):
         return _invariant_zeros(sys)
     return np.atleast_1d(ctl.zeros(sys))
 

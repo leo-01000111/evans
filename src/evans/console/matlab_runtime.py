@@ -10440,25 +10440,18 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         """
         ``estim(sys, p)``: the observer gain for the poles ``p``, a row.
         A matrix the size of a gain is MATLAB's ``estim(sys, L)``: the
-        estimator itself. A column could be either, so poles that would not
-        be stable are read as a gain, and stable ones with a warning.
+        estimator itself. A column is that gain, whatever its numbers.
         """
         g = np.asarray(given)
         if not more and _is_lti(sys) and isinstance(sys, ctl.StateSpace) \
                 and sys.nstates > 1 and _as2d(g).shape == (sys.nstates,
                                                           sys.noutputs):
             L = np.asarray(_as2d(g))
-            stable = np.all(np.abs(L) < 1) if ctl.isdtime(sys, strict=True) \
-                else np.all(np.real(L) < 0)
-            if L.shape[1] > 1 or not stable:
-                n, ny = sys.nstates, sys.noutputs
-                C = np.asarray(sys.C, float)
-                return ctl.ss(np.asarray(sys.A, float) - L @ C, L,
-                              np.vstack([C, np.eye(n)]),
-                              np.zeros((ny + n, ny)), sys.dt)
-            self.f_warning("estim read the column as pole locations and "
-                           "returns a gain. In MATLAB a column is a gain. "
-                           "Give poles as a row, such as [-5 -6].")
+            n, ny = sys.nstates, sys.noutputs
+            C = np.asarray(sys.C, float)
+            return ctl.ss(np.asarray(sys.A, float) - L @ C, L,
+                          np.vstack([C, np.eye(n)]),
+                          np.zeros((ny + n, ny)), sys.dt)
         return api.estim(sys, given, *more)
 
     @_nargout

@@ -17,7 +17,7 @@ A common rule of thumb puts the observer poles two to five times faster than the
 
 `est = estim(sys, L)` with a gain `L`, one row per state and one column per output, returns the estimator as a state-space model, as in MATLAB. Its input is the measured output `y`, and its outputs are the estimate of `y` followed by the estimated states.
 
-MATLAB's `estim` knows only the second form, so a column of numbers is a gain there. In Evans a column whose entries would be stable poles is read as poles, with a warning; write poles as a row to be clear. `estim(sys, L, sensors, known)` stops with an error.
+MATLAB's `estim` knows only the second form. A column of numbers is a gain, so write poles as a row. `estim(sys, L, sensors, known)` stops with an error.
 
 ## Example
 

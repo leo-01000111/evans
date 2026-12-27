@@ -15,6 +15,11 @@ is on `main` but not released yet goes under Unreleased.
   1e7 rad/s, `norm(G, Inf)` could come out a thousand times too small.
 - `c2d` of a transfer function with a very large or very small gain keeps its digits (a gain
   of 1e10 moved the DC gain by several percent).
+- `zero` of a state-space model no longer lists a zero near infinity (about 1e15) that the
+  model does not have.
+- `place` and `acker` work on plants at 1e7 rad/s and beyond (stopped with "not reachable").
+- `estim(sys, L)` takes any column as the gain, as in MATLAB. One whose numbers were all
+  negative was read as pole locations, with a warning. Poles go in a row.
 - Models that live for micro- or nanoseconds run as slower ones do: the Rate Limiter and
   Backlash blocks lagged 1 ms behind however short the run, and samples less than 1 ns apart
   were taken for one.

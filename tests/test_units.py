@@ -11,6 +11,7 @@ from evans.core import (
     performance,
     pidtune,
     stability,
+    statefbk,
     statespace,
     structural,
     timeresp,
@@ -274,3 +275,25 @@ def test_console_figures_in_other_units(expression, time, gain, a, g):
 
     np.testing.assert_allclose(
         value(a, g) / (a ** time * g ** gain), value(1.0, 1.0), rtol=1e-3)
+
+
+def test_a_state_space_model_has_no_zero_near_infinity():
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        A, B, C = rng.normal(size=(3, 3)), rng.normal(size=(3, 1)), rng.normal(size=(1, 3))
+        for pace, gain in ((1, 1), (1e7, 1), (1, 1e-14)):
+            found = statespace.zeros_of(ctl.ss(A * pace, B * pace, C * gain, 0))
+            assert len(found) == 2
+            np.testing.assert_allclose(
+                sorted(np.abs(found)) / np.float64(pace),
+                sorted(np.abs(statespace.zeros_of(ctl.ss(A, B, C, 0)))), rtol=1e-4)
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1e7])
+def test_pole_placement_at_any_speed(pace):
+    A = np.array([[0.2, 1.0, -0.4], [-0.7, -1.1, 0.3], [0.5, -0.2, -0.8]])
+    B, want = np.array([[0.3], [1.0], [-0.6]]), np.array([-1, -2, -5.0])
+    for design in (statefbk.place, statefbk.acker):
+        usual = design(ctl.ss(A, B, np.eye(3), 0), want).K
+        other = design(ctl.ss(A * pace, B * pace, np.eye(3), 0), want * pace).K
+        np.testing.assert_allclose(other, usual, rtol=1e-6)

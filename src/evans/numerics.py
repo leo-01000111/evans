@@ -58,13 +58,14 @@ def own_units(sys: ctl.StateSpace):
         return sys, 1.0, 1.0, np.ones(0)
     pace = 1.0
     if not ctl.isdtime(sys, strict=True):
-        pace = _power_of_two(np.abs(np.linalg.eigvals(A)).max())
+        pace = power_of_two(np.abs(np.linalg.eigvals(A)).max())
     A, (size, _) = matrix_balance(A / pace, permute=False, separate=True)
     B, C = B / size[:, None] / pace, C * size
-    b, c = (_power_of_two(np.linalg.norm(M)) for M in (B, C))
+    b, c = (power_of_two(np.linalg.norm(M)) for M in (B, C))
     gain = b * c
     return (ctl.ss(A, B / b, C / c, D / gain, sys.dt), pace, gain, size * b)
 
 
-def _power_of_two(size: float) -> float:
+def power_of_two(size: float) -> float:
+    """The power of two nearest ``size``: a scale that costs no digits."""
     return float(2.0 ** np.round(np.log2(size))) if size > 0 else 1.0

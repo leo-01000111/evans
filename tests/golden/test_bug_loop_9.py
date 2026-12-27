@@ -704,7 +704,7 @@ def test_815_weighted_or_off_axis_modes_still_solve(it):
 
 @pytest.mark.parametrize("source", [
     "K = place(A,B,[-5;-6])", "K = place(A,B,eig(A)-3)",
-    "K = acker(A,B,[-5;-6])", "e = estim(ss(A,B,[1 0],0),[-5;-6])",
+    "K = acker(A,B,[-5;-6])",
     "K = place(A',[1 0]',[-5;-6])'",
 ])
 def test_826_a_column_of_poles(it, source):

@@ -28,6 +28,7 @@ import numpy as np
 from scipy.linalg import solve_continuous_are, solve_discrete_are
 from scipy.signal import place_poles as _scipy_place
 
+from ..numerics import power_of_two
 from .statespace import StateSpaceError, state_space
 from .structural import analyse_structure
 
@@ -87,7 +88,8 @@ def place(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     _check_request(sys, desired)
 
     try:
-        result = _scipy_place(A, B, desired)
+        pace, push = power_of_two(np.linalg.norm(A)), power_of_two(np.linalg.norm(B))
+        result = _scipy_place(A / pace, B / push, desired / pace)
     except ValueError as exc:
         raise DesignError(
             f"pole placement failed: {exc}. Repeated poles cannot exceed the "
@@ -95,7 +97,7 @@ def place(sys: ctl.StateSpace, desired) -> FeedbackDesign:
             f"all."
         ) from exc
 
-    K = np.atleast_2d(result.gain_matrix)
+    K = np.atleast_2d(result.gain_matrix) * (pace / push)
     return _assemble(sys, K, "pole placement", requested=desired)
 
 
@@ -116,7 +118,9 @@ def acker(sys: ctl.StateSpace, desired) -> FeedbackDesign:
     desired = np.asarray(desired, dtype=complex).ravel()
     _check_request(sys, desired)
 
-    K = np.atleast_2d(np.asarray(ctl.acker(A, B, desired), dtype=float))
+    pace, push = power_of_two(np.linalg.norm(A)), power_of_two(np.linalg.norm(B))
+    K = np.atleast_2d(np.asarray(ctl.acker(
+        A / pace, B / push, desired / pace), dtype=float)) * (pace / push)
     return _assemble(sys, K, "Ackermann", requested=desired)
 
 

@@ -84,12 +84,9 @@ def test_estim_with_a_gain_builds_the_estimator():
                  "q = norm(sort(pole(e)) - [-6; -5]) < 1e-9;")
 
 
-def test_estim_with_a_column_of_poles_warns():
-    it = Interpreter()
-    out = "".join(r.output for r in it.run_matlab(
-        PLANT + "q = estim(P, [-5; -6]); r = estim(P, [-5 -6]);"))
-    assert out.count("Warning: estim read the column as pole locations") == 1
-    assert np.allclose(it.variables()["q"], it.variables()["r"])
+def test_estim_takes_any_column_as_a_gain():
+    assert value(PLANT + "e = estim(P, [-5; -6]); q = isequal(e.B, [-5; -6]);")
+    assert value(PLANT + "q = isequal(size(estim(P, [-5 -6])), [2 1]);")
 
 
 def test_etime_takes_the_later_time_first():
