@@ -35,10 +35,10 @@
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li>Arithmetic on large arrays of 64-bit integers is about 20 times faster.</li>
+          <li><code>+</code>, <code>-</code> and <code>.*</code> on large arrays of 64-bit integers are several times faster when the values are below 2^53. Larger values are worked out exactly, which takes longer than before, above all for <code>/</code>.</li>
           <li><code>validateattributes</code> accepts the integer classes and <code>single</code>.</li>
           <li>Several help pages said Evans could not do things it can.</li>
-          <li><code>add_block</code> and the other model commands no longer slow down a large open model: it is drawn once for each command or script, which is one step for Undo (100 blocks took 9 s, now 0.2 s).</li>
+          <li><code>add_block</code> and the other model commands no longer slow down a large open model: it is drawn once for each command or script, which is one step for Undo (in our test, 100 blocks in one script took 9 s, now 0.2 s).</li>
         </ul>
       </div>
     </section>

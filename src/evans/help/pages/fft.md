@@ -14,7 +14,7 @@ Discrete Fourier transform of a vector or of each column of a matrix.
 
 `fft(x, n)` cuts `x` to its first `n` samples or pads it with zeros to `n` samples before transforming. An empty `n` (`[]`) leaves the length alone. `n` must be a positive whole number; `fft([1 2 3], -1)` stops with "Invalid number of FFT data points (-1) specified."
 
-`fft(x, n, dim)` works along dimension `dim`, so `fft(A, [], 2)` transforms each row of a matrix. A `dim` above 2 returns `x` unchanged.
+`fft(x, n, dim)` works along dimension `dim`, so `fft(A, [], 2)` transforms each row of a matrix. Along a dimension of size 1, `x` comes back unchanged.
 
 The result is complex, even when every imaginary part is zero, so a real spectrum is displayed as `10 + 0i`. Use `abs` and `angle` for magnitude and phase. `fft(x, n, dim)` works along any dimension, and [fft2](fft2) along the first two.
 

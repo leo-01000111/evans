@@ -35,12 +35,14 @@ building a large open model from the console is quick.
 
 ### Fixed
 
-- Arithmetic on large arrays of 64-bit integers is about 20 times faster.
+- `+`, `-` and `.*` on large arrays of 64-bit integers are several times faster when the
+  values are below 2^53. Larger values are worked out exactly, which takes longer than
+  before, above all for `/`.
 - `validateattributes` accepts the integer classes and `single`.
 - Several help pages said Evans could not do things it can.
 - `add_block` and the other model commands no longer slow down a large open model: it is
-  drawn once for each command or script, which is one step for Undo (100 blocks took 9 s,
-  now 0.2 s).
+  drawn once for each command or script, which is one step for Undo (in our test,
+  100 blocks in one script took 9 s, now 0.2 s).
 
 ## 1.0.5 - 2026-12-27
 
