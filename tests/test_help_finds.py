@@ -70,3 +70,15 @@ def test_zeros_poles_and_gain_are_properties_of_a_model():
     assert v["d"] == pytest.approx(7 / 6)
     np.testing.assert_allclose(np.ravel(v["e"]), [-4, -1])
     assert v["g"] == pytest.approx(0.1) and v["h"] == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize("code", [
+    "a = [1 2 3]; a.T", "x = 5; x.real", "s = 'abc'; s.upper", "c = {1, 2}; c.rows",
+    "G = tf(1,[1 1]); G.poles", "S = ss(-1,1,1,0); S.nstates", "x = int8(5); x.dtype"])
+def test_values_do_not_show_the_attributes_python_gives_them(code):
+    assert not list(Interpreter().run_matlab(code))[-1].ok
+
+
+def test_a_model_name_and_pid_gains_in_any_case():
+    v = run("G = tf(1,[1 1]); a = G.name; C = pid(1, 2, 3); b = C.kp; c = C.Kd;")
+    assert v["a"] == "" and (v["b"], v["c"]) == (1, 3)

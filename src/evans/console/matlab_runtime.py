@@ -4176,10 +4176,19 @@ class Runtime:
             return getattr(obj, name)
         if _is_lti(obj):
             found = _lti_property(obj, name)
-            if found is _MISSING and not hasattr(obj, name):
+            if found is _MISSING:
                 found = _lti_property(obj, _lti_canonical(name))
             if found is not _MISSING:
                 return found
+            gain = next((g for g in ("Kp", "Ki", "Kd", "Tf") if g.lower() == name.lower()
+                         and hasattr(obj, g)), None)
+            if gain is None:
+                raise MatlabError(f"Unrecognized property or field \"{name}\".")
+            return getattr(obj, gain)
+        if isinstance(obj, (str, Cell, np.ndarray, np.generic, int, float, complex)):
+            # Not the attributes Python gives them: [1 2 3].T is no answer.
+            raise MatlabError("Dot indexing is not supported for variables of "
+                              "this type.")
         if call and isinstance(obj, MapObject) and name in (
                 "keys", "values", "length", "numel"):
             return getattr(obj, name)()        # m.keys is m.keys()
