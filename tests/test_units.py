@@ -351,3 +351,15 @@ def test_an_indefinite_weight_is_refused_at_any_size():
     for size in (1e-12, 1.0, 1e12):
         with pytest.raises(statefbk.DesignError, match="semi-definite"):
             statefbk.lqr(plant, np.diag([1, -1e-3]) * size)
+
+
+@pytest.mark.parametrize("pace", [1e-7, 1.0, 1e4, 1e7])
+def test_a_repeated_pole_has_no_modal_form(pace):
+    for poles in ([-1, -1, -1], [-2, -2, -2], [-1, -1, -2], [-1, -1, -1, -5]):
+        den = np.poly(np.array(poles, dtype=float) * pace)
+        plant = ctl.tf2ss([den[-1]], den)
+        with pytest.raises(statespace.StateSpaceError, match="defective"):
+            statespace.modal_form(plant)
+    # Two states of one pole that do have their eigenvectors are fine.
+    plain = ctl.ss(np.diag([-1.0, -1, -2]) * pace, np.ones((3, 1)), np.ones((1, 3)), 0)
+    assert statespace.modal_form(plain).nstates == 3

@@ -157,9 +157,11 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
 
     T = np.column_stack(columns)
     # Judged with the states of about one size: in companion form at 1e4 rad/s
-    # the rows of T span twelve decades and its determinant means nothing.
-    judged = T / own_units(sys)[3][:, None]
-    if abs(np.linalg.det(judged / np.linalg.norm(judged, axis=0))) < 1e-12:
+    # the rows of T span twelve decades. A repeated pole that lacks an
+    # eigenvector comes out as nearly parallel ones: a double pole gives a
+    # condition number near 1e8, distinct poles stay far below.
+    judged = vectors / own_units(sys)[3][:, None]
+    if np.linalg.cond(judged / np.linalg.norm(judged, axis=0)) > 1e6:
         raise StateSpaceError(
             "A is defective (it has no eigenvector basis), so it cannot be "
             "put in modal form. A repeated eigenvalue with too few "

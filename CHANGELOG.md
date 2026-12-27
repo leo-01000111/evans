@@ -25,8 +25,10 @@ nanoseconds or for days.
 - `canon` of a third-order transfer function turned into state space works at 1e4 rad/s and
   up (stopped with an error). So do `balreal` at 1e7 rad/s, and `minreal` (missed a
   cancellation) and `d2c` (a few percent off) at 1e-7 rad/s.
-- `lqr` no longer refuses `Q = C'*C` of some such models from 1e4 rad/s up (it said that `Q`
-  is not positive semi-definite), and `lyap` keeps its digits at 1e-7 rad/s (could be 1 % off).
+- `lqr` no longer refuses `Q = C'*C` of some such fast models (it said that `Q` is not
+  positive semi-definite), and `lyap` keeps its digits at 1e-7 rad/s (could be far off).
+- `canon(G, 'modal')` says that there is no modal form when a repeated pole lacks an
+  eigenvector; for some, such as poles at -10, -10 and -20, it gave a wrong model.
 - `estim(sys, L)` takes any column as the gain, as in MATLAB. One whose numbers were all
   negative was read as pole locations, with a warning. Poles go in a row.
 - `int` of a symbolic step over a range counts both sides of the step:
