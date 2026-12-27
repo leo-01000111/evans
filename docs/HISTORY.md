@@ -3947,3 +3947,8 @@ What is missing is what ties it together:
       `'Interpreter'`; text Evans writes itself is never read as TeX. 5.2, every `legend`
       location. 5.3, `[az, el] = view` after turning a plot with the mouse. The control
       charts' grids are drawn by both renderers (`console/chart_grids.py`).
+
+- [x] **Models with several inputs and outputs, part of v2's 2.1** (2026-12-27, 1.0.5). **S**
+      `step` and `impulse` draw one panel for each pair, `stepinfo` and `zpkdata` answer for
+      each, and commands for one channel say so (`tests/test_channel_panels.py`). The grids of
+      `bode` and `nyquist` are still to do.

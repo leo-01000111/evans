@@ -7,6 +7,35 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## 1.0.5 - 2026-12-27
+
+Models with several inputs and outputs answer channel by channel, and every help page is
+on the website.
+
+### Changed results (old → new)
+
+- `step` and `impulse` of a model with several inputs or outputs draw one panel for each
+  pair (was one crooked curve).
+- `stepinfo` of such a model gives one struct for each pair, and `zpkdata` one cell (were
+  numbers for no pair in particular). `bandwidth`, `errconst` and `ramp` now ask you to pick
+  one.
+- `estim(sys, L)` with a gain `L` gives the estimator, as in MATLAB (took the gain for
+  poles). A column of stable poles is still read as poles, with a warning.
+- `sprintf('x = %d\n', [])` keeps the text after the empty value (stopped before it).
+- `num2str` of a matrix with a format gives one line for each row (was one long line).
+- `max` and `min` of a 0-by-3 matrix are 0-by-3, and `roots([0 0])` is 0-by-0.
+
+### Fixed
+
+- Two sampled models can be drawn by one `step` or `impulse` (was an error).
+- `step` and `impulse` of a matrix of transfer functions work (was an error).
+- `strtrim` takes a character matrix.
+- The legend of a saved figure can be read on a dark background.
+
+### Website
+
+- Every help page is on the site under Commands, with its examples.
+
 ## 1.0.4 - 2026-12-27
 
 Greek letters and subscripts in plot labels, control charts with their own grids, 75 more
