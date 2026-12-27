@@ -1373,7 +1373,7 @@ class StatsLibrary:
         out = float(out) if out.size == 1 else out
         if cls in (None, "double"):
             return out
-        return out != 0 if cls == "logical" else _mr._nt.cast(out, cls)
+        return out > 0 if cls == "logical" else _mr._nt.cast(out, cls)
 
     def f_randsample(self, pop, k, replace=False, w=None):
         """``randsample(n, k)``, ``randsample(values, k, replace, weights)``:

@@ -39,7 +39,7 @@
         <h2>Known limitations</h2>
         <p>Known and written down. A missing feature stops with an error. The first four can give an answer that differs from MATLAB's without one; smaller differences are further down and in the <a href="https://github.com/leo-01000111/evans/blob/main/docs/ROADMAPv2.md">roadmap</a>. They are fixed in 1.x releases, unless 2.0 is named.</p>
         <ul>
-          <li><code>randi</code> and <code>randn</code> after <code>rng(0)</code> do not draw MATLAB's numbers. <code>rand</code> does.</li>
+          <li><code>randn</code> and <code>randperm(n, k)</code> after <code>rng(0)</code> do not draw MATLAB's numbers. <code>rand</code>, <code>randi</code> and <code>randperm(n)</code> do.</li>
           <li><code>dcgain</code> of a plant with five or more slow poles sampled very fast (0.1 ms) can be <code>Inf</code>: its coefficients no longer hold the answer. Use a state-space model.</li>
           <li><code>minreal</code> of a badly scaled state-space model can keep a state too many. The response is right.</li>
           <li><code>zn</code> treats a sampled plant as a continuous one.</li>
@@ -48,7 +48,7 @@
           <li>Three answers can differ slightly from MATLAB's, because they are found numerically: <code>ode45</code> steps, <code>margin</code> and <code>allmargin</code> (Evans solves for the exact crossing), and <code>stepinfo</code> (read off a sampled response).</li>
           <li>MIMO <code>bode</code>, <code>nyquist</code> and <code>nichols</code> are not drawn. Their numbers work, as in <code>[m, p, w] = bode(G, w)</code>.</li>
           <li><code>classdef</code>: no arrays of objects, <code>subsref</code>/<code>subsasgn</code>, property validation, <code>dynamicprops</code> or <code>@Class</code> folders.</li>
-          <li>Slow loops: a script that fills a grid point by point runs about 100 times slower than in MATLAB; vectorised code does not. Planned for 2.0.</li>
+          <li>Slow loops: a script that fills a grid point by point can take minutes; vectorised code does not. Planned for 2.0.</li>
           <li><code>eval</code> inside a function reads variables but cannot set them, and <code>evalin</code> takes <code>'base'</code> only.</li>
           <li>MATLAB-written <code>.mat</code> files: function handles and objects of your own classes in them are skipped with a warning.</li>
           <li>Tables and dates: no time zones, <code>stack</code>/<code>unstack</code> or <code>synchronize</code>. Sparse: no <code>lsqr</code>, <code>ilu</code> or <code>ichol</code>.</li>

@@ -7,17 +7,10 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
-
-### Changed results (old → new)
-
-- PID tuning of a sampled plant works at any sample time. Below about 1 µs it chose a crossover
-  far under the plant's speed, and gains to match.
-
 ## 1.0.7 - 2026-12-27
 
-The same model in other units, however fast, slow or small, gets the same answers, and text
-with several rows works as a table of characters.
+Very fast, very slow and very small models get the same answers as ordinary ones in many more
+places, and text with several rows works as a table of characters.
 
 ### Changed results (old → new)
 
@@ -61,9 +54,12 @@ with several rows works as a table of characters.
 - A PID keeps gains under 1e-12, as a plant with a very large gain needs them.
 - The ultimate gain of a loop sampled very fast is found, and tuning a sampled plant looks
   for its integrator at z = 1 (it looked at z = 0).
-- Canonical forms, the controllability and observability verdicts and `ss2tf` do not depend on
-  the units of the model: at 1e7 rad/s a plain third-order plant was called uncontrollable,
+- Canonical forms, `ss2tf` and the controllability and observability verdicts of the
+  state-space analysis are right in far more units of time and signal (`rank(ctrb(A, B))`
+  still depends on them): at 1e7 rad/s a plain third-order plant was called uncontrollable,
   and an output scaled by 1e-13 lost the digits of its transfer function.
+- PID tuning of a sampled plant works at any sample time. Below about 1 µs it chose a crossover
+  far under the plant's speed, and gains to match.
 - The root locus names the gain at which a real pole crosses the axis: `rlocus(tf(1, [1 -1]))`
   crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).
 - A Zero-Pole block reads `-1+2i -1-2i` as two poles (added them up to `-2`).
@@ -72,7 +68,8 @@ with several rows works as a table of characters.
 
 ### Fixed
 
-- `randi` makes arrays of the integer classes, `single` and `logical`.
+- `randi` makes arrays of the integer classes, `single` and `logical` (true where the number
+  is above 0).
 - `reshape`, `permute`, `circshift`, `sortrows` and `mat2str` take text with several rows.
 - A list typed into a block's field needs no brackets when it holds names, sums or complex
   numbers: `-1+2i, -1-2i` and `a, 2*a` work, as `1, 2` did.
@@ -471,7 +468,7 @@ The patch notes list every change.
 
 - Symbolic functions (`syms y(t)`, `f(x) = x^2`) and `dsolve` are not supported. Planned
   for 2.0.
-- A script that fills a grid point by point runs about 100 times slower than in MATLAB.
+- A script that fills a grid point by point can take minutes.
   Planned for 2.0.
 - Simulink models (`.slx`) do not open.
 - Not every MATLAB script runs. Of 262 script files from 21 published MathWorks courses,

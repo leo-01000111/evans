@@ -321,7 +321,7 @@ a crossover above the plant's phase budget is impossible for it.
 pytest
 ```
 
-10392 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
+10396 tests, plus `ruff check .`. Most are golden tests: analytic values worked out by hand
 or by an independent route, rather than snapshots of whatever the code printed first. The
 numeric signal solver and the symbolic one check each other, and `python-control` is a
 third opinion.
@@ -432,7 +432,8 @@ These are known and written down. A missing feature stops with an error. The fir
 can give an answer that differs from MATLAB's without one; smaller differences are
 further down and in the roadmap. They are fixed in 1.x releases, unless 2.0 is named. The [roadmap after 1.0](docs/ROADMAPv2.md) has each in full.
 
-- **`randi` and `randn` after `rng(0)`** do not draw MATLAB's numbers. `rand` does.
+- **`randn` and `randperm(n, k)` after `rng(0)`** do not draw MATLAB's numbers. `rand`, `randi`
+  and `randperm(n)` do.
 - **`dcgain` of a plant with five or more slow poles sampled very fast** (0.1 ms) can be
   `Inf`: its coefficients no longer hold the answer. Use a state-space model.
 - **`minreal` of a badly scaled state-space model** can keep a state too many. The
@@ -451,8 +452,8 @@ further down and in the roadmap. They are fixed in 1.x releases, unless 2.0 is n
   validation, `dynamicprops` or `@Class` folders.
 - **Symbolic functions** (`syms y(t)`, `f(x) = x^2`) and `dsolve` are not supported.
   Planned for 2.0.
-- **Slow loops.** A script that fills a grid point by point runs about 100 times slower
-  than in MATLAB; vectorised code does not. Planned for 2.0.
+- **Slow loops.** A script that fills a grid point by point can take minutes; vectorised code
+  does not. Planned for 2.0.
 - **`eval`** inside a function reads variables but cannot set them, and `evalin`
   takes `'base'` only.
 - **`.mat` files** from MATLAB: function handles and objects of your own classes in

@@ -352,10 +352,10 @@ sparse.
       `functions`, the regression trees, `fitdist`, `stepwiselm`,
       `boxplot`, `ksdensity`, `pspectrum`, `polarplot`,
       `getframe`/`VideoWriter`, `imfilter` and its family. The whole list is
-      `console/matlab_names.py`. Loops that fill a grid point by point run about 100 times
-      slower than MATLAB's (a cavity-flow solver took minutes): see 3.20. **L**
-- [ ] **3.20 Faster console loops.** Scripts that fill a grid point by point run about
-      100 times slower than MATLAB's. In the course run of 2026-12-23, 23 of 262 files did
+      `console/matlab_names.py`. Loops that fill a grid point by point are slow
+      (a cavity-flow solver took minutes): see 3.20. **L**
+- [ ] **3.20 Faster console loops.** Scripts that fill a grid point by point are
+      slow. In the course run of 2026-12-23, 23 of 262 files did
       not finish in 150 s, most of them fluid dynamics. Start with a benchmark made of
       such loops. **L** *Decided by Leon 2026-12-23:* part of 2.0.
 - [ ] **3.8 N-D arrays in general.** Most functions outside the ones built for N-D see
@@ -405,8 +405,7 @@ sparse.
 
 ## Phase 4 — Simulink for daily use, speed first **25 open**
 
-Evans runs the shipped examples 10 to 100 times slower than Simulink runs models of
-that size (profiled 2026-11-27, 10 s simulated, RK45: `dc_motor` 0.30 s,
+The shipped examples take 0.3 to 3 s to run (profiled 2026-11-27, 10 s simulated, RK45: `dc_motor` 0.30 s,
 `cruise_control` 0.36 s, `inverted_pendulum` 0.56 s, `pid_saturation` 2.95 s). The
 maths is not the cost: every block evaluation costs about 13 µs because each signal is
 a 1-element numpy array (`np.atleast_1d` runs 650k times in one `pid_saturation` run,

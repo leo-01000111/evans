@@ -20,7 +20,7 @@
     <section class="proj-section" id="v1.0.7">
       <div class="card prose notes">
         <h2>1.0.7 &middot; 27 December 2026</h2>
-        <p>The same model in other units, however fast, slow or small, gets the same answers, and text with several rows works as a table of characters.</p>
+        <p>Very fast, very slow and very small models get the same answers as ordinary ones in many more places, and text with several rows works as a table of characters.</p>
         <h3>Changed results (old → new)</h3>
         <ul>
           <li><code>randi</code> and <code>randperm(n)</code> give MATLAB's numbers for a seed, as <code>rand</code> does: after <code>rng(0)</code>, <code>randi(10, 1, 5)</code> is <code>9 10 2 10 7</code> (repeated, but with other numbers).</li>
@@ -40,14 +40,15 @@
           <li>Slow factors are written in full: <code>s² + 2e-4 s + 1e-8</code> was shown without its last term, and a polynomial without the coefficients under 1e-12.</li>
           <li>A PID keeps gains under 1e-12, as a plant with a very large gain needs them.</li>
           <li>The ultimate gain of a loop sampled very fast is found, and tuning a sampled plant looks for its integrator at z = 1 (it looked at z = 0).</li>
-          <li>Canonical forms, the controllability and observability verdicts and <code>ss2tf</code> do not depend on the units of the model: at 1e7 rad/s a plain third-order plant was called uncontrollable, and an output scaled by 1e-13 lost the digits of its transfer function.</li>
+          <li>Canonical forms, <code>ss2tf</code> and the controllability and observability verdicts of the state-space analysis are right in far more units of time and signal (<code>rank(ctrb(A, B))</code> still depends on them): at 1e7 rad/s a plain third-order plant was called uncontrollable, and an output scaled by 1e-13 lost the digits of its transfer function.</li>
+          <li>PID tuning of a sampled plant works at any sample time. Below about 1 µs it chose a crossover far under the plant's speed, and gains to match.</li>
           <li>The root locus names the gain at which a real pole crosses the axis: <code>rlocus(tf(1, [1 -1]))</code> crosses at K = 1 (the plot named no crossing, and the Analyse tab said there was none).</li>
           <li>A Zero-Pole block reads <code>-1+2i -1-2i</code> as two poles (added them up to <code>-2</code>).</li>
           <li>The Quantizer block rounds a value exactly half way away from zero, as <code>round</code> does (rounded it to the even step).</li>
         </ul>
         <h3>Fixed</h3>
         <ul>
-          <li><code>randi</code> makes arrays of the integer classes, <code>single</code> and <code>logical</code>.</li>
+          <li><code>randi</code> makes arrays of the integer classes, <code>single</code> and <code>logical</code> (true where the number is above 0).</li>
           <li><code>reshape</code>, <code>permute</code>, <code>circshift</code>, <code>sortrows</code> and <code>mat2str</code> take text with several rows.</li>
           <li>A list typed into a block's field needs no brackets when it holds names, sums or complex numbers: <code>-1+2i, -1-2i</code> and <code>a, 2*a</code> work, as <code>1, 2</code> did.</li>
           <li>The Discrete PID's description named the wrong integration method; it is forward Euler.</li>
@@ -345,7 +346,7 @@
         <h3>Known limitations</h3>
         <ul>
           <li>Symbolic functions (<code>syms y(t)</code>, <code>f(x) = x^2</code>) and <code>dsolve</code> are not supported. Planned for 2.0.</li>
-          <li>A script that fills a grid point by point runs about 100 times slower than in MATLAB. Planned for 2.0.</li>
+          <li>A script that fills a grid point by point can take minutes. Planned for 2.0.</li>
           <li>Simulink models (<code>.slx</code>) do not open.</li>
           <li>Not every MATLAB script runs. Of 262 script files from 21 published MathWorks courses, 114 run from start to finish. Most of the others need symbolic functions, faster loops, or a toolbox, Simulink model or file that is not there.</li>
         </ul>

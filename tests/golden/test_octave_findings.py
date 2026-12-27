@@ -131,6 +131,9 @@ def test_zeros_are_a_column():
 
 
 def test_randi_and_randperm_give_the_documented_numbers():
+    # The values printed in the public documentation of the two functions.
+    assert value("rng default; q = randi([-10 10], 1, 10, 'logical');").tolist() \
+        == [1, 1, 0, 1, 1, 0, 0, 1, 1, 1]
     assert value("rng default; q = randi([-10 10], 1, 10);").tolist() \
         == [7, 9, -8, 9, 3, -8, -5, 1, 10, 10]
     assert value("rng(0); q = randi(100, 1, 4, 'int16');").tolist() == [82, 91, 13, 92]
