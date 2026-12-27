@@ -1014,7 +1014,11 @@ def gram(sys, which: str = "c"):
 
 
 def _column(values):
-    """Values that MATLAB returns as a column, one on each row."""
+    """Values that MATLAB returns as a column, one on each row, and real
+    when they all are."""
+    values = np.asarray(values)
+    if np.iscomplexobj(values) and not np.any(values.imag):
+        values = values.real
     return np.reshape(values, (-1, 1))
 
 

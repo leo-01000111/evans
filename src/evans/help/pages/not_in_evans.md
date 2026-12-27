@@ -24,7 +24,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Differential equations
 
-`ode15i`, `odeget`, `dde23`, `ddesd`
+`ode15i`, `odeget`, `dde23`, `ddesd`, `ode78`, `ode89`, `decic`, `odextend`, `ddensd`
 
 ## Strings
 
@@ -64,15 +64,15 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Signal processing
 
-`snr`, `sinad`, `thd`, `envelope`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `gauspuls`, `pulstran`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`, `pspectrum`, `bandpower`, `bilinear`, `buffer`, `buttap`, `cceps`, `cheb1ap`, `chirpz`, `convmtx`, `cpsd`, `czt`, `demod`, `diric`, `enbw`, `filtic`, `filtord`, `fvtool`, `fwht`, `gmonopuls`, `goertzel`, `impinvar`, `latc2tf`, `lp2bp`, `lp2bs`, `lp2hp`, `lp2lp`, `meanfreq`, `medfreq`, `modulate`, `mscohere`, `obw`, `overshoot`, `pburg`, `peak2rms`, `phasez`, `polyscale`, `polystab`, `pulsewidth`, `rceps`, `risetime`, `settlingtime`, `sosfilt`, `stepz`, `taylorwin`, `tfestimate`, `upfirdn`, `vco`, `wvtool`, `zplane`
+`snr`, `sinad`, `thd`, `envelope`, `sgolay`, `sgolayfilt`, `buttord`, `cheb1ord`, `ellipord`, `besself`, `firls`, `firpm`, `remez`, `kaiserord`, `tf2sos`, `sos2tf`, `zp2sos`, `sos2zp`, `freqs`, `invfreqz`, `invfreqs`, `lpc`, `levinson`, `gauspuls`, `pulstran`, `stft`, `istft`, `cwt`, `dwt`, `idwt`, `wavedec`, `waverec`, `pspectrum`, `bandpower`, `bilinear`, `buffer`, `buttap`, `cceps`, `cheb1ap`, `chirpz`, `convmtx`, `cpsd`, `czt`, `demod`, `diric`, `enbw`, `filtic`, `filtord`, `fvtool`, `fwht`, `gmonopuls`, `goertzel`, `impinvar`, `latc2tf`, `lp2bp`, `lp2bs`, `lp2hp`, `lp2lp`, `meanfreq`, `medfreq`, `modulate`, `mscohere`, `obw`, `overshoot`, `pburg`, `peak2rms`, `phasez`, `polyscale`, `polystab`, `pulsewidth`, `rceps`, `risetime`, `settlingtime`, `sosfilt`, `stepz`, `taylorwin`, `tfestimate`, `upfirdn`, `vco`, `wvtool`, `zplane`, `cheb2ord`, `xcov`, `arburg`, `stmcb`, `dftmtx`, `bitrevorder`, `findchangepts`, `quadv`
 
 ## Control and identification
 
-`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `sigma`, `sigmaplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `rlocfind`, `lqry`, `lqrd`, `kalmd`, `reg`, `augstate`, `connect`, `append`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `d2d`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`, `chgTimeUnit`, `getoptions`, `setoptions`, `hasdelay`, `lft`, `lqg`, `lqgreg`, `ss2zp`, `sumblk`, `zp2ss`
+`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `sigma`, `sigmaplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `rlocfind`, `lqry`, `lqrd`, `kalmd`, `reg`, `augstate`, `connect`, `append`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `d2d`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`, `chgTimeUnit`, `getoptions`, `setoptions`, `hasdelay`, `lft`, `lqg`, `lqgreg`, `ss2zp`, `sumblk`, `zp2ss`, `bodemag`, `residue`, `filt`, `gensig`, `tzero`, `chgFreqUnit`, `idfrd`, `looptune`, `realp`, `genss`, `balredOptions`, `freqsep`, `spectralfact`, `xperm`, `delay2z`, `delayss`, `setDelayModel`, `passiveplot`, `getPassiveIndex`, `isPassive`, `getSectorIndex`, `diskmargin`, `linearSystemAnalyzer`, `controlSystemDesigner`, `pidTuner`, `pid2`, `pidstd2`, `make1DOF`, `make2DOF`, `getComponents`, `piddata`, `pidstddata`, `nicholsplot`, `hsvplot`, `lsimplot`, `initialplot`, `iopzmap`, `lsiminfo`, `loopsens`
 
 ## Symbolic
 
-`dsolve`, `ztrans`, `iztrans`, `digits`, `horner`, `isolate`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `minpoly`, `odeToVectorField`, `daeFunction`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `texlabel`, `symunit`, `unitConvert`, `whittakerW`, `argnames`, `ccode`, `eliminate`, `factorIntegerPower`, `finverse`, `formula`, `fortran`, `funcs`, `massMatrixForm`, `quorem`, `reduceDifferentialOrder`, `resultant`, `simplifyFraction`, `subexpr`, `vectorPotential`
+`dsolve`, `ztrans`, `iztrans`, `digits`, `horner`, `isolate`, `potential`, `jordan`, `eigenvals`, `eigenvects`, `minpoly`, `odeToVectorField`, `daeFunction`, `sinint`, `cosint`, `lambertw`, `zeta`, `hypergeom`, `meijerG`, `symfun`, `texlabel`, `symunit`, `unitConvert`, `whittakerW`, `argnames`, `ccode`, `eliminate`, `factorIntegerPower`, `finverse`, `formula`, `fortran`, `funcs`, `massMatrixForm`, `quorem`, `reduceDifferentialOrder`, `resultant`, `simplifyFraction`, `subexpr`, `vectorPotential`, `vpaintegral`, `colspace`
 
 ## Symbolic functions
 
