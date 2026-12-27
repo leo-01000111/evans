@@ -16,7 +16,7 @@ Discrete Fourier transform of a vector or of each column of a matrix.
 
 `fft(x, n, dim)` works along dimension `dim`, so `fft(A, [], 2)` transforms each row of a matrix. A `dim` above 2 returns `x` unchanged.
 
-The result is complex, even when every imaginary part is zero, so a real spectrum is displayed as `10 + 0i`. Use `abs` and `angle` for magnitude and phase. Only the first and second dimensions are handled: there is no N-D transform.
+The result is complex, even when every imaginary part is zero, so a real spectrum is displayed as `10 + 0i`. Use `abs` and `angle` for magnitude and phase. `fft(x, n, dim)` works along any dimension, and [fft2](fft2) along the first two.
 
 A call with no argument stops with "Not enough input arguments." Text or a cell array stops with "Invalid data type. First argument must be numeric or logical."
 

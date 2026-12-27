@@ -25,13 +25,13 @@ Extra arguments after `options` are passed on to `f(t, y, p1, p2, ...)`; give `[
 
 `Mass` is a matrix `M`, or a handle `M(t)` (with `'StateDependence', 'none'`) or `M(t, y)` (the default), and the solver integrates `M(t, y) y' = f(t, y)`. A singular `M` makes the problem a differential-algebraic equation, which Evans does not solve: it stops with an error. `Jacobian` (a matrix or a handle `J(t, y)` returning `df/dy`) is used by the stiff solvers `ode15s` and `ode23s`; `ode45` and `ode23` ignore it, as MATLAB does.
 
-With one output, `sol = ode45(...)` returns a struct with the fields `solver` (the text `'ode45'`), `x` (the solver's steps, a row, with no interpolated points) and `y` (one row per state, one column per step); with `Events` set it also has `xe` (event times, a row), `ye` (one column per event) and `ie` (indices, a row). There is no `deval`. With no output, `ode45` draws the solution in a figure.
+With one output, `sol = ode45(...)` returns a struct with the fields `solver` (the text `'ode45'`), `x` (the solver's steps, a row, with no interpolated points) and `y` (one row per state, one column per step); with `Events` set it also has `xe` (event times, a row), `ye` (one column per event) and `ie` (indices, a row). [deval](deval) evaluates it at other times. With no output, `ode45` draws the solution in a figure.
 
-Extra parameters after `options` are not passed on to `f`; wrap them in the handle instead: `@(t,y) f(t,y,a)`. More than five outputs give "Too many output arguments."
+More than five outputs give "Too many output arguments."
 
 If the solver fails, for instance on a solution that blows up in finite time, Evans prints "Warning: ode45: ..." and returns what it had reached. A `tspan` with fewer than two elements stops with "The time span must have at least two elements."
 
-`ode23`, `ode15s` and `ode23s` exist too, with the same syntax, options and outputs, backed by the Bogacki-Shampine, BDF and Radau methods of scipy. They return only the solver's steps, with no interpolated points. `ode113` and `ode23t` do not exist.
+`ode23`, `ode15s` and `ode23s` exist too, with the same syntax, options and outputs, backed by the Bogacki-Shampine, BDF and Radau methods of scipy. They return only the solver's steps, with no interpolated points. `ode113`, `ode23t` and `ode23tb` take the same arguments too.
 
 ## Example
 

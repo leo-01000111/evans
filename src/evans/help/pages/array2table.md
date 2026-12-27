@@ -11,7 +11,7 @@ Make a table from the columns of a matrix or cell array.
 
 Each column of `A` becomes a table variable, named `A1`, `A2`, … unless `'VariableNames'` gives a cell of names. A cell array works too, as long as each of its columns is all numbers or all text.
 
-Evans does not support `'RowNames'`.
+`'RowNames', {'a', 'b'}` names the rows, so `T('a', :)` is the first one.
 
 ## Example
 

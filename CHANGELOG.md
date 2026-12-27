@@ -14,10 +14,19 @@ is on `main` but not released yet goes under Unreleased.
 - 64-bit integers past 2^53 are exact in `+`, `-`, `*`, `/`, `mod`, `rem`, `idivide`,
   `cumsum`, `diff`, `gcd`, `isequal`, `unique`, `num2str` and comparisons (the last digits
   were rounded to a double's). `int64(9007199254740993)` keeps its literal.
+- `fft`, `var`, `mode`, `trapz`, `filter`, `prctile`, the `mov` functions and about 25 more
+  work on each page of a 3-D array, and along its third dimension (read the pages side by
+  side, as one wide matrix). `cov`, `corrcoef`, `triu`, `tril` and `kron` say they need a
+  matrix.
+- `sum`, `prod`, `any`, `max` and `mean` of an empty 3-D array keep its other sizes
+  (`sum(zeros(0, 3, 2))` is 1-by-3-by-2), and `zeros(0, 1)'` is 1-by-0.
+- `series` and `parallel` with index vectors stop with an error (took the indices for gains).
 
 ### Fixed
 
 - Arithmetic on large arrays of 64-bit integers is about 20 times faster.
+- `validateattributes` accepts the integer classes and `single`.
+- Twenty help pages said Evans could not do things it can.
 - `add_block` and the other model commands no longer slow down a large open model: it is
   drawn once for each command or script, which is one step for Undo (100 blocks took 9 s,
   now 0.2 s).

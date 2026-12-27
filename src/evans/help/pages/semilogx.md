@@ -15,7 +15,7 @@ Line plot with a logarithmic x axis and a linear y axis.
 
 Points with `x` less than or equal to zero cannot be shown on a log axis and are left out of the drawing.
 
-As with `plot`, only the line style of `spec` is used, and name-value pairs are ignored. With [hold](hold) on, several `semilogx` calls share the axes. For a transfer function, [bode](bode) does the whole job, phase included; `semilogx` is for when you have the numbers already, or want only one of the two curves.
+`spec` and the name-value pairs are those of [plot](plot). With [hold](hold) on, several `semilogx` calls share the axes. For a transfer function, [bode](bode) does the whole job, phase included; `semilogx` is for when you have the numbers already, or want only one of the two curves.
 
 ## Example
 

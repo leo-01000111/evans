@@ -53,6 +53,7 @@ import numpy as np
 from ..files import replacing
 from . import api
 from . import numtypes as _nt
+from . import pages as _pages
 from . import records as _records
 from .figures import FigureSpec, check_windows
 from .mfile import read_m
@@ -5715,7 +5716,7 @@ class Runtime:
             if a.ndim == 1:
                 return a.reshape(-1, 1)
             if a.ndim == 2 and a.shape[1] == 1:
-                return a.reshape(-1)
+                return a.reshape(-1) if a.size else a.reshape(1, 0)
             return a.T
         if isinstance(a, (Cell, StructArray)):
             if a.nd is not None:
@@ -7940,7 +7941,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             return _normalise(np.linspace(A, B, max(int(n), 1), axis=1))
         if int(n) == 1:
             return float(b)
-        return np.linspace(float(a), float(b), int(n))
+        out = np.linspace(float(a), float(b), max(int(n), 0))
+        return out if out.size else out.reshape(1, 0)
 
     def f_logspace(self, a, b, n=50):
         # MATLAB's special case: an end of exactly pi means "up to π",
@@ -8320,11 +8322,13 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 a = a.reshape(1, -1)
             return _nd(np.expand_dims(fn(a, axis=axes), axes))
         if a.size == 0:
-            if a.ndim == 2 and (a.shape != (0, 0) or dim is not None):
+            if a.ndim >= 2 and (a.shape != (0, 0) or dim is not None):
                 # zeros(0, 3) sums to 1×3, mean to 1×3 NaN (not one value)
                 axis = (int(dim) - 1 if dim is not None
                         else next(i for i, n in enumerate(a.shape) if n != 1))
-                if axis < 2:
+                if axis >= a.ndim > 2:
+                    return a
+                if axis < a.ndim:
                     import warnings
                     with warnings.catch_warnings(), np.errstate(all="ignore"):
                         warnings.simplefilter("ignore")
@@ -8567,7 +8571,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                 return self._extreme_vecdim(arg, a, dim, include)
         if a.size == 0:
             # An empty dimension stays empty; any other is reduced to 1.
-            shape = list(_as2d(a).shape)
+            shape = list(a.shape if a.ndim > 2 else _as2d(a).shape)
             axis = dim - 1 if dim is not None else next(
                 (k for k, n in enumerate(shape) if n != 1), 0)
             if axis < len(shape) and shape[axis]:
@@ -10994,6 +10998,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return out[:nargout] if nargout >= 2 else out[0]
 
     f_rlocusplot = f_rlocus
+
+_pages.install(_Library)
+
 
 # ──────────────────────────────────────────────────────────────
 #  Helpers for the library

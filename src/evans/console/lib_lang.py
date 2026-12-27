@@ -294,7 +294,7 @@ class LanguageLibrary:
         if len(more) >= 2 and isinstance(more[1], str):
             name = more[1]
         if classes and not any(_CLASSES.get(c, lambda x: False)(a)
-                               for c in classes):
+                               or self.f_class(a) == c for c in classes):
             raise MatlabError(
                 f"Expected {name} to be one of these types:\n\n  "
                 f"{', '.join(classes)}\n\nInstead its type was "

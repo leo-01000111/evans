@@ -13,7 +13,7 @@ Series (cascade) connection of systems: the output of each one drives the next.
 
 `series(sys1, sys2, sys3, ...)` chains any number of systems in the order given.
 
-The systems can be transfer functions or state-space models, and a plain number acts as a gain. A mix of a state-space model and a transfer function gives a transfer function. Evans does not support MATLAB's forms with output and input index vectors for connecting parts of multi-input multi-output models.
+The systems can be transfer functions or state-space models, and a plain number acts as a gain. A mix of a state-space model and a transfer function gives a state-space model. MATLAB's form with index vectors, `series(sys1, sys2, outputs1, inputs2)`, stops with an error; index the models instead, `sys2(:, inputs2) * sys1(outputs1, :)`.
 
 Writing the product directly, `C*G`, gives the same result and is more common in scripts.
 

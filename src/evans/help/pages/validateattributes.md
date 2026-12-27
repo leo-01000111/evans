@@ -9,7 +9,7 @@ Check a value's class and properties.
 
 ## Description
 
-`classes` is a cell of class names (`'numeric'`, `'double'`, `'char'`, `'logical'`, `'cell'`, `'struct'`, `'function_handle'`). `attributes` is a cell of checks: `'scalar'`, `'vector'`, `'row'`, `'column'`, `'nonempty'`, `'square'`, `'positive'`, `'nonnegative'`, `'negative'`, `'nonzero'`, `'nonnan'`, `'finite'`, `'real'`, `'integer'`, `'binary'`, `'even'`, `'odd'`, `'increasing'`, `'decreasing'`, and the pairs `'>'`, `'>='`, `'<'`, `'<='`, `'numel'`, `'size'`, `'nrows'`, `'ncols'` followed by a number. A failed check raises an error naming the variable (`varName`, or `input`). Integer types do not exist in Evans yet, so `'single'` never matches.
+`classes` is a cell of class names (`'numeric'`, `'double'`, `'char'`, `'logical'`, `'cell'`, `'struct'`, `'function_handle'`, `'single'`, `'int8'` and the other integer classes). `attributes` is a cell of checks: `'scalar'`, `'vector'`, `'row'`, `'column'`, `'nonempty'`, `'square'`, `'positive'`, `'nonnegative'`, `'negative'`, `'nonzero'`, `'nonnan'`, `'finite'`, `'real'`, `'integer'`, `'binary'`, `'even'`, `'odd'`, `'increasing'`, `'decreasing'`, and the pairs `'>'`, `'>='`, `'<'`, `'<='`, `'numel'`, `'size'`, `'nrows'`, `'ncols'` followed by a number. A failed check raises an error naming the variable (`varName`, or `input`).
 
 ## Example
 

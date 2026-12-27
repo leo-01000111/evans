@@ -13,7 +13,7 @@ Parallel connection of systems: one input feeds every system and their outputs a
 
 `parallel(sys1, sys2, sys3, ...)` adds any number of systems.
 
-The systems can be transfer functions or state-space models, and a plain number acts as a direct feedthrough gain, so `parallel(G, 2)` is `G + 2`. To subtract a path, add its negative: `parallel(G1, -G2)`. Evans does not support MATLAB's forms with input and output index vectors for multi-input multi-output models.
+The systems can be transfer functions or state-space models, and a plain number acts as a direct feedthrough gain, so `parallel(G, 2)` is `G + 2`. To subtract a path, add its negative: `parallel(G1, -G2)`. MATLAB's form with four index vectors after the two models is not supported and stops with an error.
 
 ## Example
 

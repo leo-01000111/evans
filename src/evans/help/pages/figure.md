@@ -14,7 +14,7 @@ Start a new figure, or go back to one by its number.
 
 `h = figure` returns the number the next figure will get: the lowest number no open figure has, so 1 for the first.
 
-`figure(n)` makes figure `n` the current one and raises its tab. If there is no figure `n`, the next plot opens it with that number. The next plot command then replaces what figure `n` shows, as in MATLAB; use [hold](hold) to add to it. `n` must be a positive integer. Name-value pairs such as `'Name', 'Bode'` are accepted and ignored. Selecting a tab in the figure area makes that figure current too; [gcf](gcf) returns its number.
+`figure(n)` makes figure `n` the current one and raises its tab. If there is no figure `n`, the next plot opens it with that number. The next plot command then replaces what figure `n` shows, as in MATLAB; use [hold](hold) to add to it. `n` must be a positive integer. `f = figure(...)` returns its handle, whose properties read and set as `f.Name`. Selecting a tab in the figure area makes that figure current too; [gcf](gcf) returns its number.
 
 You rarely need `figure` between plain plot commands: without `hold on`, each plot already gets a figure of its own. It matters after `hold on` or inside a subplot grid, where the next plot would otherwise land on the existing axes.
 

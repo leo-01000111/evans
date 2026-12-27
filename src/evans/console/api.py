@@ -192,8 +192,19 @@ def _rank_up(a, b):
     return a, b
 
 
+def _indices_after_two(systems) -> bool:
+    """MATLAB's ``series(sys1, sys2, outputs1, inputs2)``: read as gains, the
+    indices multiplied the answer without a word."""
+    return (all(isinstance(s, ctl.LTI) for s in systems[:2])
+            and not any(isinstance(s, ctl.LTI) for s in systems[2:])
+            and any(set(np.ravel(s).tolist()) != {1} for s in systems[2:]))
+
+
 def series(*systems):
     """Cascade. ``series(G, H)`` is ``H·G`` — MATLAB's order, not the product's."""
+    if len(systems) == 4 and _indices_after_two(systems):
+        raise _matlab_error("series: index vectors are not supported in Evans; index "
+                            "the models instead, sys2(:, inputs2) * sys1(outputs1, :).")
     systems = tuple(_real_gain(s, "series") for s in systems)
     result = systems[0]
     for nxt in systems[1:]:
@@ -203,6 +214,10 @@ def series(*systems):
 
 def parallel(*systems):
     """Sum of systems."""
+    if len(systems) == 6 and all(isinstance(s, ctl.LTI) for s in systems[:2]) \
+            and not any(isinstance(s, ctl.LTI) for s in systems[2:]):
+        raise _matlab_error("parallel: index vectors are not supported in Evans; index "
+                            "the models instead, sys1(1, 1) + sys2(1, 1).")
     systems = tuple(_real_gain(s, "parallel") for s in systems)
     result = systems[0]
     for nxt in systems[1:]:
