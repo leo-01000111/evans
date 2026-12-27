@@ -238,6 +238,9 @@ class TypesLibrary:
         if str(option) not in rounding:
             raise MatlabError("idivide: the rounding is 'fix', 'floor', "
                               "'ceil' or 'round'.")
+        done = nt.exact_binary(str(option), a, b, cls)
+        if done is not None:
+            return _normalise(np.asarray(done))
         with np.errstate(divide="ignore", invalid="ignore"):
             q = rounding[str(option)](nt.to_double(_as_array(a)) /
                                       nt.to_double(_as_array(b)))

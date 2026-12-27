@@ -2350,8 +2350,12 @@ def test_a_failed_add_block_leaves_no_block(it):
 
 
 def test_integer_literal_beyond_2_53_is_a_double(it):
-    run(it, "x = int64(9007199254740993); d = x - int64(9007199254740992);")
-    assert int(val(it, "x")) == 9007199254740992 and int(val(it, "d")) == 0
+    """Except straight inside ``int64(...)``, which keeps every digit; an
+    array inside it does not (both documented)."""
+    run(it, "x = int64([9007199254740993 1]); y = 9007199254740993; "
+            "z = [int64(9007199254740993) int64(1)];")
+    assert int(val(it, "x").ravel()[0]) == 9007199254740992 == val(it, "y")
+    assert int(val(it, "z").ravel()[0]) == 9007199254740993
 
 
 def test_unspecified_sample_time_is_shown_as_unspecified(it):

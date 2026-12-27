@@ -714,7 +714,7 @@ class SystemLibrary:
     def f_gcd(self, a, b, nargout=1):
         x, y, shape = _int_pair(a, b, "gcd")
         rows = [_egcd(p, q) for p, q in zip(x, y, strict=False)]
-        outs = [_shaped(np.array([r[k] for r in rows], float).reshape(shape))
+        outs = [_shaped(_whole_array([r[k] for r in rows], shape))
                 for k in range(3)]
         return tuple(outs[:nargout]) if nargout > 1 else outs[0]
 
@@ -722,7 +722,7 @@ class SystemLibrary:
         x, y, shape = _int_pair(a, b, "lcm")
         vals = [abs(p * q) // math.gcd(p, q) if p and q else 0
                 for p, q in zip(x, y, strict=False)]
-        return _shaped(np.array(vals, float).reshape(shape))
+        return _shaped(_whole_array(vals, shape))
 
     # ── special functions ───────────────────────────────────────
 
@@ -1151,8 +1151,12 @@ def _beta_like(name: str, z, w):
 
 
 def _int_pair(a, b, name: str):
-    x, y = _real(a, name), _real(b, name)
+    from .numtypes import wide
+    x, y = (np.asarray(v).astype(object) if wide(v) else _real(v, name)
+            for v in (a, b))
     for v in (x, y):
+        if v.dtype == object:
+            continue
         if np.any(~np.isfinite(v)) or np.any(np.fix(v) != v):
             raise MatlabError("Inputs must be real integers.")
     try:
@@ -1162,6 +1166,12 @@ def _int_pair(a, b, name: str):
                           "operation.") from None
     return ([int(v) for v in x.reshape(-1)], [int(v) for v in y.reshape(-1)],
             x.shape)
+
+
+def _whole_array(values: list[int], shape) -> np.ndarray:
+    """Doubles, or the exact numbers when a 64-bit integer went in."""
+    big = any(abs(v) > 2 ** 53 for v in values)
+    return np.array(values, object if big else float).reshape(shape)
 
 
 def _egcd(a: int, b: int) -> tuple[int, int, int]:

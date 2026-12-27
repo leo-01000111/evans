@@ -39,16 +39,12 @@ import time
 import types
 import weakref
 from collections.abc import Callable, Mapping
-from operator import add as operator_add
 from operator import eq as operator_eq
 from operator import ge as operator_ge
 from operator import gt as operator_gt
 from operator import le as operator_le
 from operator import lt as operator_lt
-from operator import mul as operator_mul
 from operator import ne as operator_ne
-from operator import pow as operator_pow
-from operator import sub as operator_sub
 from typing import Any
 
 import control as ctl
@@ -2841,38 +2837,32 @@ def _symbolic_aware(name: str):
     return wrap
 
 
-_EXACT_OPS = {"plus": operator_add, "minus": operator_sub,
-              "times": operator_mul, "mtimes": operator_mul,
-              "power": operator_pow, "mpower": operator_pow}
-
-
-def _exact_int64(name: str, a, b, cls: str):
+def _exact_int64_power(name: str, a, b, cls: str):
     """
-    ``a + b`` (also ``-``, ``.*``, ``.^``) of 64-bit integers, in integer
+    ``a .^ b`` of 64-bit integers, in integer
     arithmetic: a double cannot hold the low bits of a value above 2^53.
     ``None`` when an operand is not whole (a fractional double), then the
     double route and its rounding apply.
     """
     A, B = np.asarray(a), np.asarray(b)
-    if name in ("mtimes", "mpower") and A.size != 1 and B.size != 1:
-        return None
     if name == "mpower" and (A.size != 1 or B.size != 1):
         return None
     for x in (A, B):
         if x.dtype.kind == "c" or x.dtype.kind == "f" and not np.all(
                 np.isfinite(x) & (x == np.round(x))):
             return None
-    if name in ("power", "mpower") and (B.dtype.kind in "iu" and np.any(B < 0)
-                                        or B.dtype.kind == "f" and
-                                        np.any(B < 0)):
+    if np.any(B < 0):
         return None
+    if A.size and B.size:
+        base, power = _nt._largest(A), _nt._largest(B)
+        if base <= 1 or power * math.log2(base) < 52:
+            return None                             # a double does it as well
     lo, hi = _nt.intlimits(cls)
-    op = _EXACT_OPS[name]
     ao = np.vectorize(int, otypes=[object])(A) if A.size else A.astype(object)
     bo = np.vectorize(int, otypes=[object])(B) if B.size else B.astype(object)
     with np.errstate(all="ignore"):
-        wide = op(ao, bo)
-    if name in ("power", "mpower") and np.any(
+        wide = ao ** bo
+    if np.any(
             np.vectorize(lambda v: abs(v) > 1 << 200, otypes=[bool])(wide)):
         return None
     clipped = np.vectorize(lambda v: min(max(v, lo), hi),
@@ -2880,6 +2870,26 @@ def _exact_int64(name: str, a, b, cls: str):
     out = np.array(clipped.tolist(), dtype=_nt.INTS[cls]).reshape(
         np.shape(clipped))
     return out[()] if out.ndim == 0 else out
+
+
+#: The operators on two matrices that are element by element for a scalar:
+#: which operand must be one (0, 1, or either).
+_SCALAR_FORM = {"mtimes": ("times", (0, 1)), "mrdivide": ("rdivide", (1,)),
+                "mldivide": ("ldivide", (0,))}
+
+
+def _exact_operator(name: str, a, b, cls: str):
+    """``a op b`` of 64-bit integers that a double cannot hold, else ``None``."""
+    if name in _SCALAR_FORM:
+        name, which = _SCALAR_FORM[name]
+        if all(np.size((a, b)[k]) != 1 for k in which):
+            return None
+    if name not in ("plus", "minus", "times", "rdivide", "ldivide"):
+        return None
+    try:
+        return _nt.exact_binary(name, a, b, cls)
+    except ValueError:              # sizes that do not match: said below
+        return None
 
 
 _NARROWS_COMPLEX = frozenset(("sum", "prod", "cumsum", "cumprod", "mean",
@@ -2971,8 +2981,11 @@ def _typed_binary(method):
         a, b = (_char_operand(_one_operand(x)) for x in (a, b))
         if _nt.is_typed(a) or _nt.is_typed(b):
             cls = _nt.check_pair(a, b)
-            if cls in ("int64", "uint64") and method.__name__ in _EXACT_OPS:
-                exact = _exact_int64(method.__name__, a, b, cls)
+            exact = _exact_operator(method.__name__, a, b, cls)
+            if exact is not None:
+                return exact
+            if cls in ("int64", "uint64") and method.__name__ in ("power", "mpower"):
+                exact = _exact_int64_power(method.__name__, a, b, cls)
                 if exact is not None:
                     return exact
             out = method(self, _nt.to_double(a), _nt.to_double(b))
@@ -3735,7 +3748,15 @@ class Runtime:
             typed_args = args
             if library:
                 if name in _nt.COMPUTE and any(_nt.is_typed(a) for a in args):
-                    args = tuple(_nt.to_double(a) for a in args)
+                    if name in ("mod", "rem") and len(args) == 2:
+                        done = _nt.exact_binary(
+                            name, *args, _nt.check_pair(*args, name))
+                        if done is not None:
+                            return _normalise(done) if np.ndim(done) else done
+                    if name in ("floor", "ceil", "round", "fix") \
+                            and len(args) == 1 and _nt.is_int(args[0]):
+                        return args[0]
+                    args = _nt.exact_function(name, args)
             if getattr(f, "_ml_function", False):
                 # MATLAB's recursion limit: 500 nested calls of functions.
                 self._depth += 1
@@ -5558,7 +5579,9 @@ class Runtime:
                     np.array(out, dtype=bool).reshape((c, r)).T)
             return np.array(out, dtype=bool)
         if _nt.is_int(a) and _nt.is_int(b) and (
-                _nt.num_class(a) != _nt.num_class(b)):
+                _nt.num_class(a) != _nt.num_class(b)) or (
+                _nt.wide(a, b) and all(np.asarray(x).dtype.kind in "iufb"
+                                       for x in (a, b))):
             # Relational operators take two integer classes, and compare
             # the values exactly (as Python ints, past double's 2^53).
             try:
@@ -5663,6 +5686,8 @@ class Runtime:
         if isinstance(a, Deferred):
             return -a
         if _nt.is_typed(a):
+            if _nt.wide(a):
+                return _nt.cast(-np.asarray(a).astype(object), _nt.num_class(a))
             return _nt.cast(-_nt.to_double(a), _nt.num_class(a))
         if isinstance(a, (Str, StrArray, Cell, Struct, StructArray)) \
                 or _is_function(a):
@@ -7356,6 +7381,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
     def f_int2str(self, x):
         if type(x) is str:                      # int2str('a') is '97'
             x = _char_codes(x)
+        if _nt.is_int(x) and np.size(x) == 1:
+            return str(int(np.asarray(x).reshape(-1)[0]))
         a = np.atleast_1d(np.asarray(x, float))
         # round half away from zero, as MATLAB does (not half to even)
         a = np.sign(a) * np.floor(np.abs(a) + 0.5)
@@ -12637,6 +12664,8 @@ def _num2str(v, spec) -> str:
         return v
     if isinstance(v, (bool,)):
         return "1" if v else "0"
+    if type(v) is int and spec is None:
+        return str(v)
     if isinstance(v, complex):
         sign = "+" if v.imag >= 0 else "-"
         return f"{_num2str(v.real, spec)}{sign}{_num2str(abs(v.imag), spec)}i"

@@ -7,6 +7,18 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- 64-bit integers past 2^53 are exact in `+`, `-`, `*`, `/`, `mod`, `rem`, `idivide`,
+  `cumsum`, `diff`, `gcd`, `isequal`, `unique`, `num2str` and comparisons (the last digits
+  were rounded to a double's). `int64(9007199254740993)` keeps its literal.
+
+### Fixed
+
+- Arithmetic on large arrays of 64-bit integers is about 20 times faster.
+
 ## 1.0.5 - 2026-12-27
 
 Models with several inputs and outputs answer channel by channel, and every help page is

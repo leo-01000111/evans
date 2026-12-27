@@ -681,6 +681,11 @@ class _Node:
 class _Num(_Node):
     text: str
 
+    @property
+    def big(self) -> bool:
+        """A whole number that a double cannot be sure to hold."""
+        return self.text.isdigit() and int(self.text) > 2 ** 53
+
 
 @dataclass
 class _Str(_Node):
@@ -2582,7 +2587,7 @@ class _Emitter:
             text = node.text.replace("d", "e").replace("D", "e")
             if text[-1] in "ij":
                 return f"{text[:-1]}j"
-            if text.isdigit() and int(text) > 2 ** 53:
+            if node.big:
                 return repr(float(text))    # a literal is a double: 2^53 + 1 rounds
             return text
         if isinstance(node, _Str):
@@ -2633,6 +2638,14 @@ class _Emitter:
             if isinstance(target, _Field) and isinstance(target.name, str):
                 return (f"{_RT}.call({self._field(target, False)}, "
                         f"({args}), nargout={nargout})")
+            if isinstance(target, _Name) and target.name in ("int64", "uint64") \
+                    and len(node.args) == 1:
+                # int64(9007199254740993): the one literal that is no double.
+                arg, minus = node.args[0], ""
+                if isinstance(arg, _Unary) and arg.op == "-":
+                    arg, minus = arg.operand, "-"
+                if isinstance(arg, _Num) and arg.big:
+                    args = f"{minus}{int(arg.text)}, "
             if isinstance(target, _Name):
                 # A plot names its curves after the variables passed, the way
                 # MATLAB's legend does, and a table its columns after them —

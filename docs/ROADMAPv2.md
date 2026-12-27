@@ -189,8 +189,8 @@ help page or is on the shrinking allowed list.
         so the rule needs MATLAB's own behaviour first.
       - `lsim` without a method holds an input that crosses more than three quarters of
         its range in one sample (1.0.2). MATLAB's own test for "jumps" is not documented.
-      - `/`, `mod`, `idivide`, `bitshift` and comparisons of 64-bit integers beyond 2^53
-        still go through double.
+      - `median`, `mode` and `mat2str` of 64-bit integers beyond 2^53 still go through
+        double (the operators, `mod`, `rem`, `idivide` and comparisons are exact since 1.0.6).
       - `mat2str('abc')` returns `'abc'` with single quotes (the 2026-11 tests assert it);
         the hunter says MATLAB writes `"abc"`. And `mat2str(single(pi))` now uses 7 digits
         (`3.141593`, the documented default); the hunter's `3.1415927` has 8.

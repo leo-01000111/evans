@@ -187,6 +187,8 @@ def _equal(a, b, nan_equal: bool) -> bool:
                           f"{type(a if x is None else b).__name__} in Evans.")
     if _dims_of(a) != _dims_of(b):
         return False
+    if object in (x.dtype, y.dtype):
+        return x.shape == y.shape and bool(np.all(x.astype(object) == y.astype(object)))
     return bool(np.array_equal(x, y, equal_nan=nan_equal))
 
 
@@ -204,6 +206,8 @@ def _codes(x):
         return None
     if a.dtype.kind in "U":
         a = np.vectorize(ord)(a) if a.size else np.zeros(a.shape)
+    if _mr._nt.wide(a):
+        return a.astype(object)              # exact: a double drops the last digits
     return a.astype(complex) if np.iscomplexobj(a) else a.astype(float)
 
 
