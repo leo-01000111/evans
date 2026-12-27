@@ -68,7 +68,7 @@ def analyse_performance(
     if closed_loop_tf is None:
         try:
             closed_loop_tf = ctl.feedback(loop_tf, ctl.TransferFunction([1], [1]))
-        except Exception:
+        except Exception:  # noqa: BLE001
             closed_loop_tf = None
 
     S_dc, T_dc = _dc_sensitivity(loop_tf, closed_loop_tf)
@@ -145,7 +145,7 @@ def _lim_s0(L: ctl.TransferFunction, power: int) -> float:
             return float('inf')
         f = float(val)
         return f
-    except Exception:
+    except Exception:  # noqa: BLE001
         return float('nan')
 
 
@@ -202,7 +202,7 @@ def _dc_sensitivity(
         S0 = abs(1.0 / (1.0 + L0))
         T0 = abs(L0 / (1.0 + L0))
         return float(S0), float(T0)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return float('nan'), float('nan')
 
 

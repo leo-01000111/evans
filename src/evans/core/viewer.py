@@ -355,7 +355,7 @@ def _bode(collection: SystemCollection, kind: ResponseKind,
                 asym = bode_asymptotes(entry.tf, float(bd.omega[0]),
                                        float(bd.omega[-1]),
                                        phase_anchor=float(bd.phase_deg[0]))
-            except Exception:       # a sketch is a bonus, never a failure
+            except Exception:       # a sketch is a bonus, never a failure  # noqa: BLE001
                 asym = None
             if asym is not None and asym.magnitude:
                 data.asymptotes.append(

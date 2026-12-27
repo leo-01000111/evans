@@ -2145,7 +2145,7 @@ class MainWindow(QMainWindow):
             self.change_loop("Open loop",
                              lambda: load_session_dict(self._arch, data))
             self._status.showMessage(f"Loaded {path}", 4000)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(self, "Load error", str(exc))
 
     # The File menu acts on the workspace in view. Tests patch the dialogs the

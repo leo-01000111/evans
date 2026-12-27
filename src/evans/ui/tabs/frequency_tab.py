@@ -260,7 +260,7 @@ class FrequencyTab(QWidget, GuardedPanel):
                 asym = bode_asymptotes(tf, float(bd.omega[0]),
                                        float(bd.omega[-1]),
                                        phase_anchor=float(bd.phase_deg[0]))
-            except Exception:       # the sketch is a bonus, never a failure
+            except Exception:       # the sketch is a bonus, never a failure  # noqa: BLE001
                 asym = None
         if asym is not None:
             draw_asymptotes(pi_mag, asym.magnitude, COLORS[0],
@@ -291,7 +291,7 @@ class FrequencyTab(QWidget, GuardedPanel):
             try:
                 t_mag, _ = response(self._arch.compl_sensitivity(), np.array([bd.wr]))
                 mr_dB = 20 * np.log10(max(float(t_mag[0]), 1e-10))
-            except Exception:
+            except Exception:  # noqa: BLE001
                 mr_dB = float("nan")
             if np.isfinite(mr_dB):
                 freq_marker(pi_mag, bd.wr, mr_dB, symbol="star", color=role_colour("highlight"))

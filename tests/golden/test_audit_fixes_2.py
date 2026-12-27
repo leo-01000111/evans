@@ -207,3 +207,29 @@ def test_a_whole_number_past_2_53_is_a_double(code):
     results = session.run_script(code, "matlab")
     assert not [r.error for r in results if r.error]
     assert session.namespace["x"] is True
+
+
+# ── verdicts that were guesses ──────────────────────────────────────
+
+def test_stability_is_not_claimed_when_the_poles_cannot_be_computed(
+        monkeypatch):
+    from evans.core import freqresp
+
+    def fails(_sys):
+        raise ValueError("no poles")
+
+    monkeypatch.setattr(freqresp.ctl, "poles", fails)
+    stable, known, note = freqresp._closed_loop_stability(None, None, 6.0, 45.0)
+    assert not stable and not known and "could not be computed" in note
+
+
+def test_state_feedback_does_not_offer_an_nbar_that_cannot_work():
+    import control as ctl
+
+    from evans.core.statefbk import place
+    A, B = [[0, 1], [-2, -3]], [[0], [1]]
+    follows = place(ctl.ss(A, B, [[1, 0]], 0), [-2, -5])
+    assert follows.Nbar == pytest.approx(10) and not follows.notes
+    blocked = place(ctl.ss(A, B, [[0, 1]], 0), [-2, -5])    # a zero at s = 0
+    assert "no Nbar" in blocked.summary()
+    assert "unity DC gain" not in blocked.summary()

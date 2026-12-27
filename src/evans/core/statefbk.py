@@ -58,8 +58,9 @@ class FeedbackDesign:
             f"{self.method}: K = {np.array2string(self.K, precision=4)}",
             f"closed-loop eigenvalues: "
             f"{np.array2string(self.eigenvalues, precision=4)}",
-            f"Nbar (for unity DC gain) = {self.Nbar:.5g}",
         ]
+        if not any(n.startswith("no Nbar") for n in self.notes):
+            lines.append(f"Nbar (for unity DC gain) = {self.Nbar:.5g}")
         if self.requested is not None:
             error = np.max(np.abs(np.sort_complex(self.eigenvalues) -
                                   np.sort_complex(self.requested)))
@@ -285,15 +286,19 @@ def reference_scaling(sys: ctl.StateSpace, K: np.ndarray) -> float:
     correction computed from the *nominal* model, so it removes steady-state
     error only as far as the model is right — unlike an integrator, which
     removes it regardless. :func:`lqi` is the robust alternative.
+
+    1 when no scaling can do it (see :func:`_unity_gain`).
     """
-    try:
-        loop = closed_loop(sys, K, 1.0)
-        dc = float(np.atleast_2d(ctl.dcgain(loop))[0, 0])
-    except Exception:
-        return 1.0
+    return _unity_gain(sys, K) or 1.0
+
+
+def _unity_gain(sys, K) -> float | None:
+    """The scaling for a DC gain of 1, or None: a plant with a zero at the
+    origin gives a constant reference no output at all."""
+    dc = float(np.real(np.atleast_2d(ctl.dcgain(closed_loop(sys, K, 1.0)))[0, 0]))
     if not np.isfinite(dc) or abs(dc) < 1e-12:
-        return 1.0
-    return float(1.0 / dc)
+        return None
+    return 1.0 / dc
 
 
 def control_effort(sys: ctl.StateSpace, K: np.ndarray, Nbar: float,
@@ -351,12 +356,17 @@ def unweighted_axis_modes(A: np.ndarray, Q: np.ndarray,
 
 
 def _assemble(sys, K, method: str, requested=None) -> FeedbackDesign:
-    Nbar = reference_scaling(sys, K)
+    Nbar = _unity_gain(sys, K)
+    notes = []
+    if Nbar is None:
+        Nbar = 1.0
+        notes.append("no Nbar makes the output follow a constant reference: "
+                     "the closed loop's DC gain is zero or infinite")
     loop = closed_loop(sys, K, Nbar)
     return FeedbackDesign(
         K=K, closed_loop=loop,
         eigenvalues=np.atleast_1d(np.linalg.eigvals(np.asarray(loop.A))),
-        requested=requested, Nbar=Nbar, method=method,
+        requested=requested, Nbar=Nbar, method=method, notes=notes,
     )
 
 

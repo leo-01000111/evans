@@ -66,7 +66,7 @@ def check_raises(label, fn, exc_type):
         print(f"       refused: {str(exc)[:66]}...")
         results.append((label, True, []))
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"{FAIL} {label}  (wrong exception {type(exc).__name__})")
         results.append((label, False, [str(exc)]))
         return False
@@ -94,7 +94,7 @@ def check(label, fn, *expect_keys):
         print(f"{tag} {label}{detail}")
         results.append((label, True, issues))
         return val
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"{FAIL} {label}")
         print(f"       {type(exc).__name__}: {exc}")
         results.append((label, False, [str(exc)]))
@@ -122,7 +122,7 @@ for name, g in [("1st-order", G1), ("2nd-order", G2), ("double-int", G_dbl_int)]
     try:
         s = factored_str(g)
         print(f"  {name}: {s}")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"  {FAIL} factored_str({name}): {exc}")
 
 print("\nanalyse() samples:")
@@ -130,7 +130,7 @@ for name, g in [("1st-order", G1), ("2nd-order", G2), ("unstable", G_unstable)]:
     try:
         info = analyse(g)
         print(f"  {name}: poles={[f'{p.value:.3g}' for p in info.poles]}  stable={info.stable}")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"  {FAIL} analyse({name}): {exc}")
 
 
@@ -281,7 +281,7 @@ try:
         print(f"  WARNING: unstable CL poles: {unstable}")
     else:
         print("  All poles in LHP ✓")
-except Exception as exc:
+except Exception as exc:  # noqa: BLE001
     print(f"  {FAIL} pole computation: {exc}")
 
 

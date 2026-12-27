@@ -365,7 +365,7 @@ def sample_rate_sweep(sys, sample_times, method: str = "zoh",
     wc = float("nan")
     try:
         wc = float(ctl.stability_margins(sys)[4])
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
 
     out = {}
@@ -381,7 +381,7 @@ def sample_rate_sweep(sys, sample_times, method: str = "zoh",
         if close_loop:
             try:
                 analysed = ctl.feedback(discrete, 1)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 out[dt] = {"error": f"could not close the loop: {exc}"}
                 continue
 

@@ -559,13 +559,13 @@ def analyse(sys: ctl.StateSpace) -> StateSpaceInfo:
     notes: list[str] = []
     try:
         zeros = zeros_of(sys)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         zeros = np.zeros(0, dtype=complex)
         notes.append(f"the zeros could not be computed: {exc}")
 
     try:
         dc = float(np.atleast_2d(ctl.dcgain(sys))[0, 0])
-    except Exception:
+    except Exception:  # noqa: BLE001
         dc = float("nan")
 
     n_min = sys.nstates

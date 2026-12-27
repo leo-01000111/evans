@@ -207,7 +207,7 @@ def _margins(tf, mag, phase_deg, omega):
     try:
         pm_deg, gm_dB, wpc, wgc, _sm, _wms = stability_margins(tf)
         return pm_deg, gm_dB, wpc, wgc, loop_margins(tf).dm[0]
-    except Exception:
+    except Exception:  # noqa: BLE001
         pm_deg, gm_dB, wpc, wgc = _margins_from_samples(mag, phase_deg, omega)
         delay = np.radians(pm_deg % 360.0) / wgc if wgc > 0 else np.inf
         return pm_deg, gm_dB, wpc, wgc, float(delay)
@@ -253,7 +253,7 @@ def _closed_loop_shape(cl_tf, omega) -> tuple[float, float, float]:
         return float("nan"), float("nan"), float("nan")
     try:
         mag, _ = response(cl_tf, omega)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return float("nan"), float("nan"), float("nan")
 
     # A resonant peak exists only if the maximum of |T| is interior to the
@@ -283,7 +283,7 @@ def _peak(tf, omega) -> tuple[float, float]:
         return float("nan"), float("nan")
     try:
         mag, _ = response(tf, omega)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return float("nan"), float("nan")
     i = int(np.argmax(mag))
     return float(mag[i]), float(omega[i])
@@ -303,12 +303,14 @@ def _closed_loop_stability(L, cl_tf, gm_dB, pm_deg) -> tuple[bool, bool, str]:
             poles = np.atleast_1d(ctl.poles(cl_tf))
             if len(poles):
                 return bool(all(p.real < 0 for p in poles)), True, ""
-        except Exception:
+        except Exception:  # noqa: BLE001
             pass
     try:
         P = int(sum(1 for p in np.atleast_1d(ctl.poles(L)) if p.real > 0))
-    except Exception:
-        P = 0
+    except Exception:                                      # noqa: BLE001
+        return False, False, (
+            "The poles could not be computed, so the margins alone do not "
+            "say whether the closed loop is stable.")
     margins_ok = bool(gm_dB > 0 and pm_deg > 0)
     if P > 0:
         return False, False, (
@@ -321,14 +323,14 @@ def _closed_loop_stability(L, cl_tf, gm_dB, pm_deg) -> tuple[bool, bool, str]:
 def _safe_unity_feedback(tf):
     try:
         return ctl.feedback(tf, ctl.TransferFunction([1], [1]))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
 def _safe_sensitivity(tf):
     try:
         return ctl.feedback(ctl.TransferFunction([1], [1]), tf)
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -369,7 +371,7 @@ def nyquist(
         _pm, _gm, _wpc, _wgc, sm, wms = stability_margins(tf)
         if np.isfinite(sm):
             modulus_margin, w_modulus = float(sm), float(wms)
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
 
     N, P, on_axis = _encirclements(tf)

@@ -131,7 +131,7 @@ def probe(names: list[str] | None, slow: float):
             line = f"{name}({text})"
             try:
                 fn = rt.lookup(name, rt.ns, rt.ns, dispatch=False)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 break
             start = time.perf_counter()
             calls += 1

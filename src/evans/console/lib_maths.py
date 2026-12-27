@@ -898,7 +898,7 @@ class MathLibrary:
             raise MatlabError("convhull: Evans works in the plane only.")
         try:
             hull = ConvexHull(P)
-        except Exception:                       # QhullError
+        except Exception:                       # QhullError  # noqa: BLE001
             raise MatlabError("Error computing the convex hull. The points "
                               "may be collinear.") from None
         k = np.append(hull.vertices, hull.vertices[0]) + 1.0

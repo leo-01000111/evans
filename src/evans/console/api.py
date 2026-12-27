@@ -450,7 +450,7 @@ def margin(sys):
         # sits at 0 rad/s and Pm is -180 there.
         try:
             dc = complex(sys(0.0))
-        except Exception:
+        except Exception:  # noqa: BLE001
             dc = None
         if dc is not None and abs(dc - 1.0) < 1e-9:
             pm, wgc = -180.0, 0.0

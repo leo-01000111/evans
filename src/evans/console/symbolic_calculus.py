@@ -206,7 +206,7 @@ def equations_to_matrix(rt, *args, nargout=1):
         names = symvar(Sym(sp.ImmutableMatrix([eqs])))
     try:
         A, b = sp.linear_eq_to_matrix(eqs, names)
-    except Exception:                       # NonlinearError
+    except Exception:                       # NonlinearError  # noqa: BLE001
         raise MatlabError("Unable to convert to matrix form because the "
                           "system does not seem to be linear.") from None
     return (Sym(A), Sym(b)) if nargout >= 2 else Sym(A)

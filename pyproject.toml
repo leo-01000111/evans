@@ -85,7 +85,7 @@ target-version = "py312"
 exclude = ["Inspiration"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+select = ["E", "F", "W", "I", "UP", "B", "BLE001"]
 ignore = [
     "E501",   # long lines are usually a docstring explaining a subtlety
     "B008",   # Qt idioms pass constructed objects as defaults

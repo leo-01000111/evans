@@ -536,7 +536,7 @@ def _match_branches(previous: np.ndarray | None,
         from scipy.optimize import linear_sum_assignment
         _, order = linear_sum_assignment(cost)
         return cur[order]
-    except Exception:
+    except Exception:  # noqa: BLE001
         return cur
 
 
@@ -645,7 +645,7 @@ def _estimate_max_K(L: ctl.TransferFunction) -> float:
         spread = max([abs(p) for p in poles] + [abs(z) for z in zeros] + [1.0])
         order_excess = max(len(poles) - len(zeros), 1)
         return float(max(10.0 * spread ** order_excess, 10.0))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return 50.0
 
 

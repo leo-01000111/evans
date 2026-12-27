@@ -156,7 +156,7 @@ def internal_stability(model: Model, tol: float = 1e-6,
     for in_id in model.inputs:
         try:
             mat = _alg.transfer_matrix(model, in_id)
-        except Exception:                      # ill-posed → caller sees it via modes
+        except Exception:                      # ill-posed → caller sees it via modes  # noqa: BLE001
             continue
         for out_id in model.outputs:
             tf = mat.get(out_id)

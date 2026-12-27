@@ -350,7 +350,7 @@ class BlockEditor(QWidget):
             return
         try:
             tf = self._parse()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self._info_label.setText(f"❌ Parse error: {exc}")
             return
         self._current_tf = tf
@@ -387,5 +387,5 @@ class BlockEditor(QWidget):
                        if self._closed_loop else "")
                     + f"{mp} | DC = {dc} | Type {info.system_type}")
             self._info_label.setText(text)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self._info_label.setText(f"(error: {exc})")

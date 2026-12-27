@@ -450,7 +450,7 @@ def ramp_response(
         t = _auto_tspan(tf)
     try:
         t_out, y_out = _respond("ramp", tf, t)
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Fallback: simulate via scipy
         u = slope * t
         resp = _simulate(tf, t, u)
