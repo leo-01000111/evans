@@ -2959,16 +2959,8 @@ def _promote_models(a, b):
         else:
             a = _real(a, "model arithmetic")
     if _is_lti(a) and _is_lti(b):
-        from .api import _improper
-        if _improper(a) or _improper(b):
-            from .api import _rank_up
-            return _rank_up(a, b)
-        if isinstance(a, ctl.StateSpace) and isinstance(
-                b, ctl.TransferFunction):
-            b = to_ss(b)
-        elif isinstance(b, ctl.StateSpace) and isinstance(
-                a, ctl.TransferFunction):
-            a = to_ss(a)
+        from .api import _rank_up
+        return _rank_up(a, b)
     return a, b
 
 

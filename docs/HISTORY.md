@@ -3949,10 +3949,16 @@ What is missing is what ties it together:
 
 - [x] **Models with several inputs and outputs, part of v2's 2.1** (2026-12-27, 1.0.5). **S**
       `step` and `impulse` draw one panel for each pair, `stepinfo` and `zpkdata` answer for
-      each, and commands for one channel say so (`tests/test_channel_panels.py`). The grids of
-      `bode` and `nyquist` are still to do.
+      each, and commands for one channel say so (`tests/test_channel_panels.py`).
 
 - [x] **Large integers and large open models, v2's 1.17 and part of 1.10** (2026-12-27,
       1.0.6). **S** 64-bit integers past 2^53 are worked out in whole numbers when a double
       cannot hold them (`numtypes.exact_binary`). The canvas draws what a command changed
       once, at its end (`CanvasBridge.hold` and `settle`), as one undo step.
+
+- [x] **Matrices of transfer functions and a first course's commands, v2's 1.12, 2.1 and 2.3**
+      (1.1). **L** `core/interconnect.py` realises a matrix of transfer functions, so `ss`,
+      `feedback`, `zero`, `inv`, `minreal`, `norm`, `c2d`, `d2c` and `lsim` take one without
+      Slycot. `bode`, `nyquist`, `nichols` and `bodemag` draw a panel for each pair. New:
+      `sigma`, `residue`, `gensig`, `connect` and about 20 more. The tests are in
+      `tests/test_transfer_matrices.py` and `tests/test_course_commands.py`.

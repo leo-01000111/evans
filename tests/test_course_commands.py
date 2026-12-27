@@ -77,7 +77,6 @@ def test_the_answer_follows_from_the_definition(line):
     ("residue([1 2], 0)", "denominator"),
     ("gensig('noise', 1)", "'sine', 'square' or 'pulse'"),
     ("piddata(tf(1, [1 1 1]))", "not a PID"),
-    ("bodemag(ss(eye(2)))", "sigma(G)"),
     ("rlocfind(tf(1, [1 1]))", "Give the point"),
     ("sumblk('e r')", "not a sum"),
     ("connect(tf(1, [1 1]), 'r', 'y')", "needs names"),

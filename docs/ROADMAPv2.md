@@ -96,7 +96,7 @@ heading's "N open" and this table must equal the `[ ]` items counted.*
 | Section | Open | Next |
 |---|---|---|
 | Phase 1, trust | 12 | 1.10, what the 2026-12-04 bug hunt left open; 1.2 |
-| Phase 2, teaching and analysis | 19 | 2.17, watch students on the Start page; then 2.1 and 2.2 |
+| Phase 2, teaching and analysis | 17 | 2.17, watch students on the Start page; then 2.2 |
 | Phase 3, other people's MATLAB code | 19 | 3.19, what the course run left |
 | Phase 4, Simulink for daily use | 25 | 4.0, Cedric inside subsystems; 4.1, the speed benchmark |
 | Phase 5, plotting | 0 | |
@@ -120,19 +120,11 @@ and the help-page batches. No scheduled LLM agents that read code looking for bu
 **Done when** (for each release): the probe reads 0 raw errors; every callable name has a
 help page or is on the shrinking allowed list.
 
-- [ ] **1.12 MIMO models need Slycot (bug loop round 2, 2026-12-12).** **L**
-      python-control without Slycot cannot do MIMO `feedback`, `zero`/`zpkdata`,
-      `step`/`impulse`/`initial`/`stepinfo` of a MIMO `tf`, `ss`/`minreal`/`tf2ss`/`norm`/`inv`
-      of one, `margin`/`allmargin`/`bandwidth`/`pzmap`/`rlocus`, or `tfdata`/`ss2tf`/`errconst`
-      of a MIMO `ss`. Round 2 turned every one of these leaks into one clean message
-      ("This operation is not supported for MIMO models in Evans yet ...",
-      `matlab_runtime.MIMO_MESSAGE`, tickets 109, 110, 138-140); the capability itself is
-      the open work: either ship Slycot (a compiled dependency, hard on Windows) or write
-      the MIMO paths ourselves (a transfer-function matrix to state space by minimal
-      realisation, `zero` by the Rosenbrock matrix, the loop `feedback` as a matrix
-      inverse). Also open from the same round: `plot(1:3,'foo')` (an invalid line
+- [ ] **1.12 Left over from bug loop round 2 (2026-12-12).** **S** (Models with several
+      inputs and outputs are done, 1.1; `margin` and `rlocus` of one are refused, as they
+      have no meaning.) `plot(1:3,'foo')` (an invalid line
       specification) still draws; `containers.Map({'a','b'},{1,2}).ValueType` and the
-      `KeyType` of `containers.Map(int32(1),5)` are Evans's guess (MathWorks' page does not
+      `KeyType` of `containers.Map(int32(1),5)` are Evans's guess (the documentation does not
       say); a transfer function with a delay in `kalman` is refused for discrete models
       (use `lqe`).
 - [ ] **1.2 `persistent` in the MATLAB Function block keeps no memory.** Checked
@@ -232,7 +224,7 @@ help page or is on the shrinking allowed list.
       chattering limit. It needs a stepper that carries on across events (or a much
       cheaper model evaluation), checked against the results of today; goes with 4.1.
 
-## Phase 2 — Teaching and the analysis workflow **19 open**
+## Phase 2 — Teaching and the analysis workflow **17 open**
 
 What a student in a control course does: enter a plant, see its responses, design a
 controller against limits, and write it up. The first items remove the known
@@ -247,20 +239,11 @@ limits by dragging on the panes.
 - [ ] **2.17 Watch a few real students use the Start page** and note what they try
       first and where they get stuck. Cheap, and it should come before the larger
       Analyse items. **S**
-- [ ] **2.1 MIMO `bode`, `nyquist` and `nichols`.** `bode(G)` of a 2×2 model stops
-      with "plotting a MIMO model is not supported in Evans"; MATLAB draws an ny×nu
-      grid of panels. The numbers already work (`[m, p, w] = bode(G, w)` is `ny×nu×N`).
-      Needs a multi-panel figure, and system indexing (`G(1,2)` is "Indexing into a
-      system is not supported" today), so one pair can be plotted too. On the README's
-      *Known limitations*. **M**
 - [ ] **2.2 Time delays on a model:** `'InputDelay'`, `'OutputDelay'` and `'IODelay'`
       on `tf`, `ss` and `zpk`. Today they stop with an
       error and the `tf` help page points at `pade`. Store the delay exactly, use it
       where it is exact (frequency response, `margin`, the step response by shifting)
       and say where a Padé approximation is used. On the *Known limitations*. **M–L**
-- [ ] **2.3 Control and data functions the probe met:** `sigma` and `residue`, each
-      with MATLAB's calling forms and a help page. (`lyap`, `care`, `dare` and the rest
-      are done, 2026-12-23.) **S**
 - [ ] **2.4 Limits tuning on a worker thread.** The search takes 3 to 4 s and freezes
       the window. **S**
 - [ ] **2.5 Time-domain limits: undershoot, delay time and peak time.** Undershoot is a

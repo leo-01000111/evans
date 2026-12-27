@@ -17,13 +17,16 @@ s0 = 0.3 + 1i; F = evalfr(G, s0); I = eye(2);
 
 
 @pytest.mark.parametrize("claim", [
-    "P = ss(G); near(evalfr(P, s0), F) && order(P) == 5",
+    "P = ss(G); near(evalfr(P, s0), F) && order(P) == 4",
     "P = ss(Z); near(evalfr(P, s0), evalfr(Z, s0)) && order(P) == 4",
     # (s+1)^-2 - 2/((s+2)(s+3)) is zero where s^2 - s - 4 is.
     "near(sort(zero(G)), sort(roots([1 -1 -4]))) && iscolumn(zero(G))",
     "T = feedback(G, I); near(evalfr(T, s0), (I + F)\\F) && strcmp(class(T), 'tf')",
     "T = feedback(G, I, 1); near(evalfr(T, s0), (I - F)\\F)",
     "T = feedback(G, ss(Z)); near(evalfr(T, s0), (I + F*evalfr(Z, s0))\\F)",
+    "S = feedback(1, G(1, 1)); near(evalfr(S, s0), 1/(1 + F(1, 1)))",
+    "P = G*ss(Z); near(evalfr(P, s0), F*evalfr(Z, s0))",
+    "S = feedback(I, G); near(evalfr(S, s0), inv(I + F))",
     "K = tf({5 0; 0 5}, {[1 0] 1; 1 [1 0]}); near(dcgain(feedback(G*K, I)), I)",
     "near(evalfr(inv(G), s0), inv(F))",
     "D = c2d(G, 0.1); near(evalfr(D, 0.9i), evalfr(c2d(ss(G), 0.1), 0.9i)) && D.Ts == 0.1",

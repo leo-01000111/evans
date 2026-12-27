@@ -201,10 +201,10 @@ def _rank_up(a, b):
             y = ctl.tf(y)
             return (x, y) if x is a else (y, x)
     if isinstance(a, ctl.StateSpace) and isinstance(b, ctl.TransferFunction):
-        b = _to_ss(b)
+        b = _to_ss(_realised(b))
     elif isinstance(b, ctl.StateSpace) and isinstance(
             a, ctl.TransferFunction):
-        a = _to_ss(a)
+        a = _to_ss(_realised(a))
     return a, b
 
 
@@ -244,7 +244,11 @@ def parallel(*systems):
 
 def feedback(forward, back=1, sign=-1):
     """Closed loop ``forward / (1 ∓ forward·back)``. Negative feedback by default."""
-    if not isinstance(back, (ctl.TransferFunction, ctl.StateSpace))             and np.size(back) == 0:
+    if not isinstance(forward, ctl.LTI) and np.size(forward) == 0:
+        raise _matlab_error("feedback: the forward path must be a model or a "
+                            "numeric gain, not an empty array.")
+    if not isinstance(back, (ctl.TransferFunction, ctl.StateSpace)) \
+            and np.size(back) == 0:
         from .matlab_runtime import MatlabError
         raise MatlabError("feedback: the feedback path must be a model or "
                           "a numeric gain, not an empty array.")
@@ -254,9 +258,9 @@ def feedback(forward, back=1, sign=-1):
                           "feedback) or -1 (negative feedback).")
     forward = _real_gain(forward, "feedback")
     back = _real_gain(back, "feedback")
-    ny, nu = forward.noutputs, forward.ninputs
-    size = ((back.noutputs, back.ninputs) if isinstance(back, ctl.LTI)
-            else np.atleast_2d(back).shape)
+    (ny, nu), size = (
+        (g.noutputs, g.ninputs) if isinstance(g, ctl.LTI)
+        else np.atleast_2d(g).shape for g in (forward, back))
     if size != (nu, ny):
         raise _matlab_error(
             f"feedback: the feedback path must be {nu} by {ny} here (outputs "

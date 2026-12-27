@@ -115,7 +115,10 @@ def _texts(x) -> list[str]:
 def _abcd(sys, name: str) -> ctl.StateSpace:
     if not _is_lti(sys):
         raise MatlabError(f"{name} needs a model.")
-    return sys if isinstance(sys, ctl.StateSpace) else to_ss(sys)
+    if isinstance(sys, ctl.StateSpace):
+        return sys
+    from .api import _realised
+    return to_ss(_realised(sys))
 
 
 def _lyapunov(solve, A, Q):
