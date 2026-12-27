@@ -52,7 +52,15 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Model data
 
-[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable) · [covar](covar) · [get](get) · [set](set) · [c2dOptions](c2dOptions) · [db](db) · [mag2db](mag2db) · [db2mag](db2mag) · [getPeakGain](getPeakGain) · [issiso](issiso) · [isct](isct) · [isdt](isdt) · [isproper](isproper) · [ss2ss](ss2ss) · [hinfnorm](hinfnorm)
+[tfdata](tfdata) · [zpkdata](zpkdata) · [ssdata](ssdata) · [evalfr](evalfr) · [freqresp](freqresp) · [isstable](isstable) · [covar](covar) · [get](get) · [set](set) · [c2dOptions](c2dOptions) · [db](db) · [mag2db](mag2db) · [db2mag](db2mag) · [getPeakGain](getPeakGain) · [issiso](issiso) · [isct](isct) · [isdt](isdt) · [isproper](isproper) · [ss2ss](ss2ss) · [hinfnorm](hinfnorm) · [gensig](gensig) · [lsiminfo](lsiminfo) · [ord2](ord2) · [filt](filt) · [piddata](piddata) · [db2pow](db2pow) · [pow2db](pow2db)
+
+## Block diagrams in code
+
+[connect](connect) · [sumblk](sumblk) · [append](append) · [augstate](augstate) · [reg](reg)
+
+## More on a model
+
+[bodemag](bodemag) · [sigma](sigma) · [rlocfind](rlocfind) · [tzero](tzero) · [d2d](d2d)
 
 ## Plot options
 
@@ -64,7 +72,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Maths
 
-[abs](abs) · [sqrt](sqrt) · [exp](exp) · [sum](sum) · [mean](mean) · [max](max) · [min](min) · [sort](sort) · [find](find) · [cumsum](cumsum) · [diff](diff) · [roots](roots) · [poly](poly) · [polyval](polyval) · [conv](conv) · [inv](inv) · [det](det) · [eig](eig) · [all](all) · [ceil](ceil) · [log10](log10) · [log2](log2) · [gt](gt) · [nan](nan) · [xor](xor) · [complex](complex) · [typecast](typecast) · [cummax](cummax) · [cummin](cummin) · [sec](sec) · [csc](csc) · [cot](cot) · [asinh](asinh) · [acosh](acosh) · [atanh](atanh) · [sind](sind) · [cosd](cosd) · [tand](tand) · [expm1](expm1) · [log1p](log1p) · [fft2](fft2) · [ifft2](ifft2) · [conv2](conv2) · [gammainc](gammainc) · [besselj](besselj) · [integral3](integral3) · [bvp4c](bvp4c) · [deval](deval) · [griddedInterpolant](griddedInterpolant) · [scatteredInterpolant](scatteredInterpolant) · [cart2pol](cart2pol) · [pdepe](pdepe) · [gallery](gallery) · [round](round) · [floor](floor) · [fix](fix) · [mod](mod) · [rem](rem) · [sign](sign) · [hypot](hypot) · [sin](sin) · [cos](cos) · [tan](tan) · [asin](asin) · [acos](acos) · [atan](atan) · [atan2](atan2) · [sinh](sinh) · [cosh](cosh) · [tanh](tanh) · [log](log) · [deg2rad](deg2rad) · [rad2deg](rad2deg) · [prod](prod) · [cumprod](cumprod) · [cumtrapz](cumtrapz) · [any](any) · [isnan](isnan) · [isinf](isinf) · [isfinite](isfinite) · [angle](angle) · [conj](conj) · [real](real) · [imag](imag) · [nextpow2](nextpow2) · [pow2](pow2) · [realsqrt](realsqrt) · [reallog](reallog) · [realpow](realpow) · [pol2cart](pol2cart) · [cart2sph](cart2sph) · [sph2cart](sph2cart) · [charpoly](charpoly) · [polyvalm](polyvalm) · [trigonometry](trigonometry) · [constants](constants)
+[abs](abs) · [sqrt](sqrt) · [exp](exp) · [sum](sum) · [mean](mean) · [max](max) · [min](min) · [sort](sort) · [find](find) · [cumsum](cumsum) · [diff](diff) · [roots](roots) · [poly](poly) · [polyval](polyval) · [conv](conv) · [inv](inv) · [det](det) · [eig](eig) · [all](all) · [ceil](ceil) · [log10](log10) · [log2](log2) · [gt](gt) · [nan](nan) · [xor](xor) · [complex](complex) · [typecast](typecast) · [cummax](cummax) · [cummin](cummin) · [sec](sec) · [csc](csc) · [cot](cot) · [asinh](asinh) · [acosh](acosh) · [atanh](atanh) · [sind](sind) · [cosd](cosd) · [tand](tand) · [expm1](expm1) · [log1p](log1p) · [fft2](fft2) · [ifft2](ifft2) · [conv2](conv2) · [gammainc](gammainc) · [besselj](besselj) · [integral3](integral3) · [bvp4c](bvp4c) · [deval](deval) · [griddedInterpolant](griddedInterpolant) · [scatteredInterpolant](scatteredInterpolant) · [cart2pol](cart2pol) · [pdepe](pdepe) · [gallery](gallery) · [round](round) · [floor](floor) · [fix](fix) · [mod](mod) · [rem](rem) · [sign](sign) · [hypot](hypot) · [sin](sin) · [cos](cos) · [tan](tan) · [asin](asin) · [acos](acos) · [atan](atan) · [atan2](atan2) · [sinh](sinh) · [cosh](cosh) · [tanh](tanh) · [log](log) · [deg2rad](deg2rad) · [rad2deg](rad2deg) · [prod](prod) · [cumprod](cumprod) · [cumtrapz](cumtrapz) · [any](any) · [isnan](isnan) · [isinf](isinf) · [isfinite](isfinite) · [angle](angle) · [conj](conj) · [real](real) · [imag](imag) · [nextpow2](nextpow2) · [pow2](pow2) · [realsqrt](realsqrt) · [reallog](reallog) · [realpow](realpow) · [pol2cart](pol2cart) · [cart2sph](cart2sph) · [sph2cart](sph2cart) · [charpoly](charpoly) · [polyvalm](polyvalm) · [trigonometry](trigonometry) · [constants](constants) · [residue](residue)
 
 ## Plotting
 
@@ -76,7 +84,7 @@ Each function has a page with its calling forms, a description of what Evans doe
 
 ## Text
 
-[disp](disp) · [fprintf](fprintf) · [sprintf](sprintf) · [num2str](num2str) · [mat2str](mat2str) · [int2str](int2str)
+[disp](disp) · [fprintf](fprintf) · [sprintf](sprintf) · [num2str](num2str) · [mat2str](mat2str) · [int2str](int2str) · [splitlines](splitlines)
 
 ## Session
 

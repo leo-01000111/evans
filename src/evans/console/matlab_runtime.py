@@ -2932,7 +2932,7 @@ def _lti_options(fn: str):
                 return sys
             opts = args[first:]
             for name, value in zip(opts[::2], opts[1::2], strict=False):
-                key = str(name).lower()
+                key = _LTI_SHORT.get(str(name), str(name)).lower()
                 if key in ("inputname", "outputname", "statename"):
                     if key == "statename" and not isinstance(
                             sys, ctl.StateSpace):
@@ -4924,8 +4924,11 @@ class Runtime:
         if any(_is_lti(x) for x in flat):
             if len(flat) == 1:
                 return flat[0]
-            raise MatlabError("Concatenating systems into a MIMO model is "
-                              "not supported.")
+            from ..core.interconnect import joined
+            try:
+                return joined(rows)
+            except (ValueError, TypeError) as exc:
+                raise MatlabError(f"Joining models: {exc}") from None
         if any(isinstance(x, (Str, StrArray)) for x in flat) \
                 and not any(isinstance(x, Cell) and not isinstance(
                     x, StrArray) for x in flat):
@@ -6608,6 +6611,7 @@ from .lib_cells import CellLibrary  # noqa: E402
 from .lib_classes import ClassLibrary  # noqa: E402
 from .lib_common import CommonLibrary  # noqa: E402
 from .lib_compat import CompatLibrary  # noqa: E402
+from .lib_control import ControlLibrary  # noqa: E402
 from .lib_dates import (  # noqa: E402
     CalDuration,
     DateLibrary,
@@ -6897,7 +6901,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                PlotLibrary, LanguageLibrary, TypesLibrary,
                ArgumentLibrary, HandleLibrary, MathLibrary, StringLibrary,
                CategoricalLibrary, MorePlotLibrary, CommonLibrary,
-               CompatLibrary):
+               CompatLibrary, ControlLibrary):
     """MATLAB's own functions, with MATLAB's shapes and argument rules."""
 
     def __init__(self, rt: Runtime) -> None:
@@ -11035,6 +11039,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         return out[:nargout] if nargout >= 2 else out[0]
 
     f_nyquistplot = f_nyquist
+    f_lsimplot = f_lsim
+    f_initialplot = f_initial
 
     @_named
     @_nargout
@@ -11059,6 +11065,8 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
         out = (self._siso_nd(10 ** (np.asarray(data.mag_dB) / 20)),
                self._siso_nd(data.phase_deg), np.asarray(data.omega))
         return out[:nargout] if nargout >= 2 else out[0]
+
+    f_nicholsplot = f_nichols
 
     def f_ngrid(self, *args):
         """
@@ -12004,7 +12012,7 @@ def _matlab_stepinfo(info: Struct, t: np.ndarray, y: np.ndarray) -> Struct:
 #: Properties tf/zpk/ss accept that change nothing Evans computes.
 _COSMETIC_LTI = {"name", "inputname", "outputname", "statename", "notes",
                  "userdata", "inputunit", "outputunit", "stateunit",
-                 "timeunit", "inputgroup", "outputgroup"}
+                 "timeunit", "inputgroup", "outputgroup", "u", "y"}
 
 
 def _function_arg(rt, f):
@@ -12130,13 +12138,16 @@ def _lti_property_names(sys) -> list[str]:
 
 
 _ZPK_NAMES = ("Z", "P", "K", "z", "p", "k")
+#: Short names of model properties.
+_LTI_SHORT = {"num": "Numerator", "den": "Denominator", "u": "InputName",
+              "y": "OutputName"}
 
 
 def _lti_property(sys, name: str):
     """``G.Numerator``, ``G.Ts``, ``P.A`` ...: MATLAB's properties of a
     model, read-only here. ``_MISSING`` when ``name`` is none of them."""
     dt = sys.dt
-    name = {"num": "Numerator", "den": "Denominator"}.get(name, name)
+    name = _LTI_SHORT.get(name, name)
     if name == "Ts":
         return -1 if dt is True else float(dt) if dt else 0
     if name == "TimeUnit":
@@ -12206,7 +12217,7 @@ def _lti_canonical(name: str) -> str:
 def _lti_set(sys, name: str, value):
     """A copy of model ``sys`` with property ``name`` set (``G.Ts = 0.1``,
     ``set(G, 'A', ...)``). Models are values: the original is unchanged."""
-    name = _lti_canonical({"num": "Numerator", "den": "Denominator"}.get(
+    name = _lti_canonical(_LTI_SHORT.get(
         name, name.upper() if name in _ZPK_NAMES else name))
     gain = next((g for g in ("Kp", "Ki", "Kd", "Tf")
                  if g.lower() == name.lower()), None)

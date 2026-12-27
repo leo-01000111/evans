@@ -8,7 +8,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Arrays and indexing
 
-`rosser`, `swapbytes`, `celldisp`, `cellplot`, `cplxpair`, `createArray`, `paddata`, `resize`, `trimdata`, `isregular`, `dictionary`
+`rosser`, `swapbytes`, `celldisp`, `cellplot`, `cplxpair`, `createArray`, `paddata`, `resize`, `trimdata`, `isregular`, `dictionary`, `ischange`, `islocalmax`, `islocalmin`
 
 ## Sparse and iterative solvers
 
@@ -20,7 +20,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Maths and numerics
 
-`rats`, `ellipj`, `primefactors`, `lsqlin`, `ga`, `patternsearch`, `particleswarm`, `simulannealbnd`, `interp3`, `interpn`, `griddatan`, `boundary`, `dsearchn`, `fminimax`, `fgoalattain`, `fseminf`, `optimvar`, `optimproblem`, `fcn2optimexpr`
+`rats`, `ellipj`, `primefactors`, `lsqlin`, `ga`, `patternsearch`, `particleswarm`, `simulannealbnd`, `interp3`, `interpn`, `griddatan`, `boundary`, `dsearchn`, `fminimax`, `fgoalattain`, `fseminf`, `optimvar`, `optimproblem`, `fcn2optimexpr`, `quadv`
 
 ## Differential equations
 
@@ -28,7 +28,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Strings
 
-`textwrap`, `num2hex`, `hex2num`, `strread`, `textread`
+`textwrap`, `num2hex`, `hex2num`, `strread`, `textread`, `extract`, `digitsPattern`, `lettersPattern`, `wildcardPattern`
 
 ## Tables, dates and categories
 
@@ -36,7 +36,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Language and functions
 
-`nargchk`, `lasterr`, `onCleanup`, `genvarname`, `mlock`, `munlock`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `metaclass`, `isjava`, `javaObject`, `pyrun`, `pyenv`, `import`, `functions`, `lasterror`, `superiorto`, `substr`, `isenum`
+`nargchk`, `lasterr`, `onCleanup`, `genvarname`, `mlock`, `munlock`, `rehash`, `pcode`, `mex`, `memoize`, `isargout`, `metaclass`, `isjava`, `javaObject`, `pyrun`, `pyenv`, `import`, `functions`, `lasterror`, `superiorto`, `substr`, `isenum`, `addCause`, `subsref`, `subsasgn`, `substruct`, `dbstack`, `dbstop`, `localfunctions`
 
 ## Files, dialogs and hardware
 
@@ -44,7 +44,7 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Plotting
 
-`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`
+`gco`, `polarplot`, `polaraxes`, `compass`, `feather`, `rose`, `pareto`, `ribbon`, `slice`, `isosurface`, `getframe`, `movie`, `refresh`, `camorbit`, `campos`, `camtarget`, `zoom`, `pan`, `datacursormode`, `linkprop`, `copyobj`, `scatterhistogram`, `heatmap`, `wordcloud`, `geoplot`, `geobubble`, `plotmatrix`, `plotyy`, `ezplot`, `bar3`, `bar3h`, `align`, `boxchart`, `bubblechart`, `bubblechart3`, `clabel`, `colorcube`, `contourc`, `copygraphics`, `exportapp`, `fontname`, `fontsize`, `frame2im`, `im2frame`, `gtext`, `meshz`, `pie3`, `polar`, `polarhistogram`, `polarscatter`, `rlim`, `thetalim`, `prism`, `rgbplot`, `rotate`, `smooth3`, `stackedplot`, `surfl`, `surfnorm`, `surf2patch`, `swarmchart`, `tetramesh`, `theme`, `xscale`, `yscale`, `xtickformat`, `ytickformat`, `ind2rgb`, `rgb2ind`, `refline`, `lsline`, `refcurve`, `gscatter`, `savefig`, `openfig`, `hgsave`, `cdfplot`
 
 ## Images
 
@@ -68,7 +68,11 @@ Typing one of these names gives the usual error with a sentence added saying so.
 
 ## Control and identification
 
-`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `sigma`, `sigmaplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `rlocfind`, `lqry`, `lqrd`, `kalmd`, `reg`, `augstate`, `connect`, `append`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `d2d`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`, `chgTimeUnit`, `getoptions`, `setoptions`, `hasdelay`, `lft`, `lqg`, `lqgreg`, `ss2zp`, `sumblk`, `zp2ss`, `bodemag`, `residue`, `filt`, `gensig`, `tzero`, `chgFreqUnit`, `idfrd`, `looptune`, `realp`, `genss`, `balredOptions`, `freqsep`, `spectralfact`, `xperm`, `delay2z`, `delayss`, `setDelayModel`, `passiveplot`, `getPassiveIndex`, `isPassive`, `getSectorIndex`, `diskmargin`, `linearSystemAnalyzer`, `controlSystemDesigner`, `pidTuner`, `pid2`, `pidstd2`, `make1DOF`, `make2DOF`, `getComponents`, `piddata`, `pidstddata`, `nicholsplot`, `hsvplot`, `lsimplot`, `initialplot`, `iopzmap`, `lsiminfo`, `loopsens`
+`tfest`, `arx`, `armax`, `oe`, `bj`, `n4sid`, `ssest`, `iddata`, `idtf`, `idss`, `idpoly`, `procest`, `compare`, `resid`, `pem`, `impulseest`, `spa`, `etfe`, `systune`, `hinfsyn`, `mixsyn`, `loopsyn`, `ncfsyn`, `musyn`, `robuststab`, `wcgain`, `ucover`, `mpc`, `mpcmove`, `linmod`, `dlinmod`, `findop`, `operspec`, `frd`, `fitfrd`, `iopzplot`, `dsort`, `esort`, `ssbal`, `prescale`, `rss`, `drss`, `lqry`, `lqrd`, `kalmd`, `sminreal`, `modred`, `stabsep`, `ctrbf`, `obsvf`, `ismimo`, `getdelay`, `totaldelay`, `absorbDelay`, `thiran`, `pidstd`, `pidtool`, `getIOTransfer`, `getLoopTransfer`, `chgTimeUnit`, `getoptions`, `setoptions`, `hasdelay`, `lft`, `lqg`, `lqgreg`, `ss2zp`, `sumblk`, `zp2ss`, `chgFreqUnit`, `idfrd`, `looptune`, `realp`, `genss`, `balredOptions`, `freqsep`, `spectralfact`, `xperm`, `delay2z`, `delayss`, `setDelayModel`, `passiveplot`, `getPassiveIndex`, `isPassive`, `getSectorIndex`, `diskmargin`, `pid2`, `pidstd2`, `make1DOF`, `make2DOF`, `getComponents`, `pidstddata`, `hsvplot`, `iopzmap`, `loopsens`, `dtmf`
+
+## Control and identification
+
+`tfest`, `dss`, `mktf`, `printsys`, `modalreal`, `bdschur`, `ltiblock`, `ureal`, `loopmargin`, `getGainCrossover`, `sectorplot`, `sampleBlock`, `evalSurf`, `frdata`, `getDelayModel`, `matchComplex`, `gcare`, `gdare`, `lyapchol`, `dlyapchol`, `h2syn`, `hinfstruct`, `normhinf`, `sparss`, `mechss`
 
 ## Symbolic
 
