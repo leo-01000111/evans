@@ -33,7 +33,8 @@ help pages, and a diagram you can work on from the keyboard.
 - A root locus marks the open-loop poles and zeros and is smooth where branches meet.
 - A Nyquist diagram of a loop with an integrator shows the part around -1, in the console
   and on Analyse.
-- `legend` honours every `'Location'`, and `[az, el] = view` reads the angle you turned a
+- `legend` goes where `'Location'` asks (on screen, the `outside` places stay just inside the
+  axes), and `[az, el] = view` reads the angle you turned a
   3-D plot to.
 - Long curves are thinned to the screen while they are drawn, so they move faster.
 
@@ -47,7 +48,7 @@ help pages, and a diagram you can work on from the keyboard.
 ### Console
 
 - `routh`, `jury`, `zn` and `errconst` print as a table or a structure.
-- Loops over plain numbers are 3 to 7 times faster.
+- Loops over plain numbers are faster.
 - A wrong closing bracket is an error at once, and scripts saved as UTF-16 open.
 
 ### Cedric

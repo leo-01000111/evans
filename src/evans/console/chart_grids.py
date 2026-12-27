@@ -14,7 +14,7 @@ import numpy as np
 
 from .figures import FigureSpec
 
-#: The closed-loop gains (dB) and phases (°) MATLAB's grids are drawn at.
+#: The closed-loop gains (dB) and phases (°) usually drawn on these charts.
 NYQUIST_DB = (-20, -10, -6, -4, -2, 0, 2, 4, 6, 10, 20)
 NICHOLS_DB = (6, 3, 1, 0.5, 0.25, 0, -1, -3, -6, -12, -20, -40)
 NICHOLS_DEG = (-1, -5, -10, -20, -30, -45, -60, -90, -120, -150)

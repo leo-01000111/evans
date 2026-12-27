@@ -6,6 +6,9 @@ body:
     id: what
     attributes:
       label: What do you want to do?
-      description: The exercise, lab or script it is for says more than the name of a command.
+      description: >-
+        Describe the task in your own words: that says more than the name of a
+        command. This page is public, so leave out private details and course
+        material that is not yours.
     validations:
       required: true
