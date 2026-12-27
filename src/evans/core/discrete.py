@@ -19,7 +19,7 @@ import control as ctl
 import numpy as np
 from scipy.linalg import logm
 
-from ..numerics import to_ss
+from ..numerics import own_units, to_ss
 from .stability import inside_stable_region
 from .tf_utils import ss_to_tf
 
@@ -65,6 +65,13 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp: float | None = None):
             held = _matched_at_origin(sys, dt)
             if held is not None:
                 return held
+        if method != "matched" and isinstance(sys, ctl.TransferFunction) \
+                and sys.ninputs == sys.noutputs == 1:
+            # In its own units, and back to coefficients without the digits
+            # lost to a very large or small gain.
+            small, pace, gain, _ = own_units(to_ss(sys))
+            H = ss_to_tf(ctl.sample_system(small, dt * pace, method=method))
+            return ctl.tf(H.num[0][0] * gain, H.den[0][0], dt)
         return ctl.sample_system(sys, dt, method=method)
     except Exception as exc:
         raise DiscreteError(f"discretisation failed: {exc}") from exc

@@ -35,6 +35,7 @@ from scipy.linalg import (
     solve_sylvester,
 )
 
+from ..numerics import own_units
 from .statespace import StateSpaceError
 
 
@@ -234,14 +235,18 @@ def gramian(sys: ctl.StateSpace, which: str = "c") -> np.ndarray:
 
     factor = which in ("cf", "of")
     kind = which[0] if factor else which
+    small, pace, gain, size = own_units(sys)
+    A, B, C = (np.atleast_2d(M) for M in (small.A, small.B, small.C))
     if kind == "c":
         Q = B @ B.T
         W = (solve_discrete_lyapunov(A, Q) if discrete
              else solve_continuous_lyapunov(A, -Q))
+        W = W * pace * size * size[:, None]
     elif kind == "o":
         Q = C.T @ C
         W = (solve_discrete_lyapunov(A.T, Q) if discrete
              else solve_continuous_lyapunov(A.T, -Q))
+        W = W / pace * (gain / size) * (gain / size)[:, None]
     else:
         raise ValueError(f"which must be 'c', 'o', 'cf' or 'of', "
                          f"got {which!r}")
@@ -315,6 +320,7 @@ def balanced_realization(sys: ctl.StateSpace) -> tuple[ctl.StateSpace, np.ndarra
     In balanced coordinates each state is equally hard to reach and easy to
     see, so "how important is this state" has a single answer.
     """
+    sys, pace, gain, _ = own_units(sys)
     Wc, Wo = gramian(sys, "c"), gramian(sys, "o")
     # Square-root balancing: numerically far better than forming Wc·Wo and
     # eigendecomposing it, which squares the condition number.
@@ -350,8 +356,10 @@ def balanced_realization(sys: ctl.StateSpace) -> tuple[ctl.StateSpace, np.ndarra
     s_sqrt = np.diag(1.0 / np.sqrt(sigma))
     T = Lc @ Vt.T @ s_sqrt
     Ti = s_sqrt @ U.T @ Lo.T
-    balanced = ctl.ss(Ti @ sys.A @ T, Ti @ sys.B, sys.C @ T, sys.D, sys.dt)
-    return balanced, sigma
+    half = np.sqrt(pace * gain)
+    balanced = ctl.ss(Ti @ sys.A @ T * pace, Ti @ sys.B * half,
+                      sys.C @ T * half, sys.D * gain, sys.dt)
+    return balanced, sigma * gain
 
 
 def _psd_sqrt(W: np.ndarray) -> np.ndarray:

@@ -51,7 +51,7 @@ import control as ctl
 import numpy as np
 
 from ..files import replacing
-from ..numerics import round_half_away, to_ss
+from ..numerics import own_units, round_half_away, to_ss
 from . import api
 from . import chars as _chars
 from . import numtypes as _nt
@@ -6658,13 +6658,17 @@ def _lti_norm(sys, p) -> float:
                           "2 or Inf.")
     poles = np.asarray(ctl.poles(sys))
     unstable = (np.any(np.abs(poles) >= 1 - 1e-12) if sys.isdtime()
-                else np.any(poles.real >= -1e-12))
+                else np.any(poles.real >= -1e-12 * min(
+                    1.0, np.abs(poles).max(initial=0.0))))
     if unstable:
         return math.inf
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return float(ctl.norm(sys, 2 if p == 2 else "inf"))
+        small, pace, gain, _ = own_units(to_ss(sys))
+        if p == 2:
+            return float(ctl.norm(small, 2)) * gain * math.sqrt(pace)
+        return float(ctl.norm(small, "inf")) * gain
 
 
 def _lti_inverse(sys):

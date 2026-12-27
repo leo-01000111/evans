@@ -255,3 +255,22 @@ def test_a_run_of_nanoseconds_or_days(build):
 
     np.testing.assert_allclose(run(1e-9), run(1.0), atol=5e-3)
     np.testing.assert_allclose(run(1e5), run(1.0), atol=5e-3)
+
+
+@pytest.mark.parametrize("a, g", [(1e-7, 1.0), (1e7, 1.0), (1.0, 1e-14), (1.0, 1e10)])
+@pytest.mark.parametrize("expression, time, gain", [
+    ("norm(G)", 0.5, 1), ("norm(G, Inf)", 0, 1), ("getPeakGain(G)", 0, 1),
+    ("hsvd(G)", 0, 1), ("dcgain(balred(ss(G), 2))", 0, 1),
+    ("dcgain(c2d(G, .1/a))", 0, 1), ("dcgain(c2d(G, .1/a, 'tustin'))", 0, 1),
+])
+def test_console_figures_in_other_units(expression, time, gain, a, g):
+    def value(a, g):
+        it = Interpreter()
+        out = list(it.run_matlab(
+            f"a = {a!r}; g = {g!r}; G = tf(9*g*a^2*[1 2*a], "
+            f"poly([-1+3i, -1-3i, -4]).*a.^(0:3)); q = {expression};"))
+        assert all(r.ok for r in out), out[-1].error
+        return np.ravel(it.variables()["q"])
+
+    np.testing.assert_allclose(
+        value(a, g) / (a ** time * g ** gain), value(1.0, 1.0), rtol=1e-3)

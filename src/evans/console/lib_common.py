@@ -18,7 +18,7 @@ import re
 import control as ctl
 import numpy as np
 
-from ..numerics import to_ss
+from ..numerics import own_units, to_ss
 from .lib_maths import _flat, _int, _trim, _whole
 from .lib_stats import _matrix, _out, _square
 from .matlab_runtime import (
@@ -518,11 +518,11 @@ class CommonLibrary:
         if sys.dt:
             w = np.linspace(0, np.pi / (1 if sys.dt is True else sys.dt),
                             4001)
-        s = _abcd(sys, "getPeakGain")
+        s, pace, *_ = own_units(_abcd(sys, "getPeakGain"))
         top = [np.linalg.norm(np.atleast_2d(s(np.exp(1j * v * float(sys.dt))
                                               if sys.dt else 1j * v)), 2)
                for v in w]
-        return gain, float(w[int(np.argmax(top))])
+        return gain, float(w[int(np.argmax(top))]) * pace
 
     f_hinfnorm = f_getPeakGain
 

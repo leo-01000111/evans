@@ -11,6 +11,10 @@ is on `main` but not released yet goes under Unreleased.
 
 ### Changed results (old → new)
 
+- `norm`, `getPeakGain`, `hsvd` and `balred` are right for very fast and very slow plants: at
+  1e7 rad/s, `norm(G, Inf)` could come out a thousand times too small.
+- `c2d` of a transfer function with a very large or very small gain keeps its digits (a gain
+  of 1e10 moved the DC gain by several percent).
 - Models that live for micro- or nanoseconds run as slower ones do: the Rate Limiter and
   Backlash blocks lagged 1 ms behind however short the run, and samples less than 1 ns apart
   were taken for one.

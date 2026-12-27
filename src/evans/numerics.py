@@ -39,3 +39,32 @@ def to_ss(sys) -> ctl.StateSpace:
             return ctl.ss(A, np.eye(n, 1), [num[1:] - num[0] * den[1:]],
                           [[num[0]]], sys.dt)
     return ctl.tf2ss(sys)
+
+
+def own_units(sys: ctl.StateSpace):
+    """
+    ``(small, pace, gain, size)``: the model in units of its own.
+
+    ``small`` counts time in ``1/pace`` seconds (a continuous model only) and
+    its output in ``gain``, with states of about one size, so ``sys(s)`` is
+    ``gain*small(s/pace)`` and a state of ``sys`` is ``size`` times one of
+    ``small``. In companion form a plant at 1e7 rad/s has entries from 1 to
+    1e21, and an equation solved with them loses every digit.
+    """
+    from scipy.linalg import matrix_balance
+
+    A, B, C, D = (np.array(M, dtype=float) for M in (sys.A, sys.B, sys.C, sys.D))
+    if not len(A):
+        return sys, 1.0, 1.0, np.ones(0)
+    pace = 1.0
+    if not ctl.isdtime(sys, strict=True):
+        pace = _power_of_two(np.abs(np.linalg.eigvals(A)).max())
+    A, (size, _) = matrix_balance(A / pace, permute=False, separate=True)
+    B, C = B / size[:, None] / pace, C * size
+    b, c = (_power_of_two(np.linalg.norm(M)) for M in (B, C))
+    gain = b * c
+    return (ctl.ss(A, B / b, C / c, D / gain, sys.dt), pace, gain, size * b)
+
+
+def _power_of_two(size: float) -> float:
+    return float(2.0 ** np.round(np.log2(size))) if size > 0 else 1.0
