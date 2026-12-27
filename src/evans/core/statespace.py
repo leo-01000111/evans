@@ -159,16 +159,51 @@ def modal_form(sys: ctl.StateSpace) -> ctl.StateSpace:
     # Judged with the states of about one size: in companion form at 1e4 rad/s
     # the rows of T span twelve decades. A repeated pole that lacks an
     # eigenvector comes out as nearly parallel ones: a double pole gives a
-    # condition number near 1e8, distinct poles stay far below.
+    # condition number near 1e8. Distinct poles of a model sampled fast come
+    # close to that too: they pass when the answer keeps the response.
     judged = vectors / own_units(sys)[3][:, None]
-    if np.linalg.cond(judged / np.linalg.norm(judged, axis=0)) > 1e6:
+    try:
+        out = similarity_transform(sys, T)
+        usable = (np.linalg.cond(judged / np.linalg.norm(judged, axis=0)) <= 1e6
+                  or (_distinct(eigenvalues, 1.0 if sys.isdtime(strict=True) else 0.0)
+                      and _same_response(sys, out)))
+    except (np.linalg.LinAlgError, StateSpaceError):
+        usable = False
+    if not usable:
         raise StateSpaceError(
             "A is defective or very close to it (it has no usable eigenvector "
             "basis), so it cannot be put in modal form. A repeated eigenvalue with too few "
             "eigenvectors needs a Jordan form, which is not numerically "
             "computable."
         )
-    return similarity_transform(sys, T)
+    return out
+
+
+def _distinct(poles, origin: float) -> bool:
+    """Whether every two poles are apart, next to their distance from where a
+    slow one lies (0, or 1 for a discrete model)."""
+    size = np.abs(poles - origin)
+    apart = np.abs(poles[:, None] - poles)
+    np.fill_diagonal(apart, np.inf)
+    return bool((apart > 1e-3 * np.maximum(size[:, None], size)).all())
+
+
+def _same_response(one: ctl.StateSpace, other: ctl.StateSpace) -> bool:
+    """Whether two models answer alike to six digits, at rest and at the
+    speed of each pole."""
+    discrete = ctl.isdtime(one, strict=True)
+    poles = np.linalg.eigvals(one.A).astype(complex)
+    if discrete:
+        poles = np.log(np.where(np.abs(poles) > 1e-9, poles, 1e-9))
+    size = np.abs(poles)
+    points = 1j * np.concatenate([size / 10, size, size * 3])
+    if discrete:
+        points = np.exp(np.minimum(np.abs(points), np.pi) * 1j)
+    eye = np.eye(len(one.A))
+    with np.errstate(all="ignore"):
+        a, b = (np.array([M.C @ np.linalg.solve(s * eye - M.A, M.B) for s in points])
+                for M in (one, other))
+    return bool(np.abs(a - b).max() <= 1e-6 * np.abs(a).max())
 
 
 def _canonical(sys: ctl.StateSpace, form: str) -> ctl.StateSpace:

@@ -412,3 +412,12 @@ def test_the_peak_gain_of_a_model_with_a_delay_step():
     (r,) = it.run_matlab("a = [norm(tf(1,[1 -.5 0],1),inf) norm(tf(1,[1 0 0],1),inf)];")
     assert r.ok, r.error
     np.testing.assert_allclose(np.ravel(it.variables()["a"]), [2, 1], rtol=1e-6)
+
+
+@pytest.mark.parametrize("poles, period", [
+    ([-1, -2, -3], 1e-3), ([-1, -2, -3], 2e-3), ([-1, -2, -3, -5], 0.01)])
+def test_distinct_poles_close_together_still_have_a_modal_form(poles, period):
+    den = np.poly(poles)
+    plant = to_ss(discrete.c2d(ctl.tf([2 * den[-1]], den), period))
+    modal = statespace.modal_form(plant)
+    np.testing.assert_allclose(np.squeeze(modal(1)), 2, rtol=1e-4)
