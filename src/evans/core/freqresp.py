@@ -18,7 +18,7 @@ import control as ctl
 import numpy as np
 
 from .margins import loop_margins
-from .tf_utils import dc_gain, origin_poles, ss_to_tf, stability
+from .tf_utils import dc_gain, origin_poles, ss_to_tf, stability, steady_gain
 
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
@@ -702,8 +702,7 @@ def _steady_gain(sys) -> float:
         return abs(dc_gain(sys))
     if origin_poles(sys) and not sys.dt:
         return math.inf
-    with np.errstate(all="ignore"):
-        return abs(complex(np.ravel(ctl.dcgain(sys))[0]))
+    return abs(float(steady_gain(sys)[0, 0]))
 
 
 def bandwidth(sys, dbdrop: float = -3.0) -> float:

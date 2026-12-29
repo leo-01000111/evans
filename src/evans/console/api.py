@@ -322,10 +322,8 @@ def dcgain(sys):
     if sys.ninputs == 1 and sys.noutputs == 1:
         if isinstance(sys, ctl.TransferFunction):
             return _tfu.dc_gain(sys)
-        return float(np.real(np.ravel(ctl.dcgain(sys))[0]))
-    with np.errstate(all="ignore"):
-        gain = np.asarray(ctl.dcgain(sys), dtype=complex)
-    return np.real(gain).reshape(sys.noutputs, sys.ninputs)
+        return float(_tfu.steady_gain(sys)[0, 0])
+    return _tfu.steady_gain(sys)
 
 
 class DampTable(tuple):

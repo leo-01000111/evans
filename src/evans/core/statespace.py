@@ -23,7 +23,7 @@ import control as ctl
 import numpy as np
 
 from ..numerics import own_units, to_ss
-from .tf_utils import PoleInfo, pole_info, ss_to_tf, strip_origin
+from .tf_utils import PoleInfo, pole_info, ss_to_tf, steady_gain, strip_origin
 
 
 class StateSpaceError(ValueError):
@@ -639,7 +639,7 @@ def analyse(sys: ctl.StateSpace) -> StateSpaceInfo:
         notes.append(f"the zeros could not be computed: {exc}")
 
     try:
-        dc = float(np.atleast_2d(ctl.dcgain(sys))[0, 0])
+        dc = float(steady_gain(sys)[0, 0])
     except Exception:  # noqa: BLE001
         dc = float("nan")
 

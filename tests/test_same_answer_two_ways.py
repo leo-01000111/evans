@@ -92,6 +92,42 @@ def test_round_off_on_top_does_not_cost_the_constant_term(p, kept):
     assert strip_origin(np.array(p, float)).tolist() == kept
 
 
+def test_an_integrator_is_infinite_on_any_machine():
+    """A singular to rounding gave −2.7e18 on a Mac and Inf on Windows."""
+    import control as ctl
+
+    from evans.console.api import dcgain
+
+    rng = np.random.default_rng(5)
+    for _ in range(300):
+        T = rng.normal(size=(3, 3)) + 3 * np.eye(3)
+        inv = np.linalg.inv(T)
+        A = inv @ np.diag([0.0, -2.0, -5.0]) @ T
+        B, C = inv @ np.array([[1.0], [1], [1]]), np.array([[1.0, 1, 1]]) @ T
+        assert dcgain(ctl.ss(A, B, C, 0)) == np.inf
+        assert dcgain(ctl.ss(A, B, -C, 0)) == -np.inf
+        # It does not reach the output: 1/2 + 1/5 is left.
+        hidden = np.array([[0.0, 1, 1]]) @ T
+        assert dcgain(ctl.ss(A, B, hidden, 0)) == pytest.approx(0.7)
+        both = dcgain(ctl.ss(A, np.hstack([B, -B]), np.vstack([C, hidden]),
+                             np.zeros((2, 2))))
+        np.testing.assert_allclose(both, [[np.inf, -np.inf], [0.7, -0.7]])
+        sampled = ctl.c2d(ctl.ss(A, B, C, 0), 0.01)
+        assert dcgain(sampled) == np.inf
+
+
+def test_a_slow_state_beside_a_fast_one_is_no_integrator():
+    import control as ctl
+
+    from evans.console.api import dcgain
+
+    G = ctl.ss(np.diag([-1e-8, -1e9]), [[1], [1]], [[1e-8, 0]], 0)
+    assert dcgain(G) == pytest.approx(1)
+    lags = ctl.ss(ctl.tf([24], np.poly([-1, -2, -3, -4])))
+    for Ts in (1e-3, 1e-5):
+        assert dcgain(ctl.c2d(lags, Ts)) == pytest.approx(1, rel=1e-6)
+
+
 # ──────────────────────────────────────────────────────────────
 #  A part of the time grid
 # ──────────────────────────────────────────────────────────────

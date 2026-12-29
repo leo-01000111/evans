@@ -24,6 +24,8 @@ sampled fast, and a window that fits a laptop screen.
   model can also be asked for some of its samples only, as in `impulse(Gd, 0:2*Ts:8)`.
 - `margin` and `allmargin` of a sampled state-space loop are right at fast rates. Four lags sampled
   at 0.2 ms gave infinite margins; the gain margin is 1.31 and the phase margin 14.7°.
+- `dcgain` of a state-space model with an integrator is `Inf`. It was often a number near 1e16,
+  with either sign.
 - A loop exactly on the edge of stability is called marginally stable in the Frequency tab, as in
   the status bar. Rounding used to decide between stable and unstable. `stepinfo` and the step
   metrics give no settling time for such a loop.
