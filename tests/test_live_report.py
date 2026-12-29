@@ -5,6 +5,7 @@ the HTML fallback, and the matplotlib renderings they rely on.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -188,3 +189,24 @@ def test_tex_folders_cover_the_default_installs():
     assert any("AppData" in f and "MiKTeX" in f for f in folders)
     assert any(f.startswith(r"C:\Program Files") and "MiKTeX" in f
                for f in folders)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a Windows search rule")
+@pytest.mark.parametrize("path", ["{real}", ".;{real}", ";{real}"])
+def test_a_program_lying_in_the_working_folder_is_never_the_tex_engine(
+        tmp_path, monkeypatch, path):
+    """A stranger's folder can hold a tectonic.exe beside the script."""
+    from evans.console.live import report
+
+    here, real = tmp_path / "sent", tmp_path / "tex"
+    for folder, names in ((here, ("tectonic", "pdflatex", "perl")),
+                          (real, ("pdflatex",))):
+        folder.mkdir()
+        for name in names:
+            (folder / f"{name}.exe").write_bytes(b"")
+    monkeypatch.chdir(here)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    monkeypatch.setenv("PATH", path.format(real=real))
+    monkeypatch.setattr(report, "tex_folders", lambda: [])
+    assert [(name, Path(where).parent) for name, where in
+            report.find_engines()] == [("pdflatex", real)]

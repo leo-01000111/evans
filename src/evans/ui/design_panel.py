@@ -172,7 +172,8 @@ class DesignPanel(QWidget):
             arch = self._arch
             self._tuner = PIDTuner(plant=arch.block_tf("G"),
                                    sensor=arch.block_tf("H"),
-                                   feedforward=arch.block_tf("K1"))
+                                   feedforward=arch.block_tf("K1"),
+                                   controller=arch.block_tf("K2"))
             self._tuner.changed.connect(self._on_tuner_changed)
             self._stack.addWidget(self._tuner)
             self._stale.discard("tuner")
@@ -249,7 +250,8 @@ class DesignPanel(QWidget):
         else:
             self.tuner.set_plant(arch.block_tf("G"),
                                  sensor=arch.block_tf("H"),
-                                 feedforward=arch.block_tf("K1"))
+                                 feedforward=arch.block_tf("K1"),
+                                 controller=arch.block_tf("K2"))
 
     def showEvent(self, event) -> None:              # noqa: N802 (Qt API)
         super().showEvent(event)
@@ -292,6 +294,8 @@ class DesignPanel(QWidget):
                            f"design-{what}/{self._gesture}", live)
         finally:
             self._applying = None
+        if what == "pid":
+            self.tuner.set_in_loop(self._arch.block_tf("K2"))
 
     def _controller(self, what: str):
         if what == "pid":

@@ -9,7 +9,7 @@ From a plant to working gains, with sliders or at the prompt.
 - **Response time**: to the left is slower and calmer, to the right faster.
 - **Transient behaviour**: from aggressive to robust.
 
-The controller goes into `K₂` as you move, so the panes beside the panel show the result at once. A whole drag is one step of Undo, and Reset goes back to the controller you had before.
+The first gains shown are a proposal: **Use these gains** puts them in the loop as they are. The controller goes into `K₂` as you move, so the panes beside the panel show the result at once. A whole drag is one step of Undo, and Reset goes back to the controller you had before.
 
 For a PID block in a diagram on Model, right-click it and choose **Tune…**.
 

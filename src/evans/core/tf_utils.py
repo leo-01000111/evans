@@ -95,6 +95,11 @@ def ss_to_tf(sys) -> ctl.TransferFunction:
     return ctl.tf(num, den, G.dt)
 
 
+def as_tf(sys) -> ctl.TransferFunction:
+    """``ctl.tf`` of a model, a state-space one through :func:`ss_to_tf`."""
+    return ss_to_tf(sys) if isinstance(sys, ctl.StateSpace) else ctl.tf(sys)
+
+
 def output_unit(A, B, row) -> float:
     """A power of two that brings an output much smaller than ``A`` near it."""
     size = float(np.linalg.norm(B) * np.linalg.norm(row))
@@ -459,10 +464,18 @@ def strip_origin(p: np.ndarray) -> np.ndarray:
     An integrator that went through a state-space model comes back as a pole
     at about eps times the fastest one. The test is relative to that pole, so
     it does not depend on the unit of time, and a merely slow pole passes.
+
+    Round-off left on top instead, ``4e-15 s³ + 5 s² + 20 s + 10``, reads as
+    a root near 1e15 rad/s, beside which the 10 would look like nothing. It
+    is set aside first: the constant term is then a value, not round-off.
     """
     p = np.array(p, dtype=float)
     size = np.abs(p[::-1])                            # lowest power first
     n = len(size) - 1
+    least = ROUND_OFF * float(np.max(size, initial=0.0))
+    if n > 1 and 0 < size[n] <= least < size[0]:
+        p[1:] = strip_origin(p[1:])
+        return p
     if n < 1 or not size[n]:
         return p
     with np.errstate(over="ignore", under="ignore"):

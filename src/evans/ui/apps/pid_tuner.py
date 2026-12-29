@@ -48,7 +48,9 @@ from ...core.pidtune import (
     PIDKind,
     TuneResult,
     crossover_for,
+    gains_text,
     phase_margin_for,
+    pid_form,
     tune,
 )
 from ...core.viewer import ResponseKind
@@ -94,6 +96,7 @@ class PIDTuner(QWidget, GuardedPanel):
                  kind: PIDKind | str = PIDKind.PI,
                  sensor: ctl.TransferFunction | None = None,
                  feedforward: ctl.TransferFunction | None = None,
+                 controller: ctl.TransferFunction | None = None,
                  parent=None) -> None:
         super().__init__(parent)
         self.setAccessibleName("PID tuner")
@@ -103,10 +106,14 @@ class PIDTuner(QWidget, GuardedPanel):
         #: panes the moment either is not.
         self._sensor = sensor
         self._feedforward = feedforward
+        #: K₂ as the loop has it, or None outside a loop. The gains shown are
+        #: only a proposal while they are not these.
+        self._in_loop = controller
         self.result: TuneResult | None = None
         #: The last limits-tuning outcome; cleared when a slider takes over.
         self.limits_result: LimitsResult | None = None
         self._quiet = True
+        self._by_hand = False
         self._plot_kind = ResponseKind.STEP
         self._plot_dirty = True
         self._plot_timer = QTimer(self)
@@ -180,6 +187,12 @@ class PIDTuner(QWidget, GuardedPanel):
         lay.addWidget(self._transient)
         lay.addWidget(_ends("aggressive", "robust"))
 
+        self._loop_note = QLabel()
+        self._loop_note.setWordWrap(True)
+        self._loop_note.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._loop_note.setAccessibleName("Controller in the loop")
+        lay.addWidget(self._loop_note)
+
         self._readout = QLabel()
         self._readout.setFont(theme.data_font(9))
         self._readout.setWordWrap(True)
@@ -187,6 +200,11 @@ class PIDTuner(QWidget, GuardedPanel):
         self._readout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self._readout.setAccessibleName("Tuning readout")
         lay.addWidget(self._readout)
+        self._use_btn = QPushButton("Use these gains")
+        self._use_btn.setAccessibleName("Use these gains")
+        self._use_btn.setToolTip("Put the proposed controller in the loop")
+        self._use_btn.clicked.connect(lambda: self.changed.emit(True))
+        lay.addWidget(self._use_btn, alignment=Qt.AlignLeft)
 
         reset = QPushButton("Reset sliders")
         reset.setAccessibleName("Reset sliders")
@@ -368,12 +386,45 @@ class PIDTuner(QWidget, GuardedPanel):
 
     def set_plant(self, plant: ctl.TransferFunction,
                   sensor: ctl.TransferFunction | None = None,
-                  feedforward: ctl.TransferFunction | None = None) -> None:
+                  feedforward: ctl.TransferFunction | None = None,
+                  controller: ctl.TransferFunction | None = None) -> None:
         """A new loop to tune for. Says nothing on `changed`."""
+        self._in_loop = controller
         self._plant = plant
         self._sensor = sensor
         self._feedforward = feedforward
         self.retune()
+
+    def set_in_loop(self, controller: ctl.TransferFunction) -> None:
+        """The controller the loop has now; the tuning stays as it is."""
+        self._in_loop = controller
+        self._say_what_is_in_the_loop()
+
+    @property
+    def is_proposal(self) -> bool:
+        """Whether the gains shown are not the ones in the loop."""
+        return (self._in_loop is not None and self.result is not None
+                and self.result.feasible
+                and not _same_tf(self.result.C, self._in_loop))
+
+    def _say_what_is_in_the_loop(self) -> None:
+        """
+        The loop's own gains above a proposal, so that nobody copies the
+        proposed ones next to plots of another controller.
+        """
+        proposal = self.is_proposal
+        self._use_btn.setVisible(proposal)
+        shown = self.result is not None and self.result.feasible
+        self._loop_note.setVisible(self._in_loop is not None
+                                   and (proposal or not shown))
+        if self._in_loop is None:
+            return
+        form = pid_form(self._in_loop)
+        now = "In the loop now: " + (
+            f"{form[0]}, {gains_text(form[1])}." if form
+            else "a controller that is not a PID.")
+        self._loop_note.setText(
+            f"{now}\nProposal, not in the loop yet:" if proposal else now)
 
     def set_kind(self, kind: PIDKind | str) -> None:
         """Choose the controller type. Says nothing on `changed`."""
@@ -456,8 +507,14 @@ class PIDTuner(QWidget, GuardedPanel):
     def _on_user_change(self, final: bool) -> None:
         if self._quiet:
             return
-        self.retune()
+        self._by_hand = True
+        try:
+            self.retune()
+        finally:
+            self._by_hand = False
         self.changed.emit(final)
+        if final:
+            self._say_what_is_in_the_loop()
 
     # ── tuning ──────────────────────────────────────────────────
 
@@ -490,6 +547,18 @@ class PIDTuner(QWidget, GuardedPanel):
                 f"{result.describe()}\n\n"
                 f"Move the response-time slider and the target moves with "
                 f"it. K₂ keeps the last controller that could be built.")
+        if not self._by_hand:           # the loop follows the hand at once
+            self._say_what_is_in_the_loop()
+
+
+def _same_tf(a: ctl.TransferFunction, b: ctl.TransferFunction) -> bool:
+    """Whether two SISO models are the same but for round-off."""
+    x = np.polymul(a.num[0][0], b.den[0][0])
+    y = np.polymul(b.num[0][0], a.den[0][0])
+    n = max(x.size, y.size)
+    x, y = (np.pad(p, (n - p.size, 0)) for p in (x, y))
+    return bool(np.allclose(x, y, rtol=1e-9,
+                            atol=1e-12 * max(np.abs(x).max(), np.abs(y).max())))
 
 
 def _settles(system: ctl.TransferFunction) -> bool:

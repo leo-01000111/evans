@@ -11,8 +11,10 @@ from __future__ import annotations
 import math
 
 import control as ctl
+import numpy as np
 import pytest
 
+from evans.console import api
 from evans.console.api import bandwidth
 
 
@@ -65,3 +67,38 @@ def test_a_discrete_system_is_searched_up_to_nyquist():
     slow = ctl.c2d(ctl.tf([1], [1, 1]), 2.0)   # Nyquist pi/2: may never drop
     w = bandwidth(slow)
     assert math.isinf(w) or w <= math.pi / 2.0
+
+
+@pytest.mark.parametrize("num,den,marks", [
+    ([1], [1, 0], ()),                               # an integrator
+    ([1], [1, 0, 0], ()),
+    ([10], [1, 6, 5, 0], ()),
+    ([500], [1, 50, 0], ()),
+    ([4], [1, 0, 4], ("BW",)),                       # undamped: no peak
+    ([1, 1], [1], ("BW",)),                          # an ideal PD never falls
+    ([1], [1, 1], ("peak", "BW")),
+    ([4], [1, 0.8, 4], ("peak", "BW")),
+])
+@pytest.mark.parametrize("dt", [0, 0.01])
+def test_the_bode_marks_agree_with_the_console(num, den, marks, dt):
+    """An integrator's plot used to be marked with its own left edge."""
+    from evans.core.collection import SystemCollection
+    from evans.core.viewer import Characteristic, ResponseKind, compute
+
+    G = ctl.tf(num, den)
+    if dt:
+        if len(num) > len(den):
+            pytest.skip("an ideal PD has no sampled form")
+        G = api.c2d(G, dt)
+    systems = SystemCollection()
+    systems.add("G", G)
+    data = compute(systems, ResponseKind.BODE,
+                   {Characteristic.PEAK_GAIN, Characteristic.BANDWIDTH})
+    shown = {m.short.split()[0]: m for m in data.marks}
+    wanted = set(marks)
+    w = api.bandwidth(G)
+    if not np.isfinite(w):
+        wanted.discard("BW")
+    assert set(shown) == wanted
+    if "BW" in wanted:
+        assert shown["BW"].x == pytest.approx(w)

@@ -27,7 +27,7 @@ from scipy.optimize import minimize_scalar
 
 from .freqresp import bode
 from .stability import RootLocusData, root_locus
-from .tf_utils import from_zpk
+from .tf_utils import as_tf, from_zpk
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 
 # ──────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ class Compensator:
         ``sisotool(G, C)`` opens with. ``K`` is the ratio of the leading
         coefficients, so ``C.tf()`` gives ``C`` back.
         """
-        C = ctl.tf(C) if isinstance(C, ctl.LTI) else ctl.tf(float(C), 1)
+        C = as_tf(C) if isinstance(C, ctl.LTI) else ctl.tf(float(C), 1)
         num = np.trim_zeros(np.atleast_1d(np.asarray(C.num[0][0], float)), "f")
         den = np.trim_zeros(np.atleast_1d(np.asarray(C.den[0][0], float)), "f")
         gain = float(num[0] / den[0]) if num.size else 0.0

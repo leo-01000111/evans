@@ -7,6 +7,35 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- An ideal PD or PID times a state-space plant keeps its integral and its exact zeros. `margin`,
+  `dcgain`, `errconst` and `stepinfo` of such a loop could be wrong without a warning:
+  `dcgain(feedback(pid(20,10,5)*ss([0 1;-2 -3],[0;1],[1 0],0),1))` gave 0 and now gives 1.
+- Bode plots no longer mark a bandwidth or a peak where there is none, as on a plant with an
+  integrator. The marks now agree with `bandwidth` and `getPeakGain`.
+
+### Changed
+
+- A decimal comma typed in a block's field, such as `0,5`, is refused with a hint. It was read as
+  the two values 0 and 5. Lists such as `2, 5` and `[0,5]` still work, and saved models load as
+  before.
+- The PID page of the Design panel says which controller is in the loop, and marks other gains as a
+  proposal. *Use these gains* puts them in the loop.
+- In a narrow pane, Compare and Plot share one *More* button.
+
+### Fixed
+
+- With two or four panes, opening the side panel made the window wider than a laptop screen.
+- `bandwidth` of a state-space model took several seconds.
+
+### Security
+
+- PDF Preview and PDF export no longer look for a TeX program in the folder of the open script.
+  Another person's folder could hold a program with that name, and Preview ran it without asking.
+
 ## 1.1.0 - 2026-12-27
 
 More commands of a first control course, and transfer functions with several inputs and outputs.

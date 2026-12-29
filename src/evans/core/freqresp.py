@@ -11,13 +11,14 @@ log-axis conversion; see :mod:`evans.ui.plots`.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import control as ctl
 import numpy as np
 
 from .margins import loop_margins
-from .tf_utils import ss_to_tf
+from .tf_utils import dc_gain, origin_poles, ss_to_tf
 
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
@@ -678,3 +679,79 @@ def _sharp_points(root: complex, zero: bool) -> list[float]:
         return [w, *near] if zero else []
     return [w + k * damping for k in (-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4)] + [
         size, float(np.sqrt(w * w - damping * damping))]
+
+
+# ──────────────────────────────────────────────────────────────
+#  Bandwidth and peak of a system itself
+# ──────────────────────────────────────────────────────────────
+
+def _steady_gain(sys) -> float:
+    """``|G(0)|`` (``|G(1)|``): infinite with an integrator."""
+    if isinstance(sys, ctl.TransferFunction):
+        return abs(dc_gain(sys))
+    if origin_poles(sys) and not sys.dt:
+        return math.inf
+    with np.errstate(all="ignore"):
+        return abs(complex(np.ravel(ctl.dcgain(sys))[0]))
+
+
+def bandwidth(sys, dbdrop: float = -3.0) -> float:
+    """
+    The first frequency at which the gain of ``sys`` falls ``dbdrop`` dB below
+    its DC gain. ``inf`` if it never does, ``nan`` if the DC gain is infinite
+    or zero. The console's ``bandwidth`` and the mark on a Bode plot.
+    """
+    dc = _steady_gain(sys)
+    if not np.isfinite(dc) or dc == 0.0:
+        return math.nan
+    target = dc * 10 ** (dbdrop / 20)
+    dt = sys.dt if ctl.isdtime(sys, strict=True) else None
+    w_max = math.pi / dt if dt else None
+
+    def gain(w) -> np.ndarray:
+        w = np.atleast_1d(np.asarray(w, dtype=float))
+        return np.abs(np.ravel(sys(1j * w if dt is None
+                                   else np.exp(1j * w * dt))))
+
+    # Bracket the first crossing on a dense log grid spanning every pole and
+    # zero, then refine it; a grid alone would be accurate to its spacing.
+    corners = np.abs(np.concatenate([ctl.poles(sys), ctl.zeros(sys)]))
+    corners = corners[corners > 0]
+    lo = (corners.min() if corners.size else 1.0) / 1e3
+    hi = w_max or (corners.max() if corners.size else 1.0) * 1e3
+    if lo >= hi:
+        lo = hi / 1e6
+    omega = np.logspace(np.log10(lo), np.log10(hi), 4000)
+    if dt:
+        omega = omega[omega <= w_max]
+    below = np.nonzero(gain(omega) < target)[0]
+    if not below.size:
+        return math.inf
+    i = int(below[0])
+    if i == 0:
+        return float(omega[0])
+    from scipy.optimize import brentq
+
+    return float(brentq(lambda w: float(gain(w)[0]) - target,
+                        omega[i - 1], omega[i], xtol=1e-14, rtol=1e-12))
+
+
+def gain_is_bounded(sys) -> bool:
+    """
+    Whether ``|G|`` has a largest value over frequency. It has none with a
+    pole on the axis (an integrator, an undamped pair) or with more zeros
+    than poles: a peak read off a plot would then be the plot's own edge.
+    """
+    if not np.isfinite(_steady_gain(sys)):
+        return False
+    if isinstance(sys, ctl.TransferFunction):
+        num, den = (np.trim_zeros(np.atleast_1d(np.asarray(c[0][0], float)), "f")
+                    for c in (sys.num, sys.den))
+        if not sys.dt and num.size > den.size:
+            return False
+    poles = np.atleast_1d(ctl.poles(sys))
+    if sys.dt:                                  # at z = 1 the DC gain told
+        poles = poles[np.abs(poles - 1) > 1e-6]
+        return not np.any(np.abs(np.abs(poles) - 1) < 1e-9)
+    turning = poles[np.abs(poles.imag) > 0]
+    return not np.any(np.abs(turning.real) <= 1e-9 * np.abs(turning))

@@ -1,7 +1,8 @@
 %% Speed control of a DC motor
 % The sheet: https://evans.leongorecki.eu/lab.html
-% Run one section at a time with Ctrl+Enter.
+% Run one section at a time with Ctrl+Enter, starting with section 1.
 
+%% 1. The motor on its own
 K = 0.04;     % torque constant (N m/A), also the back-EMF constant (V s/rad)
 R = 2;        % winding resistance (ohm)
 L = 0.02;     % winding inductance (H)
@@ -10,7 +11,6 @@ b = 1e-3;     % viscous friction (N m s/rad)
 
 s = tf('s');
 
-%% 1. The motor on its own
 % From the voltage (V) to the speed (rad/s).
 G = K/((L*s + R)*(J*s + b) + K^2)
 pole(G)

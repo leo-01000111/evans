@@ -35,7 +35,7 @@ import control as ctl
 import numpy as np
 
 from .freqresp import bode, response
-from .tf_utils import origin_poles, strip_origin
+from .tf_utils import as_tf, origin_poles, strip_origin
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 from .tuning import PIDParams, discrete_pid_tf, pid_tf
 
@@ -61,6 +61,41 @@ DEFAULT_TI_OVER_TD = 4.0
 #: Phase margin at the two ends of the transient-behaviour slider.
 PM_AGGRESSIVE = 45.0
 PM_ROBUST = 75.0
+
+
+def gains_text(params: PIDParams) -> str:
+    """``Kp = 2   Ki = 0.5``: the gains, without those that are zero."""
+    return (f"Kp = {params.Kp:.5g}"
+            + (f"   Ki = {params.Ki:.5g}" if params.Ki else "")
+            + (f"   Kd = {params.Kd:.5g}" if params.Kd else "")
+            + (f"   Tf = {params.Tf:.5g}" if params.Tf else ""))
+
+
+def pid_form(C) -> tuple[str, PIDParams] | None:
+    """
+    The type and gains of a controller that is ``Kp + Ki/s + Kd s/(Tf s+1)``,
+    or None when it is something else (a lag, two leads).
+    """
+    num = np.trim_zeros(np.atleast_1d(np.asarray(C.num[0][0], float)), "f")
+    den = np.trim_zeros(np.atleast_1d(np.asarray(C.den[0][0], float)), "f")
+    if not num.size or C.dt:
+        return None
+    integral = bool(den.size > 1 and den[-1] == 0)
+    lag = den[:-1] if integral else den              # Tf s + 1, times a number
+    if lag.size > 2 or lag[-1] == 0 or num.size > 2 + integral:
+        return None
+    Tf = float(lag[0] / lag[1]) if lag.size == 2 else 0.0
+    top = num if integral else np.append(num, 0.0)  # over s (Tf s + 1)
+    n = np.pad(top, (3 - top.size, 0)) / lag[-1]
+    Ki = float(n[2])
+    Kp = float(n[1]) - Ki * Tf
+    Kd = float(n[0]) - Kp * Tf
+    size = float(np.max(np.abs(n)))
+    Kp, Ki, Kd = (0.0 if abs(k) < 1e-12 * size else k for k in (Kp, Ki, Kd))
+    if Tf < 0 or min(Kp, Ki, Kd) < 0 < max(Kp, Ki, Kd):
+        return None
+    name = "P" * bool(Kp) + "I" * bool(Ki) + "D" * bool(Kd)
+    return name, PIDParams(Kp=Kp, Ki=Ki, Kd=Kd, Tf=Tf if Kd else 0.0)
 
 
 @dataclass
@@ -99,10 +134,7 @@ class TuneResult:
         if not self.feasible:
             return f"No {self.kind.value} controller meets this target.\n{self.note}"
         lines = [
-            f"{self.kind.value}:  Kp = {self.params.Kp:.5g}"
-            + (f"   Ki = {self.params.Ki:.5g}" if self.params.Ki else "")
-            + (f"   Kd = {self.params.Kd:.5g}" if self.params.Kd else "")
-            + (f"   Tf = {self.params.Tf:.5g}" if self.params.Tf else ""),
+            f"{self.kind.value}:  {gains_text(self.params)}",
             f"ωc = {self.achieved_wc:.4g} rad/s (target {self.target_wc:.4g})"
             f"    PM = {self.achieved_pm_deg:.1f}° "
             f"(target {self.target_pm_deg:.1f}°)"
@@ -563,7 +595,7 @@ def _period(G) -> float:
 def _negative_gain(G) -> bool:
     """Whether the plant's gain at low frequency is negative."""
     try:
-        tf = ctl.tf(G)
+        tf = as_tf(G)
         num = np.asarray(tf.num[0][0], dtype=float)
         den = np.asarray(tf.den[0][0], dtype=float)
     except Exception:                                       # noqa: BLE001

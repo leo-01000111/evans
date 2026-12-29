@@ -198,7 +198,7 @@ def _rank_up(a, b):
     for x, y in ((a, b), (b, a)):
         if _improper(x) and isinstance(y, ctl.StateSpace) \
                 and y.ninputs == 1 and y.noutputs == 1:
-            y = ctl.tf(y)
+            y = _tfu.ss_to_tf(y)
             return (x, y) if x is a else (y, x)
     if isinstance(a, ctl.StateSpace) and isinstance(b, ctl.TransferFunction):
         b = _to_ss(_realised(b))
@@ -563,40 +563,7 @@ def bandwidth(sys, dbdrop: float = -3.0) -> float:
         raise ValueError("bandwidth: dbdrop must be negative, e.g. -3.")
     if not isinstance(sys, ctl.LTI):           # a plain gain
         sys = ctl.tf(float(sys), 1)
-    with np.errstate(all="ignore"):
-        dc = abs(complex(np.ravel(ctl.dcgain(sys))[0]))
-    if not np.isfinite(dc) or dc == 0.0:
-        return float("nan")
-    target = dc * 10 ** (dbdrop / 20)
-    dt = sys.dt if ctl.isdtime(sys, strict=True) else None
-    w_max = math.pi / dt if dt else None
-
-    def gain(w: float) -> float:
-        return float(abs(np.ravel(sys(1j * w if dt is None
-                                      else np.exp(1j * w * dt)))[0]))
-
-    # Bracket the first crossing on a dense log grid spanning every pole and
-    # zero, then refine it; a grid alone would be accurate to its spacing.
-    corners = np.abs(np.concatenate([ctl.poles(sys), ctl.zeros(sys)]))
-    corners = corners[corners > 0]
-    lo = (corners.min() if corners.size else 1.0) / 1e3
-    hi = w_max or (corners.max() if corners.size else 1.0) * 1e3
-    if lo >= hi:
-        lo = hi / 1e6
-    omega = np.logspace(np.log10(lo), np.log10(hi), 4000)
-    if dt:
-        omega = omega[omega <= w_max]
-    mags = np.array([gain(w) for w in omega])
-    below = np.nonzero(mags < target)[0]
-    if not below.size:
-        return float("inf")
-    i = int(below[0])
-    if i == 0:
-        return float(omega[0])
-    from scipy.optimize import brentq
-
-    return float(brentq(lambda w: gain(w) - target, omega[i - 1], omega[i],
-                        xtol=1e-14, rtol=1e-12))
+    return _freq.bandwidth(sys, dbdrop)
 
 
 def routh(sys_or_coeffs, K=None):
@@ -1503,7 +1470,7 @@ def errconst(sys) -> dict[str, float]:
         raise MatlabError("The input must be a dynamic system model (tf, ss "
                           "or zpk).")
     if not isinstance(sys, ctl.TransferFunction):
-        sys = ctl.tf(sys)
+        sys = _tfu.ss_to_tf(sys)
     ts = None
     if ctl.isdtime(sys, strict=True):
         ts = 1.0 if sys.dt is True else float(sys.dt)
@@ -1581,7 +1548,7 @@ def pidtune(sys, kind: str = "PI", wc: float | None = None,
 
 def _controller_type(C, Tf: float):
     """``pidtune(G, pid(1, 1))``: the type, and filter, ``C`` has."""
-    tf = ctl.tf(C)
+    tf = _tfu.as_tf(C)
     num = np.trim_zeros(np.asarray(tf.num[0][0], dtype=float), "f")
     den = np.trim_zeros(np.asarray(tf.den[0][0], dtype=float), "f")
     sampled = ctl.isdtime(C, strict=True)

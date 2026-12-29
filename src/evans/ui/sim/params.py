@@ -15,6 +15,7 @@ expression is evaluated in the console workspace when the model runs (see
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import numpy as np
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.tf_utils import refuse_decimal_comma
 from ...sim.block import Block, BlockError, create
 from .. import theme
 from ..design import keep_room
@@ -163,6 +165,12 @@ class ParamForm(QWidget):
         values = {name: self._value(name) for name in self._editors}
         for spec in self.block.params_spec:
             text = values.get(spec.name)
+            if spec.kind in _NUMERIC and text != self._applied.get(spec.name):
+                try:
+                    _refuse_decimal_comma(text, one=spec.kind == "float")
+                except ValueError as exc:
+                    self._fail(f"{spec.label}: {exc}")
+                    return None
             if spec.kind == "float" and isinstance(text, str):
                 if not text.strip():
                     self._fail(f"{spec.label} is empty")
@@ -188,6 +196,29 @@ class ParamForm(QWidget):
     def _fail(self, message: str) -> None:
         self._error.setText(message)
         self._error.show()
+
+
+#: The kinds of field that hold numbers.
+_NUMERIC = ("float", "vector", "matrix", "data")
+
+
+def _refuse_decimal_comma(text: str, one: bool) -> None:
+    """
+    An error for ``0,5`` meant as 0.5, which would be the two values 0 and 5.
+
+    Inside brackets a comma separates, as in ``[0,5]`` and ``max(0,5)``. In a
+    field for one number (``one``) a lone ``2,5`` is refused too. Only typed
+    text is checked, so a saved model loads as it always did.
+    """
+    if re.search(r"[\[({]", text):
+        return
+    refuse_decimal_comma(text)
+    pair = re.fullmatch(r"\s*([-+]?\d+),(\d+)\s*", text)
+    if one and pair:
+        raise ValueError(
+            f"use a point for decimals: {pair[1]}.{pair[2]}, not "
+            f"{pair[0].strip()}. (For two values, put a space after the "
+            f"comma.)")
 
 
 def _text(value) -> str:

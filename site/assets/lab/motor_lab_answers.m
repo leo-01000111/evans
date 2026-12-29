@@ -2,10 +2,10 @@
 % The sheet: https://evans.leongorecki.eu/lab.html
 % Parts 4 and 5 use the block diagram, motor_lab.evx.
 
+%% 1. The motor on its own
 K = 0.04;  R = 2;  L = 0.02;  J = 1e-4;  b = 1e-3;
 s = tf('s');
 
-%% 1. The motor on its own
 % G = 20000/(s^2 + 110 s + 1800) = 20000/((s + 20)(s + 90))
 G = K/((L*s + R)*(J*s + b) + K^2)
 motor_poles = pole(G)

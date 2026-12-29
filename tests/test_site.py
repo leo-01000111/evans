@@ -187,8 +187,15 @@ def test_the_lab_sheet_s_answers_are_what_evans_gives(built):
     def say(value):
         assert str(value) in sheet, value
 
-    start = Interpreter()
-    assert all(r.ok for r in start.run_matlab((lab / "motor_lab.m").read_text("utf-8")))
+    # Section by section from number 1, as the sheet tells a student to.
+    from evans.ui.code.sections import section_source, split_sections
+
+    for file in ("motor_lab.m", "motor_lab_answers.m"):
+        student, text = Interpreter(), (lab / file).read_text("utf-8")
+        for section in split_sections(text):
+            if section.title[:1].isdigit():
+                for result in student.run_matlab(section_source(text, section)):
+                    assert result.ok, (file, section.title, result.error)
     it = Interpreter()
     source = (lab / "motor_lab_answers.m").read_text("utf-8")
     assert all(r.ok for r in it.run_matlab(source))

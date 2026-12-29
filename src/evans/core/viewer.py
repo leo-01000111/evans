@@ -26,7 +26,14 @@ import numpy as np
 
 from .asymptotes import BodeAsymptotes, bode_asymptotes
 from .collection import Entry, SystemCollection
-from .freqresp import bode, nichols, nyquist, plottable_dB
+from .freqresp import (
+    bandwidth,
+    bode,
+    gain_is_bounded,
+    nichols,
+    nyquist,
+    plottable_dB,
+)
 from .timeresp import (
     _auto_tspan,
     compute_step_metrics,
@@ -378,7 +385,7 @@ def _bode(collection: SystemCollection, kind: ResponseKind,
                     f"GM = {num(bd.gm_dB, '.2f')} dB at ω180 = {num(bd.w180, '.4g')} rad/s",
                     entry.colour, short=f"GM {num(bd.gm_dB, '.1f')} dB"))
 
-        if Characteristic.PEAK_GAIN in wanted:
+        if Characteristic.PEAK_GAIN in wanted and gain_is_bounded(entry.tf):
             idx = int(np.argmax(bd.mag_dB))
             data.marks.append(Mark(
                 entry.name, float(bd.omega[idx]), float(bd.mag_dB[idx]),
@@ -387,34 +394,15 @@ def _bode(collection: SystemCollection, kind: ResponseKind,
                 short=f"peak {num(bd.mag_dB[idx], '.1f')} dB"))
 
         if Characteristic.BANDWIDTH in wanted:
-            w_bw = _bandwidth(bd.omega, bd.mag_dB)
-            if np.isfinite(w_bw):
+            w_bw = bandwidth(entry.tf)
+            if bd.omega[0] <= w_bw <= bd.omega[-1]:     # not nan, not inf
                 data.marks.append(Mark(
-                    entry.name, w_bw, bd.mag_dB[0] - 3.0,
+                    entry.name, w_bw,
+                    float(np.interp(np.log10(w_bw), np.log10(bd.omega),
+                                    bd.mag_dB)),
                     f"ω(−3 dB) = {num(w_bw, '.4g')} rad/s", entry.colour,
                     short=f"BW {num(w_bw, '.3g')}"))
     return data
-
-
-def _bandwidth(omega: np.ndarray, mag_dB: np.ndarray) -> float:
-    """
-    First frequency at which the gain has dropped 3 dB below its low-frequency
-    value. ``nan`` when the gain never does — an integrator, for instance,
-    starts unbounded and only ever falls.
-    """
-    if len(omega) < 2:
-        return float("nan")
-    target = mag_dB[0] - 3.0
-    below = np.nonzero(mag_dB <= target)[0]
-    if not len(below) or below[0] == 0:
-        return float("nan")
-    i = int(below[0])
-    # Interpolate in log ω, which is where the curve is nearly straight.
-    x0, x1 = np.log10(omega[i - 1]), np.log10(omega[i])
-    y0, y1 = mag_dB[i - 1], mag_dB[i]
-    if abs(y1 - y0) < 1e-12:
-        return float(omega[i])
-    return float(10 ** (x0 + (target - y0) * (x1 - x0) / (y1 - y0)))
 
 
 def _nyquist(collection: SystemCollection, kind: ResponseKind,

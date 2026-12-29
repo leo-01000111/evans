@@ -92,9 +92,21 @@ def tex_folders(environ=os.environ, platform=sys.platform) -> list[str]:
 
 
 def _which(name: str) -> str | None:
-    """``shutil.which``, then the distributions' default folders."""
-    return shutil.which(name) or shutil.which(
-        name, path=os.pathsep.join(tex_folders()))
+    """
+    ``name`` in PATH's folders, then in the distributions' default ones.
+
+    One folder at a time, because ``shutil.which(name)`` looks in the working
+    folder first on Windows. That can be the folder of a script someone else
+    sent, and a ``tectonic.exe`` lying in it would run. For the same reason a
+    relative entry of PATH, which means the working folder too, is passed over.
+    """
+    for folder in os.environ.get("PATH", "").split(os.pathsep) + tex_folders():
+        folder = folder.strip('"')
+        found = os.path.isabs(folder) and shutil.which(
+            os.path.join(folder, name))
+        if found:
+            return found
+    return None
 
 
 def find_engines(which=_which) -> list[tuple[str, str]]:

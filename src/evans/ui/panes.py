@@ -445,6 +445,24 @@ class AnalysisPane(QFrame):
         self._plot_btn.setVisible(self._kind.is_plot)
         header.addWidget(self._plot_btn)
 
+        # Both in one, for a pane too narrow for the two of them (_fold).
+        self._more_btn = QToolButton(self)
+        self._more_btn.setText("More")
+        self._more_btn.setAutoRaise(True)
+        self._more_btn.setPopupMode(QToolButton.InstantPopup)
+        self._more_btn.setAccessibleName("Compare and plot options")
+        self._more_btn.setToolTip(
+            "Compare systems, mark characteristics, copy or save the figure")
+        self._compare_menu.setTitle("Compare")
+        self._plot_menu.setTitle("Plot")
+        more = QMenu(self._more_btn)
+        more.addMenu(self._compare_menu)
+        more.addMenu(self._plot_menu)
+        self._more_btn.setMenu(more)
+        self._more_btn.setVisible(False)
+        header.addWidget(self._more_btn)
+        self._folded = False
+
         self._remark = _Remark()
         header.addWidget(self._remark, stretch=1)
         self._header = header
@@ -467,6 +485,42 @@ class AnalysisPane(QFrame):
         the other row. Equal hints leave the equal stretch factors in charge.
         """
         return QSize(480, 320)
+
+    # ── the header in a narrow pane ─────────────────────────────
+
+    def _fold_saving(self) -> int:
+        """What one More button saves over Compare and Plot, in pixels."""
+        two = (self._compare_btn.sizeHint().width()
+               + self._plot_btn.sizeHint().width() + self._header.spacing())
+        return max(two - self._more_btn.sizeHint().width(), 0)
+
+    def _fold(self) -> None:
+        """Compare and Plot as one button when the header cannot hold both."""
+        needs = self._header.minimumSize().width() + (
+            self._fold_saving() if self._folded else 0)
+        plot = self._kind.is_plot
+        self._folded = plot and needs > self._header.geometry().width()
+        self._compare_btn.setVisible(plot and not self._folded)
+        self._plot_btn.setVisible(plot and not self._folded)
+        self._more_btn.setVisible(self._folded)
+
+    def resizeEvent(self, event) -> None:                 # noqa: N802
+        super().resizeEvent(event)
+        self._fold()
+
+    def minimumSizeHint(self) -> QSize:                   # noqa: N802
+        """
+        With Compare and Plot folded, whether they are now or not: two panes
+        beside an open side panel must fit a 1280 px screen.
+        """
+        hint = super().minimumSizeHint()
+        if self._folded or not self._kind.is_plot:
+            return hint
+        header = self._header.minimumSize().width()
+        content = self._host.minimumSize().width()
+        around = hint.width() - max(header, content)
+        hint.setWidth(around + max(header - self._fold_saving(), content))
+        return hint
 
     # ── state ───────────────────────────────────────────────────
 
@@ -517,8 +571,7 @@ class AnalysisPane(QFrame):
         """
         self._kind = kind(self._picker.itemData(index))
         self._source.setEnabled(self._uses_source)
-        self._compare_btn.setVisible(self._kind.is_plot)
-        self._plot_btn.setVisible(self._kind.is_plot)
+        self._fold()
         self._mark_sources()
         self._rebuild()
         self.changed.emit()

@@ -1251,3 +1251,43 @@ def test_a_model_script_that_plots_keeps_the_model_page(app, win, tmp_path):
     _settle(app)
     assert win._stack.current is Workspace.MODEL
     assert not win._console.console.in_model_script
+
+
+@pytest.mark.parametrize("panes", [2, 4])
+def test_several_panes_beside_the_side_panel_fit_a_laptop(app, win, panes):
+    """
+    The Compare and Plot buttons made two panes and the panel 1389 px wide.
+    The panel's own close button was what fell off a 1280 or 1366 px screen.
+    """
+    win._grid.set_layout_size(panes)
+    win.set_side_panel_open(False)
+    _settle(app)
+    assert win.minimumSizeHint().width() <= 1093       # 1366 at 125 %
+    win.set_side_panel_open(True)
+    for tab in win.side_panel.keys:
+        win.side_panel.set_current(tab)
+        _settle(app, 5)
+        assert win.minimumSizeHint().width() <= TARGET_W, tab
+    win.resize(TARGET_W, TARGET_H)
+    _settle(app)
+    assert win.width() == TARGET_W
+
+
+def test_a_narrow_pane_has_compare_and_plot_in_one_menu(app, win):
+    win._grid.set_layout_size(2, ("step", "bode"))
+    pane = win._grid.panes[0]
+    both = (pane._compare_btn, pane._plot_btn)
+    win.set_side_panel_open(True)
+    win.resize(win.minimumSizeHint().width(), TARGET_H)
+    _settle(app)
+    assert pane._more_btn.isVisible()
+    assert not any(button.isVisible() for button in both)
+    assert [a.text() for a in pane._more_btn.menu().actions()] == [
+        "Compare", "Plot"]
+    win.resize(1920, 1000)
+    _settle(app)
+    assert not pane._more_btn.isVisible()
+    assert all(button.isVisible() for button in both)
+    pane.set_kind("metrics")                           # nothing to compare
+    _settle(app)
+    assert not any(b.isVisible() for b in (*both, pane._more_btn))

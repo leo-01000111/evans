@@ -1013,3 +1013,66 @@ def test_a_drag_moves_the_curves_in_place_and_recomputes_boundedly(app, win):
     T = win._arch.get_closed_loop_tf("r", "y")
     drawn = pane.content.collection.get("T").tf
     assert float(ctl.dcgain(drawn)) == pytest.approx(float(ctl.dcgain(T)))
+
+
+# ──────────────────────────────────────────────────────────────
+#  The PID page and the controller in the loop
+# ──────────────────────────────────────────────────────────────
+
+def test_the_pid_page_says_when_its_gains_are_not_in_the_loop(app, win):
+    """It used to show a tuned PI beside plots of the controller 1."""
+    tuner = _tuner(app, win)
+    assert tuner.is_proposal
+    assert "In the loop now: P, Kp = 1." in tuner._loop_note.text()
+    assert "not in the loop yet" in tuner._loop_note.text()
+    assert tuner._use_btn.isVisible()
+    assert _k2_gain(win) == 1                          # looking changes nothing
+
+    tuner._use_btn.click()
+    _settle(app)
+    assert not tuner.is_proposal
+    assert not tuner._use_btn.isVisible() and not tuner._loop_note.isVisible()
+    from evans.core.pidtune import pid_form
+    name, gains = pid_form(win._arch.block_tf("K2"))
+    assert name == "PI"
+    assert gains.Kp == pytest.approx(tuner.result.params.Kp)
+    assert gains.Ki == pytest.approx(tuner.result.params.Ki)
+
+
+def test_the_pid_page_follows_a_controller_from_elsewhere(app, win):
+    tuner = _tuner(app, win)
+    tuner._speed.setValue(-10)                         # by hand: applied at once
+    _wait(app, 80)
+    assert tuner.result.feasible and not tuner.is_proposal
+    win.change_loop("typed", lambda: win._arch.set_block(
+        "K2", ctl.tf([2, 3], [1, 0])))
+    _settle(app)
+    assert "In the loop now: PI, Kp = 2   Ki = 3." in tuner._loop_note.text()
+    win.change_loop("typed", lambda: win._arch.set_block(
+        "K2", ctl.tf([1, 1], [1, 4, 5])))
+    _settle(app)
+    assert "a controller that is not a PID" in tuner._loop_note.text()
+    assert tuner._use_btn.isVisible()
+
+
+@pytest.mark.parametrize("num,den,want", [
+    ([5], [1], ("P", 5, 0, 0, 0)),
+    ([2, 3], [1, 0], ("PI", 2, 3, 0, 0)),
+    ([3], [2, 0], ("I", 0, 1.5, 0, 0)),
+    ([4, 2], [1], ("PD", 2, 0, 4, 0)),
+    ([5, 20, 10], [1, 0], ("PID", 20, 10, 5, 0)),
+    ([1.2, 2.3, 3], [0.1, 1, 0], ("PID", 2, 3, 1, 0.1)),
+    ([1.2, 2], [0.1, 1], ("PD", 2, 0, 1, 0.1)),
+    ([-2, -3], [1, 0], ("PI", -2, -3, 0, 0)),
+    ([1, 1], [10, 1], None),                           # a lag
+    ([1], [1, 2, 1], None),
+])
+def test_pid_form_reads_the_gains_back(num, den, want):
+    from evans.core.pidtune import pid_form
+    found = pid_form(ctl.tf(num, den))
+    if want is None:
+        assert found is None
+        return
+    name, p = found
+    assert name == want[0]
+    assert (p.Kp, p.Ki, p.Kd, p.Tf) == pytest.approx(want[1:])

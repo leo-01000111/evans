@@ -21,7 +21,7 @@ from scipy.linalg import logm
 
 from ..numerics import own_units, to_ss
 from .stability import inside_stable_region
-from .tf_utils import ss_to_tf
+from .tf_utils import as_tf, ss_to_tf
 
 #: Discretisation methods ``c2d`` accepts.
 METHODS = ("zoh", "foh", "tustin", "bilinear", "euler", "backward_diff",
@@ -92,7 +92,7 @@ def _matched_at_origin(sys, dt: float):
     None without one. There is no DC gain to match then, so the gain is
     matched on what is left once ``s`` (here ``(z − 1)/T``) is taken out.
     """
-    G = ctl.tf(sys)
+    G = as_tf(sys)
     num = np.trim_zeros(np.asarray(G.num[0][0], dtype=float), "f")
     den = np.trim_zeros(np.asarray(G.den[0][0], dtype=float), "f")
     if not num.size:

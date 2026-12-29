@@ -509,6 +509,39 @@ def test_numeric_parameters_accept_expressions_in_the_editor(app):
     form.deleteLater()
 
 
+@pytest.mark.parametrize("block,field,typed,taken", [
+    ("Gain", "gain", "0,5", False),
+    ("Gain", "gain", "-2,5", False),
+    ("PID", "Kp", "2,5", False),
+    ("Step", "final", "0,5", False),
+    ("TransferFcn", "den", "1 0,5", False),
+    ("StateSpace", "A", "0,5", False),
+    ("Gain", "gain", "[0,5]", True),
+    ("Gain", "gain", "2, 5", True),
+    ("Gain", "gain", "max(0,5)", True),
+    ("TransferFcn", "den", "1,2", True),
+])
+def test_a_decimal_comma_is_refused_when_typed(app, block, field, typed, taken):
+    """0,5 used to be the two values 0 and 5, without a word."""
+    from evans.sim.block import create
+    from evans.ui.sim.params import ParamForm
+    form = ParamForm(create(block, "b"))
+    editor = form._editors[field]
+    getattr(editor, "setPlainText", editor.setText if hasattr(
+        editor, "setText") else None)(typed)
+    assert (form.commit() is not None) is taken
+    assert taken or "use a point for decimals" in form.error
+    form.deleteLater()
+
+
+def test_a_saved_field_with_a_comma_still_opens(app):
+    from evans.sim.block import create
+    from evans.ui.sim.params import ParamForm
+    form = ParamForm(create("PID", "c", Kp="2,5"))
+    assert form.commit() == {}
+    form.deleteLater()
+
+
 def test_the_editor_shows_code_as_code(app):
     from evans.sim.block import create
     from evans.ui.sim.params import ParamForm
