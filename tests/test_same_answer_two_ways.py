@@ -210,6 +210,50 @@ def test_margins_of_a_sampled_loop_with_an_integrator_and_a_resonance(console):
         assert fast == pytest.approx(slow, rel=0.02, abs=0.3)
 
 
+@pytest.mark.parametrize("plant,Ts,pm,wc", [
+    ("tf(4,[1 0])", 1e-4, 90 - 2e-4 * 180 / np.pi, 4),
+    ("tf(0.5,[1 0])", 1e-3, 90 - 2.5e-4 * 180 / np.pi, 0.5),
+    ("tf(1,[1 0 0])", 1e-4, -0.5e-4 * 180 / np.pi, 1),
+    ("tf(0.05,[1 100 0])", 1e-3, 90, 5e-4),
+    ("tf(1e-4,[1 0])", 1e-4, 90, 1e-4),
+])
+def test_an_integrator_may_cross_below_every_other_pole(
+        console, plant, Ts, pm, wc):
+    got = console(f"[g, p, wg, wp] = margin(c2d(ss({plant}), {Ts})); "
+                  f"x = [p wp];").real
+    assert got[0] == pytest.approx(pm, abs=2e-3)
+    assert got[1] == pytest.approx(wc, rel=1e-3)
+
+
+def test_random_sampled_loops_agree_with_their_response():
+    """Every 0 dB crossing of a dense direct sweep is found, and no other."""
+    import control as ctl
+
+    from evans.core.margins import loop_margins
+
+    rng = np.random.default_rng(11)
+    for _ in range(150):
+        n = int(rng.integers(0, 4))
+        poles = -(10 ** rng.uniform(-1, 1.5, n))
+        rest = [0.0] * int(rng.integers(0, 3))
+        if not n + len(rest):
+            continue
+        poles = np.concatenate([poles, rest])
+        gain = 10 ** rng.uniform(-3, 3)
+        Ts = 10 ** rng.uniform(-5, -1.5)
+        G = ctl.c2d(ctl.ss(ctl.tf([gain], np.poly(poles))), Ts)
+        w = np.geomspace(1e-9, np.pi / Ts, 6000)[:-1]
+        z = 2j * np.sin(w * Ts / 2) * np.exp(0.5j * w * Ts)
+        one = np.eye(G.nstates)
+        L = np.array([(G.C @ np.linalg.solve(s * one - (G.A - one), G.B)
+                       + G.D)[0, 0] for s in z])
+        at = np.flatnonzero(np.diff(np.sign(np.log(np.abs(L)))))
+        found = sorted(where for _, where in loop_margins(G).phase)
+        assert len(found) == len(at), (poles, gain, Ts)
+        for i, where in zip(at, found, strict=True):
+            assert w[i] * 0.999 <= where <= w[i + 1] * 1.001
+
+
 def test_a_sampled_loop_has_the_same_margins_as_tf_and_ss(console):
     for plant in ("tf(5,[1 3 2])", "tf([1 2],[1 0.5 4])", "tf(1,[1 1 0])",
                   "tf(-2,[1 1])", "tf([1 1],[1 -1 3])"):

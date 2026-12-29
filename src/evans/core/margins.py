@@ -195,6 +195,11 @@ def _sampled_margins(sys) -> LoopMargins:
                   & np.isfinite(marks)]
     logs = np.log(marks + 1)
     low = min(np.abs(logs).min(initial=1.0) * 1e-3, 1e-3)
+    size_at_1 = np.linalg.svd(A - eye, compute_uv=False)[-1]
+    at_1 = size_at_1 <= 1e-10 * max(np.linalg.norm(A), 1.0)
+    # An integrator may cross 0 dB below every other pole: 4/s at 0.1 ms.
+    while at_1 and low > 1e-14 and not abs(L(low)[0]) >= 10:
+        low /= 10
     grids = [np.geomspace(low, math.pi, 3000), np.linspace(low, math.pi, 1000)]
     reach = np.concatenate([[0.0], np.geomspace(1e-3, 1e3, 60)])
     for root in logs[np.abs(logs.imag) > 0]:
@@ -217,8 +222,7 @@ def _sampled_margins(sys) -> LoopMargins:
     out = LoopMargins()
     ends = []
     # At z = 1, unless a pole is there, and at z = −1.
-    size = np.linalg.svd(A - eye, compute_uv=False)
-    if size[-1] > 1e-13 * max(np.linalg.norm(A), 1.0):
+    if size_at_1 > 1e-13 * max(np.linalg.norm(A), 1.0):
         ends.append((0.0, float(L(0.0)[0].real)))
     size = np.linalg.svd(A + eye, compute_uv=False)
     if size[-1] > 1e-13 * max(np.linalg.norm(A), 1.0):
