@@ -142,19 +142,6 @@ jobs:
         shell: bash
         run: python tools/check_size.py dist/Evans-Setup-*.exe 140
 
-      # Over the last release, as an update does it, and then off again.
-      - name: Install, update and uninstall
-        shell: pwsh
-        timeout-minutes: 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --repo ${{ github.repository }} --pattern "Evans-Setup-*.exe" --dir last
-          if ($LASTEXITCODE -ne 0) { throw "could not fetch the last release" }
-          $old = (Get-Item last/Evans-Setup-*.exe).FullName
-          $new = (Get-Item dist/Evans-Setup-*.exe).FullName
-          ./tools/test_installer.ps1 -New $new -Old $old
-
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Evans-Setup
@@ -170,6 +157,32 @@ jobs:
           name: Evans-windows-zip
           path: Evans-windows.zip
           retention-days: 14
+
+  # On a machine of its own: this step froze the one that had just built the
+  # app three times, and here a rerun takes minutes and builds nothing again.
+  installer:
+    name: Installer (windows)
+    runs-on: windows-latest
+    needs: [build]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Evans-Setup
+          path: dist
+      # Over the last release, as an update does it, and then off again.
+      - name: Install, update and uninstall
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo ${{ github.repository }} --pattern "Evans-Setup-*.exe" --dir last
+          if ($LASTEXITCODE -ne 0) { throw "could not fetch the last release" }
+          $old = (Get-Item last/Evans-Setup-*.exe).FullName
+          $new = (Get-Item dist/Evans-Setup-*.exe).FullName
+          ./tools/test_installer.ps1 -New $new -Old $old
 
   build-macos:
     name: PyInstaller (macos)
@@ -222,11 +235,11 @@ jobs:
           retention-days: 14
 
   # One release, published only once every platform's build has passed its
-  # self-test, so a tag never goes out with one platform missing.
+  # self-test and the installer its own, so a tag never goes out with one platform missing.
   release:
     name: Publish the release
     runs-on: ubuntu-latest
-    needs: [build, build-macos]
+    needs: [build, installer, build-macos]
     if: startsWith(github.ref, 'refs/tags/')
     # Creating the release needs write access to the repository.
     permissions:
