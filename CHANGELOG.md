@@ -16,6 +16,14 @@ is on `main` but not released yet goes under Unreleased.
   `dcgain(feedback(pid(20,10,5)*ss([0 1;-2 -3],[0;1],[1 0],0),1))` gave 0 and now gives 1.
 - Bode plots no longer mark a bandwidth or a peak where there is none, as on a plant with an
   integrator. The marks now agree with `bandwidth` and `getPeakGain`.
+- `step`, `impulse` and `initial` with times that do not start at 0 return the response at those
+  times. `step(tf(1,[1 1]), 2:0.5:4)` gave the values from 0 to 2 and now starts at 0.865. A sampled
+  model can also be asked for some of its samples only, as in `impulse(Gd, 0:2*Ts:8)`.
+- `margin` and `allmargin` of a sampled state-space loop are right at fast rates. Four lags sampled
+  at 0.2 ms gave infinite margins; the gain margin is 1.31 and the phase margin 14.7°.
+- A loop exactly on the edge of stability is called marginally stable in the Frequency tab, as in
+  the status bar. Rounding used to decide between stable and unstable. `stepinfo` and the step
+  metrics give no settling time for such a loop.
 
 ### Changed
 

@@ -16,7 +16,7 @@ Impulse response of a dynamic system: its output after a unit impulse at t = 0, 
 
 `impulse(sys)` plots the unit impulse response of `sys`, which can be a `tf`, `zpk` or `ss` model. The time span is picked from the slowest pole, long enough to show the response decay. For a transfer function the impulse response is the inverse Laplace transform of `G(s)`, so this is also the quickest way to look at it.
 
-`impulse(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `impulse(sys, t)` uses the time vector `t` as given, which should start at 0 and be evenly spaced.
+`impulse(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `impulse(sys, t)` uses the time vector `t` as given, evenly spaced. The impulse is at t = 0 also when `t` starts later.
 
 `impulse(sys1, sys2, ...)` draws every system on one set of axes, over a shared time span long enough for the slowest of them. Each curve is labelled with the name of its variable.
 

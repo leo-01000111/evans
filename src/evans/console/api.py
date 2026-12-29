@@ -474,10 +474,7 @@ def stepinfo(sys, t=None, **kwargs) -> dict[str, float]:
 
 def _settles(sys) -> bool:
     """Every pole strictly inside the stable region, so the step settles."""
-    poles = np.atleast_1d(ctl.poles(sys))
-    if ctl.isdtime(sys, strict=True):
-        return bool(np.all(np.abs(poles) < 1 - 1e-12))
-    return bool(np.all(np.real(poles) < -1e-12))
+    return _tfu.settles(sys)
 
 
 def _need_siso(sys, name: str) -> None:
@@ -731,6 +728,13 @@ def _grid_of(sys, t, grid):
     return grid
 
 
+def _at_times(compute, sys, t):
+    """``compute`` at the times ``t`` as given, or at even ones without."""
+    if np.ndim(t):
+        return compute(sys, t=t)
+    return _time.even_response(compute, sys, t)
+
+
 def _one_channel(name: str, systems, plot: bool) -> None:
     """One axes holds one input and one output."""
     if plot and any(g.ninputs * g.noutputs != 1 for g in systems):
@@ -751,8 +755,7 @@ def step(*systems, t=None, plot: bool = True, amplitude: float = 1.0,
             response = _time.step_response(sys, t=_grid_of(sys, t, grid))
             spec.add(response.t, np.asarray(response.y).ravel() * amplitude
                      + shift, _name(sys, i))
-        response = _time.even_response(_time.step_response, sys,
-                                       _grid_of(sys, t, grid))
+        response = _at_times(_time.step_response, sys, _grid_of(sys, t, grid))
         out.append((response.t,
                     np.asarray(response.y).ravel() * amplitude + shift))
     if plot:
@@ -771,8 +774,8 @@ def impulse(*systems, t=None, plot: bool = True, grid=None):
             response = _time.impulse_response(sys, t=_grid_of(sys, t, grid))
             spec.add(response.t, np.asarray(response.y).ravel(),
                      _name(sys, i))
-        response = _time.even_response(_time.impulse_response, sys,
-                                       _grid_of(sys, t, grid))
+        response = _at_times(_time.impulse_response, sys,
+                             _grid_of(sys, t, grid))
         out.append((response.t, np.asarray(response.y).ravel()))
     if plot:
         emit(spec)
@@ -855,12 +858,31 @@ def _lsim_zoh(sys, t, u, x0):
     return y
 
 
+def _free_response(sys, x0, whole) -> np.ndarray:
+    """The outputs at the times of :func:`~evans.core.timeresp.from_zero`
+    of a model let go at ``x0`` at 0; there is no state before that."""
+    grid, asked, before = whole
+    model = _to_ss(sys)
+    x = np.broadcast_to(np.ravel(x0), (model.nstates,)).astype(float)
+    if ctl.isdtime(sys, strict=True):
+        y = np.atleast_2d(ctl.initial_response(sys, T=grid, X0=x)[1])
+    else:
+        from scipy.linalg import expm
+        y = np.array([model.C @ expm(model.A * at) @ x for at in grid]).T
+    return np.where(before, np.nan, np.atleast_2d(y)[:, asked])
+
+
 def initial(sys, x0, t=None, plot: bool = True):
     """Free response from an initial state."""
     x0 = _real(x0, "initial")
     if t is None:
         t = np.linspace(0, 10, 500)
-    t_out, y = ctl.initial_response(sys, T=t, X0=x0)[:2]
+    whole = _time.from_zero(sys, t) if np.ndim(t) else None
+    if whole is None:
+        t_out, y = ctl.initial_response(sys, T=t, X0=x0)[:2]
+    else:
+        t_out, y = np.asarray(t, float).reshape(-1), _free_response(
+            sys, x0, whole)
     y = np.atleast_2d(np.asarray(y))
     if plot:
         spec = FigureSpec("time", "Initial-condition response",
@@ -874,7 +896,7 @@ def initial(sys, x0, t=None, plot: bool = True):
 def ramp(sys, t=None, slope: float = 1.0, plot: bool = True):
     """Ramp response — not in MATLAB, but control exercises ask for it often."""
     _need_siso(sys, "ramp")
-    response = _time.even_response(
+    response = _at_times(
         lambda g, t: _time.ramp_response(g, slope=slope, t=t), sys, t)
     y = np.asarray(response.y).ravel()
     if plot:

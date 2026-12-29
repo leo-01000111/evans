@@ -605,10 +605,36 @@ def stability_of_poles(poles, dt=0) -> str:
 
 def stability(tf: ctl.TransferFunction) -> str:
     """:func:`stability_of_poles` of a model, round-off at s = 0 cleaned."""
+    if isinstance(tf, ctl.StateSpace):
+        return stability_of_poles(without_dust(ctl.poles(tf)) if not tf.dt
+                                  else ctl.poles(tf), tf.dt)
     if tf.dt:
         return stability_of_poles(ctl.poles(tf), tf.dt)
     den = np.trim_zeros(np.atleast_1d(np.asarray(tf.den[0][0], float)), "f")
     return stability_of_poles(np.roots(strip_origin(den)))
+
+
+def settles(sys) -> bool:
+    """
+    Whether a transient of ``sys`` dies out. A model on the edge of stability
+    does not, though rounding puts its poles a little to either side.
+    """
+    poles = ctl.poles(sys)                      # an error if it is no model
+    if ctl.isdtime(sys, strict=True):
+        # Only rounding is let through: at a fast rate a slow pole that does
+        # settle is as near to the circle as 1 − 1e-7.
+        return bool(np.all(np.abs(poles) < 1 - 1e-12))
+    if isinstance(sys, ctl.TransferFunction) \
+            and sys.ninputs == sys.noutputs == 1:
+        return stability(sys) == "stable"
+    return stability_of_poles(without_dust(poles)) == "stable"
+
+
+def without_dust(poles) -> np.ndarray:
+    """An integrator among eigenvalues is round-off beside the fastest."""
+    poles = np.atleast_1d(np.asarray(poles, dtype=complex))
+    fastest = float(np.max(np.abs(poles), initial=0.0))
+    return np.where(np.abs(poles) <= 1e-14 * fastest, 0.0, poles)
 
 
 def _count_zero_poles(tf: ctl.TransferFunction) -> int:

@@ -10779,9 +10779,9 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
                     0.0, float(t) + 1e-12, _auto_tspan(sys)[1])
         run = (ctl.step_response if fn is api.step
                else ctl.impulse_response)
-        resp = run(sys, T=np.asarray(t, float).reshape(-1), return_x=True,
-                   squeeze=False)
-        y = np.transpose(np.asarray(resp.outputs), (2, 0, 1))
+        t = np.asarray(t, float).reshape(-1)
+        outputs, states = _whole_run(run, sys, t)
+        y = np.transpose(outputs, (2, 0, 1))
         y = y * amplitude
         rest_state = None
         if offset:
@@ -10789,7 +10789,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             # at rest there.
             dc, rest_state = api.offset_response(sys, offset)
             y = y + dc.reshape(1, -1, 1)
-        t_col = np.asarray(resp.time).reshape(-1, 1)
+        t_col = t.reshape(-1, 1)
         if y.shape[1] * y.shape[2] == 1:
             y = y.reshape(-1, 1)
         else:
@@ -10798,7 +10798,7 @@ class _Library(ClassLibrary, FileLibrary, TableLibrary, DateLibrary,
             if not isinstance(sys, ctl.StateSpace):
                 raise MatlabError("The state output of step and impulse "
                                   "needs a state-space model: use ss(sys).")
-            x = np.asarray(resp.states) * amplitude
+            x = states * amplitude
             if rest_state is not None:
                 x = x + rest_state.reshape(-1, 1, 1)
             x = x[:, 0, :].T if x.shape[1] == 1 else _nd(
@@ -12064,6 +12064,25 @@ def _function_arg(rt, f):
             raise MatlabError(f"'{name}' is not a function name.")
         return rt.lookup(name, rt.ns, rt.ns)
     return f
+
+
+def _whole_run(run, sys, t):
+    """
+    ``(outputs, states)``, input by input, of ``run`` (python-control's step
+    or impulse response) at the times ``t``. It starts at the first of them,
+    so for times that are not a run from 0 the states go along as outputs.
+    """
+    from ..core.timeresp import _respond, from_zero
+    if from_zero(sys, t) is None:
+        resp = run(sys, T=t, return_x=True, squeeze=False)
+        return np.asarray(resp.outputs), np.asarray(resp.states)
+    G = to_ss(sys)
+    n, ny = G.nstates, G.noutputs
+    both = ctl.ss(G.A, G.B, np.vstack([G.C, np.eye(n)]),
+                  np.vstack([G.D, np.zeros((n, G.ninputs))]), G.dt)
+    y = _respond("step" if run is ctl.step_response else "impulse", both, t)[1]
+    y = np.reshape(y, (ny + n, G.ninputs, t.size))
+    return y[:ny], y[ny:]
 
 
 def _state_model(name: str, sys):

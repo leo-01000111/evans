@@ -15,6 +15,8 @@ from enum import Enum
 import control as ctl
 import numpy as np
 
+from .tf_utils import stability_of_poles
+
 # ──────────────────────────────────────────────────────────────
 #  Enumerations
 # ──────────────────────────────────────────────────────────────
@@ -416,4 +418,4 @@ def _stable_loop(L: ctl.TransferFunction, params: PIDParams) -> bool:
     else:
         num = params.Kp * num
     roots = np.roots(np.trim_zeros(np.polyadd(den, num), "f"))
-    return bool(np.all(roots.real < 0))
+    return stability_of_poles(roots) == "stable"

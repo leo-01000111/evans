@@ -11,6 +11,10 @@ and ``z = −1`` is ``v = ∞``. The ends of the axis are looked at as well:
 ``L(−1)``, or ``L(∞)`` of a loop with as many zeros as poles, can be the only
 place the locus meets the negative real axis.
 
+A sampled state-space loop has no such polynomial to start from: its
+coefficients in ``z`` keep too few digits at a fast rate. Its own matrices are
+searched along the unit circle instead (:func:`_sampled_margins`).
+
 The polynomials are formed in integers, without rounding. At a fast sample
 rate the poles crowd round ``z = 1`` and ``den(z)`` there is ``Tsⁿ`` small: in
 floating point its value is mostly round-off.
@@ -24,7 +28,7 @@ from fractions import Fraction
 
 import control as ctl
 import numpy as np
-from scipy.optimize import brentq
+from scipy.optimize import brentq, minimize_scalar
 
 from .tf_utils import ROUND_OFF, ss_to_tf, strip_origin, strip_root
 
@@ -68,6 +72,8 @@ def loop_margins(sys) -> LoopMargins:
     if sys.ninputs != 1 or sys.noutputs != 1:
         raise ValueError("margins need a loop with one input and one output")
     if isinstance(sys, ctl.StateSpace):
+        if ctl.isdtime(sys, strict=True) and sys.nstates:
+            return _sampled_margins(sys)
         sys = ss_to_tf(sys)
     num = np.trim_zeros(np.asarray(sys.num[0][0], dtype=float), "f")
     den = np.trim_zeros(np.asarray(sys.den[0][0], dtype=float), "f")
@@ -147,6 +153,107 @@ def loop_margins(sys) -> LoopMargins:
         value = at(v)
         if value is not None:
             near.append((abs(1.0 + value), omega(v)))
+    if near:
+        out.modulus, out.w_modulus = min(near)
+    return out
+
+
+# ──────────────────────────────────────────────────────────────
+#  A sampled state-space loop
+# ──────────────────────────────────────────────────────────────
+
+def _sampled_margins(sys) -> LoopMargins:
+    """
+    The margins of a sampled ``ss`` loop from ``C(zI − A)⁻¹B + D`` itself.
+
+    Four poles near 1 rad/s sampled at 0.2 ms are 1e-4 apart in ``z``, and
+    the numerator that goes with them is 1e-17: nothing of it is left in a
+    transfer function's coefficients. The response along the circle keeps its
+    digits, so the crossings are bracketed on a grid of it and refined.
+    """
+    A, B, C, D = (np.atleast_2d(np.asarray(M, dtype=float))
+                  for M in (sys.A, sys.B, sys.C, sys.D))
+    ts = 1.0 if sys.dt is True else float(sys.dt)
+    eye = np.eye(len(A))
+
+    def L(theta) -> np.ndarray:
+        """At ``z = exp(jθ)``. ``z − 1`` is formed without cancellation."""
+        theta = np.atleast_1d(np.asarray(theta, dtype=float))
+        shift = 2j * np.sin(theta / 2) * np.exp(0.5j * theta)
+        left = shift[:, None, None] * eye - (A - eye)
+        right = np.broadcast_to(B.astype(complex), (len(theta), *B.shape))
+        with np.errstate(all="ignore"):
+            return (C @ np.linalg.solve(left, right))[:, 0, 0] + D[0, 0]
+
+    # Angles that follow every pole and zero, however lightly damped.
+    marks = np.linalg.eigvals(A - eye)
+    try:
+        marks = np.concatenate([marks, np.atleast_1d(ctl.zeros(sys)) - 1])
+    except Exception:                                       # noqa: BLE001
+        pass                                    # they only place the samples
+    marks = marks[(np.abs(marks) > 1e-10) & (np.abs(marks + 1) > 1e-10)
+                  & np.isfinite(marks)]
+    logs = np.log(marks + 1)
+    low = min(np.abs(logs).min(initial=1.0) * 1e-3, 1e-3)
+    grids = [np.geomspace(low, math.pi, 3000), np.linspace(low, math.pi, 1000)]
+    reach = np.concatenate([[0.0], np.geomspace(1e-3, 1e3, 60)])
+    for root in logs[np.abs(logs.imag) > 0]:
+        wide = max(abs(root.real), 1e-9)
+        grids += [abs(root.imag) + wide * reach, abs(root.imag) - wide * reach]
+    theta = np.unique(np.concatenate(grids))
+    theta = theta[(theta >= low) & (theta < math.pi)]
+    try:
+        value = L(theta)
+    except np.linalg.LinAlgError:               # a sample on a pole
+        theta = theta * (1 + 1e-9)
+        value = L(theta)
+    keep = np.isfinite(value)
+    theta, value = theta[keep], value[keep]
+
+    def refined(f, i: int) -> float:
+        return brentq(lambda x: f(L(x)[0]), theta[i], theta[i + 1],
+                      xtol=1e-15, rtol=1e-14)
+
+    out = LoopMargins()
+    ends = []
+    # At z = 1, unless a pole is there, and at z = −1.
+    size = np.linalg.svd(A - eye, compute_uv=False)
+    if size[-1] > 1e-13 * max(np.linalg.norm(A), 1.0):
+        ends.append((0.0, float(L(0.0)[0].real)))
+    size = np.linalg.svd(A + eye, compute_uv=False)
+    if size[-1] > 1e-13 * max(np.linalg.norm(A), 1.0):
+        ends.append((math.pi, float(L(math.pi)[0].real)))
+    faint = 1e-12 * max(1.0, float(np.max(np.abs(value), initial=0.0)))
+    faint = min(faint, 1e-9)                    # below: rounding, not a locus
+    for at, real in ends:
+        if real < -faint:
+            out.gain.append((-1.0 / real, at / ts))
+    turns = np.flatnonzero((value.imag[:-1] * value.imag[1:] < 0)
+                           & (np.minimum(value.real[:-1], value.real[1:]) < 0))
+    for i in turns:
+        x = refined(lambda v: v.imag, i)
+        v = complex(L(x)[0])
+        # Through a pole on the circle Im L jumps instead of crossing.
+        if v.real < -faint and abs(v.imag) <= 1e-6 * abs(v.real):
+            out.gain.append((-1.0 / v.real, x / ts))
+    level = np.log(np.maximum(np.abs(value), 1e-300))
+    for i in np.flatnonzero(level[:-1] * level[1:] < 0):
+        x = refined(lambda v: math.log(max(abs(v), 1e-300)), i)
+        v = complex(L(x)[0])
+        if abs(abs(v) - 1.0) <= 1e-6:
+            pm = math.degrees(math.atan2(v.imag, v.real)) % 360 - 180
+            out.phase.append((pm, x / ts))
+
+    near = [(abs(1.0 + real), at / ts) for at, real in ends]
+    far = np.abs(1.0 + value)
+    if far.size:
+        i = int(np.argmin(far))
+        found = minimize_scalar(
+            lambda x: abs(1.0 + L(x)[0]), method="bounded",
+            bounds=(theta[max(i - 1, 0)], theta[min(i + 1, len(theta) - 1)]),
+            options={"xatol": 1e-12})
+        near.append(min((float(far[i]), float(theta[i]) / ts),
+                        (float(found.fun), float(found.x) / ts)))
     if near:
         out.modulus, out.w_modulus = min(near)
     return out

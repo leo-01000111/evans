@@ -18,7 +18,7 @@ import control as ctl
 import numpy as np
 
 from .margins import loop_margins
-from .tf_utils import dc_gain, origin_poles, ss_to_tf
+from .tf_utils import dc_gain, origin_poles, ss_to_tf, stability
 
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
@@ -49,6 +49,8 @@ class BodeData:
     stable:  bool     # of the *closed loop*, from its poles where known
     stability_known: bool = True
     note:    str = ""
+    #: "stable", "marginally stable" or "unstable"; empty when not known.
+    verdict: str = ""
 
     @property
     def plot_dB(self) -> np.ndarray:
@@ -143,8 +145,8 @@ def bode(
         sensitivity_tf = _safe_sensitivity(tf)
     Ms, ws = _peak(sensitivity_tf, omega)
 
-    stable, known, note = _closed_loop_stability(tf, closed_loop_tf,
-                                                 gm_dB, pm_deg)
+    verdict, note = _closed_loop_stability(tf, closed_loop_tf,
+                                           gm_dB, pm_deg)
 
     return BodeData(
         omega=omega, mag_dB=mag_dB, phase_deg=phase_deg,
@@ -152,7 +154,8 @@ def bode(
         wc=float(wgc), w180=float(wpc),
         bw_3dB=bw_3dB, bw_0dB=float(wgc),
         Mr=Mr, wr=wr, Ms=Ms, ws=ws,
-        stable=stable, stability_known=known, note=note,
+        stable=verdict == "stable", stability_known=bool(verdict),
+        note=note, verdict=verdict,
     )
 
 
@@ -290,9 +293,9 @@ def _peak(tf, omega) -> tuple[float, float]:
     return float(mag[i]), float(omega[i])
 
 
-def _closed_loop_stability(L, cl_tf, gm_dB, pm_deg) -> tuple[bool, bool, str]:
+def _closed_loop_stability(L, cl_tf, gm_dB, pm_deg) -> tuple[str, str]:
     """
-    Closed-loop stability verdict.
+    Closed-loop stability verdict, empty when it is not known, and a note.
 
     Positive margins do **not** imply stability when the open loop already has
     RHP poles — v1 reported ``stable=True`` for ``L = 1/(s−1)`` on exactly that
@@ -301,24 +304,32 @@ def _closed_loop_stability(L, cl_tf, gm_dB, pm_deg) -> tuple[bool, bool, str]:
     """
     if cl_tf is not None:
         try:
-            poles = np.atleast_1d(ctl.poles(cl_tf))
-            if len(poles):
-                return bool(all(p.real < 0 for p in poles)), True, ""
+            if len(np.atleast_1d(ctl.poles(cl_tf))):
+                # The status bar's rule: rounding does not decide at the edge.
+                return stability(cl_tf), ""
         except Exception:  # noqa: BLE001
             pass
     try:
-        P = int(sum(1 for p in np.atleast_1d(ctl.poles(L)) if p.real > 0))
+        P = _outside(L)
     except Exception:                                      # noqa: BLE001
-        return False, False, (
+        return "", (
             "The poles could not be computed, so the margins alone do not "
             "say whether the closed loop is stable.")
     margins_ok = bool(gm_dB > 0 and pm_deg > 0)
     if P > 0:
-        return False, False, (
+        return "", (
             f"Open loop has {P} RHP pole(s): gain and phase margins alone do "
             f"not decide stability here — use the Nyquist criterion (Z = N + P)."
         )
-    return margins_ok, True, ""
+    return "stable" if margins_ok else "unstable", ""
+
+
+def _outside(sys) -> int:
+    """How many poles are in the unstable region, round-off apart."""
+    poles = np.atleast_1d(ctl.poles(sys))
+    if ctl.isdtime(sys, strict=True):
+        return int(np.sum(np.abs(poles) > 1 + 1e-7))
+    return int(np.sum(poles.real > 1e-7 * np.abs(poles)))
 
 
 def _safe_unity_feedback(tf):

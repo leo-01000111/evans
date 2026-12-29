@@ -35,7 +35,7 @@ import control as ctl
 import numpy as np
 
 from .freqresp import bode, response
-from .tf_utils import as_tf, origin_poles, strip_origin
+from .tf_utils import as_tf, origin_poles, stability_of_poles, strip_origin
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 from .tuning import PIDParams, discrete_pid_tf, pid_tf
 
@@ -659,7 +659,8 @@ def _closed_loop_stable(num: np.ndarray, den: np.ndarray, K: float) -> bool:
     n = max(len(num), len(den))
     poly = np.pad(den, (n - len(den), 0)) + K * np.pad(num, (n - len(num), 0))
     poly = np.trim_zeros(poly, "f")
-    return len(poly) < 2 or bool(np.all(np.roots(poly).real < 0))
+    return len(poly) < 2 or stability_of_poles(
+        np.roots(poly)) == "stable"
 
 
 def tune_p_for_peak(G: ctl.TransferFunction, M: float,

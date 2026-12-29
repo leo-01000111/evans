@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import control as ctl
 import numpy as np
 
-from .tf_utils import origin_poles, strip_origin
+from .tf_utils import origin_poles, stability, stability_of_poles, strip_origin
 
 # ──────────────────────────────────────────────────────────────
 #  Dataclass
@@ -111,7 +111,7 @@ def closed_loop_stable(T: ctl.TransferFunction) -> bool:
     """Whether every pole that shows in ``T``'s response is in the open
     left half-plane."""
     from .timeresp import _response_poles
-    return bool(all(p.real < -1e-12 for p in _response_poles(T)))
+    return stability_of_poles(_response_poles(T), T.dt) == "stable"
 
 
 def _system_type(L: ctl.TransferFunction) -> int:
@@ -335,7 +335,7 @@ def waterbed(loop_tf: ctl.TransferFunction,
     # outside its hypotheses.
     cl_poles = np.atleast_1d(ctl.poles(sensitivity_tf))
     closed_loop_stable = bool(len(cl_poles) == 0
-                              or all(p.real < 0 for p in cl_poles))
+                              or stability(sensitivity_tf) == "stable")
 
     note = ""
     applies = True

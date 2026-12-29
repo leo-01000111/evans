@@ -27,7 +27,7 @@ from scipy.optimize import minimize_scalar
 
 from .freqresp import bode
 from .stability import RootLocusData, root_locus
-from .tf_utils import as_tf, from_zpk
+from .tf_utils import as_tf, from_zpk, stability_of_poles
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 
 # ──────────────────────────────────────────────────────────────
@@ -352,7 +352,7 @@ def evaluate(plant: ctl.TransferFunction, compensator: Compensator,
     if locus is None:
         locus = root_locus(L_unit, K_max=locus_K_max)
     poles = closed_loop_poles(L_unit, float(compensator.gain))
-    stable = bool(len(poles)) and all(p.real < 0 for p in poles)
+    stable = bool(len(poles)) and stability_of_poles(poles) == "stable"
 
     bd = bode(L)
     metrics = None

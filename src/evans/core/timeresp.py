@@ -15,6 +15,7 @@ import control as ctl
 import numpy as np
 
 from ..numerics import to_ss
+from .tf_utils import dc_gain, stability_of_poles, strip_origin, without_dust
 
 # ──────────────────────────────────────────────────────────────
 #  Result dataclasses
@@ -229,7 +230,22 @@ def _final_time_grid(sys, t):
 
 
 def _respond(kind: str, sys, t) -> tuple[np.ndarray, np.ndarray]:
-    """``(t, y)`` of the unit ``"step"``, ``"impulse"`` or ``"ramp"``."""
+    """
+    ``(t, y)`` of the unit ``"step"``, ``"impulse"`` or ``"ramp"`` applied
+    at 0, whatever the first of the times asked for.
+    """
+    if np.ndim(t):
+        whole = from_zero(sys, t)
+        if whole is not None:
+            grid, asked, before = whole
+            if sys.ninputs * sys.noutputs == 1:
+                y = np.ravel(_respond(kind, sys, grid)[1])
+            else:
+                y = np.array([[np.ravel(_respond(kind, sys[i, j], grid)[1])
+                               for j in range(sys.ninputs)]
+                              for i in range(sys.noutputs)])
+            y = y[..., asked]
+            return np.asarray(t, float), np.where(before, 0.0, y)
     if np.ndim(t) and not ctl.isdtime(sys, strict=True) \
             and sys.ninputs == sys.noutputs == 1 and not _ordinary_speed(sys):
         # In units of the fastest pole, where the matrices keep their digits.
@@ -248,6 +264,39 @@ def _respond(kind: str, sys, t) -> tuple[np.ndarray, np.ndarray]:
                        T=t)
         return out[0], out[1]
     return np.asarray(t, float), _respond_uneven(kind, sys, np.asarray(t, float))
+
+
+def from_zero(sys, t):
+    """
+    ``(grid, asked, before)`` when the times ``t`` are not a run from 0, else
+    None: a grid from 0 on that holds them, where they are in it, and which
+    of them come before 0. A simulation takes its first time as the start, so
+    one of ``2:0.5:4`` gave the response from 0 to 2. A sampled model runs
+    through all its own samples, of which ``t`` may skip some.
+    """
+    t = np.asarray(t, dtype=float).reshape(-1)
+    if not t.size or np.any(np.diff(t) <= 0):
+        return None                             # an error, for others to say
+    before = t < 0
+    if ctl.isdtime(sys, strict=True):
+        Ts = _sample_time_of(sys)
+        k = np.round(t / Ts)
+        if not np.allclose(k * Ts, t, rtol=1e-6, atol=1e-6 * Ts):
+            return None
+        k = k.astype(int)
+        if k[0] == 0 and np.all(np.diff(k) == 1):
+            return None
+        grid = Ts * np.arange(max(k[-1], 1) + 1)
+        return grid, np.maximum(k, 0), before
+    if t[0] == 0:
+        return None
+    after = t[~before]
+    if not after.size:
+        return np.array([0.0, 1.0]), np.zeros(t.size, dtype=int), before
+    lead = int(after[0] > 0)
+    grid = np.concatenate([[0.0] * lead, after])
+    asked = np.maximum(np.arange(t.size) - before.sum() + lead, 0)
+    return grid, asked, before
 
 
 def _ordinary_speed(sys) -> bool:
@@ -373,11 +422,10 @@ def step_response(
     # Between two samples a continuous response goes on, a discrete one holds.
     meta["continuous"] = not discrete
     settles = (all(abs(p) < 1 - 1e-12 for p in poles) if discrete
-               else all(p.real < -1e-12 for p in poles))
+               else stability_of_poles(poles) == "stable")
     if not settles:
         meta["no_final_value"] = True
     elif len(np.atleast_1d(ctl.poles(tf))):
-        from .tf_utils import dc_gain
         # dc_gain reads coefficients, so a state-space model asks
         # python-control instead; a MIMO gain is a matrix, and has no one value.
         if isinstance(tf, ctl.TransferFunction):
@@ -446,8 +494,9 @@ def _response_poles(tf) -> np.ndarray:
         den = np.atleast_1d(tf.den[0][0])
         while num.size > 1 and den.size > 1 and num[-1] == 0 and den[-1] == 0:
             num, den = num[:-1], den[:-1]
-        return np.roots(den)
-    return np.atleast_1d(ctl.poles(tf))
+        return np.roots(strip_origin(den))
+    poles = np.atleast_1d(ctl.poles(tf))
+    return poles if ctl.isdtime(tf, strict=True) else without_dust(poles)
 
 
 def impulse_response(

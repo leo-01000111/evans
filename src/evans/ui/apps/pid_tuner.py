@@ -53,6 +53,7 @@ from ...core.pidtune import (
     pid_form,
     tune,
 )
+from ...core.tf_utils import settles
 from ...core.viewer import ResponseKind
 from .. import theme
 from ..design import NORMAL, TIGHT, control_grid
@@ -563,8 +564,7 @@ def _same_tf(a: ctl.TransferFunction, b: ctl.TransferFunction) -> bool:
 
 def _settles(system: ctl.TransferFunction) -> bool:
     """Every pole strictly in the left half-plane (the Model's tune dialog)."""
-    poles = np.atleast_1d(ctl.poles(system))
-    return bool(np.all(poles.real < 0))
+    return settles(system)
 
 
 def _ends(left: str, right: str) -> QWidget:

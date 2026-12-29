@@ -422,7 +422,8 @@ class FrequencyTab(QWidget, GuardedPanel):
             f"Ms = {f(bd.Ms)}  → modulus margin {f(1.0 / bd.Ms if bd.Ms else None)}",
         ]
         if bd.stability_known:
-            lines.append("Closed loop: " + ("stable" if bd.stable else "UNSTABLE"))
+            lines.append("Closed loop: " + (
+                "UNSTABLE" if bd.verdict == "unstable" else bd.verdict))
         else:
             lines.append("Closed loop: see note")
         if bd.note:

@@ -16,7 +16,7 @@ Step response of a dynamic system: how its output moves after the input jumps fr
 
 `step(sys)` plots the unit step response of `sys`, which can be a `tf`, `zpk` or `ss` model. The time span is picked from the slowest pole, long enough to show the response settle.
 
-`step(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `step(sys, t)` uses the time vector `t` as given, which should start at 0 and be evenly spaced. A discrete model is simulated on its own sample grid: with no time given the span is picked from its poles, and a `t` you give should have a spacing equal to its sample time, `step(Gd, 0:Ts:5)`.
+`step(sys, Tfinal)` simulates from 0 to `Tfinal` seconds. `step(sys, t)` uses the time vector `t` as given, evenly spaced. The step is at t = 0 also when `t` starts later, so `step(sys, 2:0.1:4)` shows that part of the response. A discrete model is simulated on its own sample grid: with no time given the span is picked from its poles, and a `t` you give should hold its own samples, all of them or some, `step(Gd, 0:Ts:5)`.
 
 `step(sys1, sys2, ...)` draws every system on one set of axes, over a shared time span long enough for the slowest of them. Each curve is labelled with its variable name. A line style string such as `'r--'` is accepted and ignored.
 

@@ -219,8 +219,8 @@ def test_stability_is_not_claimed_when_the_poles_cannot_be_computed(
         raise ValueError("no poles")
 
     monkeypatch.setattr(freqresp.ctl, "poles", fails)
-    stable, known, note = freqresp._closed_loop_stability(None, None, 6.0, 45.0)
-    assert not stable and not known and "could not be computed" in note
+    verdict, note = freqresp._closed_loop_stability(None, None, 6.0, 45.0)
+    assert not verdict and "could not be computed" in note
 
 
 def test_state_feedback_does_not_offer_an_nbar_that_cannot_work():
