@@ -1,0 +1,128 @@
+    <section class="proj-hero">
+      <h1>For a lab: DC motor speed control</h1>
+      <p class="lede">An exercise for a first control course, planned for a two-hour session. Students tune a controller by hand, check it in Evans, then find out what a 12 V supply does to it.</p>
+      <div class="cta">
+        <a class="hp-btn hp-btn--ghost" href="assets/lab/motor_lab.m" download><span>Script (.m)</span></a>
+        <a class="hp-btn hp-btn--ghost" href="assets/lab/motor_lab.evx" download><span>Block diagram (.evx)</span></a>
+        <a class="hp-btn hp-btn--ghost" href="#teachers"><span>For the teacher</span></a>
+      </div>
+    </section>
+
+    <section class="proj-section" id="motor">
+      <div class="card prose">
+        <h2>1. The motor</h2>
+        <p>The voltage <em>V</em> drives a current <em>i</em> through the winding. The current gives a torque <em>K i</em>, which turns the shaft at a speed <em>ω</em> against friction and a load torque <em>T</em>. The turning shaft gives back a voltage <em>K ω</em>:</p>
+<pre><code>L di/dt + R i = V − K ω
+J dω/dt + b ω = K i − T</code></pre>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Symbol</th><th>Meaning</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td><em>K</em></td><td>torque constant, and back-EMF constant</td><td class="num">0.04 N·m/A</td></tr>
+            <tr><td><em>R</em></td><td>winding resistance</td><td class="num">2 Ω</td></tr>
+            <tr><td><em>L</em></td><td>winding inductance</td><td class="num">0.02 H</td></tr>
+            <tr><td><em>J</em></td><td>inertia of the rotor and what it turns</td><td class="num">1·10⁻⁴ kg·m²</td></tr>
+            <tr><td><em>b</em></td><td>viscous friction</td><td class="num">1·10⁻³ N·m·s/rad</td></tr>
+          </tbody>
+        </table></div>
+        <p>By hand, with no load (<em>T</em> = 0):</p>
+        <ol>
+          <li>Find the transfer function <em>G(s)</em> from the voltage to the speed.</li>
+          <li>Find its two poles. Which one decides how long the motor takes to reach its speed, and how long is that?</li>
+          <li>How fast does the motor turn at 1 V? And at 12 V?</li>
+        </ol>
+        <p>In Evans: go to the Console workspace, open the Script tab, and open <code>motor_lab.m</code> with File ▸ Open. Click in section 1 and press <kbd>Ctrl+Enter</kbd> to run it. Compare the poles, the gain and the step response with your answers.</p>
+      </div>
+    </section>
+
+    <section class="proj-section" id="proportional">
+      <div class="card prose">
+        <h2>2. Proportional control</h2>
+        <p>The controller sets the voltage from the error: <em>V</em> = <em>K<sub>p</sub></em> (<em>r</em> − <em>ω</em>), with <em>r</em> being the speed asked for. By hand:</p>
+        <ol>
+          <li>Write the denominator of the closed loop.</li>
+          <li>Find the <em>K<sub>p</sub></em> that gives a damping ratio of 0.7.</li>
+          <li>With that gain, what fraction of the speed asked for does the motor reach?</li>
+        </ol>
+        <p>Put your <em>K<sub>p</sub></em> in section 2 of the script and run it. Then try a gain four times larger. What gets better, and what gets worse?</p>
+      </div>
+    </section>
+
+    <section class="proj-section" id="integral">
+      <div class="card prose">
+        <h2>3. Add the integral</h2>
+        <p>The controller becomes <em>C(s)</em> = <em>K<sub>p</sub></em> + <em>K<sub>i</sub></em>/<em>s</em>, which has a zero at −<em>K<sub>i</sub></em>/<em>K<sub>p</sub></em>. By hand:</p>
+        <ol>
+          <li>Choose <em>K<sub>i</sub></em>/<em>K<sub>p</sub></em> so that the zero cancels the slow pole of the motor.</li>
+          <li>Find the <em>K<sub>p</sub></em> that gives a damping ratio of 0.7 again, then <em>K<sub>i</sub></em>.</li>
+          <li>What is the steady-state error now, and why?</li>
+        </ol>
+        <p>Put both in section 3 and run it. Compare the two step responses, and read the phase margin on the Bode plot.</p>
+      </div>
+    </section>
+
+    <section class="proj-section" id="supply">
+      <div class="card prose">
+        <h2>4. The 12 V supply</h2>
+        <p>So far the controller could ask for any voltage. In the block diagram the supply stops at ±12 V. In the Model workspace, open <code>motor_lab.evx</code>. Click a block to change its values under Properties, and double-click a scope to open it.</p>
+        @@shot:lab@@
+        <ol>
+          <li>Press Run. The model opens with <em>K<sub>p</sub></em> = 0.2, no integral and 50 rad/s asked for. Does the final speed agree with part 2?</li>
+          <li>In the controller, set <em>K<sub>i</sub></em> = 4. Run, and check the overshoot against part 3.</li>
+          <li>Before the next run: which voltage does the controller ask for in the first instant, at 50 rad/s and at 100 rad/s?</li>
+          <li>Set the setpoint's final value to 100 and run. Look at the speed and the voltage. The overshoot is no longer the one from part 3. What did the integral do while the voltage was at its limit?</li>
+          <li>In the controller, tick <em>Limit output</em>; its limits are already ±12. Run again, with <em>Compare with earlier runs</em> ticked in the speed scope. What changed?</li>
+          <li>Ask for 150 rad/s. Can any controller fix this?</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="proj-section" id="load">
+      <div class="card prose">
+        <h2>5. A load on the shaft</h2>
+        <p>Set the setpoint back to 50, and the final value of the load to 0.02 N·m. The load arrives at 0.5 s.</p>
+        <ol>
+          <li>By hand: with <em>K<sub>p</sub></em> = 0.2 and no integral, how much speed does the motor lose?</li>
+          <li>Run with <em>K<sub>i</sub></em> = 0, then with <em>K<sub>i</sub></em> = 4. How far does the speed drop each time, and does it come back?</li>
+          <li>In which case does the voltage rise enough to carry the load, and where does that extra voltage come from?</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="proj-section" id="answers">
+      <div class="card prose">
+        <h2>Answers</h2>
+        <details>
+          <summary>Show the answers</summary>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Part</th><th>Answer</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td><em>G(s)</em> = 20000/(<em>s</em>² + 110<em>s</em> + 1800), with poles at −20 and −90. The slow one, −20, has a time constant of 0.05 s, so about 0.2 s to settle. 11.1 rad/s at 1 V and 133 rad/s at 12 V.</td></tr>
+              <tr><td>2</td><td><em>s</em>² + 110<em>s</em> + 1800 + 20000<em>K<sub>p</sub></em>. Damping 0.7 needs a natural frequency of 78.6 rad/s, so <em>K<sub>p</sub></em> = 0.22. The motor reaches 71 % of the speed asked for. A larger gain leaves less error and gives more overshoot.</td></tr>
+              <tr><td>3</td><td><em>K<sub>i</sub></em>/<em>K<sub>p</sub></em> = 20 leaves <em>s</em>² + 90<em>s</em> + 20000<em>K<sub>p</sub></em>, so <em>K<sub>p</sub></em> = 0.21 and <em>K<sub>i</sub></em> = 4.1. Rounded to 0.2 and 4: no steady-state error, 4.2 % overshoot, a phase margin of 66°. The integral keeps growing until the error is zero.</td></tr>
+              <tr><td>4</td><td>34.5 rad/s with <em>K<sub>p</sub></em> alone; a peak of 52.1 rad/s with the integral. The first voltage is <em>K<sub>p</sub>r</em>: 10 V at 50 rad/s, and 20 V at 100 rad/s, more than the supply has. At 100 rad/s the peak is 117 rad/s: the integral kept growing at the limit and needed an overshoot to come back down (windup). With <em>Limit output</em> the integral stops growing there, and the overshoot is gone. 150 rad/s is above the top speed at 12 V: the motor stays at 133 rad/s with any controller.</td></tr>
+              <tr><td>5</td><td>Without the integral the motor loses 3.4 rad/s and stays at 31.0 rad/s. With it, the speed dips to 46.7 rad/s and returns to 50. The proportional part needs an error to give more voltage; the integral does not.</td></tr>
+            </tbody>
+          </table></div>
+          <p><a href="assets/lab/motor_lab_answers.m" download>The answers as a script</a></p>
+        </details>
+      </div>
+    </section>
+
+    <section class="proj-section" id="teachers">
+      <div class="card prose">
+        <h2>For the teacher</h2>
+        <h3>Lab computers</h3>
+        <ul>
+          <li>The Windows installer needs no administrator rights; it installs for one account. The portable zip needs no installing: unzip it once and copy the folder, or run it from a USB stick.</li>
+          <li>Evans runs without internet. It checks for a newer version once a day, which can be turned off in Preferences.</li>
+          <li>The builds are not code-signed yet, so Windows and macOS warn at the first start, and a managed computer may refuse to run them. Try one lab computer well before the session. The <a href="install.html#smartscreen">install page</a> shows the warnings.</li>
+        </ul>
+        <h3>Passing it on</h3>
+        <ul>
+          <li>You may put the official Evans download, unchanged, on a course page or a shared drive.</li>
+          <li>This sheet and its files are part of Evans, under the same <a href="@@repo@@/blob/main/LICENSE">GPL v3 licence</a>. You may copy them, change them and hand them out under it.</li>
+        </ul>
+        <h3>Changing the exercise</h3>
+        <p>The numbers are chosen so that the poles come out round. The script is an ordinary <code>.m</code> file; <a href="compatibility.html">what a script can use</a> lists the rest. If something goes wrong in your session, <a href="issues.html#report">tell me</a>.</p>
+      </div>
+    </section>

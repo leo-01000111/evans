@@ -1,0 +1,200 @@
+{
+  "format": "evans-model",
+  "version": 1,
+  "name": "motor_lab",
+  "settings": {
+    "StopTime": 1.0,
+    "Solver": "ode45",
+    "MaxStep": 0.0,
+    "RelTol": 1e-06,
+    "AbsTol": 1e-09
+  },
+  "blocks": [
+    {
+      "id": "setpoint",
+      "type": "Step",
+      "params": {
+        "step_time": 0.0,
+        "initial": 0.0,
+        "final": 50.0
+      },
+      "x": -640,
+      "y": 0
+    },
+    {
+      "id": "error",
+      "type": "Sum",
+      "params": {
+        "signs": "+-"
+      },
+      "x": -480,
+      "y": 0
+    },
+    {
+      "id": "controller",
+      "type": "PID",
+      "params": {
+        "Kp": 0.2,
+        "Ki": 0.0,
+        "Kd": 0.0,
+        "Tf": 0.01,
+        "limit": false,
+        "upper": 12.0,
+        "lower": -12.0
+      },
+      "x": -320,
+      "y": 0
+    },
+    {
+      "id": "supply",
+      "type": "Saturation",
+      "params": {
+        "upper": 12.0,
+        "lower": -12.0
+      },
+      "x": -160,
+      "y": 0
+    },
+    {
+      "id": "winding",
+      "type": "Sum",
+      "params": {
+        "signs": "+-"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "electrical",
+      "type": "TransferFcn",
+      "params": {
+        "num": "0.04",
+        "den": "0.02, 2",
+        "x0": 0.0
+      },
+      "x": 160,
+      "y": 0
+    },
+    {
+      "id": "load",
+      "type": "Step",
+      "params": {
+        "step_time": 0.5,
+        "initial": 0.0,
+        "final": 0.0
+      },
+      "x": 160,
+      "y": -130
+    },
+    {
+      "id": "shaft",
+      "type": "Sum",
+      "params": {
+        "signs": "-+"
+      },
+      "x": 320,
+      "y": 0
+    },
+    {
+      "id": "mechanical",
+      "type": "TransferFcn",
+      "params": {
+        "num": "1",
+        "den": "0.0001, 0.001",
+        "x0": 0.0
+      },
+      "x": 480,
+      "y": 0
+    },
+    {
+      "id": "back_emf",
+      "type": "Gain",
+      "params": {
+        "gain": 0.04
+      },
+      "x": 160,
+      "y": 130,
+      "flip": true
+    },
+    {
+      "id": "speed",
+      "type": "Scope",
+      "params": {
+        "n_inputs": 1,
+        "title": "Speed (rad/s)",
+        "open_at_start": true
+      },
+      "x": 640,
+      "y": -130
+    },
+    {
+      "id": "voltage",
+      "type": "Scope",
+      "params": {
+        "n_inputs": 1,
+        "title": "Voltage (V)",
+        "open_at_start": false
+      },
+      "x": 0,
+      "y": -130
+    }
+  ],
+  "connections": [
+    {
+      "src": "setpoint.out",
+      "dst": "error.in1"
+    },
+    {
+      "src": "error.out",
+      "dst": "controller.in"
+    },
+    {
+      "src": "controller.out",
+      "dst": "supply.in"
+    },
+    {
+      "src": "supply.out",
+      "dst": "winding.in1"
+    },
+    {
+      "src": "winding.out",
+      "dst": "electrical.in"
+    },
+    {
+      "src": "electrical.out",
+      "dst": "shaft.in2"
+    },
+    {
+      "src": "load.out",
+      "dst": "shaft.in1"
+    },
+    {
+      "src": "shaft.out",
+      "dst": "mechanical.in"
+    },
+    {
+      "src": "mechanical.out",
+      "dst": "back_emf.in"
+    },
+    {
+      "src": "back_emf.out",
+      "dst": "winding.in2"
+    },
+    {
+      "src": "mechanical.out",
+      "dst": "error.in2"
+    },
+    {
+      "src": "mechanical.out",
+      "dst": "speed.in1"
+    },
+    {
+      "src": "supply.out",
+      "dst": "voltage.in1"
+    }
+  ],
+  "signal_names": {
+    "mechanical.out": "speed",
+    "supply.out": "volts"
+  }
+}

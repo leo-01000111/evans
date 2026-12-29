@@ -74,6 +74,10 @@ PAGES = [
     ("compatibility.html", "MATLAB scripts", "Run MATLAB .m and .mlx files in Evans",
      "What a MATLAB script or live script can use in Evans, how to run one, and what "
      "is missing.", "compatibility.html"),
+    ("lab.html", "For a lab", "A control lab exercise: DC motor speed control",
+     "A two-hour exercise for a first control course, with its script, block diagram and "
+     "answers: tune a P and a PI controller by hand, then meet a voltage limit.",
+     "lab.html"),
     ("patch-notes.html", "Patch notes", "Patch notes",
      "Every change to Evans since the first build.",
      "patch-notes.html"),
@@ -211,6 +215,8 @@ SHOTS = {
                "response, and a 3-D surface plot beside it.",
     "design": "The Analyse workspace with the Design tab open: the closed-loop step "
               "response, and the root locus with a pole to drag.",
+    "lab": "The motor's block diagram: setpoint, controller, supply, winding and shaft, "
+           "with its speed in a scope beside it, short of the 50 rad/s asked for.",
 }
 
 _SHOT = re.compile(r"@@shot:(\w+)@@")
@@ -227,6 +233,8 @@ PHONE_SHOTS = {
     "console": ("The Console: stepinfo printed for a second-order system.", 680),
     "design": ("The Design tab: the gain, the damping and overshoot to aim for, the "
                "margins, and the root locus with a pole to drag.", 1280),
+    "lab": ("The setpoint, controller and supply of the motor's block diagram, and the "
+            "scope with its speed, short of the 50 rad/s asked for.", 900),
 }
 
 

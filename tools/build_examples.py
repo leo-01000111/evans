@@ -1,5 +1,6 @@
 """
-Write the example models in src/evans/examples/.
+Write the example models in src/evans/examples/, and the site's lab model
+in site/assets/lab/.
 
     python tools/build_examples.py
 
@@ -184,6 +185,48 @@ def pid_saturation() -> SimModel:
     return m
 
 
+def motor_lab() -> SimModel:
+    """
+    The motor of the site's lab sheet (site/pages/lab.html), as its two
+    equations: L i' + R i = V - K w and J w' + b w = K i - load. The numbers
+    put its poles at -20 and -90, so that the sheet can be done by hand.
+    It opens as the proportional loop with no load; the sheet says what to
+    change.
+    """
+    m = SimModel("motor_lab")
+    m.settings.update(StopTime=1.0)
+    step = 160                          # nine columns: closer than STEP
+    m.add("Step", "setpoint", x=-4 * step, y=0, step_time=0.0, final=50.0)
+    m.add("Sum", "error", x=-3 * step, y=0, signs="+-")
+    m.add("PID", "controller", x=-2 * step, y=0, Kp=0.2, Ki=0.0, Kd=0.0,
+          upper=12.0, lower=-12.0)
+    m.add("Saturation", "supply", x=-step, y=0, upper=12.0, lower=-12.0)
+    m.add("Sum", "winding", x=0, y=0, signs="+-")
+    m.add("TransferFcn", "electrical", x=step, y=0, num="0.04",
+          den="0.02, 2")
+    m.add("Step", "load", x=step, y=-130, step_time=0.5, final=0.0)
+    m.add("Sum", "shaft", x=2 * step, y=0, signs="-+")
+    m.add("TransferFcn", "mechanical", x=3 * step, y=0, num="1",
+          den="0.0001, 0.001")
+    m.add("Gain", "back_emf", x=step, y=130, gain=0.04)
+    m.orient("back_emf", flip=True)
+    m.add("Scope", "speed", x=4 * step, y=-130, title="Speed (rad/s)",
+          open_at_start=True)
+    m.add("Scope", "voltage", x=0, y=-130, title="Voltage (V)")
+    for source, target in (
+            ("setpoint", "error.in1"), ("error", "controller"),
+            ("controller", "supply"), ("supply", "winding.in1"),
+            ("winding", "electrical"), ("electrical", "shaft.in2"),
+            ("load", "shaft.in1"),
+            ("shaft", "mechanical"), ("mechanical", "back_emf"),
+            ("back_emf", "winding.in2"), ("mechanical", "error.in2"),
+            ("mechanical", "speed"), ("supply", "voltage")):
+        m.connect(source, target)
+    m.signal_names = {"mechanical.out": "speed",
+                      "supply.out": "volts"}
+    return m
+
+
 BUILDERS = {
     "dc_motor.evx": dc_motor,
     "cruise_control.evx": cruise_control,
@@ -192,12 +235,16 @@ BUILDERS = {
 }
 
 
+LAB = ROOT / "site/assets/lab"
+
+
 def main() -> None:
-    for file, build in BUILDERS.items():
+    for path, build in [*((FOLDER / file, build) for file, build in BUILDERS.items()),
+                        (LAB / "motor_lab.evx", motor_lab)]:
         model = build()
         result = simulate(model, t_end=float(model.settings["StopTime"]))
-        model.save(FOLDER / file)
-        print(f"{file}: {len(model)} blocks, {len(result.t)} samples")
+        model.save(path)
+        print(f"{path.name}: {len(model)} blocks, {len(result.t)} samples")
 
 
 if __name__ == "__main__":

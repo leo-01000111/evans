@@ -118,8 +118,8 @@ def test_shared_links_have_a_picture_and_the_tour_shows_the_app(built):
     home = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert f'property="og:image" content="{build.URL}assets/share.png"' in home
     assert (tmp_path / "assets/share.png").is_file()
-    tour = (tmp_path / "tour.html").read_text(encoding="utf-8")
     for name in build.SHOTS:
+        tour = (tmp_path / ("lab.html" if name == "lab" else "tour.html")).read_text(encoding="utf-8")
         for mode in ("day", "night"):
             for shot in (name, f"phone-{name}"):        # a phone gets a part, readable
                 assert (tmp_path / f"assets/shots/{shot}-{mode}.webp").is_file()
@@ -170,3 +170,51 @@ def test_the_build_does_not_empty_a_folder_that_is_not_a_built_site(tmp_path):
     with pytest.raises(SystemExit):
         _build_module().build(tmp_path)
     assert (tmp_path / "thesis.txt").read_text(encoding="utf-8") == "mine"
+
+
+def test_the_lab_sheet_s_answers_are_what_evans_gives(built):
+    import numpy as np
+
+    from evans.console.interpreter import Interpreter
+    from evans.sim import SimModel, simulate
+
+    lab = ROOT / "site/assets/lab"
+    sheet = (built[1] / "lab.html").read_text(encoding="utf-8")
+    for file in ("motor_lab.m", "motor_lab.evx", "motor_lab_answers.m"):
+        assert f'href="assets/lab/{file}"' in sheet
+        assert (built[1] / "assets/lab" / file).is_file()
+
+    def say(value):
+        assert str(value) in sheet, value
+
+    start = Interpreter()
+    assert all(r.ok for r in start.run_matlab((lab / "motor_lab.m").read_text("utf-8")))
+    it = Interpreter()
+    source = (lab / "motor_lab_answers.m").read_text("utf-8")
+    assert all(r.ok for r in it.run_matlab(source))
+    got = it.namespace
+    assert np.allclose(sorted(np.ravel(got["motor_poles"])), [-90, -20])
+    say(f"{got['speed_per_volt']:.1f} rad/s at 1 V")
+    say(f"{got['top_speed']:.0f} rad/s at 12 V")
+    say(f"{100 * (1 - got['error_P']):.0f} % of the speed")
+    say(f"{got['info_PI'].Overshoot:.1f} % overshoot")
+    say(f"phase margin of {got['phase_margin']:.0f}°")
+    say(f"loses {got['drop_P']:.1f} rad/s")
+
+    def run(Ki, setpoint=50.0, load=0.0, limit=False):
+        model = SimModel.load(lab / "motor_lab.evx")
+        model.set_params("controller", {"Ki": Ki, "limit": limit})
+        model.set_params("setpoint", {"final": setpoint})
+        model.set_params("load", {"final": load})
+        result = simulate(model, t_end=1.0)
+        return np.asarray(result.t), np.ravel(result.signal("mechanical.out"))
+
+    say(f"{run(0.0)[1][-1]:.1f} rad/s with")
+    say(f"a peak of {run(4.0)[1].max():.1f} rad/s")
+    say(f"the peak is {run(4.0, 100.0)[1].max():.0f} rad/s")
+    assert run(4.0, 100.0, limit=True)[1].max() < 100.1
+    say(f"stays at {run(4.0, 150.0)[1][-1]:.0f} rad/s")
+    say(f"stays at {run(0.0, load=0.02)[1][-1]:.1f} rad/s")
+    t, speed = run(4.0, load=0.02)
+    say(f"dips to {speed[t > 0.5].min():.1f} rad/s")
+    assert abs(speed[-1] - 50) < 0.05

@@ -23,7 +23,8 @@ Scenes and where they go (``--out DIR`` writes every file flat into DIR instead)
     start     docs/screenshots/start-{day,night}.png
     model     docs/screenshots/model-{day,night}.png
     console   docs/screenshots/console-{day,night}.png
-    design    docs/screenshots/design-{day,night}.png    (these last three are on
+    design    docs/screenshots/design-{day,night}.png
+    lab       docs/screenshots/lab-{day,night}.png       (these last four are on
               the site too)
     phone-*   docs/screenshots/phone-*-{day,night}.png   (one part of Evans at
               twice its size, for the site on a phone)
@@ -167,8 +168,19 @@ def scroll_tabs_to_start(panel) -> None:
 def _scene_model(win, workdir: Path) -> None:
     """The PID-with-saturation example, run, its scope docked in the side panel."""
     from evans.examples import examples
+    _run_docked(win, next(e for e in examples() if e.title == MODEL_EXAMPLE))
+
+
+def _scene_lab(win, workdir: Path) -> None:
+    """The model of the site's lab sheet, run as it opens."""
+    from evans.examples import Example
+    path = ROOT / "site/assets/lab/motor_lab.evx"
+    _run_docked(win, Example(str(path), "Motor lab", ""))
+
+
+def _run_docked(win, example) -> None:
+    """Open an example, run it, and dock its scope in the side panel."""
     from evans.ui import persist
-    example = next(e for e in examples() if e.title == MODEL_EXAMPLE)
     persist.set_scope_opens_in("panel")        # in the temporary settings
     if not win.open_example(example):
         raise RuntimeError("the example did not open")
@@ -249,7 +261,7 @@ def _phone_analyse(win) -> list:
     return [_alone(win._grid.plot_panes()[0]._content, 300)]
 
 
-def _phone_model(win) -> list:
+def _phone_model(win, part=(-110, 140, 660, 250)) -> list:
     """The controller of the lower loop, and the scope under it."""
     import pyqtgraph as pg
     from PySide6.QtCore import QRectF, Qt
@@ -259,9 +271,14 @@ def _phone_model(win) -> list:
     canvas.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     canvas.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     boxes = [_alone(canvas, 170), _alone(scope, 280)]
-    canvas.fitInView(QRectF(-110, 140, 660, 250), Qt.KeepAspectRatio)
+    canvas.fitInView(QRectF(*part), Qt.KeepAspectRatio)
     _settle(400)
     return boxes
+
+
+def _phone_lab(win) -> list:
+    """The controller and the supply, and the scope under them."""
+    return _phone_model(win, (-720, -120, 640, 250))
 
 
 def _scene_metrics(win, workdir: Path) -> None:
@@ -295,10 +312,14 @@ SCENES: tuple[Scene, ...] = (
           "the Console with step metrics and two figures", _scene_console),
     Scene("design", "docs/screenshots", "design-{mode}.png",
           "Analyse, the step response and the root locus to drag", _scene_design),
+    Scene("lab", "docs/screenshots", "lab-{mode}.png",
+          "the lab sheet's motor, run, scope docked", _scene_lab),
     Scene("phone-theme", "docs/screenshots", "phone-theme-{mode}.png",
           "the step response alone", _scene_analyse, _phone_analyse),
     Scene("phone-model", "docs/screenshots", "phone-model-{mode}.png",
           "part of the PID diagram, and the scope", _scene_model, _phone_model),
+    Scene("phone-lab", "docs/screenshots", "phone-lab-{mode}.png",
+          "part of the lab sheet's diagram, and the scope", _scene_lab, _phone_lab),
     Scene("phone-console", "docs/screenshots", "phone-console-{mode}.png",
           "stepinfo in the console", _scene_metrics, _phone_console),
     Scene("phone-design", "docs/screenshots", "phone-design-{mode}.png",
