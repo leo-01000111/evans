@@ -7,7 +7,10 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.1.1 - 2026-12-29
+
+Right answers for a PID with a state-space plant, for responses that start late and for loops
+sampled fast, and a window that fits a laptop screen.
 
 ### Changed results (old → new)
 

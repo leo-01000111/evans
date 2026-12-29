@@ -17,6 +17,36 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.1.1">
+      <div class="card prose notes">
+        <h2>1.1.1 &middot; 29 December 2026</h2>
+        <p>Right answers for a PID with a state-space plant, for responses that start late and for loops sampled fast, and a window that fits a laptop screen.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li>An ideal PD or PID times a state-space plant keeps its integral and its exact zeros. <code>margin</code>, <code>dcgain</code>, <code>errconst</code> and <code>stepinfo</code> of such a loop could be wrong without a warning: <code>dcgain(feedback(pid(20,10,5)*ss([0 1;-2 -3],[0;1],[1 0],0),1))</code> gave 0 and now gives 1.</li>
+          <li>Bode plots no longer mark a bandwidth or a peak where there is none, as on a plant with an integrator. The marks now agree with <code>bandwidth</code> and <code>getPeakGain</code>.</li>
+          <li><code>step</code>, <code>impulse</code> and <code>initial</code> with times that do not start at 0 return the response at those times. <code>step(tf(1,[1 1]), 2:0.5:4)</code> gave the values from 0 to 2 and now starts at 0.865. A sampled model can also be asked for some of its samples only, as in <code>impulse(Gd, 0:2*Ts:8)</code>.</li>
+          <li><code>margin</code> and <code>allmargin</code> of a sampled state-space loop are right at fast rates. Four lags sampled at 0.2 ms gave infinite margins; the gain margin is 1.31 and the phase margin 14.7°.</li>
+          <li>A loop exactly on the edge of stability is called marginally stable in the Frequency tab, as in the status bar. Rounding used to decide between stable and unstable. <code>stepinfo</code> and the step metrics give no settling time for such a loop.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li>A decimal comma typed in a block's field, such as <code>0,5</code>, is refused with a hint. It was read as the two values 0 and 5. Lists such as <code>2, 5</code> and <code>[0,5]</code> still work, and saved models load as before.</li>
+          <li>The PID page of the Design panel says which controller is in the loop, and marks other gains as a proposal. <em>Use these gains</em> puts them in the loop.</li>
+          <li>In a narrow pane, Compare and Plot share one <em>More</em> button.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>With two or four panes, opening the side panel made the window wider than a laptop screen.</li>
+          <li><code>bandwidth</code> of a state-space model took several seconds.</li>
+        </ul>
+        <h3>Security</h3>
+        <ul>
+          <li>PDF Preview and PDF export no longer look for a TeX program in the folder of the open script. Another person's folder could hold a program with that name, and Preview ran it without asking.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.1.0">
       <div class="card prose notes">
         <h2>1.1.0 &middot; 27 December 2026</h2>
