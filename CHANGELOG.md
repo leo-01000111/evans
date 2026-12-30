@@ -7,6 +7,30 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- Pulses written as code are no longer missed. `10*(u>5)*(u<5.1)` in a Fcn block fed by a Clock
+  integrated to 0 over 20 s and now gives 1, and so do pulses and PWM in a MATLAB Function block.
+  Pulses too fast to follow give a warning.
+- *Linearise* runs a slow model until it has settled: a tank with a pole at -0.00017 gave -0.0011.
+  It says so when a model does not settle, takes a Transport Delay or a Quantizer as a gain of 1
+  (the result was 0), and with two blocks selected keeps the order they were selected in.
+- `pidtune(G, 'PIDF')` and `'PDF'` of a sampled plant give a stable filter. The loop was often
+  unstable, with a warning. A `Tf` of half the sample time or less is an error.
+- `errconst` of a sampled or state-space loop comes from the model itself. A loop with two
+  integrators sampled at 1 ms was type 0 with `Kp` near -1124, and is type 2.
+- `dcgain` of a transfer function with an integrator has the right sign when the other factors of
+  the denominator are negative: `dcgain(tf(-1,[1 -1 0]))` is `Inf`, not `-Inf`.
+- `lsim` of a sampled model stops with an error when the step of `t` is not its sample time. It
+  filled in the input between the samples.
+
+### Changed
+
+- `c2d` warns when a transfer function in z has too few digits for the model at this sample time,
+  and suggests `c2d(ss(G), Ts)`.
+
 ## 1.1.1 - 2026-12-30
 
 Right answers for a PID with a state-space plant, for responses that start late and for loops

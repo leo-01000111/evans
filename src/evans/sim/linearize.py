@@ -26,6 +26,7 @@ left once the actuator is on its stop.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 
 import control as ctl
@@ -47,6 +48,8 @@ class OperatingPoint:
     t:  float = 0.0
     x:  np.ndarray = field(default_factory=lambda: np.zeros(0))
     xd: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    #: Which states are whose, when the point comes from a run.
+    layout: dict = field(default_factory=dict, repr=False, compare=False)
 
     def describe(self) -> str:
         return (f"t = {self.t:g}, "
@@ -92,33 +95,98 @@ def steady_state(model: SimModel | CompiledModel, t_settle: float = 50.0,
     needs a good initial guess and can converge onto an unstable equilibrium
     the system would never actually sit at. Simulating finds the one the model
     really settles into — and reports honestly when there isn't one.
+
+    A tank or a room takes hours, so a model that still moves after
+    ``t_settle`` is run ten times as long, and again, for a few seconds of
+    computing.
     """
-    from .solver import simulate
+    from .solver import SimulationError, simulate
 
     compiled = model if isinstance(model, CompiledModel) else compile_model(model)
     if compiled.n_states == 0 and compiled.n_dstates == 0:
         return OperatingPoint(0.0, np.zeros(0), np.zeros(0))
 
-    result = simulate(compiled, t_end=t_settle, n_points=400)
-    if compiled.n_states == 0:
-        return OperatingPoint(float(result.t[-1]), np.zeros(0),
-                              result.final_xd)
-    if len(result.states) < 2:
-        raise LinearizationError("the model produced no state trajectory")
+    until = time.monotonic() + _SETTLING_SECONDS
 
-    tail = result.states[-max(len(result.states) // 20, 2):]
-    drift = float(np.max(np.abs(tail[-1] - tail[0])))
-    scale = max(float(np.max(np.abs(tail[-1]))), 1.0)
-    point = OperatingPoint(t=float(result.t[-1]), x=result.states[-1].copy(),
-                           xd=result.final_xd)
-    if drift / scale > tol * 1e3:
+    def watch(_fraction: float) -> None:
+        if time.monotonic() > until:
+            raise _OutOfTime
+
+    result = simulate(compiled, t_end=t_settle, n_points=400)
+    if compiled.n_states and len(result.states) < 2:
+        raise LinearizationError("the model produced no state trajectory")
+    ran, drift = t_settle, _drift(result, tol)
+    for _ in range(_LONGER_RUNS):
+        if not drift:
+            break
+        try:
+            result = simulate(compiled, t_end=10 * ran, n_points=400,
+                              solver="LSODA", progress=watch)
+        except (_OutOfTime, SimulationError):
+            break
+        ran, drift = 10 * ran, _drift(result, tol)
+    if drift:
         raise LinearizationError(
-            f"the model has not settled after {t_settle:g} s "
+            f"the model has not settled after {ran:g} s "
             f"(states still moving by {drift:.3g}). Linearisation needs an "
             f"equilibrium — extend the settling time, or pick an operating "
             f"point explicitly."
         )
-    return point
+    return OperatingPoint(
+        t=float(result.t[-1]),
+        x=result.states[-1].copy() if compiled.n_states else np.zeros(0),
+        xd=result.final_xd, layout=_layout(compiled))
+
+
+#: How often a model that has not settled is run ten times as long, and for
+#: how many seconds of computing in all.
+_LONGER_RUNS = 5
+_SETTLING_SECONDS = 3.0
+
+
+class _OutOfTime(Exception):
+    """The settling run has taken long enough."""
+
+
+def _drift(result, tol: float) -> float:
+    """
+    How far a state still moves in the second half of a run, or 0 when all
+    have settled. It is judged against how far that state came in the whole
+    run: a slow tank that has only begun to fill moves as much in the second
+    half as in the first, however little that is.
+    """
+    states = np.asarray(result.states)
+    if not states.size:
+        return 0.0
+    late = states[np.asarray(result.t) >= 0.5 * result.t[-1]]
+    moved, moves = np.ptp(states, axis=0), np.ptp(late, axis=0)
+    # Below this it is the solver's own error.
+    noise = 10 * tol * np.max(np.abs(states), axis=0) + 1e-8
+    moving = moves > np.maximum(1e3 * tol * moved, noise)
+    return float(np.max(moves[moving], initial=0.0))
+
+
+def _layout(compiled) -> dict[str, tuple[slice, slice]]:
+    """Where each block's states are, for :func:`_moved_to`."""
+    return {bid: (plan.x_slice, plan.xd_slice)
+            for bid, plan in compiled.plans.items()}
+
+
+def _moved_to(compiled, point: OperatingPoint) -> OperatingPoint:
+    """``point`` with its states in the order of ``compiled``, in which a
+    Transport Delay may have become a gain and changed that order."""
+    here = _layout(compiled)
+    if not point.layout or point.layout == here:
+        return point
+    x, xd = compiled.initial_state()
+    for bid, (at, at_d) in here.items():
+        if bid in point.layout:
+            was, was_d = point.layout[bid]
+            if at.stop - at.start == was.stop - was.start:
+                x[at] = point.x[was]
+            if at_d.stop - at_d.start == was_d.stop - was_d.start:
+                xd[at_d] = point.xd[was_d]
+    return OperatingPoint(point.t, x, xd, here)
 
 
 # ──────────────────────────────────────────────────────────────
@@ -169,6 +237,7 @@ def linearize(model: SimModel | CompiledModel,
         operating_point = OperatingPoint(
             0.0, x0, first_hit(compiled, _Evaluator(compiled), x0, xd0))
 
+    operating_point = _moved_to(compiled, operating_point)
     t0 = operating_point.t
     x0 = np.asarray(operating_point.x, dtype=float)
     xd0 = np.asarray(operating_point.xd, dtype=float)

@@ -446,7 +446,7 @@ def dc_gain(tf: ctl.TransferFunction) -> float:
                         for p in (num, den))
         top, bottom = num[len(num) - zeros - 1], den[len(den) - poles - 1]
     if poles > zeros:
-        return math.inf if top > 0 else -math.inf
+        return math.inf if (top > 0) == (bottom > 0) else -math.inf
     if zeros > poles:
         return 0.0
     return float(top / bottom)
@@ -456,20 +456,63 @@ def steady_gain(sys) -> np.ndarray:
     """
     The ``ny × nu`` steady-state gains of any model, ``±inf`` through an
     integrator.
+    """
+    if isinstance(sys, ctl.TransferFunction):
+        return np.array([[dc_gain(ctl.tf(sys.num[i][j], sys.den[i][j], sys.dt))
+                          for j in range(sys.ninputs)]
+                         for i in range(sys.noutputs)])
+    if not isinstance(sys, ctl.StateSpace) or not np.all(np.isfinite(sys.A)):
+        with np.errstate(all="ignore"):
+            gain = np.real(np.asarray(ctl.dcgain(sys), dtype=complex))
+        return gain.reshape(sys.noutputs, sys.ninputs)
+    gain, *powers = _around_rest(sys)
+    for term in powers:                         # from 1/s up: the last wins
+        gain = np.where(term != 0, np.copysign(np.inf, term), gain)
+    return gain
+
+
+def lowest_term(sys) -> tuple[int, float]:
+    """
+    ``(n, K)`` with ``sys → K/sⁿ`` as ``s → 0``, ``n = 0`` when it is finite
+    there: the type of a loop and its error constant. A discrete model is
+    taken in ``z − 1``.
+    """
+    if isinstance(sys, ctl.StateSpace):
+        terms = [float(term[0, 0]) for term in _around_rest(sys)]
+        n = max((k for k, term in enumerate(terms) if term), default=0)
+        return n, terms[n]
+    num, den = (np.trim_zeros(np.atleast_1d(np.asarray(p[0][0], float)), "f")
+                for p in (sys.num, sys.den))
+    if not num.size:
+        return 0, 0.0
+    if sys.dt:
+        (top, zeros), (bottom, poles) = (
+            strip_root([Fraction(c) for c in p[::-1].tolist()], 1)
+            for p in (num, den))
+        ratio = float(sum(top) / sum(bottom))
+    else:
+        num, den = strip_origin(num), strip_origin(den)
+        zeros, poles = (len(p) - len(np.trim_zeros(p, "b"))
+                        for p in (num, den))
+        ratio = float(num[len(num) - zeros - 1] / den[len(den) - poles - 1])
+    return (0, 0.0) if zeros > poles else (poles - zeros, ratio)
+
+
+def _around_rest(sys) -> list[np.ndarray]:
+    """
+    ``[G₀, G₁, G₂, …]`` of a state-space model that goes as
+    ``G₀ + G₁/s + G₂/s² + …`` near ``s = 0`` (``s = z − 1`` if discrete).
 
     ``−C A⁻¹B`` of a matrix that is singular but for rounding is some number
     near 1e16, or infinite, by the last digit of the machine's own linear
     algebra. The integrators are split off first, in the state space: at a
     fast sample rate the coefficients in ``z`` do not hold the answer. Their
-    part is ``Σ Cₙ Nʲ Bₙ/sʲ⁺¹``, and its highest power that is there decides
-    the sign. Without one the gain is that of the other states.
+    part is ``Σ Cₙ Nʲ Bₙ/sʲ⁺¹``; the other states give ``G₀``. A term that is
+    only rounding is 0.
     """
-    if not isinstance(sys, ctl.StateSpace) or not sys.nstates \
-            or not np.all(np.isfinite(sys.A)):
-        with np.errstate(all="ignore"):
-            gain = np.real(np.asarray(ctl.dcgain(sys), dtype=complex))
-        return gain.reshape(sys.noutputs, sys.ninputs)
     D = np.asarray(sys.D, float)
+    if not sys.nstates:
+        return [D]
     # Each state in a unit that suits it, so that small means small.
     A, (unit, _) = matrix_balance(np.asarray(sys.A, float), permute=False,
                                   separate=True)
@@ -491,7 +534,7 @@ def steady_gain(sys) -> np.ndarray:
         done, n = n, n + null.shape[1]
         M[done:, done:n] = 0.0
     if not n:
-        return D - C @ np.linalg.solve(M, B)
+        return [D - C @ np.linalg.solve(M, B)]
 
     # [N X; 0 R]: the integrators' own part, decoupled from the rest.
     N, X, R = M[:n, :n], M[:n, n:], M[n:, n:]
@@ -506,12 +549,12 @@ def steady_gain(sys) -> np.ndarray:
         slack = max(1.0, np.linalg.norm(held)
                     / np.linalg.svd(R, compute_uv=False)[-1])
     dust = min(64 * len(M) * np.finfo(float).eps * slack, 1e-6)
-    for _ in range(n):                          # from 1/s up: the last wins
+    terms = [gain]
+    for _ in range(n):
         term = Cn @ Bn
-        gain = np.where(np.abs(term) > dust * (out @ into),
-                        np.copysign(np.inf, term), gain)
+        terms.append(np.where(np.abs(term) > dust * (out @ into), term, 0.0))
         Bn, into = N @ Bn, np.abs(N) @ into
-    return gain
+    return terms
 
 
 def _null_space(M, held) -> np.ndarray:

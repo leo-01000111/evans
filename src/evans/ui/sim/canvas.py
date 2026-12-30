@@ -202,6 +202,7 @@ class SimCanvas(QGraphicsView):
         self.setAccessibleName("Block diagram")
         self.viewport().setAccessibleName("Block diagram")
 
+        self._picked: list[str] = []        # see selected_in_order
         self._scene.selectionChanged.connect(self._on_selection)
         # Bound methods, not lambdas: Qt drops the connection when the
         # canvas goes, where a lambda outlived it and touched a deleted scene.
@@ -1533,7 +1534,34 @@ class SimCanvas(QGraphicsView):
                 x += step
             y += step
 
+    def selected_in_order(self) -> list[str]:
+        """The selected blocks in the order they were selected; those that
+        came together, as in a rubber band, along the signal flow. Qt gives
+        its selection in no order at all."""
+        now = {i.block_id for i in self._scene.selectedItems()
+               if isinstance(i, BlockItem)}
+        kept = [b for b in self._picked if b in now]
+        new = [b.block_id for b in self.model
+               if b.block_id in now and b.block_id not in kept]
+        if len(new) == 2 and self._hops(*new) > self._hops(*new[::-1]):
+            new.reverse()
+        self._picked = kept + new
+        return list(self._picked)
+
+    def _hops(self, start: str, end: str) -> float:
+        """How many wires lead from one block to another, inf if none do."""
+        seen, front, count = {start}, {start}, 0
+        while front:
+            if end in front:
+                return count
+            front = {c.dst.block for c in self.model.connections
+                     if c.src.block in front} - seen
+            seen |= front
+            count += 1
+        return float("inf")
+
     def _on_selection(self) -> None:
+        self.selected_in_order()
         blocks = [i for i in self._scene.selectedItems()
                   if isinstance(i, BlockItem)]
         self.setAccessibleDescription(

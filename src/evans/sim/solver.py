@@ -46,6 +46,7 @@ from scipy.optimize import fsolve
 from .block import Block
 from .compile import CompiledModel, compile_model, describe_algebraic_loop
 from .model import PortRef, SimModel
+from .time_edges import may_jump, time_edges
 
 #: Solvers offered in the UI. Fixed-step ones are handled separately.
 VARIABLE_STEP = {"RK45", "RK23", "LSODA", "Radau", "BDF", "DOP853"}
@@ -616,6 +617,7 @@ def simulate(model: SimModel | CompiledModel,
     if compiled.has_algebraic_loop:
         run_warnings.append(describe_algebraic_loop(compiled))
 
+    pulse = _Pulse(progress, t_end)
     # The sample grid: every instant a discrete block must act.
     hits = _sample_hits(compiled.sample_times, t_end)
     # And every instant a source jumps or bends. A fixed-step solver acts on
@@ -624,6 +626,14 @@ def simulate(model: SimModel | CompiledModel,
     edges = _source_edges(sources, t_end, bool(compiled.n_states),
                           run_warnings) if solver not in FIXED_STEP \
         else np.zeros(0)
+    if solver not in FIXED_STEP:
+        # And those of code that reads the clock.
+        logged_at = [hits, edges, np.linspace(0.0, t_end, max(n_points, 2))]
+        if output_times is not None:
+            logged_at.append(np.asarray(output_times, float).reshape(-1))
+        edges = np.unique(np.concatenate([edges, time_edges(
+            compiled, ev, t_end, np.concatenate(logged_at), run_warnings,
+            pulse)]))
     hits, edges = _merge_edges(hits, edges, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
     if output_times is not None:
@@ -667,7 +677,6 @@ def simulate(model: SimModel | CompiledModel,
 
     n_steps = 0
     t_now = 0.0
-    pulse = _Pulse(progress, t_end)
 
     xd = first_hit(compiled, ev, x, xd)
     ev.init_modes(0.0, x, xd)
@@ -1173,7 +1182,7 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     step_cap = np.inf
     if max_step:
         step_cap = max_step
-    elif layout:
+    elif layout or any(may_jump(p.block) for p in compiled.plans.values()):
         step_cap = min(
             (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN,
             min(p.block.shortest_period(float(t_grid[-1]))

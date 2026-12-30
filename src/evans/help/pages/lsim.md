@@ -22,7 +22,7 @@ With an `ss` model a third output `x` is the state at each time, one column per 
 
 With output arguments nothing is drawn. `y` is the response with one row per sample and one column per output (a column for one output) and `t` the matching time column.
 
-For a discrete-time model the step of `t` must equal the sample time, and `u` is then the input sequence, one value per sample. `lsim(sysd, u)` with no `t` uses `0, Ts, 2*Ts, ...`.
+For a discrete-time model the step of `t` must equal the sample time (another one is an error), and `u` is then the input sequence, one value per sample. `lsim(sysd, u)` with no `t` uses `0, Ts, 2*Ts, ...`.
 
 For the standard test inputs there are shorter commands: [step](step), [impulse](impulse) and [ramp](ramp). For the free response from an initial state with no input use [initial](initial).
 

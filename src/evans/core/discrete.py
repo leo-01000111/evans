@@ -21,7 +21,7 @@ from scipy.linalg import logm
 
 from ..numerics import own_units, to_ss
 from .stability import inside_stable_region
-from .tf_utils import as_tf, ss_to_tf
+from .tf_utils import as_tf, ss_to_tf, steady_gain
 
 #: Discretisation methods ``c2d`` accepts.
 METHODS = ("zoh", "foh", "tustin", "bilinear", "euler", "backward_diff",
@@ -84,6 +84,39 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp: float | None = None):
         return ctl.sample_system(sys, dt, method=method)
     except Exception as exc:
         raise DiscreteError(f"discretisation failed: {exc}") from exc
+
+
+def digits_lost(sys, sampled, method: str, prewarp: float | None) -> str:
+    """
+    What to say when the coefficients in ``z`` no longer hold the model.
+
+    At a fast rate the poles crowd at ``z = 1`` and the coefficients agree
+    but for their last digits: five lags near 1 s at 0.2 ms have a DC gain
+    of 0. The state-space model keeps them, and is what this compares with.
+    """
+    if not isinstance(sys, ctl.TransferFunction) or method == "matched" \
+            or not sys.ninputs == sys.noutputs == 1 or len(sys.den[0][0]) < 3:
+        return ""
+    try:
+        exact = c2d(to_ss(sys), sampled.dt, method, prewarp)
+        corners = np.abs(ctl.poles(sys))
+        corners = np.append(corners[corners > 0], 1.0 / sampled.dt)
+        w = np.unique(np.minimum(corners, 1.0 / sampled.dt))
+        a, b = (np.ravel(g(np.exp(1j * w * sampled.dt))) for g in (sampled, exact))
+        size = np.maximum(np.abs(b), 1e-9 * np.max(np.abs(b)))
+        off = float(np.max(np.abs(a - b) / size))
+        rest, true = (float(steady_gain(g)[0, 0]) for g in (sampled, exact))
+    except Exception:                                       # noqa: BLE001
+        return ""                       # no comparison, so nothing to say
+    if np.isfinite(true) and true and abs(rest / true - 1) > 1e-3:
+        return ("at this sample time a transfer function in z has too few "
+                f"digits for this model. Its DC gain comes out as {rest:.4g} "
+                f"instead of {true:.4g}.")
+    if off > 1e-3 or np.isinf(true) and rest != true:
+        return ("at this sample time a transfer function in z has too few "
+                "digits for this model, and its frequency response is off by "
+                f"{min(100 * off, 100):.2g} % or more.")
+    return ""
 
 
 def _matched_at_origin(sys, dt: float):

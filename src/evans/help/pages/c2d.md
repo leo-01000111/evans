@@ -28,7 +28,7 @@ A controller made by [pid](pid) stays a PID, with `Kp`, `Ki`, `Kd` and `Tf`, aft
 
 `c2d(sys, Ts, 'tustin', wp)` prewarps the bilinear map so the discrete response matches the continuous one exactly at the frequency `wp` in rad/s. MATLAB's form works too: `c2d(sys, Ts, c2dOptions('Method', 'tustin', 'PrewarpFrequency', wp))` (see [c2dOptions](c2dOptions)). The methods `'impulse'` and `'least-squares'` are not supported. `c2d` needs a continuous-time model: a model that is already discrete, a plain number or a non-positive `Ts` stops with a message saying so.
 
-A `tf` or `zpk` model comes back as a discrete `tf`, an `ss` model as a discrete `ss`, with the sample time stored in the model. To simulate a discrete model with [step](step) or [impulse](impulse), give a time vector whose step is `Ts`. [d2c](d2c) goes the other way.
+A `tf` or `zpk` model comes back as a discrete `tf`, an `ss` model as a discrete `ss`, with the sample time stored in the model. At a fast sample rate the coefficients in z of a transfer function cannot hold the model any more; `c2d` then warns, and `c2d(ss(sys), Ts)` keeps the digits. To simulate a discrete model with [step](step) or [impulse](impulse), give a time vector whose step is `Ts`. [d2c](d2c) goes the other way.
 
 ## Example
 

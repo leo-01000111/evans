@@ -352,6 +352,12 @@ def _tune_positive(G, kind: PIDKind, wc: float | None, pm_deg: float,
                 f"The crossover must be below the Nyquist frequency, "
                 f"{np.pi / Ts:.4g} rad/s.")
         filtered = float(Tf) if kind in (PIDKind.PD, PIDKind.PID) else 0.0
+        if 0 < filtered <= Ts / 2:
+            return _infeasible(
+                kind, G_plant, H, K1, wc, pm_deg, theta,
+                f"The derivative filter must have Tf above half the sample "
+                f"time, {Ts / 2:.4g} s, or the filter itself is unstable. "
+                f"Use Tf = {Ts:.4g} s or more.")
         params, problem = _tune_sampled(kind, M, theta, wc, ti_over_td,
                                         Ts, filtered)
         if problem:
@@ -508,7 +514,7 @@ def _finish(kind: PIDKind, params: PIDParams, G: ctl.TransferFunction,
             wc: float, pm_deg: float, theta: float) -> TuneResult:
     C = discrete_pid_tf(params, _period(G)) \
         if ctl.isdtime(G, strict=True) else pid_tf(params)
-    L = C * G * H
+    L = _in_series(C, G) * H
     T = reference_to_output(C, G, H, K1)
     bd = bode(L)
     # Stability is the loop's, so K₁ (outside it) must not hide or add modes.
@@ -580,7 +586,17 @@ def reference_to_output(C: ctl.TransferFunction, G: ctl.TransferFunction,
     """
     H = H if H is not None else _unity()
     K1 = K1 if K1 is not None else _unity()
-    return K1 * ctl.feedback(C * G, H)
+    loop = ctl.feedback(_in_series(C, G), H)
+    return _in_series(K1, loop)
+
+
+def _in_series(C, G):
+    """``C·G``, in state space for a sampled ``ss`` plant: as a transfer
+    function in ``z`` it may have too few digits at a fast rate."""
+    if isinstance(G, ctl.StateSpace) and ctl.isdtime(G, strict=True) \
+            and len(C.num[0][0]) <= len(C.den[0][0]):
+        return G * C
+    return C * G
 
 
 def _unity(Ts: float = 0.0) -> ctl.TransferFunction:

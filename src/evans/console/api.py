@@ -800,6 +800,10 @@ def lsim(sys, u, t, x0=None, plot: bool = True, method: str = "auto"):
                                              atol=0.0):
         raise ValueError("The time vector T must be evenly spaced and "
                          "increasing.")
+    if ctl.isdtime(sys, strict=True) and sys.dt is not True \
+            and abs(steps[0] - sys.dt) > 1e-6 * sys.dt:
+        raise ValueError(f"The time step of T must be the sample time of the "
+                         f"model, {sys.dt:g} s, and it is {steps[0]:g} s.")
     nu = sys.ninputs
     rows = u.reshape(-1, 1) if u.ndim <= 1 or 1 in u.shape and nu == 1         else u
     if rows.ndim == 2 and rows.shape[0] != n and rows.shape[1] == n             and nu > 1 and rows.shape[0] == nu:
@@ -1312,6 +1316,9 @@ def c2d(sys, dt: float, method: str = "zoh", prewarp=None, *more):
     if _ic.is_transfer_matrix(sys):
         return _ic.each_entry(lambda g: _discrete.c2d(g, dt, method, prewarp), sys)
     out = _discrete.c2d(sys, dt, method, prewarp)
+    lost = _discrete.digits_lost(sys, out, method, prewarp)
+    if lost:
+        print(f"Warning: c2d: {lost} c2d(ss(G), Ts) keeps them.")
     if hasattr(sys, "Kp") and prewarp is None:
         _discretised_gains(out, sys, float(dt), str(method).lower())
     return out
@@ -1489,14 +1496,15 @@ def errconst(sys) -> dict[str, float]:
         from .matlab_runtime import MatlabError
         raise MatlabError("The input must be a dynamic system model (tf, ss "
                           "or zpk).")
-    if not isinstance(sys, ctl.TransferFunction):
-        sys = _tfu.ss_to_tf(sys)
     ts = None
-    if ctl.isdtime(sys, strict=True):
-        ts = 1.0 if sys.dt is True else float(sys.dt)
-        shift = np.poly1d([1.0, 1.0])                  # z = w + 1
-        sys = ctl.tf(np.poly1d(sys.num[0][0])(shift).coeffs,
-                     np.poly1d(sys.den[0][0])(shift).coeffs)
+    if ctl.isdtime(sys, strict=True) or not isinstance(
+            sys, ctl.TransferFunction):
+        # From the model itself: a transfer function made of a state-space
+        # one, or shifted to w, may have lost the digits this is about.
+        n, K = _tfu.lowest_term(sys)
+        if ctl.isdtime(sys, strict=True):
+            ts = 1.0 if sys.dt is True else float(sys.dt)
+        sys = ctl.tf([K], [1.0] + [0.0] * n)
     report = _perf.analyse_performance(sys)
     out = {"Type": report.system_type, "Kp": report.Kp, "Kv": report.Kv,
            "Ka": report.Ka, "ess_step": report.ess_step,
@@ -1554,8 +1562,13 @@ def pidtune(sys, kind: str = "PI", wc: float | None = None,
             f"derivative.")
     result = tune(sys, kind, wc=wc, pm_deg=pm, Tf=Tf)
     if filtered and not Tf and result.feasible and result.target_wc:
-        # A pole 50 times beyond the crossover: about 1° of margin.
-        result = tune(sys, kind, wc=wc, pm_deg=pm, Tf=0.02 / result.target_wc)
+        # A pole 50 times beyond the crossover: about 1° of margin. On a
+        # sampled plant the filter's pole is 1 − Ts/Tf, which a Tf under Ts
+        # puts below 0 and one under Ts/2 outside the unit circle.
+        Tf = 0.02 / result.target_wc
+        if ctl.isdtime(sys, strict=True):
+            Tf = max(Tf, 1.0 if sys.dt is True else float(sys.dt))
+        result = tune(sys, kind, wc=wc, pm_deg=pm, Tf=Tf)
     if not result.feasible:
         raise _matlab_error(f"pidtune: {result.note}")
     if not result.stable:

@@ -1357,12 +1357,21 @@ class SimTab(QWidget, GuardedPanel):
         in_port, out_port = self._linearisation_ports(model)
         compiled = compile_model(model, evaluate)
 
+        point, unsettled = None, ""
+        self._status.setText("Running the model until it settles…")
+        self._status.repaint()
         try:
             point = steady_state(compiled)
         except LinearizationError:
-            point = None                       # fall back to the initial state
+            unsettled = ("The model does not settle, so this is about its "
+                         "state at t = 0")
 
-        result = linearize(compiled, in_port, out_port, operating_point=point)
+        # The model, not the compiled one: a Transport Delay or a Quantizer
+        # is taken as a gain of 1 there, and would give 0 as it is.
+        result = linearize(model, in_port, out_port, operating_point=point,
+                           evaluate=evaluate)
+        if unsettled:
+            result.notes.insert(0, unsettled)
         self.linearised.emit(result.transfer_function(), result.summary())
         self._status.setText(result.summary().replace("\n", "   "))
 
@@ -1377,8 +1386,7 @@ class SimTab(QWidget, GuardedPanel):
         perturbation), and measure the last block that is neither a source nor
         a sink, which for a control loop is the plant.
         """
-        selected = [item.block_id for item in self._canvas.scene().selectedItems()
-                    if hasattr(item, "block_id") and hasattr(item, "block")]
+        selected = self._canvas.selected_in_order()
         if len(selected) == 2:
             first, second = selected
             in_block, out_block = model.block(first), model.block(second)
