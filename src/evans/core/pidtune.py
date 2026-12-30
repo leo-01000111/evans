@@ -34,8 +34,15 @@ from enum import Enum
 import control as ctl
 import numpy as np
 
+from ..numerics import to_ss
 from .freqresp import bode, response
-from .tf_utils import as_tf, origin_poles, stability_of_poles, strip_origin
+from .tf_utils import (
+    as_tf,
+    lowest_term,
+    origin_poles,
+    stability_of_poles,
+    strip_origin,
+)
 from .timeresp import StepMetrics, compute_step_metrics, step_response
 from .tuning import PIDParams, discrete_pid_tf, pid_tf
 
@@ -518,7 +525,15 @@ def _finish(kind: PIDKind, params: PIDParams, G: ctl.TransferFunction,
     T = reference_to_output(C, G, H, K1)
     bd = bode(L)
     # Stability is the loop's, so K₁ (outside it) must not hide or add modes.
-    poles = np.atleast_1d(ctl.poles(ctl.feedback(L, 1)))
+    # A sampled loop in state space: at a fast rate the product of the
+    # polynomials in z puts poles outside the circle that are not there.
+    exact = G
+    if ctl.isdtime(G, strict=True) and isinstance(G, ctl.TransferFunction):
+        try:
+            exact = to_ss(G)
+        except Exception:                                   # noqa: BLE001
+            pass                                            # not proper
+    poles = np.atleast_1d(ctl.poles(ctl.feedback(_in_series(C, exact) * H, 1)))
     stable = bool(len(poles)) and all(
         # A pole on the boundary is not stable, round-off apart.
         abs(p) < 1 - 1e-9 if ctl.isdtime(L, strict=True)
@@ -529,7 +544,8 @@ def _finish(kind: PIDKind, params: PIDParams, G: ctl.TransferFunction,
     note = ""
     if stable:
         try:
-            metrics = compute_step_metrics(step_response(T))
+            metrics = compute_step_metrics(step_response(
+                T if exact is G else reference_to_output(C, exact, H, K1)))
         except Exception as exc:                            # noqa: BLE001
             note = f"step metrics unavailable: {exc}"
     else:
@@ -611,7 +627,12 @@ def _period(G) -> float:
 def _negative_gain(G) -> bool:
     """Whether the plant's gain at low frequency is negative."""
     try:
-        tf = as_tf(G)
+        # An integrator is judged by the rounding of the coefficients: the
+        # sign of their sum at z = 1 is that of the last digit.
+        gain = lowest_term(G if isinstance(G, ctl.StateSpace) else as_tf(G))[1]
+        if gain:
+            return gain < 0
+        tf = as_tf(G)           # a zero there: the sign it leaves with
         num = np.asarray(tf.num[0][0], dtype=float)
         den = np.asarray(tf.den[0][0], dtype=float)
     except Exception:                                       # noqa: BLE001

@@ -101,6 +101,26 @@ def test_a_filtered_pid_of_a_sampled_plant_is_stable(num, den, Ts, ss, capsys):
     assert "Warning" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("num,den,Ts", [
+    ([4], [1, 3, 2, 0], 0.2), ([24], [1, 10, 35, 50, 24], 1e-3)])
+def test_pidtune_does_not_hang_on_the_last_digit(num, den, Ts, capsys):
+    """Another machine rounds c2d another way. The sign of an integrator's
+    gain, and whether the loop is stable, turned with it."""
+    from evans.console.api import pidtune
+    from evans.numerics import to_ss
+
+    G = ctl.c2d(ctl.tf(num, den), Ts)
+    rng = np.random.default_rng(1)
+    for _ in range(12):
+        top, bottom = (c[0][0] * (1 + rng.integers(-1, 2, c[0][0].shape)
+                                  * 1.1e-16) for c in (G.num, G.den))
+        C = pidtune(ctl.tf(top, bottom, Ts), "PIDF")
+        assert C.tuning.params.Kp > 0
+        loop = ctl.feedback(ctl.ss(G) * to_ss(C), 1)
+        assert np.abs(ctl.poles(loop)).max() < 1
+    assert "Warning" not in capsys.readouterr().out
+
+
 def test_a_filter_faster_than_the_samples_is_refused(console):
     errors, _, _ = console("C = pidtune(c2d(tf(1,[1 1]),0.1), 'PID', 1, 60, 0.02);")
     assert "the filter itself is unstable" in errors[0]

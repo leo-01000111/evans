@@ -23,7 +23,8 @@ Right answers for pulses written as code, for slow models in Linearise, and for 
   as a gain of 1 (the result was 0), and with two blocks selected keeps the order they were
   selected in.
 - `pidtune(G, 'PIDF')` and `'PDF'` of a sampled plant give a stable filter. The loop was often
-  unstable, with a warning. A `Tf` of half the sample time or less is an error.
+  unstable, with a warning. A `Tf` of half the sample time or less is an error. For a sampled
+  plant with an integrator, rounding could turn the sign of the gains; it no longer does.
 - `errconst` of a sampled or state-space loop comes from the model itself. A loop with two
   integrators sampled at 1 ms was type 0 with `Kp` near -1124, and is type 2.
 - `dcgain` of a transfer function with an integrator has the right sign when the other factors of
