@@ -629,7 +629,14 @@ def _negative_gain(G) -> bool:
     try:
         # An integrator is judged by the rounding of the coefficients: the
         # sign of their sum at z = 1 is that of the last digit.
-        gain = lowest_term(G if isinstance(G, ctl.StateSpace) else as_tf(G))[1]
+        G = G if isinstance(G, ctl.StateSpace) else as_tf(G)
+        order, gain = lowest_term(G)
+        if ctl.isdtime(G, strict=True) and not order:
+            # With a zero at z = 1 the gain there is only rounding, and
+            # the sign is the one just beside it.
+            beside = _just_above_one(G)
+            if abs(gain) < 1e-6 * abs(beside):
+                return beside < 0
         if gain:
             return gain < 0
         tf = as_tf(G)           # a zero there: the sign it leaves with
@@ -647,6 +654,15 @@ def _negative_gain(G) -> bool:
         return c[-1] if c.size else 0.0
 
     return bool(lowest(num) * lowest(den) < 0)
+
+
+def _just_above_one(G) -> float:
+    """``G(z)`` on the real axis, nearer to ``z = 1`` than any pole that is
+    not on it. Of two zeros at ``s = 0`` the hold moves one a little off 1,
+    and what is that near does not count."""
+    away = np.abs(np.atleast_1d(ctl.poles(G)) - 1.0)
+    step = 0.1 * float(np.min(away[away > 1e-6], initial=1.0))
+    return float(np.real(G(1.0 + step)))
 
 
 def _has_integrator(G: ctl.TransferFunction) -> bool:

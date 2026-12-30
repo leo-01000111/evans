@@ -121,6 +121,23 @@ def test_pidtune_does_not_hang_on_the_last_digit(num, den, Ts, capsys):
     assert "Warning" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("sign", [1, -1])
+@pytest.mark.parametrize("ss", [False, True])
+@pytest.mark.parametrize("Ts", [0.05, 0.01, 1e-3])
+@pytest.mark.parametrize("num,den", [
+    ([5, 0], [1, 6, 5]), ([1.6, 0], [1, 10.06, 15.1885]),
+    ([1, 0, 0], [1, 6, 11, 6]), ([1, 0], [1, 0.11, 0.001])])
+def test_the_gain_of_a_sampled_washout_has_the_sign_of_the_plant(
+        num, den, Ts, ss, sign):
+    """Its gain at rest is 0 but for rounding, which gave the sign."""
+    from evans.core.pidtune import _negative_gain
+
+    if len(num) == 3 and not ss and Ts < 0.01:
+        pytest.skip("the coefficients in z do not hold a double zero there")
+    G = ctl.tf([sign * c for c in num], den)
+    assert _negative_gain(ctl.c2d(ctl.ss(G) if ss else G, Ts)) is (sign < 0)
+
+
 def test_a_filter_faster_than_the_samples_is_refused(console):
     errors, _, _ = console("C = pidtune(c2d(tf(1,[1 1]),0.1), 'PID', 1, 60, 0.02);")
     assert "the filter itself is unstable" in errors[0]
