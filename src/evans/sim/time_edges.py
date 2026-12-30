@@ -36,6 +36,7 @@ _REPEATS = re.compile(
     r"\b(?:mod|rem|floor|ceil|fix|round|sin|cos|tan|square|sawtooth)\b")
 _RANDOM = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime)\b")
 _NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+_PERIOD = re.compile(r"\b(?:mod|rem)\([^,]*,\s*([\w.]+(?:[-+]\d+)?)\s*\)")
 
 _SAMPLES = 5_000
 _MOST_SAMPLES = 40_000
@@ -70,9 +71,12 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
     same, and a sample hit must not come twice. ``pulse`` is called often, and
     may raise to stop the run.
     """
-    watched, scanned = _watched(compiled)
-    if not watched or t_end <= 0:
+    watched, scanned, mixed = _watched(compiled)
+    if t_end <= 0:
         return np.zeros(0)
+    at, ev.step_cap = _in_mixed_code(compiled, mixed, t_end, run_warnings)
+    if not watched:
+        return at
     x, xd = compiled.initial_state()
 
     def look(t: float) -> np.ndarray:
@@ -116,7 +120,7 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
         jumps = _jumps(look, points, t_end)
         edges = [t for jump in jumps or () for t in both_sides(*jump)]
     except _CannotLook:
-        return np.zeros(0)          # the run meets the same error, and says so
+        return at          # the run meets the same error, and says so
     finally:
         ev._values = {}
     names = ", ".join(bid for bid in scanned
@@ -129,13 +133,62 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
         run_warnings.append(
             f"{names} may give pulses shorter than {points[1]:.2g} s, and "
             f"some could be missed. Shorten the run, or set the Step.")
-    return np.array([t for t in edges if 0 < t < t_end])
+    return np.concatenate([at, [t for t in edges if 0 < t < t_end]])
 
 
-def _watched(compiled) -> tuple[dict[str, bool], list[str]]:
+def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str]
+                   ) -> tuple[np.ndarray, float]:
     """
-    The blocks to watch, True for one whose own output jumps, and all the
-    blocks to evaluate for them, in order.
+    Edges and a longest step for code that reads the clock and the model's
+    signals together, as a PWM whose duty is a control signal does. When it
+    jumps is not known before the run, but a time written in it, and the
+    start of each period of a ``mod``, are.
+    """
+    at: list[np.ndarray] = [np.zeros(0)]
+    cap = np.inf
+    for bid in mixed:
+        block = compiled.plans[bid].block
+        near = np.array(sorted(_numbers(block)))
+        at += [near, near + 4e-9 * t_end]
+        known = _workspace(block)
+        for name in _PERIOD.findall(code_of(block)):
+            period = float(name) if _NUMBER.fullmatch(name) \
+                else known.get(name, 0.0)
+            if period <= 0:
+                continue
+            if t_end / period > _MOST_JUMPS:
+                run_warnings.append(
+                    f"{bid} repeats every {period:g} s, and some of its "
+                    f"pulses could be missed in {t_end:g} s. Shorten the "
+                    f"run, or set the Step.")
+                continue
+            at.append(np.arange(1, int(t_end / period) + 1) * period)
+            cap = min(cap, period / 10)
+    edges = np.concatenate(at)
+    return edges[(edges > 0) & (edges < t_end)], cap
+
+
+def _workspace(block) -> dict[str, float]:
+    """The numbers a block's code takes from the workspace."""
+    code = getattr(block, "_code", None)
+    values = {name: (code._glob or {}).get(name)
+              for name in getattr(code, "free", ())}
+    return {k: abs(float(v)) for k, v in values.items()
+            if isinstance(v, (int, float, np.integer, np.floating))}
+
+
+def _numbers(block) -> set[float]:
+    """The numbers a block's code holds, above 0."""
+    found = {float(n) for n in _NUMBER.findall(code_of(block))}
+    found |= set(_workspace(block).values())
+    return {n for n in found if n > 0 and np.isfinite(n)}
+
+
+def _watched(compiled) -> tuple[dict[str, bool], list[str], list[str]]:
+    """
+    The blocks to watch, True for one whose own output jumps, all the blocks
+    to evaluate for them, in order, and the blocks with code that reads a
+    signal of the model besides the time.
     """
     looped = {bid for loop in compiled.loops for bid in loop.members}
     pure: list[str] = []            # functions of the time alone
@@ -180,7 +233,11 @@ def _watched(compiled) -> tuple[dict[str, bool], list[str]]:
         if bid in needed:
             needed |= {c.src.block for c in compiled.plans[bid].input_conns
                        if c is not None}
-    return watched, [bid for bid in pure if bid in needed]
+    mixed = [bid for bid, plan in compiled.plans.items()
+             if bid not in pure and may_jump(plan.block)
+             and any(c is not None and c.src.block in moving
+                     for c in plan.input_conns)]
+    return watched, [bid for bid in pure if bid in needed], mixed
 
 
 def _grid(compiled, scanned, t_end: float
@@ -196,14 +253,7 @@ def _grid(compiled, scanned, t_end: float
         block = compiled.plans[bid].block
         if block.type_name not in ("Fcn", "MATLABFunction"):
             continue
-        text = code_of(block)
-        here = {float(n) for n in _NUMBER.findall(text)}
-        names = getattr(block, "_code", None)
-        for name in getattr(names, "free", ()):
-            value = (names._glob or {}).get(name)
-            if isinstance(value, (int, float, np.integer, np.floating)):
-                here.add(abs(float(value)))
-        here = {n for n in here if n > 0 and np.isfinite(n)}
+        text, here = code_of(block), _numbers(block)
         numbers |= here
         if _REPEATS.search(text) and _JUMPS.search(text):
             least = min([least, *here])

@@ -163,6 +163,10 @@ def _drift(result, tol: float) -> float:
     # Below this it is the solver's own error.
     noise = 10 * tol * np.max(np.abs(states), axis=0) + 1e-8
     moving = moves > np.maximum(1e3 * tol * moved, noise)
+    # Error does not go one way, at an even pace, for the whole run.
+    steps = np.diff(late, axis=0)
+    moving |= ((steps >= 0).all(axis=0) | (steps <= 0).all(axis=0)) \
+        & (moves > 0.2 * moved) & (moves > noise / 1e4)
     return float(np.max(moves[moving], initial=0.0))
 
 

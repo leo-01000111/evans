@@ -101,13 +101,16 @@ def digits_lost(sys, sampled, method: str, prewarp: float | None) -> str:
         exact = c2d(to_ss(sys), sampled.dt, method, prewarp)
         corners = np.abs(ctl.poles(sys))
         corners = np.append(corners[corners > 0], 1.0 / sampled.dt)
-        w = np.unique(np.minimum(corners, 1.0 / sampled.dt))
+        # Beside the corners: on an undamped pole there is nothing to compare.
+        w = np.unique(1.03 * np.minimum(corners, 1.0 / sampled.dt))
         a, b = (np.ravel(g(np.exp(1j * w * sampled.dt))) for g in (sampled, exact))
         size = np.maximum(np.abs(b), 1e-9 * np.max(np.abs(b)))
         off = float(np.max(np.abs(a - b) / size))
         rest, true = (float(steady_gain(g)[0, 0]) for g in (sampled, exact))
     except Exception:                                       # noqa: BLE001
         return ""                       # no comparison, so nothing to say
+    if abs(true) <= 1e-9 * np.max(np.abs(b)):
+        rest = true = 0.0               # a zero at s = 0, but for rounding
     if np.isfinite(true) and true and abs(rest / true - 1) > 1e-3:
         return ("at this sample time a transfer function in z has too few "
                 f"digits for this model. Its DC gain comes out as {rest:.4g} "

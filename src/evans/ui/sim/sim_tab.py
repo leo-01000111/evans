@@ -1363,8 +1363,8 @@ class SimTab(QWidget, GuardedPanel):
         try:
             point = steady_state(compiled)
         except LinearizationError:
-            unsettled = ("The model does not settle, so this is about its "
-                         "state at t = 0")
+            unsettled = ("The model did not settle in the time allowed, so "
+                         "this is about its state at t = 0")
 
         # The model, not the compiled one: a Transport Delay or a Quantizer
         # is taken as a gain of 1 there, and would give 0 as it is.

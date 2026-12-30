@@ -206,6 +206,8 @@ class _Evaluator:
                         if hasattr(compiled.plans[bid].block, "fire")]
         #: Each discrete block's discrete feeders (see :meth:`_feeders`).
         self._feeder_cache: dict[str, set[str]] = {}
+        #: The longest step that sees every pulse of code (see time_edges).
+        self.step_cap = np.inf
 
     def _inputs(self, plan) -> list[np.ndarray]:
         out = []
@@ -1182,6 +1184,9 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     step_cap = np.inf
     if max_step:
         step_cap = max_step
+    elif ev.step_cap < np.inf:
+        step_cap = min(ev.step_cap,
+                       (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN)
     elif layout or any(may_jump(p.block) for p in compiled.plans.values()):
         step_cap = min(
             (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN,

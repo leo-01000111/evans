@@ -72,6 +72,17 @@ def test_c2d_says_when_a_transfer_function_cannot_hold_the_model(console):
         assert not errors and "Warning" not in said, code
 
 
+@pytest.mark.parametrize("model,Ts,method", [
+    ("tf([1 0],[1 3 2])", 0.01, "zoh"), ("tf([1 0],[1 0.4 4])", 0.05, "zoh"),
+    ("tf([1 0 0],[1 2 1])", 0.1, "zoh"), ("tf([2 0],[1 5 6])", 0.1, "tustin"),
+    ("tf(1,[1 0 1])", 0.01, "zoh"), ("tf(1,[1 0 1])", 0.1, "zoh"),
+    ("tf(1,[1 0 100])", 0.001, "zoh"), ("tf(4,[1 0 4 0])", 0.01, "zoh")])
+def test_c2d_does_not_warn_about_a_right_answer(console, model, Ts, method):
+    """A zero at s = 0 and a pole on the axis are not lost digits."""
+    errors, said, _ = console(f"H = c2d({model}, {Ts}, '{method}');")
+    assert not errors and "Warning" not in said
+
+
 @pytest.mark.parametrize("ss", [False, True])
 @pytest.mark.parametrize("Ts", [0.2, 0.05, 1e-3])
 @pytest.mark.parametrize("num,den", [
@@ -166,6 +177,35 @@ def test_a_block_after_the_code_switches_on_time(then, rule):
     assert got == pytest.approx(fine, abs=2e-4)
 
 
+def _mixed(code: str, t_end: float):
+    """Code that reads the time and a lag of 0.1 s with input 0.3."""
+    model = SimModel("mixed")
+    model.add("Clock", "t")
+    model.add("Constant", "c", value=0.3)
+    model.add("TransferFcn", "lag", num="1", den="0.1, 1")
+    model.add("MATLABFunction", "f", code=code)
+    model.add("Integrator", "i")
+    for a, b in (("t", "f.t"), ("c", "lag"), ("lag", "f.d"), ("f", "i")):
+        model.connect(a, b)
+    return simulate(model, t_end=t_end)
+
+
+def test_a_pwm_whose_duty_is_a_signal_keeps_its_pulses():
+    result = _mixed("function y = f(t, d)\ny = 1*(mod(t,0.02) < 0.02*d);\nend", 2)
+    # Each pulse but the first, which is empty, ends when t - k*0.02 = 0.02*d(t).
+    from scipy.optimize import brentq
+    want = sum(brentq(lambda s, a=0.02 * k: s - 0.006 * (
+        1 - np.exp(-(a + s) / 0.1)), 0, 0.02) for k in range(1, 100))
+    assert result.states[-1][-1] == pytest.approx(want, rel=1e-2)
+    assert not result.warnings
+
+
+def test_a_pulse_in_code_that_also_reads_a_signal_is_seen():
+    result = _mixed("function y = f(t, d)\n"
+                    "y = 10*(t>3.33 && t<3.43) + 0*d;\nend", 20)
+    assert result.states[-1][-1] == pytest.approx(1, abs=1e-5)
+
+
 def test_pulses_too_fast_to_follow_are_said():
     _, result = _integral(20, _fcn("mod(u,0.0005) < 0.0001"))
     assert any("b0" in w and "Step" in w for w in result.warnings)
@@ -184,13 +224,13 @@ def test_a_run_can_be_stopped_while_its_code_is_searched():
 
 # ── linearising ─────────────────────────────────────────────────
 
-def _tank(area: float) -> SimModel:
+def _tank(area: float, level: float = 0.01) -> SimModel:
     """dh/dt = (1 - sqrt(h))/A: it settles at h = 1, with a pole at -0.5/A."""
     model = SimModel("tank")
     model.add("Constant", "q", value=1.0)
     model.add("Sum", "s", signs="+-")
     model.add("Gain", "g", gain=1 / area)
-    model.add("Integrator", "h", x0=0.01)
+    model.add("Integrator", "h", x0=level)
     model.add("Fcn", "r", expr="sqrt(abs(u))")
     for a, b in (("q", "s.in1"), ("s", "g"), ("g", "h"), ("h", "r"),
                  ("r", "s.in2")):
@@ -205,9 +245,10 @@ def test_a_slow_tank_is_linearised_where_it_settles(area):
     assert ctl.poles(linear.ss)[0].real * area == pytest.approx(-0.5, rel=1e-3)
 
 
-def test_a_tank_too_slow_to_settle_is_refused():
+@pytest.mark.parametrize("area,level", [(1e8, 0.01), (1e6, 4.0)])
+def test_a_tank_too_slow_to_settle_is_refused(area, level):
     with pytest.raises(LinearizationError, match="not settled"):
-        steady_state(_tank(1e8))
+        steady_state(_tank(area, level))
 
 
 def _delayed(closed: bool) -> SimModel:
@@ -261,7 +302,7 @@ def test_the_button_says_when_the_model_does_not_settle(tab):
     tab.linearised.connect(lambda _tf, text: said.append(text))
     tab._canvas.set_model(model)
     tab.linearise()
-    assert "does not settle" in said[0]
+    assert "did not settle" in said[0]
 
 
 def test_two_selected_blocks_keep_the_order_they_were_selected_in(tab):

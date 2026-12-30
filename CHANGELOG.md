@@ -13,12 +13,15 @@ Right answers for pulses written as code, for slow models in Linearise, and for 
 
 ### Changed results (old → new)
 
-- Pulses written as code are no longer missed. `10*(u>5)*(u<5.1)` in a Fcn block fed by a Clock
-  integrated to 0 over 20 s and now gives 1, and so do pulses and PWM in a MATLAB Function block.
-  Pulses too fast to follow give a warning.
-- *Linearise* runs a slow model until it has settled: a tank with a pole at -0.00017 gave -0.0011.
-  It says so when a model does not settle, takes a Transport Delay or a Quantizer as a gain of 1
-  (the result was 0), and with two blocks selected keeps the order they were selected in.
+- Pulses written as code that depends on the time alone are no longer missed. `10*(u>5)*(u<5.1)`
+  in a Fcn block fed by a Clock integrated to 0 over 20 s and now gives 1, and so do pulses and
+  PWM in a MATLAB Function block. Pulses too fast to follow give a warning. When the code also
+  reads a signal of the model, the run stops at the times written in it and at each period of a
+  `mod`; set a small Step for others.
+- *Linearise* runs a slow model for longer, until it settles: a tank with a pole at -0.00017 gave
+  -0.0011. It says so when a model does not settle in time, takes a Transport Delay or a Quantizer
+  as a gain of 1 (the result was 0), and with two blocks selected keeps the order they were
+  selected in.
 - `pidtune(G, 'PIDF')` and `'PDF'` of a sampled plant give a stable filter. The loop was often
   unstable, with a warning. A `Tf` of half the sample time or less is an error.
 - `errconst` of a sampled or state-space loop comes from the model itself. A loop with two
