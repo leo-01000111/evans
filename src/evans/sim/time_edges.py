@@ -36,7 +36,12 @@ _REPEATS = re.compile(
     r"\b(?:mod|rem|floor|ceil|fix|round|sin|cos|tan|square|sawtooth)\b")
 _RANDOM = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime)\b")
 _NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-_PERIOD = re.compile(r"\b(?:mod|rem)\([^,]*,\s*([\w.]+(?:[-+]\d+)?)\s*\)")
+#: ``mod(t, T)``, ``mod(u(1), T)`` or ``mod(k*t, T)``: its ``k`` and ``T``.
+_VALUE = r"[\w.]+(?:(?<=\d[eE])[-+]\d+)?"
+_PERIOD = re.compile(
+    rf"\b(?:mod|rem)\(\s*(?:({_VALUE})\s*\*\s*)?[A-Za-z]\w*(?:\(\d+\))?\s*,"
+    rf"\s*({_VALUE}(?:\s*/\s*{_VALUE})?)\s*\)")
+_CYCLES = re.compile(r"\b(?:mod|rem|floor|square|sawtooth)\s*\(")
 
 _SAMPLES = 5_000
 _MOST_SAMPLES = 40_000
@@ -61,7 +66,8 @@ def may_jump(block) -> bool:
 
 
 def time_edges(compiled, ev, t_end: float, known: np.ndarray,
-               run_warnings: list[str], pulse) -> np.ndarray:
+               run_warnings: list[str], pulse, stepped: bool = False
+               ) -> np.ndarray:
     """
     The instants to stop at, two for each jump: just before and after.
 
@@ -69,12 +75,13 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
     of them is given as that very time and one a little off it, on the side
     where the value differs: the solver takes times closer than 1e-9 for the
     same, and a sample hit must not come twice. ``pulse`` is called often, and
-    may raise to stop the run.
+    may raise to stop the run. ``stepped`` says that the user set a step.
     """
     watched, scanned, mixed = _watched(compiled)
     if t_end <= 0:
         return np.zeros(0)
-    at, ev.step_cap = _in_mixed_code(compiled, mixed, t_end, run_warnings)
+    at, ev.step_cap = _in_mixed_code(compiled, mixed, t_end,
+                                      [] if stepped else run_warnings)
     if not watched:
         return at
     x, xd = compiled.initial_state()
@@ -150,12 +157,13 @@ def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str]
         block = compiled.plans[bid].block
         near = np.array(sorted(_numbers(block)))
         at += [near, near + 4e-9 * t_end]
-        known = _workspace(block)
-        for name in _PERIOD.findall(code_of(block)):
-            period = float(name) if _NUMBER.fullmatch(name) \
-                else known.get(name, 0.0)
-            if period <= 0:
-                continue
+        periods = _periods(block)
+        if len(periods) < len(_CYCLES.findall(code_of(block))):
+            run_warnings.append(
+                f"The period of {bid} cannot be read from its code, and short "
+                f"pulses could be missed. Set the Step well below one pulse, "
+                f"or write mod(t, T) with T a number.")
+        for period in periods:
             if t_end / period > _MOST_JUMPS:
                 run_warnings.append(
                     f"{bid} repeats every {period:g} s, and some of its "
@@ -166,6 +174,29 @@ def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str]
             cap = min(cap, period / 10)
     edges = np.concatenate(at)
     return edges[(edges > 0) & (edges < t_end)], cap
+
+
+def _periods(block) -> list[float]:
+    """The periods of ``mod(t, T)`` and ``mod(k*t, T)`` in a block's code, for
+    each one where ``T`` and ``k`` are known."""
+    text = code_of(block)
+    known = _workspace(block)
+    given = re.findall(r"\b([A-Za-z]\w*)\s*=(?!=)\s*([^;,\n]*)", text)
+    names = [name for name, _ in given]
+    for name, value in given:
+        known.pop(name, None)
+        if names.count(name) == 1 and _NUMBER.fullmatch(value.strip()):
+            known[name] = float(value)
+
+    def value_of(word: str) -> float:
+        top, _, bottom = word.partition("/")
+        parts = [float(p) if _NUMBER.fullmatch(p) else known.get(p, 0.0)
+                 for p in (top.strip(), bottom.strip() or "1")]
+        return parts[0] / parts[1] if parts[1] else 0.0
+
+    found = [value_of(period) / (value_of(rate or "1") or np.inf)
+             for rate, period in _PERIOD.findall(text)]
+    return [p for p in found if p > 0]
 
 
 def _workspace(block) -> dict[str, float]:

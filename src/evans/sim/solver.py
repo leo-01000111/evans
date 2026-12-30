@@ -635,7 +635,7 @@ def simulate(model: SimModel | CompiledModel,
             logged_at.append(np.asarray(output_times, float).reshape(-1))
         edges = np.unique(np.concatenate([edges, time_edges(
             compiled, ev, t_end, np.concatenate(logged_at), run_warnings,
-            pulse)]))
+            pulse, stepped=bool(max_step))]))
     hits, edges = _merge_edges(hits, edges, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
     if output_times is not None:
@@ -1184,11 +1184,9 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
     step_cap = np.inf
     if max_step:
         step_cap = max_step
-    elif ev.step_cap < np.inf:
-        step_cap = min(ev.step_cap,
-                       (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN)
     elif layout or any(may_jump(p.block) for p in compiled.plans.values()):
         step_cap = min(
+            ev.step_cap,
             (t_grid[-1] - t_grid[0]) / _MIN_STEPS_PER_RUN,
             min(p.block.shortest_period(float(t_grid[-1]))
                 for p in compiled.plans.values()) / _MIN_STEPS_PER_PERIOD)

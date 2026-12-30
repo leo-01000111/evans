@@ -177,7 +177,7 @@ def test_a_block_after_the_code_switches_on_time(then, rule):
     assert got == pytest.approx(fine, abs=2e-4)
 
 
-def _mixed(code: str, t_end: float):
+def _mixed(code: str, t_end: float, **options):
     """Code that reads the time and a lag of 0.1 s with input 0.3."""
     model = SimModel("mixed")
     model.add("Clock", "t")
@@ -187,17 +187,48 @@ def _mixed(code: str, t_end: float):
     model.add("Integrator", "i")
     for a, b in (("t", "f.t"), ("c", "lag"), ("lag", "f.d"), ("f", "i")):
         model.connect(a, b)
-    return simulate(model, t_end=t_end)
+    return simulate(model, t_end=t_end, **options)
 
 
-def test_a_pwm_whose_duty_is_a_signal_keeps_its_pulses():
-    result = _mixed("function y = f(t, d)\ny = 1*(mod(t,0.02) < 0.02*d);\nend", 2)
+@pytest.mark.parametrize("body,options", [
+    ("y = 1*(mod(t,0.02) < 0.02*d);", {}),
+    ("T = 0.02;\ny = 1*(mod(t,T) < T*d);", {}),
+    ("y = 1*(mod(t,1/50) < d/50);", {}),
+    ("y = 1*(mod(50*t,1) < d);", {}),
+    ("y = 1*(50*t-floor(50*t) < d);", {"max_step": 1e-3})])
+def test_a_pwm_whose_duty_is_a_signal_keeps_its_pulses(body, options):
+    result = _mixed(f"function y = f(t, d)\n{body}\nend", 2, **options)
     # Each pulse but the first, which is empty, ends when t - k*0.02 = 0.02*d(t).
     from scipy.optimize import brentq
     want = sum(brentq(lambda s, a=0.02 * k: s - 0.006 * (
         1 - np.exp(-(a + s) / 0.1)), 0, 0.02) for k in range(1, 100))
     assert result.states[-1][-1] == pytest.approx(want, rel=1e-2)
     assert not result.warnings
+
+
+def test_a_period_that_cannot_be_read_is_said():
+    result = _mixed("function y = f(t, d)\n"
+                    "y = 1*(50*t-floor(50*t) < d);\nend", 2)
+    assert any("period of f" in w for w in result.warnings)
+
+
+def test_code_with_a_period_leaves_the_other_blocks_alone():
+    """Its own limit on the step replaced the one for a fast Sine."""
+    model = SimModel("beside")
+    model.add("Clock", "t")
+    model.add("TransferFcn", "lag", num="1", den="0.1, 1")
+    model.add("Constant", "c", value=1.0)
+    model.add("MATLABFunction", "f", code="function y = f(t, d)\n"
+              "y = 1*(mod(t,1) < 0.5)*d;\nend")
+    model.add("Integrator", "i")
+    model.add("Sine", "s", frequency=2 * np.pi * 20)
+    model.add("Saturation", "half", lower=0.0, upper=1.0)
+    model.add("Integrator", "j")
+    for a, b in (("t", "f.t"), ("c", "lag"), ("lag", "f.d"), ("f", "i"),
+                 ("s", "half"), ("half", "j")):
+        model.connect(a, b)
+    states = simulate(model, t_end=4).states[-1]
+    assert np.abs(states - 4 / np.pi).min() < 5e-3
 
 
 def test_a_pulse_in_code_that_also_reads_a_signal_is_seen():

@@ -17,7 +17,7 @@ Right answers for pulses written as code, for slow models in Linearise, and for 
   in a Fcn block fed by a Clock integrated to 0 over 20 s and now gives 1, and so do pulses and
   PWM in a MATLAB Function block. Pulses too fast to follow give a warning. When the code also
   reads a signal of the model, the run stops at the times written in it and at each period of a
-  `mod`; set a small Step for others.
+  `mod` it can read, and warns about one it cannot; set a small Step for others.
 - *Linearise* runs a slow model for longer, until it settles: a tank with a pole at -0.00017 gave
   -0.0011. It says so when a model does not settle in time, takes a Transport Delay or a Quantizer
   as a gain of 1 (the result was 0), and with two blocks selected keeps the order they were
