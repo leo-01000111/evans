@@ -17,6 +17,26 @@
       </div>
     </section>
 
+    <section class="proj-section" id="v1.1.2">
+      <div class="card prose notes">
+        <h2>1.1.2 &middot; 30 December 2026</h2>
+        <p>Right answers for pulses written as code, for slow models in Linearise, and for sampled loops.</p>
+        <h3>Changed results (old → new)</h3>
+        <ul>
+          <li>Pulses written as code are no longer missed. <code>10*(u&gt;5)*(u&lt;5.1)</code> in a Fcn block fed by a Clock integrated to 0 over 20 s and now gives 1, and so do pulses and PWM in a MATLAB Function block. Pulses too fast to follow give a warning.</li>
+          <li><em>Linearise</em> runs a slow model until it has settled: a tank with a pole at -0.00017 gave -0.0011. It says so when a model does not settle, takes a Transport Delay or a Quantizer as a gain of 1 (the result was 0), and with two blocks selected keeps the order they were selected in.</li>
+          <li><code>pidtune(G, 'PIDF')</code> and <code>'PDF'</code> of a sampled plant give a stable filter. The loop was often unstable, with a warning. A <code>Tf</code> of half the sample time or less is an error.</li>
+          <li><code>errconst</code> of a sampled or state-space loop comes from the model itself. A loop with two integrators sampled at 1 ms was type 0 with <code>Kp</code> near -1124, and is type 2.</li>
+          <li><code>dcgain</code> of a transfer function with an integrator has the right sign when the other factors of the denominator are negative: <code>dcgain(tf(-1,[1 -1 0]))</code> is <code>Inf</code>, not <code>-Inf</code>.</li>
+          <li><code>lsim</code> of a sampled model stops with an error when the step of <code>t</code> is not its sample time. It filled in the input between the samples.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><code>c2d</code> warns when a transfer function in z has too few digits for the model at this sample time, and suggests <code>c2d(ss(G), Ts)</code>.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="proj-section" id="v1.1.1">
       <div class="card prose notes">
         <h2>1.1.1 &middot; 30 December 2026</h2>
