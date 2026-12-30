@@ -116,6 +116,33 @@ def test_an_integrator_is_infinite_on_any_machine():
         assert dcgain(sampled) == np.inf
 
 
+@pytest.mark.parametrize("Ts", [None, 1e-2, 1e-3, 1e-4, 1e-5])
+def test_any_number_of_integrators_at_any_rate(Ts):
+    """Two of them sampled at 0.1 ms, through a transfer function, gave 0."""
+    import control as ctl
+
+    from evans.console.api import dcgain
+
+    def model(gain, poles):
+        G = ctl.ss(ctl.tf([gain], np.poly(poles)))
+        return ctl.c2d(G, Ts) if Ts else G
+
+    for lags in ((), (-1,), (-1, -2, -3), (-4, -9, -20)):
+        for n in (1, 2, 3):
+            for gain in (1, -30, 0.02):
+                assert dcgain(model(gain, [0] * n + list(lags))) \
+                    == np.copysign(np.inf, gain), (gain, n, lags)
+    for a, b in (((1, (-1, 0)), (2, (-3, 0))), ((1, (0, 0)), (1, (-1, 0)))):
+        both = dcgain(ctl.append(model(*a), model(*b)))
+        assert both.tolist() == [[np.inf, 0], [0, np.inf]]
+
+
+def test_the_gain_of_a_motor_with_position_and_speed(console):
+    """More outputs than inputs stopped with an error from python-control."""
+    assert console("x = dcgain(ss([0 1;0 -2],[0;1],eye(2),0));").real.tolist() \
+        == [np.inf, 0.5]
+
+
 def test_a_slow_state_beside_a_fast_one_is_no_integrator():
     import control as ctl
 

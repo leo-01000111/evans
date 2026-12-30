@@ -16,6 +16,7 @@ from fractions import Fraction
 import control as ctl
 import numpy as np
 import sympy as sp
+from scipy.linalg import matrix_balance, solve_sylvester
 
 # ──────────────────────────────────────────────────────────────
 #  Pole / zero dataclasses
@@ -457,46 +458,74 @@ def steady_gain(sys) -> np.ndarray:
     integrator.
 
     ``−C A⁻¹B`` of a matrix that is singular but for rounding is some number
-    near 1e18, or infinite, by the last digit of the machine's own linear
-    algebra. The integrator's part ``r/s`` is then taken out: it is what makes
-    the gain infinite, or nothing if it does not pass from input to output.
+    near 1e16, or infinite, by the last digit of the machine's own linear
+    algebra. The integrators are split off first, in the state space: at a
+    fast sample rate the coefficients in ``z`` do not hold the answer. Their
+    part is ``Σ Cₙ Nʲ Bₙ/sʲ⁺¹``, and its highest power that is there decides
+    the sign. Without one the gain is that of the other states.
     """
-    with np.errstate(all="ignore"):
-        gain = np.real(np.asarray(ctl.dcgain(sys), dtype=complex))
-    gain = gain.reshape(sys.noutputs, sys.ninputs)
     if not isinstance(sys, ctl.StateSpace) or not sys.nstates \
             or not np.all(np.isfinite(sys.A)):
-        return gain
-    M = np.asarray(sys.A, float)
-    held = np.abs(M)                            # what its rounding goes by
-    if ctl.isdtime(sys, strict=True):
-        M = M - np.eye(len(M))
-    # Each state in its own unit: a slow one beside a fast one is no integrator.
+        with np.errstate(all="ignore"):
+            gain = np.real(np.asarray(ctl.dcgain(sys), dtype=complex))
+        return gain.reshape(sys.noutputs, sys.ninputs)
+    D = np.asarray(sys.D, float)
+    # Each state in a unit that suits it, so that small means small.
+    A, (unit, _) = matrix_balance(np.asarray(sys.A, float), permute=False,
+                                  separate=True)
+    B, C = np.asarray(sys.B, float) / unit[:, None], np.asarray(sys.C) * unit
+    held = np.abs(A)                            # what its rounding goes by
+    M = A - np.eye(len(A)) if ctl.isdtime(sys, strict=True) else A
+
+    into, out = np.abs(B), np.abs(C)            # what theirs goes by
+    n = done = 0                # states of the integrators, all states split
+    while n < len(M):
+        null = _null_space(M[n:, n:], held[n:, n:])
+        if not null.shape[1]:
+            break
+        Q = np.eye(len(M))
+        Q[n:, n:] = np.linalg.qr(null, mode="complete")[0]
+        M, B, C = Q.T @ M @ Q, Q.T @ B, C @ Q
+        held = np.abs(Q.T) @ held @ np.abs(Q)
+        into, out = np.abs(Q.T) @ into, out @ np.abs(Q)
+        done, n = n, n + null.shape[1]
+        M[done:, done:n] = 0.0
+    if not n:
+        return D - C @ np.linalg.solve(M, B)
+
+    # [N X; 0 R]: the integrators' own part, decoupled from the rest.
+    N, X, R = M[:n, :n], M[:n, n:], M[n:, n:]
+    Bn, Br, Cn, Cr = B[:n], B[n:], C[:, :n], C[:, n:]
+    gain, slack = D.copy(), 1.0
+    into, rest, out = into[:n], into[n:], out[:, :n]
+    if len(R):
+        Y = solve_sylvester(N, -R, -X)
+        into = into + np.abs(Y) @ rest
+        Bn, Cr = Bn - Y @ Br, Cr + Cn @ Y
+        gain = gain - Cr @ np.linalg.solve(R, Br)
+        slack = max(1.0, np.linalg.norm(held)
+                    / np.linalg.svd(R, compute_uv=False)[-1])
+    dust = min(64 * len(M) * np.finfo(float).eps * slack, 1e-6)
+    for _ in range(n):                          # from 1/s up: the last wins
+        term = Cn @ Bn
+        gain = np.where(np.abs(term) > dust * (out @ into),
+                        np.copysign(np.inf, term), gain)
+        Bn, into = N @ Bn, np.abs(N) @ into
+    return gain
+
+
+def _null_space(M, held) -> np.ndarray:
+    """A basis of the null space of ``M``, whose entries are as uncertain as
+    the rounding of ``held``. Rows and columns are brought to size 1 first: a
+    slow state beside a fast one is no integrator."""
     rows = np.linalg.norm(M, axis=1)
     rows = 1 / np.where(rows > 0, rows, 1.0)
     cols = np.linalg.norm(rows[:, None] * M, axis=0)
     cols = 1 / np.where(cols > 0, cols, 1.0)
-    U, size, Vh = np.linalg.svd(rows[:, None] * M * cols)
-    tiny = 8 * np.finfo(float).eps * max(
+    size, Vh = np.linalg.svd(rows[:, None] * M * cols)[1:]
+    tiny = 32 * np.finfo(float).eps * max(
         len(M), np.linalg.norm(rows[:, None] * held * cols))
-    if size[-1] > tiny:
-        return gain
-    left, right = rows * U[:, -1], cols * Vh[-1]
-    overlap = left @ right
-    if np.sum(size <= tiny) == 1 and abs(overlap) \
-            > 1e-7 * np.linalg.norm(left) * np.linalg.norm(right):
-        # One integrator: r/s, and the rest with its pole moved to −pace.
-        B, C = np.asarray(sys.B, float), np.asarray(sys.C, float)
-        r = np.outer(C @ right, left @ B) / overlap
-        dust = 1e-12 * np.outer(np.abs(C) @ np.abs(right),
-                                np.abs(left) @ np.abs(B)) / abs(overlap)
-        pace = np.linalg.norm(M) or 1.0
-        rest = M - pace * np.outer(right, left) / overlap
-        rest = np.asarray(sys.D, float) - C @ np.linalg.solve(rest, B)
-        return np.where(np.abs(r) > dust, np.copysign(np.inf, r), rest)
-    return np.array([[dc_gain(ss_to_tf(sys[i, j]))
-                      for j in range(sys.ninputs)]
-                     for i in range(sys.noutputs)])
+    return cols[:, None] * Vh[size <= tiny].T
 
 
 #: What rounding leaves of a coefficient that should be zero, beside the
