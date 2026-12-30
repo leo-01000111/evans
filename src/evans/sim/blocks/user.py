@@ -39,7 +39,11 @@ _CAT = "User-Defined"
 _SIGNATURE = re.compile(
     r"^\s*function\s+(?:(?:\[(?P<outs>[^\]]*)\]|(?P<out>\w+))\s*=\s*)?"
     r"(?P<name>\w+)\s*(?:\((?P<ins>[^)]*)\))?", re.M)
+#: Code that may give another answer to the same inputs, or print.
+_CHANGES = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime|datetime|date|"
+                      r"disp|display|fprintf|warning|global|persistent)\b")
 _PERSISTENT = re.compile(r"^\s*persistent\b", re.M)
+_BARE = re.compile(r"__ml__\.read\('(\w+)'")
 _LOOKUP = re.compile(r"__ml__\.(?:lookup|read)\('(\w+)'")
 
 
@@ -67,8 +71,11 @@ class _MatlabCode:
         except MatlabSyntaxError as exc:
             raise BlockError(f"the MATLAB code does not parse: "
                              f"{exc.message}") from None
-        self.free = sorted(set(_LOOKUP.findall(
-            "\n".join(c.python for c in chunks))))
+        python = "\n".join(c.python for c in chunks)
+        self.free = sorted(set(_LOOKUP.findall(python)))
+        self.bare = set(_BARE.findall(python))
+        #: Whether the same inputs may give another answer, or print.
+        self.changes = bool(_CHANGES.search(source))
         self._glob: dict | None = None
         self._fn = None
 
@@ -90,7 +97,10 @@ class _MatlabCode:
         for name in self.free:
             if name not in glob and name != self.name:
                 try:
-                    glob[name] = runtime.lookup(name, glob, glob)
+                    value = runtime.lookup(name, glob, glob)
+                    # Without brackets, as in ``u + rand``, it is called.
+                    if not (name in self.bare and callable(value)):
+                        glob[name] = value
                 except Exception:                          # noqa: BLE001
                     pass                    # a local variable of the function
         self._glob = glob
@@ -143,10 +153,23 @@ class _CodeBlock(Block):
     binds_workspace = True
     _code: _MatlabCode
 
+    #: The last inputs and outputs: a solver asks for the same instant again
+    #: at each restart. Code with random numbers or a clock is not kept.
+    _last: tuple | None = None
+
     def bind(self, variables: dict) -> None:
+        self._last = None
         self._code.bind(variables)
 
     def _evaluate(self, t, u) -> list[np.ndarray]:
+        key = tuple(v.tobytes() for v in u)
+        if self._last is not None and self._last[0] == key:
+            return [v.copy() for v in self._last[1]]
+        outs = self._run_code(t, u)
+        self._last = None if self._code.changes else (key, outs)
+        return [v.copy() for v in outs]
+
+    def _run_code(self, t, u) -> list[np.ndarray]:
         try:
             outs = self._code.run([_matlab_value(v) for v in u],
                                   nargout=len(self.outputs))
@@ -185,6 +208,7 @@ class Fcn(_CodeBlock):
         if not text:
             raise BlockError("Fcn needs an expression")
         self._code = _MatlabCode(text, function=False)
+        self._last = None
 
     def label(self):
         return str(self.params["expr"])
@@ -212,6 +236,7 @@ class MATLABFunction(_CodeBlock):
 
     def configure(self) -> None:
         source = str(self.params["code"])
+        self._last = None
         head = _SIGNATURE.search(source)
         if head is None:
             raise BlockError(

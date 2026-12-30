@@ -7,6 +7,27 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
+## Unreleased
+
+### Changed results (old → new)
+
+- Pulses of a code block that reads the time and a signal together are no longer missed when their
+  period is written with `sin`, `cos`, `round`, `floor`, a phase or a variable of the code.
+  `sin(2*pi*50*t) > 1-d` with a duty near 0.3 integrated to 0.027 over 2 s and now gives 0.489.
+- `pidtune` of a sampled plant with two zeros at `s = 0` gets the sign of the gains right far more
+  often.
+
+### Changed
+
+- Fast PWM in a code block runs about twice as fast.
+- A warning says when the Step is too long for the period of a code block. The warning about a
+  period that cannot be read no longer appears for code such as `floor(d)`, which does not follow
+  the time.
+
+### Fixed
+
+- `rand` without brackets, as in `u + rand`, works in the code blocks. It stopped with an error.
+
 ## 1.1.2 - 2026-12-30
 
 Right answers for pulses written as code, for slow models in Linearise, and for sampled loops.

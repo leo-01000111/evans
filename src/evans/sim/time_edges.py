@@ -14,6 +14,7 @@ both sides of each to the solver as source edges.
 
 from __future__ import annotations
 
+import ast
 import re
 
 import numpy as np
@@ -36,13 +37,6 @@ _REPEATS = re.compile(
     r"\b(?:mod|rem|floor|ceil|fix|round|sin|cos|tan|square|sawtooth)\b")
 _RANDOM = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime)\b")
 _NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-#: ``mod(t, T)``, ``mod(u(1), T)`` or ``mod(k*t, T)``: its ``k`` and ``T``.
-_VALUE = r"[\w.]+(?:(?<=\d[eE])[-+]\d+)?"
-_PERIOD = re.compile(
-    rf"\b(?:mod|rem)\(\s*(?:({_VALUE})\s*\*\s*)?[A-Za-z]\w*(?:\(\d+\))?\s*,"
-    rf"\s*({_VALUE}(?:\s*/\s*{_VALUE})?)\s*\)")
-_CYCLES = re.compile(r"\b(?:mod|rem|floor|square|sawtooth)\s*\(")
-
 _SAMPLES = 5_000
 _MOST_SAMPLES = 40_000
 #: More jumps than this are not followed one by one.
@@ -66,7 +60,8 @@ def may_jump(block) -> bool:
 
 
 def time_edges(compiled, ev, t_end: float, known: np.ndarray,
-               run_warnings: list[str], pulse, stepped: bool = False
+               run_warnings: list[str], pulse,
+               step: float | None = None
                ) -> np.ndarray:
     """
     The instants to stop at, two for each jump: just before and after.
@@ -75,13 +70,14 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
     of them is given as that very time and one a little off it, on the side
     where the value differs: the solver takes times closer than 1e-9 for the
     same, and a sample hit must not come twice. ``pulse`` is called often, and
-    may raise to stop the run. ``stepped`` says that the user set a step.
+    may raise to stop the run. ``step`` is the longest step
+    the user set.
     """
     watched, scanned, mixed = _watched(compiled)
     if t_end <= 0:
         return np.zeros(0)
     at, ev.step_cap = _in_mixed_code(compiled, mixed, t_end,
-                                      [] if stepped else run_warnings)
+                                      run_warnings, step)
     if not watched:
         return at
     x, xd = compiled.initial_state()
@@ -143,8 +139,8 @@ def time_edges(compiled, ev, t_end: float, known: np.ndarray,
     return np.concatenate([at, [t for t in edges if 0 < t < t_end]])
 
 
-def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str]
-                   ) -> tuple[np.ndarray, float]:
+def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str],
+                   step: float | None) -> tuple[np.ndarray, float]:
     """
     Edges and a longest step for code that reads the clock and the model's
     signals together, as a PWM whose duty is a control signal does. When it
@@ -154,49 +150,184 @@ def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str]
     at: list[np.ndarray] = [np.zeros(0)]
     cap = np.inf
     for bid in mixed:
-        block = compiled.plans[bid].block
-        near = np.array(sorted(_numbers(block)))
+        near = np.array(sorted(_numbers(compiled.plans[bid].block)))
         at += [near, near + 4e-9 * t_end]
-        periods = _periods(block)
-        if len(periods) < len(_CYCLES.findall(code_of(block))):
+        cycles, unread = _cycles(compiled, bid)
+        if unread and not step:
             run_warnings.append(
                 f"The period of {bid} cannot be read from its code, and short "
                 f"pulses could be missed. Set the Step well below one pulse, "
                 f"or write mod(t, T) with T a number.")
-        for period in periods:
+        for start, apart, period in cycles:
             if t_end / period > _MOST_JUMPS:
                 run_warnings.append(
-                    f"{bid} repeats every {period:g} s, and some of its "
+                    f"{bid} repeats every {period:.4g} s, and some of its "
                     f"pulses could be missed in {t_end:g} s. Shorten the "
                     f"run, or set the Step.")
                 continue
-            at.append(np.arange(1, int(t_end / period) + 1) * period)
+            if step and step > period / 4:
+                run_warnings.append(
+                    f"{bid} repeats every {period:.4g} s, and with a Step of "
+                    f"{step:g} s some of its pulses could be missed.")
+            at.append(start + apart * np.arange(
+                np.ceil(-start / apart), np.floor((t_end - start) / apart) + 1))
             cap = min(cap, period / 10)
     edges = np.concatenate(at)
     return edges[(edges > 0) & (edges < t_end)], cap
 
 
-def _periods(block) -> list[float]:
-    """The periods of ``mod(t, T)`` and ``mod(k*t, T)`` in a block's code, for
-    each one where ``T`` and ``k`` are known."""
-    text = code_of(block)
-    known = _workspace(block)
-    given = re.findall(r"\b([A-Za-z]\w*)\s*=(?!=)\s*([^;,\n]*)", text)
+#: Where each function has its jumps or peaks: at ``first + k*apart`` of its
+#: argument, and its period. ``mod`` has those of its second argument.
+_CYCLIC = {
+    "mod": None, "rem": None,
+    "floor": (0.0, 1.0, 1.0), "ceil": (0.0, 1.0, 1.0), "fix": (0.0, 1.0, 1.0),
+    "round": (0.5, 1.0, 1.0),
+    "sin": (np.pi / 2, np.pi, 2 * np.pi), "cos": (0.0, np.pi, 2 * np.pi),
+    "tan": (np.pi / 2, np.pi, np.pi), "square": (0.0, np.pi, 2 * np.pi),
+    "sawtooth": (0.0, 2 * np.pi, 2 * np.pi),
+}
+
+
+def _cycles(compiled, bid: str) -> tuple[list[tuple[float, ...]], bool]:
+    """
+    ``(start, apart, period)`` in seconds for each function in a block's code
+    that repeats with the time, and whether there is one that was not read.
+    """
+    block = compiled.plans[bid].block
+    text = re.sub(r"\bu\s*\(\s*(\d+)\s*\)", r"u__\1", code_of(block))
+    # Each name as a + b*t; None for one that follows the time in another way.
+    known: dict[str, tuple[float, float] | None] = {
+        "pi": (np.pi, 0.0),
+        **{k: (v, 0.0) for k, v in _workspace(block).items()}}
+    signals = _signals(compiled, bid)
+    known = {k: v for k, v in known.items() if k not in signals}
+    known.update({k: v for k, v in signals.items() if v != "signal"})
+    given = re.findall(r"(?<![\w.])([A-Za-z]\w*)\s*=(?!=)\s*([^;,\n]*)", text)
     names = [name for name, _ in given]
     for name, value in given:
+        line = _line(value, known)
+        if names.count(name) > 1:       # one value here and another there
+            line = "signal" if line == "signal" and known.get(name, 0) \
+                is not None else None
         known.pop(name, None)
-        if names.count(name) == 1 and _NUMBER.fullmatch(value.strip()):
-            known[name] = float(value)
+        if line != "signal":
+            known[name] = line
+    found, unread = [], False
+    for call in re.finditer(rf"\b({'|'.join(_CYCLIC)})\s*\(", text):
+        inside = _arguments(text, call.end())
+        line = _line(inside[0], known) if inside else None
+        if line == "signal" or line is not None and not line[1]:
+            continue                    # it does not follow the time
+        shape = _CYCLIC[call.group(1)]
+        if shape is None:
+            every = _line(inside[1], known) if len(inside) == 2 else None
+            shape = (0.0, abs(every[0]), abs(every[0])) \
+                if isinstance(every, tuple) and every[0] and not every[1] \
+                else None
+        if line is None or shape is None:
+            unread = True
+            continue
+        a, b = line
+        first, apart, period = shape
+        found.append(((first - a) / b, apart / abs(b), period / abs(b)))
+    return found, unread
 
-    def value_of(word: str) -> float:
-        top, _, bottom = word.partition("/")
-        parts = [float(p) if _NUMBER.fullmatch(p) else known.get(p, 0.0)
-                 for p in (top.strip(), bottom.strip() or "1")]
-        return parts[0] / parts[1] if parts[1] else 0.0
 
-    found = [value_of(period) / (value_of(rate or "1") or np.inf)
-             for rate, period in _PERIOD.findall(text)]
-    return [p for p in found if p > 0]
+def _signals(compiled, bid: str) -> dict:
+    """
+    What each input of a block is in its code: ``(0, 1)`` for the time, None
+    for something made of the time, ``"signal"`` for the rest.
+    """
+    def kind(conn, element: int = 0):
+        if conn is None:
+            return "signal"
+        plan = compiled.plans[conn.src.block]
+        if plan.block.type_name == "Clock":
+            return 0.0, 1.0
+        if plan.block.type_name == "Mux":
+            for source, width in zip(plan.input_conns, plan.input_widths,
+                                     strict=True):
+                if element < width:
+                    return kind(source, element)
+                element -= width
+        # A delay or a filter may stand in between: it follows the time too.
+        seen, front = {conn.src.block}, [conn.src.block]
+        while front:
+            for c in compiled.plans[front.pop()].input_conns:
+                if c is None or c.src.block in seen:
+                    continue
+                if compiled.plans[c.src.block].block.type_name == "Clock":
+                    return None if plan.block.type_name in _MEMORYLESS \
+                        else "signal"
+                seen.add(c.src.block)
+                front.append(c.src.block)
+        return "signal"
+
+    plan = compiled.plans[bid]
+    if plan.block.type_name == "Fcn":
+        conn, width = plan.input_conns[0], plan.input_widths[0]
+        each = {f"u__{k + 1}": kind(conn, k) for k in range(width)}
+        return {**each, "u": each["u__1"] if width == 1 else None}
+    return {port: kind(conn) for port, conn in
+            zip(plan.block.inputs, plan.input_conns, strict=True)}
+
+
+def _arguments(text: str, at: int) -> list[str]:
+    """The arguments of the call whose bracket opened just before ``at``."""
+    depth, parts = 1, [""]
+    for c in text[at:]:
+        depth += (c in "([{") - (c in ")]}")
+        if not depth:
+            return parts
+        if c == "," and depth == 1:
+            parts.append("")
+        else:
+            parts[-1] += c
+    return []
+
+
+def _line(text: str, known: dict):
+    """
+    An expression as ``(a, b)`` for ``a + b*t``; ``"signal"`` when it has
+    nothing to do with the time, None when it has, in another way.
+    """
+    try:
+        tree = ast.parse(re.sub(r"\.(?=[*/^])", "", text).replace("^", "**")
+                         .strip(), mode="eval").body
+        return _of_time(tree, known)
+    except (SyntaxError, ValueError, ArithmeticError, TypeError):
+        pass
+    words = set(re.findall(r"[A-Za-z]\w*", text))
+    follows = any(w in known and (known[w] is None or known[w][1])
+                  for w in words)
+    return None if follows else "signal"
+
+
+def _of_time(node, known: dict) -> tuple[float, float]:
+    """``(a, b)`` of a parsed expression; ValueError when it is not one."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return float(node.value), 0.0
+    if isinstance(node, ast.Name) and known.get(node.id) is not None:
+        return known[node.id]
+    if isinstance(node, ast.UnaryOp):
+        a, b = _of_time(node.operand, known)
+        if isinstance(node.op, ast.USub):
+            return -a, -b
+        if isinstance(node.op, ast.UAdd):
+            return a, b
+    if isinstance(node, ast.BinOp):
+        (a, b), (c, d) = (_of_time(n, known) for n in (node.left, node.right))
+        if isinstance(node.op, ast.Add):
+            return a + c, b + d
+        if isinstance(node.op, ast.Sub):
+            return a - c, b - d
+        if isinstance(node.op, ast.Mult) and not (b and d):
+            return a * c, a * d + b * c
+        if isinstance(node.op, ast.Div) and not d:
+            return a / c, b / c
+        if isinstance(node.op, ast.Pow) and not (b or d) and abs(d) < 100:
+            return float(a ** c), 0.0
+    raise ValueError
 
 
 def _workspace(block) -> dict[str, float]:
@@ -311,12 +442,29 @@ def _jumps(look, points, t_end: float) -> list[tuple] | None:
         return None                             # nothing to be seen in this
     found: list[tuple] = []
     stack = [(float(points[i]), float(points[i + 1]), values[i], values[i + 1])
-             for i in moves]
+             for i in moves[::-1]]              # the first one on top
+    lag = 1
     while stack:
         a, b, fa, fb = stack.pop()
         first = np.abs(fb - fa) / size
         lo, hi, flo, fhi = a, b, fa, fb
         tol = max(1e-10 * t_end, 4096 * np.spacing(b))
+        # Jumps mostly repeat: look first where the last ones say.
+        for n in (lag, *(k for k in (1, 2, 3, 4) if k != lag)):
+            if b - a < 8 * tol or len(found) < 2 * n:
+                continue
+            guess = 2 * found[-n][1] - found[-2 * n][1]
+            # Each of the last ones is known to within tol.
+            p, q = max(a, guess - 4 * tol), min(b, guess + 4 * tol)
+            if not a < guess < b:
+                continue
+            before = fa if p == a else look(p)
+            after = fb if q == b else look(q)
+            if (np.abs(before - fa) / size <= 0.1 * first + 1e-9).all() \
+                    and (np.abs(after - fb) / size <= 0.1 * first + 1e-9).all():
+                lo, hi, flo, fhi = p, q, before, after
+                lag = n
+                break
         while hi - lo > tol:
             mid = 0.5 * (lo + hi)
             fmid = look(mid)

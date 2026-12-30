@@ -208,6 +208,9 @@ class _Evaluator:
         self._feeder_cache: dict[str, set[str]] = {}
         #: The longest step that sees every pulse of code (see time_edges).
         self.step_cap = np.inf
+        #: Whether the run is cut at so many jumps that starting each piece
+        #: with a tiny step takes most of the time.
+        self.many_jumps = False
 
     def _inputs(self, plan) -> list[np.ndarray]:
         out = []
@@ -635,7 +638,8 @@ def simulate(model: SimModel | CompiledModel,
             logged_at.append(np.asarray(output_times, float).reshape(-1))
         edges = np.unique(np.concatenate([edges, time_edges(
             compiled, ev, t_end, np.concatenate(logged_at), run_warnings,
-            pulse, stepped=bool(max_step))]))
+            pulse, step=max_step)]))
+        ev.many_jumps = len(edges) > _MANY_JUMPS and solver.startswith("RK")
     hits, edges = _merge_edges(hits, edges, t_end)
     t_grid = _output_grid(t_end, n_points, hits)
     if output_times is not None:
@@ -995,6 +999,12 @@ def _blocks_due(compiled: CompiledModel, t: float) -> set[str]:
     return due
 
 
+#: With more edges than this the solver starts each piece with a long step.
+_MANY_JUMPS = 200
+
+#: A stretch of this share of the run holds the two sides of one jump, no more.
+_HAIR = 1e-8
+
 #: More zero-crossing events than this inside one chatter window and the span
 #: stops latching modes (see :func:`_integrate`).
 _CHATTER_EVENTS = 50
@@ -1158,6 +1168,10 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
         return x_end, max(1, len(inner))
 
     span = t1 - t0
+    if span <= _HAIR * t_grid[-1] and not (len(inner) or log_end or delays):
+        x_end = _across_a_jump(ev, rhs, x, xd, t0, t1, rtol, atol)
+        if x_end is not None:
+            return x_end, 2
     h_ref = min(span, max_step) if max_step else span
     window = _CHATTER_WINDOW * h_ref
     use_grid = len(inner) > 0
@@ -1214,6 +1228,8 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
         if not np.isfinite(start).all():    # no solver can set off from here
             _not_finite(compiled, start, t_s)
         last_bad = None
+        first = {"first_step": min(0.5 * (t_stop - t_s), step_cap)} \
+            if ev.many_jumps else {}
         with _warnings.catch_warnings():
             _warnings.simplefilter("ignore")
             try:
@@ -1221,7 +1237,7 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
                                 t_eval=t_eval,
                                 events=_build_events(ev, layout, xd, t_s,
                                                      sides) or None,
-                                max_step=step_cap,
+                                max_step=step_cap, **first,
                                 rtol=rtol, atol=atol,
                                 dense_output=bool(delays))
             except ValueError:          # a stiff solver's matrix with NaN
@@ -1306,6 +1322,26 @@ def _integrate(ev, compiled, x, xd, t0, t1, solver, max_step, rtol, atol,
                 return x_end, nfev + steps
         if t1 - t_s <= 1e-12 * t1:
             return x_s, nfev
+
+
+def _across_a_jump(ev, rhs, x, xd, t0, t1, rtol, atol) -> np.ndarray | None:
+    """
+    The state after the two sides of one jump, in one step: a solver started
+    there would take a dozen evaluations to cross nothing. None when more
+    than a jump may happen in it.
+    """
+    ev.update_modes(t0, x, xd)
+    x = np.asarray(x, dtype=float)
+    before = rhs(t0, x)
+    if not np.isfinite(before).all() or ev.zero_crossing_layout(t0, x, xd):
+        return None
+    after = rhs(t1, x + (t1 - t0) * before)
+    if not np.isfinite(after).all():
+        return None
+    x_end = x + 0.5 * (t1 - t0) * (before + after)
+    size = np.maximum(np.abs(x), np.abs(x_end))
+    error = 0.5 * (t1 - t0) * np.abs(after - before)
+    return x_end if (error <= rtol * size + atol).all() else None
 
 
 def _sides(zc: np.ndarray) -> np.ndarray:

@@ -232,7 +232,8 @@ def _mixed(code: str, t_end: float, **options):
     ("T = 0.02;\ny = 1*(mod(t,T) < T*d);", {}),
     ("y = 1*(mod(t,1/50) < d/50);", {}),
     ("y = 1*(mod(50*t,1) < d);", {}),
-    ("y = 1*(50*t-floor(50*t) < d);", {"max_step": 1e-3})])
+    ("y = 1*(50*t-floor(50*t) < d);", {}),
+    ("y = 1*(mod(t^1,0.02) < 0.02*d);", {"max_step": 1e-3})])
 def test_a_pwm_whose_duty_is_a_signal_keeps_its_pulses(body, options):
     result = _mixed(f"function y = f(t, d)\n{body}\nend", 2, **options)
     # Each pulse but the first, which is empty, ends when t - k*0.02 = 0.02*d(t).
@@ -243,10 +244,72 @@ def test_a_pwm_whose_duty_is_a_signal_keeps_its_pulses(body, options):
     assert not result.warnings
 
 
+def _duty(t):
+    return 0.3 * (1 - np.exp(-t / 0.1))
+
+
+@pytest.mark.parametrize("body,pulse", [
+    ("y = 1*(sin(2*pi*50*t) > 1-d);",
+     lambda t: np.sin(2 * np.pi * 50 * t) > 1 - _duty(t)),
+    ("w = 2*pi*50;\ny = 1*(cos(w*t + 0.4) > 1-d);",
+     lambda t: np.cos(2 * np.pi * 50 * t + 0.4) > 1 - _duty(t)),
+    ("s = 50*t;\ny = 1*(s - floor(s) < d);", lambda t: (50 * t) % 1 < _duty(t)),
+    ("y = 1*(abs(50*t - round(50*t)) < d/2);",
+     lambda t: np.abs(50 * t - np.floor(50 * t + 0.5)) < _duty(t) / 2),
+    ("y = 1*(mod(50*(t - 0.003), 1) < d);",
+     lambda t: (50 * (t - 0.003)) % 1 < _duty(t))])
+def test_other_ways_to_write_a_pwm(body, pulse):
+    result = _mixed(f"function y = f(t, d)\n{body}\nend", 0.6)
+    t = np.linspace(0, 0.6, 1_200_001)
+    assert result.states[-1][-1] == pytest.approx(pulse(t).mean() * 0.6, rel=1e-2)
+    assert not result.warnings
+
+
 def test_a_period_that_cannot_be_read_is_said():
-    result = _mixed("function y = f(t, d)\n"
-                    "y = 1*(50*t-floor(50*t) < d);\nend", 2)
-    assert any("period of f" in w for w in result.warnings)
+    for body in ("y = 1*(mod(t^2,0.05) < 0.05*d);", "y = 1*(mod(t+d,0.02) < 0.006);"):
+        result = _mixed(f"function y = f(t, d)\n{body}\nend", 0.1)
+        assert any("period of f" in w for w in result.warnings), body
+
+
+@pytest.mark.parametrize("body", [
+    "y = floor(d*10)*t;", "n = 3;\ny = (t > 1)*mod(n, 2) + d;",
+    "y = d*sin(2*pi*t);"])
+def test_code_without_a_hidden_period_gives_no_warning(body):
+    assert not _mixed(f"function y = f(t, d)\n{body}\nend", 0.5).warnings
+
+
+def test_a_step_as_long_as_a_period_is_said():
+    body = "function y = f(t, d)\ny = 1*(mod(t,0.02) < 0.02*d);\nend"
+    assert any("Step of 0.05 s" in w
+               for w in _mixed(body, 0.5, max_step=0.05).warnings)
+    assert not _mixed(body, 0.5, max_step=0.002).warnings
+
+
+def test_a_fast_pwm_does_not_run_its_code_too_often(monkeypatch):
+    """1000 pulses took 134000 runs of the code, 60 for each jump."""
+    from evans.sim.blocks import user
+
+    runs = [0]
+    run = user._MatlabCode.run
+
+    def counted(*args, **kwargs):
+        runs[0] += 1
+        return run(*args, **kwargs)
+
+    monkeypatch.setattr(user._MatlabCode, "run", counted)
+    got, _ = _integral(4, _fcn("mod(u,0.01) < 0.003"))
+    assert got == pytest.approx(1.2, rel=1e-5)
+    assert runs[0] < 35_000
+
+
+def test_code_that_gives_another_answer_each_time_is_run_each_time():
+    from evans.sim.blocks.user import Fcn
+
+    for expr, same in (("u + rand()", False), ("u + rand", False), ("u + 1", True)):
+        block = Fcn("f", expr=expr)
+        first, again = (block.output(0.0, None, None, [np.zeros(1)])[0][0]
+                        for _ in range(2))
+        assert bool(first == again) is same
 
 
 def test_code_with_a_period_leaves_the_other_blocks_alone():

@@ -657,11 +657,11 @@ def _negative_gain(G) -> bool:
 
 
 def _just_above_one(G) -> float:
-    """``G(z)`` on the real axis, nearer to ``z = 1`` than any pole that is
-    not on it. Of two zeros at ``s = 0`` the hold moves one a little off 1,
+    """``G(z)`` on the real axis, as far from ``z = 1`` as the nearest pole
+    that is not on it. Of two zeros at ``s = 0`` the hold moves one a little off 1,
     and what is that near does not count."""
     away = np.abs(np.atleast_1d(ctl.poles(G)) - 1.0)
-    step = 0.1 * float(np.min(away[away > 1e-6], initial=1.0))
+    step = float(np.min(away[away > 1e-6], initial=1.0))
     return float(np.real(G(1.0 + step)))
 
 
