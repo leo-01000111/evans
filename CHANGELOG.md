@@ -7,7 +7,9 @@ from 1.0.0 on, versions are [semantic](https://semver.org/) (see *Stability* in 
 A release adds its section here and to `site/pages/patch-notes.html`. Work that
 is on `main` but not released yet goes under Unreleased.
 
-## Unreleased
+## 1.1.3 - 2026-12-31
+
+Faster PWM in code blocks, and more ways to write it are read.
 
 ### Changed results (old → new)
 
