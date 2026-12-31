@@ -16,7 +16,8 @@ Faster PWM in code blocks, and more ways to write it are read.
 - Pulses of a code block that reads the time and a signal together are no longer missed when their
   period is written with `sin`, `cos`, `round`, `floor`, a phase or a variable of the code.
   `sin(2*pi*50*t) > 1-d` with a duty near 0.3 integrated to 0.027 over 2 s and now gives 0.489.
-  Pulses far shorter than a hundredth of the period can still be missed; set a small Step for them.
+  Pulses shorter than about a thirtieth of the period can still be missed when they lie inside it;
+  set a small Step for them.
 - `pidtune` of a sampled plant with two zeros at `s = 0` gets the sign of the gains right far more
   often.
 

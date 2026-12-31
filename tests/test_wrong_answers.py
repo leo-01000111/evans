@@ -322,6 +322,15 @@ def test_code_that_gives_another_answer_each_time_is_run_each_time(
     assert len(given) == 5
 
 
+def test_a_percent_sign_in_a_text_does_not_hide_a_random_number():
+    from evans.sim.blocks.user import MATLABFunction
+
+    for line, again in (("x = '50%'; y = u + rand;", True), ("y = 2*u; % disp", False)):
+        block = MATLABFunction("f", code=f"function y = f(u)\n{line}\nend")
+        block.bind({})
+        assert block._code.changes is again
+
+
 @pytest.mark.parametrize("expr,again", [
     ("mod(u, 0.01) < k", False), ("k*sin(2*pi*u)", False), ("mine(u)", True), ("sin(u)", False)])
 def test_only_code_known_to_repeat_its_answer_is_kept(expr, again, tmp_path, monkeypatch):

@@ -86,8 +86,9 @@ class _MatlabCode:
         python = "\n".join(c.python for c in chunks)
         self.free = sorted(set(_LOOKUP.findall(python)))
         self.bare = set(_BARE.findall(python))
-        self._words = set(re.findall(r"[A-Za-z]\w*",
-                                     re.sub(r"%[^\n]*", " ", source)))
+        # A comment is left out, but a % after a quote may be in a text.
+        self._words = set(re.findall(r"[A-Za-z]\w*", re.sub(
+            r"^([^'\"%\n]*)%[^\n]*", r"\1", source, flags=re.M)))
         self._own = {m.group("name") for m in _SIGNATURE.finditer(source)} \
             if function else set()
         #: Whether the same inputs may give another answer, or print.
