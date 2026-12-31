@@ -35,7 +35,7 @@ _JUMPS = re.compile(
     r"heaviside|square|sawtooth|idivide|any|all|isequal|xor)\b")
 _REPEATS = re.compile(
     r"\b(?:mod|rem|floor|ceil|fix|round|sin|cos|tan|square|sawtooth)\b")
-_RANDOM = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime)\b")
+_RANDOM = re.compile(r"\b(?:rand\w*|\w+rnd|tic|toc|clock|now|cputime)\b")
 _NUMBER = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 _SAMPLES = 5_000
 _MOST_SAMPLES = 40_000
@@ -169,22 +169,25 @@ def _in_mixed_code(compiled, mixed, t_end: float, run_warnings: list[str],
                 run_warnings.append(
                     f"{bid} repeats every {period:.4g} s, and with a Step of "
                     f"{step:g} s some of its pulses could be missed.")
-            at.append(start + apart * np.arange(
-                np.ceil(-start / apart), np.floor((t_end - start) / apart) + 1))
+            each = start + apart * np.arange(
+                np.ceil(-start / apart), np.floor((t_end - start) / apart) + 1)
+            # A short pulse may end there or begin there, and rounding puts
+            # the time itself on either side.
+            at += [each - 4e-9 * t_end, each, each + 4e-9 * t_end]
             cap = min(cap, period / 10)
     edges = np.concatenate(at)
     return edges[(edges > 0) & (edges < t_end)], cap
 
 
-#: Where each function has its jumps or peaks: at ``first + k*apart`` of its
+#: Where each function has its jumps or peaks, or is half way: at ``first + k*apart`` of its
 #: argument, and its period. ``mod`` has those of its second argument.
 _CYCLIC = {
     "mod": None, "rem": None,
-    "floor": (0.0, 1.0, 1.0), "ceil": (0.0, 1.0, 1.0), "fix": (0.0, 1.0, 1.0),
-    "round": (0.5, 1.0, 1.0),
+    "floor": (0.0, 0.5, 1.0), "ceil": (0.0, 0.5, 1.0), "fix": (0.0, 0.5, 1.0),
+    "round": (0.0, 0.5, 1.0),
     "sin": (np.pi / 2, np.pi, 2 * np.pi), "cos": (0.0, np.pi, 2 * np.pi),
     "tan": (np.pi / 2, np.pi, np.pi), "square": (0.0, np.pi, 2 * np.pi),
-    "sawtooth": (0.0, 2 * np.pi, 2 * np.pi),
+    "sawtooth": (0.0, np.pi, 2 * np.pi),
 }
 
 
@@ -221,7 +224,7 @@ def _cycles(compiled, bid: str) -> tuple[list[tuple[float, ...]], bool]:
         shape = _CYCLIC[call.group(1)]
         if shape is None:
             every = _line(inside[1], known) if len(inside) == 2 else None
-            shape = (0.0, abs(every[0]), abs(every[0])) \
+            shape = (0.0, abs(every[0]) / 2, abs(every[0])) \
                 if isinstance(every, tuple) and every[0] and not every[1] \
                 else None
         if line is None or shape is None:

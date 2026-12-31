@@ -39,9 +39,21 @@ _CAT = "User-Defined"
 _SIGNATURE = re.compile(
     r"^\s*function\s+(?:(?:\[(?P<outs>[^\]]*)\]|(?P<out>\w+))\s*=\s*)?"
     r"(?P<name>\w+)\s*(?:\((?P<ins>[^)]*)\))?", re.M)
-#: Code that may give another answer to the same inputs, or print.
-_CHANGES = re.compile(r"\b(?:rand\w*|tic|toc|clock|now|cputime|datetime|date|"
-                      r"disp|display|fprintf|warning|global|persistent)\b")
+#: Functions that give the same answer to the same inputs, and do nothing
+#: else. A block whose code calls any other one is run every time.
+_PURE = frozenset("""
+    abs sign sqrt exp log log2 log10 power times plus minus rdivide mtimes
+    sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh
+    sind cosd tand asind acosd atand sec csc cot hypot deg2rad rad2deg
+    mod rem floor ceil fix round idivide max min sum prod cumsum mean norm
+    dot cross any all isequal xor and or not isempty isnan isinf isfinite
+    numel length size zeros ones eye heaviside square sawtooth real imag
+    double logical interp1 polyval
+    """.split())
+_WORDS = frozenset("""
+    function end if else elseif switch case otherwise for while break
+    continue return
+    """.split())
 _PERSISTENT = re.compile(r"^\s*persistent\b", re.M)
 _BARE = re.compile(r"__ml__\.read\('(\w+)'")
 _LOOKUP = re.compile(r"__ml__\.(?:lookup|read)\('(\w+)'")
@@ -74,8 +86,12 @@ class _MatlabCode:
         python = "\n".join(c.python for c in chunks)
         self.free = sorted(set(_LOOKUP.findall(python)))
         self.bare = set(_BARE.findall(python))
+        self._words = set(re.findall(r"[A-Za-z]\w*",
+                                     re.sub(r"%[^\n]*", " ", source)))
+        self._own = {m.group("name") for m in _SIGNATURE.finditer(source)} \
+            if function else set()
         #: Whether the same inputs may give another answer, or print.
-        self.changes = bool(_CHANGES.search(source))
+        self.changes = True
         self._glob: dict | None = None
         self._fn = None
 
@@ -104,6 +120,25 @@ class _MatlabCode:
                 except Exception:                          # noqa: BLE001
                     pass                    # a local variable of the function
         self._glob = glob
+        self.changes = not all(self._keeps(name, variables, runtime)
+                               for name in self._words - _WORDS - self._own)
+
+    @staticmethod
+    def _keeps(name: str, variables: dict, runtime) -> bool:
+        """Whether a word of the code is a number, a name that only the code
+        knows, or a function known to depend on its inputs alone."""
+        if name in variables:
+            value = variables[name]
+            return isinstance(value, (bool, int, float, np.number)) \
+                or isinstance(value, np.ndarray) and value.dtype != object
+        if name in _PURE:
+            return runtime.find_file(name) is None      # not the user's own
+        if name in ("global", "persistent"):
+            return False
+        try:
+            return isinstance(runtime.lookup(name, {}, {}), (int, float))
+        except Exception:                                  # noqa: BLE001
+            return True                     # a local variable of the code
 
     def run(self, inputs: list, nargout: int = 1) -> list:
         if self._glob is None:
@@ -154,7 +189,7 @@ class _CodeBlock(Block):
     _code: _MatlabCode
 
     #: The last inputs and outputs: a solver asks for the same instant again
-    #: at each restart. Code with random numbers or a clock is not kept.
+    #: at each restart. Only for code known to depend on its inputs alone.
     _last: tuple | None = None
 
     def bind(self, variables: dict) -> None:

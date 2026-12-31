@@ -302,14 +302,45 @@ def test_a_fast_pwm_does_not_run_its_code_too_often(monkeypatch):
     assert runs[0] < 35_000
 
 
-def test_code_that_gives_another_answer_each_time_is_run_each_time():
+@pytest.mark.parametrize("expr", [
+    "u + rand()", "u + rand", "normrnd(u, 1)", "unifrnd(0, 1) + u", "exprnd(1) + u",
+    "feval('rand') + u", "drawn(u)", "drawn2(u)", "held(u)", "counted(u)"])
+def test_code_that_gives_another_answer_each_time_is_run_each_time(
+        expr, tmp_path, monkeypatch):
+    """``normrnd`` and the user's own function files kept their first answer."""
     from evans.sim.blocks.user import Fcn
 
-    for expr, same in (("u + rand()", False), ("u + rand", False), ("u + 1", True)):
-        block = Fcn("f", expr=expr)
-        first, again = (block.output(0.0, None, None, [np.zeros(1)])[0][0]
-                        for _ in range(2))
-        assert bool(first == again) is same
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "drawn.m").write_text("function y = drawn(x)\ny = x + rand();\nend\n")
+    (tmp_path / "drawn2.m").write_text("function y = drawn2(x)\ny = drawn(x);\nend\n")
+    (tmp_path / "counted.m").write_text(
+        "function y = counted(x)\npersistent n\nif isempty(n), n = 0; end\n"
+        "n = n + 1;\ny = x + n;\nend\n")
+    block = Fcn("f", expr=expr)
+    block.bind({"held": lambda x: x + np.random.rand()})
+    given = {float(block.output(0.0, None, None, [np.zeros(1)])[0][0]) for _ in range(5)}
+    assert len(given) == 5
+
+
+@pytest.mark.parametrize("expr,again", [
+    ("mod(u, 0.01) < k", False), ("k*sin(2*pi*u)", False), ("mine(u)", True), ("sin(u)", False)])
+def test_only_code_known_to_repeat_its_answer_is_kept(expr, again, tmp_path, monkeypatch):
+    from evans.sim.blocks.user import Fcn
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "mine.m").write_text("function y = mine(x)\ny = 2*x;\nend\n")
+    block = Fcn("f", expr=expr)
+    block.bind({"k": 0.003})
+    assert block._code.changes is again
+
+
+@pytest.mark.parametrize("code", [
+    "mod(t,0.02) < 0.02*d", "mod(t,0.02) > 0.02*(1-d)", "50*t-floor(50*t) > 1-d",
+    "abs(50*t-round(50*t)) < d/2", "sawtooth(2*pi*50*t) > 1-2*d"])
+def test_pulses_of_a_hundredth_of_the_period_are_seen(code):
+    """They ended or began at the period, or lay half way, and were stepped over."""
+    result = _mixed(f"function y = f(t, d)\nd = d/30;\ny = 1*({code});\nend", 1)
+    assert result.states[-1][-1] == pytest.approx(0.009, rel=0.05)
 
 
 def test_code_with_a_period_leaves_the_other_blocks_alone():
